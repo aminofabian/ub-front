@@ -10,15 +10,18 @@ const kes = (n: number) => formatMoney(n, "KES");
 type Row = { id: string; label: string; total: number };
 
 /**
- * Delivery bills are unpaid sales. A shift cannot close while any are still out
- * at this branch — the server refuses the close, and this note says why.
+ * Delivery bills are unpaid sales on one till. This shift cannot close while
+ * its own bills are still out. Another till's bills are not listed here.
  */
 export function OpenBillsAtClose({
   branchId,
+  tillDeviceKey,
   active,
   onCount,
 }: {
   branchId: string | null | undefined;
+  /** The shift's register. Bills on another till are not this drawer's problem. */
+  tillDeviceKey?: string | null;
   active: boolean;
   onCount: (count: number) => void;
 }) {
@@ -31,7 +34,11 @@ export function OpenBillsAtClose({
       return;
     }
     let live = true;
-    listGroceryInvoices(branchId, undefined, { remote: true, suppressToast: true })
+    listGroceryInvoices(branchId, undefined, {
+      remote: true,
+      suppressToast: true,
+      tillDeviceKey,
+    })
       .then((result) => {
         if (!live) return;
         const found: Row[] = [];
@@ -54,7 +61,7 @@ export function OpenBillsAtClose({
     return () => {
       live = false;
     };
-  }, [active, branchId, onCount]);
+  }, [active, branchId, tillDeviceKey, onCount]);
 
   if (!rows || rows.length === 0) return null;
   const owed = rows.reduce((sum, r) => sum + r.total, 0);
@@ -77,7 +84,7 @@ export function OpenBillsAtClose({
         {rows.length > 6 ? <li>and {rows.length - 6} more</li> : null}
       </ul>
       <p className="mt-1">
-        Mark each one cash, M-Pesa, or returned on the cashier Bills list. A payment is recorded as a sale. This shift cannot close until they are accounted for.
+        Mark each one cash, M-Pesa, or returned on this till. A bill on another till does not hold this drawer.
       </p>
     </div>
   );

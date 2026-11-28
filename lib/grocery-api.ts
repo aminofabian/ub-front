@@ -98,6 +98,8 @@ export type GroceryInvoiceSummaryResponse = {
   /** Who the goods went to, when the cashier wrote a name. */
   notes?: string | null;
   cancelledReason?: string | null;
+  /** Register that sent this bill. Other tills do not see it. */
+  tillDeviceKey?: string | null;
 };
 
 export type GroceryInvoiceListResponse = {
@@ -265,12 +267,13 @@ export async function createGroceryInvoice(
 export async function listGroceryInvoices(
   branchId: string,
   status?: GroceryInvoiceStatus,
-  options?: { suppressToast?: boolean; remote?: boolean },
+  options?: { suppressToast?: boolean; remote?: boolean; tillDeviceKey?: string | null },
 ): Promise<GroceryInvoiceListResponse> {
   const bid = branchId.trim();
   const statusKey = status ?? "";
   const remoteKey = options?.remote ? "remote" : "";
-  return shareInflight(`grocery/invoices:${bid}:${statusKey}:${remoteKey}`, () => {
+  const tillKey = options?.tillDeviceKey?.trim() ?? "";
+  return shareInflight(`grocery/invoices:${bid}:${statusKey}:${remoteKey}:${tillKey}`, () => {
     const params = new URLSearchParams();
     params.set("branchId", bid);
     if (status) {
@@ -278,6 +281,9 @@ export async function listGroceryInvoices(
     }
     if (options?.remote) {
       params.set("remote", "true");
+    }
+    if (tillKey) {
+      params.set("tillDeviceKey", tillKey);
     }
     return groceryRequest<GroceryInvoiceListResponse>(
       `${GROCERY_BASE}?${params.toString()}`,

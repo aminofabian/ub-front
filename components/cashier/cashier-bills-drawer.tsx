@@ -328,7 +328,7 @@ export function CashierBillsDrawer({
       open={open}
       onOpenChange={onOpenChange}
       title="Bills"
-      description="Unpaid sales that left with the goods. Paying one records a normal sale. The shift stays open until every bill is cash, M-Pesa, or returned."
+      description="Unpaid sales that left from this till. Another till's bills are not here, and they do not hold this drawer. Paying one records a normal sale on this till."
       contextLabel="Out for delivery"
       icon={<Receipt className="size-4" aria-hidden />}
       width="half"

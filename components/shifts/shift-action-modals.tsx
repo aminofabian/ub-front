@@ -1731,7 +1731,7 @@ export function CloseShiftModal({
               <DialogDescription className="text-[12px] leading-relaxed text-[var(--op-muted)]">
                 {staleDuration
                   ? `Open for ${staleDuration} without a close. Count out, or continue this shift.`
-                  : "Count the till, then record the cash you are taking out. Bills still out have to be cash, M-Pesa, or returned first. Closing also voids unfinished sales on this shift."}
+                  : "Count the till, then record the cash you are taking out. Bills still out on this till have to be cash, M-Pesa, or returned first. Closing also voids unfinished sales on this shift."}
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -1741,6 +1741,7 @@ export function CloseShiftModal({
             {open ? <OpenOrdersAtClose branchId={shift?.branchId} /> : null}
             <OpenBillsAtClose
               branchId={shift?.branchId}
+              tillDeviceKey={shift?.tillDeviceKey}
               active={open}
               onCount={setOpenBillCount}
             />

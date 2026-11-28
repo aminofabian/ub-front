@@ -5562,8 +5562,8 @@ export function QuickSaleWorkspace({
                 setBillsOpen(true);
                 setError(
                   openBills.length === 1
-                    ? "1 bill is still out. Mark it cash, M-Pesa, or returned before closing this shift."
-                    : `${openBills.length} bills are still out. Mark each one cash, M-Pesa, or returned before closing this shift.`,
+                    ? "1 bill on this till is still out. Mark it cash, M-Pesa, or returned before closing."
+                    : `${openBills.length} bills on this till are still out. Mark each one cash, M-Pesa, or returned before closing.`,
                 );
                 return;
               }
