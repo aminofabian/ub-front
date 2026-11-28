@@ -86,8 +86,7 @@ function payMethodNeedsCustomer(
   return (
     method === "customer_credit" ||
     method === "customer_wallet" ||
-    method === "loyalty_redeem" ||
-    method === "remote_bill"
+    method === "loyalty_redeem"
   );
 }
 
@@ -169,6 +168,12 @@ export type CashierCartDrawerProps = {
   canManageCustomers: boolean;
   /** Create remote grocery invoices (Send bill). */
   canCreateRemoteBill?: boolean;
+  /** Delivery bill: who the goods are for. Optional. */
+  billLabel?: string;
+  setBillLabel?: (s: string) => void;
+  /** Delivery bill: phone to prompt. Optional. */
+  billPhone?: string;
+  setBillPhone?: (s: string) => void;
   customerPhoneQuery: string;
   setCustomerPhoneQuery: (s: string) => void;
   customerHits: CustomerRecord[];
@@ -450,6 +455,10 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
     canLookupCustomers,
     canManageCustomers,
     canCreateRemoteBill = false,
+    billLabel = "",
+    setBillLabel,
+    billPhone = "",
+    setBillPhone,
     customerPhoneQuery,
     setCustomerPhoneQuery,
     customerHits,
@@ -572,7 +581,6 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
       ((!splitPay && payMethodNeedsCustomer(payMethod)) ||
         creditChangeToWallet ||
         splitPay)) ||
-    payMethod === "remote_bill" ||
     captureCustomerSimple;
   const optionalBusy =
     captureCustomerSimple &&
@@ -745,8 +753,9 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
       return "Cash received is still short of the total.";
     }
     if (payMethod === "remote_bill") {
-      if (!isValidCustomerPhone(customerPhoneQuery)) {
-        return "Enter a valid customer phone to send the bill.";
+      if (!online) return "Sending a bill needs a connection.";
+      if (billPhone.trim() && !isValidCustomerPhone(billPhone)) {
+        return "That number can't take an M-Pesa prompt. Clear it, or enter a full phone.";
       }
       return "Finish payment details to complete.";
     }
@@ -1058,7 +1067,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                           }}
                           icon={<Send className="size-3" aria-hidden />}
                           label="Send bill"
-                          hint="Pay later"
+                          hint={online ? "Unpaid sale" : "Needs a connection"}
                         />
                       ) : null}
                       {canLookupCustomers ? (
@@ -1108,6 +1117,143 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                           label="Loyalty"
                           hint="Redeem points"
                         />
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {!splitPay && payMethod === "remote_bill" ? (
+                    <div className="space-y-2 border border-dashed border-[color-mix(in_srgb,var(--pos-primary)_45%,var(--border))] bg-[color-mix(in_srgb,var(--pos-primary)_6%,transparent)] p-2.5">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                          Delivery slip
+                        </p>
+                        <p className="text-[10px] text-muted-foreground">
+                          Not a tab
+                        </p>
+                      </div>
+                      <p className="text-[12px] leading-snug text-foreground">
+                        The goods go out now. This stays an unpaid sale until
+                        someone marks it cash, M-Pesa, or returned. The shift
+                        cannot close while it is still out.
+                      </p>
+                      <input
+                        className={fieldClass("h-9 w-full text-[13px]")}
+                        value={billLabel}
+                        onChange={(e) => setBillLabel?.(e.target.value)}
+                        placeholder="Who it's for — name, gate, rider…"
+                        aria-label="Who the bill is for"
+                        maxLength={80}
+                      />
+                      <input
+                        className={fieldClass("h-9 w-full text-[13px]")}
+                        value={billPhone}
+                        onChange={(e) => setBillPhone?.(e.target.value)}
+                        inputMode="tel"
+                        placeholder="Phone to prompt M-Pesa (optional)"
+                        aria-label="Phone to prompt for this bill"
+                      />
+                      {billPhone.trim() && !isValidCustomerPhone(billPhone) ? (
+                        <p className="text-[10px] text-destructive">
+                          {customerPhoneValidationMessage(billPhone) ??
+                            "Enter a valid phone, or leave it blank."}
+                        </p>
+                      ) : billPhone.trim() ? (
+                        <p className="text-[10px] text-sky-800 dark:text-sky-200">
+                          We'll listen on this number. You can still clear the
+                          bill by hand.
+                        </p>
+                      ) : (
+                        <p className="text-[10px] text-muted-foreground">
+                          No number is fine. Clear the bill from Bills when the
+                          goods are paid or come back.
+                        </p>
+                      )}
+                      {canLookupCustomers ? (
+                        <div className="space-y-1.5 border-t border-border/50 pt-2">
+                          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
+                            Link a saved customer
+                          </p>
+                          {selectedCustomer ? (
+                            <div className="flex items-center justify-between gap-2 bg-background/80 px-2 py-1.5 text-[12px]">
+                              <span className="min-w-0 truncate font-medium">
+                                {selectedCustomer.name}
+                              </span>
+                              <button
+                                type="button"
+                                className="shrink-0 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+                                onClick={() => setSelectedCustomer(null)}
+                              >
+                                Unlink
+                              </button>
+                            </div>
+                          ) : (
+                            <>
+                              <div className="flex items-center gap-1.5">
+                                <input
+                                  className={fieldClass("h-9 min-w-0 flex-1 text-[13px]")}
+                                  value={customerPhoneQuery}
+                                  onChange={(e) =>
+                                    setCustomerPhoneQuery(e.target.value)
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      onSearchCustomers();
+                                    }
+                                  }}
+                                  placeholder="Find by name or phone"
+                                  disabled={!online}
+                                  aria-label="Find a customer to link to this bill"
+                                />
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  className="h-9 shrink-0 rounded-none px-2.5 text-xs font-semibold"
+                                  disabled={
+                                    !online ||
+                                    customerSearchBusy ||
+                                    !customerPhoneQuery.trim()
+                                  }
+                                  onClick={onSearchCustomers}
+                                >
+                                  {customerSearchBusy ? "…" : "Find"}
+                                </Button>
+                              </div>
+                              {customerHits.length > 0 ? (
+                                <ul className="max-h-28 space-y-0.5 overflow-y-auto">
+                                  {customerHits.map((c) => (
+                                    <li key={c.id}>
+                                      <button
+                                        type="button"
+                                        className="w-full px-2 py-1.5 text-left text-[12px] hover:bg-background/80"
+                                        onClick={() => {
+                                          setSelectedCustomer(c);
+                                          if (!billLabel.trim()) {
+                                            setBillLabel?.(c.name);
+                                          }
+                                          if (!billPhone.trim()) {
+                                            const phone = customerPrimaryPhone(
+                                              c.phones,
+                                            );
+                                            if (phone) setBillPhone?.(phone);
+                                          }
+                                        }}
+                                      >
+                                        <span className="font-medium">
+                                          {c.name}
+                                        </span>
+                                        <span className="mt-0.5 block text-muted-foreground">
+                                          {customerPrimaryPhone(c.phones) ||
+                                            "No phone saved"}
+                                        </span>
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : null}
+                            </>
+                          )}
+                        </div>
                       ) : null}
                     </div>
                   ) : null}
@@ -2023,7 +2169,9 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                     ? "Sending…"
                     : "Recording…"
                   : payMethod === "remote_bill"
-                    ? `Send bill · ${grandTotal.toFixed(2)} ${currency.trim()}`
+                    ? billPhone.trim() && isValidCustomerPhone(billPhone)
+                      ? `Send bill · ${grandTotal.toFixed(2)} ${currency.trim()} · prompt`
+                      : `Send bill · ${grandTotal.toFixed(2)} ${currency.trim()} unpaid`
                     : `Complete · ${grandTotal.toFixed(2)} ${currency.trim()}`}
               </Button>
               </div>

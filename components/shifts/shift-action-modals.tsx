@@ -61,6 +61,7 @@ import {
   saveOpenShiftDraft,
 } from "@/lib/shift-draft-storage";
 
+import { OpenBillsAtClose } from "./open-bills-at-close";
 import { OpenOrdersAtClose } from "./open-orders-at-close";
 import { isPrefillOpeningFromLastCloseEnabled } from "@/lib/shift-settings";
 import { formatShiftOpenDuration } from "@/lib/pos-till-shift-gate";
@@ -1415,6 +1416,7 @@ export function CloseShiftModal({
   const [confirmingSkip, setConfirmingSkip] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const [skipError, setSkipError] = useState("");
+  const [openBillCount, setOpenBillCount] = useState(0);
   const skipPanelRef = useRef<HTMLDivElement | null>(null);
   const [liveShift, setLiveShift] = useState<ShiftRecord | null>(shift);
   const [drawouts, setDrawouts] = useState<DrawoutRecord[]>([]);
@@ -1729,7 +1731,7 @@ export function CloseShiftModal({
               <DialogDescription className="text-[12px] leading-relaxed text-[var(--op-muted)]">
                 {staleDuration
                   ? `Open for ${staleDuration} without a close. Count out, or continue this shift.`
-                  : "Count the till, then record the cash you are taking out. Closing voids unfinished sales on this shift."}
+                  : "Count the till, then record the cash you are taking out. Bills still out have to be cash, M-Pesa, or returned first. Closing also voids unfinished sales on this shift."}
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -1737,6 +1739,11 @@ export function CloseShiftModal({
 
           <div className={SHIFT_MODAL_BODY}>
             {open ? <OpenOrdersAtClose branchId={shift?.branchId} /> : null}
+            <OpenBillsAtClose
+              branchId={shift?.branchId}
+              active={open}
+              onCount={setOpenBillCount}
+            />
             <div className="space-y-2">
               {onSkipShifts && confirmingSkip ? (
                 <TurnOffShiftsConfirm
@@ -2006,7 +2013,7 @@ export function CloseShiftModal({
             )}
             <Button
               type="button"
-              disabled={loading || skipping || confirmingSkip}
+              disabled={loading || skipping || confirmingSkip || openBillCount > 0}
               onClick={handleClose}
               className={SHIFT_MODAL_BTN_PRIMARY}
             >

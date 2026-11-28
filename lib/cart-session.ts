@@ -76,6 +76,10 @@ export type CartSession = {
   /** M-Pesa prompt phone (cashier STK). */
   stkAreaCode: string;
   stkPhone: string;
+  /** Delivery bill: who the goods are for. Not a saved customer. */
+  billLabel: string;
+  /** Delivery bill: phone to prompt, if the cashier has one. */
+  billPhone: string;
 };
 
 /** Mirror of CartLine from quick-sale-workspace — keep in sync. */
@@ -208,6 +212,8 @@ export function createEmptyCartSession(): CartSession {
     stkLockedAmount: null,
     stkAreaCode: "+254",
     stkPhone: "",
+    billLabel: "",
+    billPhone: "",
   };
 }
 

@@ -95,6 +95,9 @@ export type GroceryInvoiceSummaryResponse = {
   customerId?: string | null;
   lastStkStatus?: string | null;
   lastStkAt?: string | null;
+  /** Who the goods went to, when the cashier wrote a name. */
+  notes?: string | null;
+  cancelledReason?: string | null;
 };
 
 export type GroceryInvoiceListResponse = {
@@ -262,15 +265,19 @@ export async function createGroceryInvoice(
 export async function listGroceryInvoices(
   branchId: string,
   status?: GroceryInvoiceStatus,
-  options?: { suppressToast?: boolean },
+  options?: { suppressToast?: boolean; remote?: boolean },
 ): Promise<GroceryInvoiceListResponse> {
   const bid = branchId.trim();
   const statusKey = status ?? "";
-  return shareInflight(`grocery/invoices:${bid}:${statusKey}`, () => {
+  const remoteKey = options?.remote ? "remote" : "";
+  return shareInflight(`grocery/invoices:${bid}:${statusKey}:${remoteKey}`, () => {
     const params = new URLSearchParams();
     params.set("branchId", bid);
     if (status) {
       params.set("status", status);
+    }
+    if (options?.remote) {
+      params.set("remote", "true");
     }
     return groceryRequest<GroceryInvoiceListResponse>(
       `${GROCERY_BASE}?${params.toString()}`,

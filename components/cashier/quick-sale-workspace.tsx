@@ -126,6 +126,7 @@ import {
 } from "@/lib/sale-outbox";
 import {
   createGroceryInvoice,
+  listGroceryInvoices,
   lookupGroceryInvoiceByBarcode,
   lockGroceryInvoice,
   payGroceryInvoice,
@@ -220,6 +221,7 @@ import {
 } from "./cashier-qty-control";
 import { TillPrinterStatus } from "./till-printer-status";
 import { DesktopSyncPill } from "@/components/desktop/desktop-sync-pill";
+import { CashierBillsButton, CashierBillsDrawer } from "./cashier-bills-drawer";
 import { PendingInvoicesPanel } from "./pending-invoices-panel";
 import { PendingSalesPanel } from "./pending-sales-panel";
 import {
@@ -257,8 +259,7 @@ function payMethodNeedsCustomer(
   return (
     method === "customer_credit" ||
     method === "customer_wallet" ||
-    method === "loyalty_redeem" ||
-    method === "remote_bill"
+    method === "loyalty_redeem"
   );
 }
 
@@ -627,6 +628,7 @@ export function QuickSaleWorkspace({
   const [stkConfigId, setStkConfigId] = useState<string | null>(null);
   const [outboxCount, setOutboxCount] = useState(0);
   const [invoiceRefreshKey, setInvoiceRefreshKey] = useState(0);
+  const [billsOpen, setBillsOpen] = useState(false);
   const [pendingSalesRefreshKey, setPendingSalesRefreshKey] = useState(0);
   /** When the active cart already has lines, ask merge vs new cart for GI-* loads. */
   const [invoicePlacementChoice, setInvoicePlacementChoice] = useState<{
@@ -1087,6 +1089,8 @@ export function QuickSaleWorkspace({
   const stkLockedAmount = activeCart.stkLockedAmount ?? null;
   const stkAreaCode = activeCart.stkAreaCode;
   const stkPhone = activeCart.stkPhone;
+  const billLabel = activeCart.billLabel ?? "";
+  const billPhone = activeCart.billPhone ?? "";
 
   const cartScopeBranchIdRef = useRef<string | null>(null);
   useEffect(() => {
@@ -1259,6 +1263,14 @@ export function QuickSaleWorkspace({
   );
   const setMpesaRef = useCallback(
     (s: string) => updateActiveCart({ mpesaRef: s }),
+    [updateActiveCart],
+  );
+  const setBillLabel = useCallback(
+    (s: string) => updateActiveCart({ billLabel: s }),
+    [updateActiveCart],
+  );
+  const setBillPhone = useCallback(
+    (s: string) => updateActiveCart({ billPhone: s }),
     [updateActiveCart],
   );
   const setCustomerPhoneQuery = useCallback(
@@ -2019,6 +2031,7 @@ export function QuickSaleWorkspace({
       if (
         captureCustomerAtCheckout &&
         !tabOrWalletLookup &&
+        payMethod !== "remote_bill" &&
         !payMethodNeedsCustomer(payMethod) &&
         !isValidCustomerPhone(q) &&
         !useNameSearch
@@ -2094,6 +2107,7 @@ export function QuickSaleWorkspace({
     const q = customerPhoneQuery.trim();
     const pickerOpen =
       payMethodNeedsCustomer(payMethod) ||
+      payMethod === "remote_bill" ||
       creditChangeToWallet ||
       captureCustomerAtCheckout;
     if (!pickerOpen) return;
@@ -2805,11 +2819,10 @@ export function QuickSaleWorkspace({
       return true;
     }
     if (payMethod === "remote_bill") {
-      return (
-        online &&
-        isValidCustomerPhone(customerPhoneQuery) &&
-        !splitPay
-      );
+      if (!online || splitPay) return false;
+      const phone = billPhone.trim();
+      if (phone && !isValidCustomerPhone(phone)) return false;
+      return true;
     }
     if (payMethodNeedsCustomer(payMethod)) {
       if (!selectedCustomer) {
@@ -2837,6 +2850,7 @@ export function QuickSaleWorkspace({
     creditChangeToWallet,
     selectedCustomer,
     customerPhoneQuery,
+    billPhone,
     online,
   ]);
 
@@ -3781,9 +3795,12 @@ export function QuickSaleWorkspace({
         setNotice("");
         return;
       }
-      const phoneErr = customerPhoneValidationMessage(customerPhoneQuery);
-      if (phoneErr) {
-        setError(phoneErr);
+      const phone = billPhone.trim();
+      if (phone && !isValidCustomerPhone(phone)) {
+        setError(
+          customerPhoneValidationMessage(phone) ??
+            "Enter a valid phone to prompt M-Pesa, or leave it blank.",
+        );
         setNotice("");
         return;
       }
@@ -3811,7 +3828,11 @@ export function QuickSaleWorkspace({
               : [],
           ),
           remote: true,
-          customerPhone: customerPhoneQuery.trim(),
+          notes:
+            billLabel.trim() ||
+            selectedCustomer?.name?.trim() ||
+            undefined,
+          customerPhone: phone || undefined,
           customerId: selectedCustomer?.id,
         });
         recordSaleLines(
@@ -3827,11 +3848,16 @@ export function QuickSaleWorkspace({
         setInvoiceRefreshKey((k) => k + 1);
         const stkOk =
           String(invoice.lastStkStatus ?? "").toUpperCase() === "PENDING";
+        const who =
+          invoice.notes?.trim() ||
+          invoice.customerPhone ||
+          "no name";
         setNotice(
           stkOk
-            ? `Bill ${invoice.barcodeCode} sent — M-Pesa prompt on ${invoice.customerPhone ?? customerPhoneQuery.trim()}.`
-            : `Bill ${invoice.barcodeCode} created for ${invoice.customerPhone ?? customerPhoneQuery.trim()}. Resend STK from Pending if needed.`,
+            ? `Bill ${invoice.barcodeCode} is out unpaid — listening on ${invoice.customerPhone}. Clear it from Bills when it pays.`
+            : `Bill ${invoice.barcodeCode} is out unpaid for ${who}. The shift stays open until it is cash, M-Pesa, or returned.`,
         );
+        setBillsOpen(true);
       } catch (e) {
         setError(
           e instanceof Error ? e.message : "Could not send remote bill.",
@@ -4834,6 +4860,8 @@ export function QuickSaleWorkspace({
     posDraftOfflineMirror,
     updateCartById,
     customerPhoneQuery,
+    billLabel,
+    billPhone,
     online,
     stkAreaCode,
     stkPhone,
@@ -5519,6 +5547,33 @@ export function QuickSaleWorkspace({
       if (action === "close-shift") {
         setOpenShiftGate(false);
         setStaleClosePrompt(false);
+        const bid = branchId.trim();
+        if (bid && isApiReachable()) {
+          void listGroceryInvoices(bid, undefined, {
+            remote: true,
+            suppressToast: true,
+          })
+            .then((result) => {
+              const openBills = (result.invoices ?? []).filter(
+                (inv) =>
+                  inv.status === "pending_payment" || inv.status === "expired",
+              );
+              if (openBills.length > 0) {
+                setBillsOpen(true);
+                setError(
+                  openBills.length === 1
+                    ? "1 bill is still out. Mark it cash, M-Pesa, or returned before closing this shift."
+                    : `${openBills.length} bills are still out. Mark each one cash, M-Pesa, or returned before closing this shift.`,
+                );
+                return;
+              }
+              setCloseShiftModal(true);
+            })
+            .catch(() => {
+              setCloseShiftModal(true);
+            });
+          return;
+        }
         setCloseShiftModal(true);
       } else if (canDrawout) {
         setDrawoutModal(true);
@@ -5574,6 +5629,10 @@ export function QuickSaleWorkspace({
           refreshKey={pendingSalesRefreshKey}
         />
       )}
+      <CashierBillsButton
+        refreshKey={invoiceRefreshKey}
+        onOpen={() => setBillsOpen(true)}
+      />
       <PendingInvoicesPanel
         onLoadInvoice={(barcode, placement) =>
           void loadGroceryInvoiceByBarcode(
@@ -5822,6 +5881,10 @@ export function QuickSaleWorkspace({
           canLookupCustomers,
           canManageCustomers,
           canCreateRemoteBill,
+          billLabel,
+          setBillLabel,
+          billPhone,
+          setBillPhone,
           customerPhoneQuery,
           setCustomerPhoneQuery,
           customerHits,
@@ -5959,6 +6022,12 @@ export function QuickSaleWorkspace({
               notifyPosGuidanceResolved("open-shift");
               refetchBranchOpenShift();
             }}
+          />
+          <CashierBillsDrawer
+            open={billsOpen}
+            onOpenChange={setBillsOpen}
+            refreshKey={invoiceRefreshKey}
+            onSettled={() => setInvoiceRefreshKey((k) => k + 1)}
           />
           <CloseShiftModal
             open={closeShiftModal}

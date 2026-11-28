@@ -180,7 +180,7 @@ export function PendingInvoicesPanel({
   const addInvoiceFromEvent = useCallback(
     (data: Record<string, unknown>, opts?: { autoOpen?: boolean }) => {
       const summary = summaryFromFrameData(data);
-      if (!summary) return;
+      if (!summary || summary.remote) return;
       if (knownIds.current.has(summary.id)) {
         setInvoices((prev) =>
           prev.map((inv) =>
@@ -245,7 +245,7 @@ export function PendingInvoicesPanel({
       const result = await listGroceryInvoices(bid, "pending_payment", {
         suppressToast: true,
       });
-      const list = result.invoices ?? [];
+      const list = (result.invoices ?? []).filter((inv) => !inv.remote);
       setInvoices(list);
       knownIds.current = new Set(list.map((inv) => inv.id));
     } catch {
