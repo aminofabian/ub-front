@@ -321,6 +321,9 @@ export function ShopLeadCaptureCard({
           className={cn(
             "fixed z-[55] origin-bottom-right",
             "right-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] md:right-4",
+            // Above the cart pill, which itself rides above a product page's add-to-cart bar on a phone.
+            (pathname ?? "").startsWith("/products/") &&
+              "max-sm:bottom-[calc(10rem+env(safe-area-inset-bottom))]",
             "animate-in fade-in-0 slide-in-from-bottom-2 duration-500",
           )}
           aria-label="WhatsApp deals"

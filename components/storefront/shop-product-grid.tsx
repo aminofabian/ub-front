@@ -3,7 +3,7 @@
 import { ArrowRight, PackageSearch, Store } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { StorefrontEmptyCatalogDrawer } from "@/components/storefront/storefront-empty-catalog-drawer";
 import { ShopQuickAddButton } from "@/components/storefront/shop-quick-add-button";
@@ -35,16 +35,28 @@ const CARD_SHELL =
 const IMAGE_WELL =
   "relative block aspect-square w-full overflow-hidden bg-[linear-gradient(180deg,#fafbfa_0%,#f3f5f3_100%)]";
 
+/** The well on the back of a card: the shop's colour shows through, so the disc and the plate can sit on it. */
+const IMAGE_WELL_BACK = "relative block aspect-square w-full overflow-hidden";
+
+/** The back of a card: the shop's colour all over, written on in the colour that clears it. */
+const CARD_BACK =
+  "border-primary bg-primary text-primary-foreground hover:border-primary";
+
 function isOutOfStockItem(item: PublicCatalogItemCard): boolean {
   return catalogStockStatus(item.qtyOnHand) === "out_of_stock";
 }
 
-function ProductImagePlaceholder({ name }: { name: string }) {
+function ProductImagePlaceholder({ name, back }: { name: string; back: boolean }) {
   const initial = name.slice(0, 1).toUpperCase();
   return (
-    <div className="flex h-full items-center justify-center">
+    <div className="relative flex h-full items-center justify-center">
       <span
-        className="flex size-10 items-center justify-center border border-[var(--storefront-card-border,#e2e5e2)] bg-white text-sm font-semibold tracking-tight text-[var(--storefront-ink-quiet,#8a928c)]"
+        className={cn(
+          "flex items-center justify-center font-semibold tracking-tight",
+          back
+            ? "text-3xl font-extrabold text-primary-foreground"
+            : "size-10 border border-[var(--storefront-card-border,#e2e5e2)] bg-white text-sm text-[var(--storefront-ink-quiet,#8a928c)]",
+        )}
         aria-hidden
       >
         {initial}
@@ -53,7 +65,75 @@ function ProductImagePlaceholder({ name }: { name: string }) {
   );
 }
 
-function InCartQtyBadge({ itemId }: { itemId: string }) {
+/** Half a turn, in milliseconds: edge-on, then flat again. The whole flip is twice this. */
+const FLIP_HALF = 130;
+
+function useInCart(itemId: string): boolean {
+  const cartCtx = useShopCartOptional();
+  const cartLine = findCartLine(cartCtx?.cart ?? null, itemId);
+  return (cartLine ? cartLineQuantity(cartLine.quantity) : 0) > 0;
+}
+
+/**
+ * Which side of a product card is drawn, and the turn between the two.
+ *
+ * The card turns over when the product goes into the basket and face up again when the last one comes out. The
+ * side trails the basket by half a turn: the card swings edge-on, changes sides while it is too thin to see, and
+ * swings flat again, so it comes to rest untransformed and one tree of elements serves both sides.
+ */
+function useCardFlip(inCart: boolean) {
+  const ref = useRef<HTMLElement>(null);
+  const [back, setBack] = useState(inCart);
+  const away = useRef<Animation | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (back === inCart) {
+      // The second half of a turn: the new side swings in from edge-on.
+      if (away.current && el && typeof el.animate === "function") {
+        away.current.cancel();
+        away.current = null;
+        el.animate(
+          [
+            { transform: "perspective(900px) rotateY(-90deg) scale(1.05)" },
+            { transform: "perspective(900px) rotateY(0deg) scale(1)" },
+          ],
+          { duration: FLIP_HALF, easing: "cubic-bezier(0.215, 0.61, 0.355, 1)" },
+        );
+      }
+      return undefined;
+    }
+    const still =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!el || typeof el.animate !== "function" || still) {
+      setBack(inCart);
+      return undefined;
+    }
+    const turn = el.animate(
+      [
+        // The card lifts a little as it turns and sets down as it lands.
+        { transform: "perspective(900px) rotateY(0deg) scale(1)" },
+        { transform: "perspective(900px) rotateY(90deg) scale(1.05)" },
+      ],
+      { duration: FLIP_HALF, easing: "cubic-bezier(0.55, 0.055, 0.675, 0.19)", fill: "forwards" },
+    );
+    away.current = turn;
+    turn.onfinish = () => setBack(inCart);
+    return () => {
+      // Called off part-way (taken out again before the card was edge-on): let it fall flat on the side it had.
+      if (turn.playState !== "finished") {
+        turn.cancel();
+        if (away.current === turn) away.current = null;
+      }
+    };
+  }, [back, inCart]);
+
+  return { ref, back };
+}
+
+function InCartQtyBadge({ itemId, back }: { itemId: string; back: boolean }) {
   const cartCtx = useShopCartOptional();
   const cartLine = findCartLine(cartCtx?.cart ?? null, itemId);
   const qty = cartLine ? cartLineQuantity(cartLine.quantity) : 0;
@@ -61,7 +141,10 @@ function InCartQtyBadge({ itemId }: { itemId: string }) {
   const label = formatCartQty(qty);
   return (
     <span
-      className="absolute left-0 top-0 z-20 flex min-w-6 items-center justify-center bg-primary px-1 text-[11px] font-bold tabular-nums leading-none text-primary-foreground shadow-sm"
+      className={cn(
+        "absolute left-0 top-0 z-20 flex min-w-6 items-center justify-center px-1 text-[11px] font-bold tabular-nums leading-none shadow-sm",
+        back ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground",
+      )}
       aria-label={`${label} in cart`}
     >
       {qty > 99 ? "99+" : label}
@@ -80,35 +163,204 @@ function ProductCardImage({
   item,
   ariaTitle,
   showCartBadge,
+  back,
 }: {
   item: PublicCatalogItemCard;
   ariaTitle: string;
   showCartBadge: boolean;
+  back: boolean;
 }) {
   const imageUrl = useStorefrontDisplayImage(item.id, item.imageUrl);
   return (
     <StorefrontProductImageShell
       href={shopItemPathFromCard(item)}
-      className={IMAGE_WELL}
+      className={back ? IMAGE_WELL_BACK : IMAGE_WELL}
       ariaLabel={ariaTitle}
       itemId={item.id}
       itemName={item.name}
     >
+      {back ? (
+        <>
+          {/* One soft shape on the colour, and a plate under the product. The disc is drawn, not rounded, so a
+              shop with sharp corners still gets a disc; the plate takes the shop's own corner setting. */}
+          <svg
+            aria-hidden
+            viewBox="0 0 2 2"
+            className="pointer-events-none absolute -right-[45%] -top-[30%] w-[120%] text-primary-foreground/15"
+          >
+            <circle cx="1" cy="1" r="1" fill="currentColor" />
+          </svg>
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-[12%] rounded-full bg-primary-foreground/15 ring-1 ring-primary-foreground/30"
+          />
+        </>
+      ) : null}
       {imageUrl ? (
         <Image
           src={imageUrl}
           alt=""
           fill
-          className="object-contain p-3 transition-transform duration-300 ease-out group-hover:scale-[1.04] sm:p-3.5"
+          className={cn(
+            "object-contain transition-transform duration-300 ease-out group-hover:scale-[1.04]",
+            back ? "p-[20%]" : "p-3 sm:p-3.5",
+          )}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
           unoptimized
         />
       ) : (
-        <ProductImagePlaceholder name={item.name} />
+        <ProductImagePlaceholder name={item.name} back={back} />
       )}
 
-      {showCartBadge ? <InCartQtyBadge itemId={item.id} /> : null}
+      {showCartBadge ? <InCartQtyBadge itemId={item.id} back={back} /> : null}
     </StorefrontProductImageShell>
+  );
+}
+
+function ProductGridCard({
+  item,
+  currency,
+  slug,
+}: {
+  item: PublicCatalogItemCard;
+  currency: string;
+  slug?: string;
+}) {
+  const variantSubtitle = formatCatalogVariantSubtitle(item.variantName);
+  const title = productTitle(item.name, variantSubtitle);
+  const ariaTitle = title;
+  const hasPrice = hasCatalogPrice(item.price);
+  const hasRegularPrice = hasCatalogPrice(item.regularPrice);
+  const hasDiscount =
+    Boolean(item.discountName) &&
+    hasPrice &&
+    hasRegularPrice &&
+    item.regularPrice != null &&
+    item.price != null &&
+    item.regularPrice !== item.price;
+
+  const priceLabel = hasPrice ? formatDisplayPrice(currency, item.price) : null;
+  const regularPriceLabel = hasRegularPrice
+    ? formatDisplayPrice(currency, item.regularPrice ?? null)
+    : null;
+  const savedLabel =
+    hasCatalogPrice(item.savedAmount) && item.savedAmount != null && item.savedAmount > 0
+      ? formatDisplayPrice(currency, item.savedAmount)
+      : null;
+
+  const inCart = useInCart(item.id);
+  // The card answers the tap, not the shop: it starts to turn the moment Add is pressed and turns back only if the
+  // shop will not take the product. Waiting for the answer first made every add feel a beat late.
+  const [asking, setAsking] = useState(false);
+  useEffect(() => {
+    if (inCart) setAsking(false);
+  }, [inCart]);
+  useEffect(() => {
+    if (!asking) return undefined;
+    // If no answer ever comes, the card does not stay turned on a promise.
+    const t = window.setTimeout(() => setAsking(false), 6000);
+    return () => window.clearTimeout(t);
+  }, [asking]);
+  const { ref, back } = useCardFlip(Boolean(slug && hasPrice) && (inCart || asking));
+
+  return (
+    <article ref={ref} className={cn(CARD_SHELL, back && CARD_BACK)}>
+      <ProductCardImage
+        item={item}
+        ariaTitle={ariaTitle}
+        showCartBadge={Boolean(slug && hasPrice)}
+        back={back}
+      />
+
+      <div className="flex min-h-0 flex-1 flex-col gap-2 px-2.5 pb-2.5 pt-2 sm:px-3 sm:pb-3">
+        <Link
+          href={shopItemPathFromCard(item)}
+          className={cn(
+            "text-[13px] font-medium leading-snug tracking-tight transition-colors",
+            back
+              ? "text-primary-foreground hover:text-primary-foreground/90"
+              : "text-[var(--storefront-ink,#141816)] hover:text-primary",
+          )}
+          title={title}
+        >
+          {title}
+        </Link>
+
+        <div className="mt-auto flex min-w-0 flex-col gap-2">
+          {priceLabel ? (
+            <>
+              {hasDiscount && regularPriceLabel ? (
+                <p className={cn(
+                    "min-w-0 break-words text-[13px] font-bold leading-snug tabular-nums tracking-tight sm:text-[14px]",
+                    back
+                      ? "w-fit max-w-full rounded-full bg-primary-foreground/15 px-2 py-0.5 text-primary-foreground"
+                      : "w-full text-[var(--storefront-ink,#141816)]",
+                  )}>
+                  <span
+                    className={cn(
+                      "mr-2 line-through",
+                      back ? "text-primary-foreground/80" : "text-[var(--storefront-ink-muted,#5c6560)]",
+                    )}
+                  >
+                    {regularPriceLabel}
+                  </span>
+                  {priceLabel}
+                </p>
+              ) : (
+                <p className={cn(
+                    "min-w-0 break-words text-[13px] font-bold leading-snug tabular-nums tracking-tight sm:text-[14px]",
+                    back
+                      ? "w-fit max-w-full rounded-full bg-primary-foreground/15 px-2 py-0.5 text-primary-foreground"
+                      : "w-full text-[var(--storefront-ink,#141816)]",
+                  )}>
+                  {priceLabel}
+                </p>
+              )}
+              {hasDiscount && savedLabel ? (
+                <p
+                  className={cn(
+                    "text-[11px] font-semibold",
+                    back ? "text-primary-foreground/90" : "text-[var(--storefront-ink-muted,#5c6560)]",
+                  )}
+                >
+                  Save {savedLabel}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            <p className="invisible w-full text-[14px] font-bold" aria-hidden>
+              —
+            </p>
+          )}
+
+          {slug && hasPrice ? (
+            <div className="flex justify-end">
+              <ShopQuickAddButton
+                slug={slug}
+                itemId={item.id}
+                ariaLabel={`Add ${ariaTitle} to basket`}
+                variant="card"
+                inverted={back}
+                onAddStart={() => setAsking(true)}
+                onAddFail={() => setAsking(false)}
+                maxQty={item.qtyOnHand}
+              />
+            </div>
+          ) : !hasPrice ? (
+            <div className="flex justify-end">
+              <Link
+                href={shopItemPathFromCard(item)}
+                className="inline-flex h-7 shrink-0 items-center justify-center border border-[var(--storefront-card-border,#e2e5e2)] px-2.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--storefront-ink-muted,#5c6560)] transition-colors hover:border-[var(--storefront-card-border-hover,#c8cdc8)] hover:text-[var(--storefront-ink,#141816)]"
+              >
+                Options
+              </Link>
+            </div>
+          ) : (
+            <div className="h-7" aria-hidden />
+          )}
+        </div>
+      </div>
+    </article>
   );
 }
 
@@ -180,28 +432,6 @@ export default function ShopProductGrid({
     <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 lg:grid-cols-4 lg:gap-3 xl:grid-cols-5">
       {visibleItems.map((item, index) => {
         const isNew = index >= animateFrom;
-        const variantSubtitle = formatCatalogVariantSubtitle(item.variantName);
-        const title = productTitle(item.name, variantSubtitle);
-        const ariaTitle = title;
-        const hasPrice = hasCatalogPrice(item.price);
-        const hasRegularPrice = hasCatalogPrice(item.regularPrice);
-        const hasDiscount =
-          Boolean(item.discountName) &&
-          hasPrice &&
-          hasRegularPrice &&
-          item.regularPrice != null &&
-          item.price != null &&
-          item.regularPrice !== item.price;
-
-        const priceLabel = hasPrice ? formatDisplayPrice(currency, item.price) : null;
-        const regularPriceLabel = hasRegularPrice
-          ? formatDisplayPrice(currency, item.regularPrice ?? null)
-          : null;
-        const savedLabel =
-          hasCatalogPrice(item.savedAmount) && item.savedAmount != null && item.savedAmount > 0
-            ? formatDisplayPrice(currency, item.savedAmount)
-            : null;
-
         return (
           <li
             key={item.id}
@@ -214,74 +444,7 @@ export default function ShopProductGrid({
                 : undefined
             }
           >
-            <article className={CARD_SHELL}>
-              <ProductCardImage
-                item={item}
-                ariaTitle={ariaTitle}
-                showCartBadge={Boolean(slug && hasPrice)}
-              />
-
-              <div className="flex min-h-0 flex-1 flex-col gap-2 px-2.5 pb-2.5 pt-2 sm:px-3 sm:pb-3">
-                <Link
-                  href={shopItemPathFromCard(item)}
-                  className="text-[13px] font-medium leading-snug tracking-tight text-[var(--storefront-ink,#141816)] transition-colors hover:text-primary"
-                  title={title}
-                >
-                  {title}
-                </Link>
-
-                <div className="mt-auto flex min-w-0 flex-col gap-2">
-                  {priceLabel ? (
-                    <>
-                      {hasDiscount && regularPriceLabel ? (
-                        <p className="w-full min-w-0 break-words text-[13px] font-bold leading-snug tabular-nums tracking-tight text-[var(--storefront-ink,#141816)] sm:text-[14px]">
-                          <span className="mr-2 line-through text-[var(--storefront-ink-muted,#5c6560)]">
-                            {regularPriceLabel}
-                          </span>
-                          {priceLabel}
-                        </p>
-                      ) : (
-                        <p className="w-full min-w-0 break-words text-[13px] font-bold leading-snug tabular-nums tracking-tight text-[var(--storefront-ink,#141816)] sm:text-[14px]">
-                          {priceLabel}
-                        </p>
-                      )}
-                      {hasDiscount && savedLabel ? (
-                        <p className="text-[11px] font-semibold text-[var(--storefront-ink-muted,#5c6560)]">
-                          Save {savedLabel}
-                        </p>
-                      ) : null}
-                    </>
-                  ) : (
-                    <p className="invisible w-full text-[14px] font-bold" aria-hidden>
-                      —
-                    </p>
-                  )}
-
-                  {slug && hasPrice ? (
-                    <div className="flex justify-end">
-                      <ShopQuickAddButton
-                        slug={slug}
-                        itemId={item.id}
-                        ariaLabel={`Add ${ariaTitle} to basket`}
-                        variant="card"
-                        maxQty={item.qtyOnHand}
-                      />
-                    </div>
-                  ) : !hasPrice ? (
-                    <div className="flex justify-end">
-                      <Link
-                        href={shopItemPathFromCard(item)}
-                        className="inline-flex h-7 shrink-0 items-center justify-center border border-[var(--storefront-card-border,#e2e5e2)] px-2.5 text-[11px] font-semibold uppercase tracking-wide text-[var(--storefront-ink-muted,#5c6560)] transition-colors hover:border-[var(--storefront-card-border-hover,#c8cdc8)] hover:text-[var(--storefront-ink,#141816)]"
-                      >
-                        Options
-                      </Link>
-                    </div>
-                  ) : (
-                    <div className="h-7" aria-hidden />
-                  )}
-                </div>
-              </div>
-            </article>
+            <ProductGridCard item={item} currency={currency} slug={slug} />
           </li>
         );
       })}

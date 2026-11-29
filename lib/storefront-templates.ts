@@ -21,6 +21,7 @@ export type StoreThemeId =
   | "print-atelier"
   | "blank-drop"
   | "pastry-case"
+  | "grain-bowl"
   | "comilmart"
   | "climax-floor"
   | "daily-gazette"
@@ -64,6 +65,7 @@ export type ThemePhoneLayout =
   | "poster"
   | "sparse"
   | "pastry"
+  | "grain-sheet"
   | "coming-soon"
   | "noticeboard"
   | "market-stall"
@@ -190,6 +192,7 @@ export const STORE_THEME_IDS: readonly StoreThemeId[] = [
   "print-atelier",
   "blank-drop",
   "pastry-case",
+  "grain-bowl",
   "comilmart",
   "climax-floor",
   "daily-gazette",
@@ -861,6 +864,55 @@ export const STORE_THEME_META: readonly StorefrontTemplateMeta[] = [
       card: "#FFFFFF",
       accent: "#E56BA4",
       onAccent: "#FFFFFF",
+      radius: "round",
+      font: "sans",
+    },
+  },
+  {
+    id: "grain-bowl",
+    kind: "store",
+    name: "Grain bowl",
+    blurb:
+      "A cereal shop's weighing sheet — butter rail of shop facts, every product served in a bowl, then a price board.",
+    previewFrom: "#F1EFE9",
+    previewTo: "#E3B23C",
+    accent: "#E3B23C",
+    vibes: ["Groceries"],
+    matches: [
+      "cereal",
+      "cereals",
+      "grain",
+      "grains",
+      "nafaka",
+      "maize",
+      "mahindi",
+      "beans",
+      "maharagwe",
+      "ndengu",
+      "green grams",
+      "njahi",
+      "pulses",
+      "millet",
+      "sorghum",
+      "wimbi",
+      "mchele",
+      "pishori",
+      "posho",
+      "millers",
+    ],
+    points: [
+      "A weighing sheet — shop facts down a butter rail, products in round bowls.",
+      "A price board compares what each bin costs per kilo or packet.",
+      "Built for cereal shops: maize, beans, rice, ndengu, flour.",
+    ],
+    phone: {
+      layout: "grain-sheet",
+      surface: "#F1EFE9",
+      ink: "#2C2920",
+      muted: "#6F6A5C",
+      card: "#FBFAF7",
+      accent: "#E3B23C",
+      onAccent: "#2C2920",
       radius: "round",
       font: "sans",
     },

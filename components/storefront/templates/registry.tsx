@@ -17,6 +17,7 @@ import { ChemLabStoreHome } from "@/components/storefront/templates/store/chem-l
 import { ClimaxFloorStoreHome } from "@/components/storefront/templates/store/climax-floor-home";
 import { ComilmartStoreHome } from "@/components/storefront/templates/store/comilmart-home";
 import { DailyGazetteStoreHome } from "@/components/storefront/templates/store/daily-gazette-home";
+import { GrainBowlStoreHome } from "@/components/storefront/templates/store/grain-bowl-home";
 import { MartStoreHome } from "@/components/storefront/templates/store/mart-home";
 import { MilkRunStoreHome } from "@/components/storefront/templates/store/milk-run-home";
 import { MizuSpringsStoreHome } from "@/components/storefront/templates/store/mizu-springs-home";
@@ -57,6 +58,7 @@ const STORE_HOMES: Record<
   "print-atelier": PrintAtelierStoreHome,
   "blank-drop": BlankDropStoreHome,
   "pastry-case": PastryCaseStoreHome,
+  "grain-bowl": GrainBowlStoreHome,
   comilmart: ComilmartStoreHome,
   "climax-floor": ClimaxFloorStoreHome,
   "daily-gazette": DailyGazetteStoreHome,
@@ -96,6 +98,7 @@ export type StoreChromeVariant =
   | "print-atelier"
   | "blank-drop"
   | "pastry-case"
+  | "grain-bowl"
   | "comilmart"
   | "climax-floor"
   | "daily-gazette"
@@ -145,6 +148,8 @@ export function resolveStoreChromeVariant(
       return "blank-drop";
     case "pastry-case":
       return "pastry-case";
+    case "grain-bowl":
+      return "grain-bowl";
     case "comilmart":
       return "comilmart";
     case "climax-floor":

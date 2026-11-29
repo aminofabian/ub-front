@@ -437,6 +437,28 @@ export const STOREFRONT_THEME_OPTIONS: Partial<
       ],
     },
   ],
+  "grain-bowl": [
+    {
+      key: "grain",
+      label: "Grain tone",
+      hint: "The rail, bowl rims and price tiles. Buttons follow your brand colour",
+      type: "select",
+      var: "--gb-gold",
+      default: "maize",
+      values: {
+        maize: "#e3b23c",
+        millet: "#cf8f4a",
+        sorghum: "#b9573c",
+        ndengu: "#8fa64f",
+      },
+      options: [
+        { value: "maize", label: "Maize", swatch: "#e3b23c" },
+        { value: "millet", label: "Millet", swatch: "#cf8f4a" },
+        { value: "sorghum", label: "Sorghum", swatch: "#b9573c" },
+        { value: "ndengu", label: "Ndengu", swatch: "#8fa64f" },
+      ],
+    },
+  ],
   "climax-floor": [
     {
       key: "floor",

@@ -498,6 +498,74 @@ function StoreBody({
     );
   }
 
+  if (layout === "grain-sheet") {
+    return (
+      <div className="flex min-h-0 flex-1 px-[0.5em] pb-[0.6em] pt-[0.3em]">
+        <div
+          className={cn("flex min-h-0 flex-1 overflow-hidden", card)}
+          style={{ backgroundColor: skin.card }}
+        >
+          <div
+            className="flex w-[1.9em] shrink-0 flex-col gap-[0.6em] px-[0.3em] py-[0.6em]"
+            style={{
+              backgroundColor: `color-mix(in srgb, ${brand} 30%, ${skin.card})`,
+            }}
+          >
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className="flex flex-col gap-[0.16em]">
+                <span
+                  className="h-[0.16em] w-[70%] rounded-full opacity-50"
+                  style={{ backgroundColor: skin.ink }}
+                />
+                <span
+                  className="h-[0.34em] w-full rounded-[0.1em]"
+                  style={{ backgroundColor: skin.ink }}
+                />
+                <span
+                  className="h-[0.1em] w-[55%] rounded-full"
+                  style={{ backgroundColor: brand }}
+                />
+              </span>
+            ))}
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col px-[0.5em] py-[0.55em]">
+            <p className="truncate text-[0.66em] font-bold leading-tight">
+              {storeName || "Today's bins"}
+            </p>
+            <div className="flex min-h-0 flex-1 items-center justify-center">
+              <span
+                className="rounded-full p-[0.18em]"
+                style={{ backgroundColor: brand }}
+              >
+                <Face
+                  product={p0}
+                  skin={skin}
+                  index={0}
+                  className="size-[4.3em] rounded-full"
+                />
+              </span>
+            </div>
+            <div className="flex justify-between gap-[0.25em]">
+              {[p0, p1, p2].map((product, i) => (
+                <Face
+                  key={i}
+                  product={product}
+                  skin={skin}
+                  index={i + 1}
+                  className="size-[1.7em] shrink-0 rounded-full"
+                />
+              ))}
+            </div>
+            <span
+              className="mt-[0.4em] h-[0.14em] w-full rounded-full"
+              style={{ backgroundColor: brand }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (layout === "pastry") {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
@@ -1592,6 +1660,7 @@ function productCta(layout: ThemePhoneLayout): string {
   if (layout === "console") return "Dispense";
   if (layout === "poster") return "Enquire";
   if (layout === "pastry") return "Add to bag";
+  if (layout === "grain-sheet") return "Add to basket";
   if (layout === "spring-well") return "Add to bag";
   if (layout === "gazette") return "Add";
   if (layout === "marketplace") return "Add to cart";

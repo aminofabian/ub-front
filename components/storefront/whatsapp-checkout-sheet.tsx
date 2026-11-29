@@ -13,9 +13,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { useShopCart } from "@/hooks/use-shop-cart";
 import { formatDisplayPrice } from "@/lib/public-storefront";
-import { isMizuSpringsStoreTheme, isZetuStoreTheme } from "@/lib/storefront-theme-detect";
+import {
+  isGrainBowlStoreTheme,
+  isMizuSpringsStoreTheme,
+  isZetuStoreTheme,
+} from "@/lib/storefront-theme-detect";
 import { mizuSpringsFontVariables } from "@/components/storefront/templates/store/mizu-springs-fonts";
 import { useMizuPaletteStyle } from "@/components/storefront/templates/store/use-mizu-palette";
+import { grainBowlFontVariables } from "@/components/storefront/templates/store/grain-bowl-fonts";
+import gbStyles from "@/components/storefront/templates/store/grain-bowl.module.css";
 import msStyles from "@/components/storefront/templates/store/mizu-springs.module.css";
 import { zetuFontVariables } from "@/app/fonts/zetu";
 import ztStyles from "@/components/storefront/templates/store/zetu.module.css";
@@ -252,6 +258,7 @@ export function WhatsAppCheckoutSheet() {
     return null;
   }
 
+  const grain = isGrainBowlStoreTheme();
   const mizu = isMizuSpringsStoreTheme();
   const zetu = isZetuStoreTheme();
   const waBodyClass = mizu
@@ -271,6 +278,7 @@ export function WhatsAppCheckoutSheet() {
       <div
         className={cn(
           "flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-background shadow-2xl ring-1 ring-black/10 sm:rounded-2xl",
+          grain && cn(gbStyles.waSheet, grainBowlFontVariables),
           mizu && cn(msStyles.waSheet, mizuSpringsFontVariables),
           zetu && cn(ztStyles.waSheet, zetuFontVariables),
         )}

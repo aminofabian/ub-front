@@ -37,3 +37,7 @@ export function isSoftVitrineStoreTheme(): boolean {
 export function isZetuStoreTheme(): boolean {
   return isActiveStoreTheme("zetu");
 }
+
+export function isGrainBowlStoreTheme(): boolean {
+  return isActiveStoreTheme("grain-bowl");
+}

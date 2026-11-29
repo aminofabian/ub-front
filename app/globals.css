@@ -1283,14 +1283,17 @@ html[data-branch-nudge="pick"] select[data-shell-branch-select] {
 }
 
 .dark .storefront-browse {
-    --storefront-paper: oklch(0.16 0.01 145);
-    --storefront-paper-elevated: oklch(0.2 0.01 145);
-    --storefront-rule: oklch(0.28 0.01 145);
-    --storefront-ink: oklch(0.95 0.01 145);
-    --storefront-ink-muted: oklch(0.72 0.015 145);
-    --storefront-ink-quiet: oklch(0.58 0.015 145);
-    --storefront-card-border: oklch(0.3 0.01 145);
-    --storefront-card-border-hover: oklch(0.4 0.015 145);
+    /* sRGB equivalents, same as the root tokens — oklch() inside a custom
+       property is not down-levelled by postcss-oklab-function and legacy
+       Chrome cannot resolve it. */
+    --storefront-paper: rgb(11, 14, 11);
+    --storefront-paper-elevated: rgb(19, 23, 19);
+    --storefront-rule: rgb(38, 42, 38);
+    --storefront-ink: rgb(234, 240, 234);
+    --storefront-ink-muted: rgb(159, 167, 159);
+    --storefront-ink-quiet: rgb(117, 125, 117);
+    --storefront-card-border: rgb(43, 47, 43);
+    --storefront-card-border-hover: rgb(67, 74, 67);
     background-color: var(--background);
 }
 
@@ -3570,6 +3573,105 @@ html:has([data-store-theme-id="mizu-springs"]) .storefront-browse button.bg-prim
 html:has([data-store-theme-id="mizu-springs"]) ::selection {
     background: rgb(8 145 178 / 0.22);
     color: #172554;
+}
+
+/* Grain bowl — porcelain sheet. The slide-over class sits on the dialog itself. */
+html:has([data-store-theme-id="grain-bowl"]) {
+    background-color: #f1efe9;
+    color-scheme: light;
+}
+
+html:has([data-store-theme-id="grain-bowl"]) aside.gb-cart-over[role="dialog"],
+html:has([data-store-theme-id="grain-bowl"]) aside.gb-checkout-over[role="dialog"] {
+    border: 0;
+    background: #fbfaf7;
+    box-shadow: -24px 0 48px -28px rgba(70, 55, 15, 0.45);
+    backdrop-filter: none;
+}
+
+html:has([data-store-theme-id="grain-bowl"]) aside.gb-cart-over[role="dialog"] {
+    border-radius: 26px;
+}
+
+html:has([data-store-theme-id="grain-bowl"]) aside.gb-checkout-over[role="dialog"] {
+    border-radius: 26px 0 0 26px;
+}
+
+@media (max-width: 767px) {
+    html:has([data-store-theme-id="grain-bowl"]) aside.gb-checkout-over[role="dialog"] {
+        border-radius: 0;
+    }
+}
+
+/* Portaled checkout sheets: account door and the delivery editor. */
+html.gb-portals .premium-portal {
+    --background: var(--gb-sheet, #fbfaf7);
+    --foreground: var(--gb-ink, #2c2920);
+    --card: #ffffff;
+    --card-foreground: var(--gb-ink, #2c2920);
+    --muted: var(--gb-tile, #f8f0d6);
+    --muted-foreground: var(--gb-muted, #6f6a5c);
+    --border: var(--gb-line, rgba(44, 41, 32, 0.12));
+    --input: var(--gb-line, rgba(44, 41, 32, 0.16));
+    --ring: var(--gb-brand, #7fa650);
+    --primary: var(--gb-brand, #7fa650);
+    --primary-foreground: var(--gb-on-brand, #2c2920);
+    --op-surface: var(--gb-sheet, #fbfaf7);
+    --op-ink: var(--gb-ink, #2c2920);
+    --op-rule: var(--gb-line, rgba(44, 41, 32, 0.12));
+    --op-muted: var(--gb-muted, #6f6a5c);
+    --op-accent: var(--gb-brand, #7fa650);
+    border-radius: 22px;
+    background: var(--gb-sheet, #fbfaf7);
+    color: var(--gb-ink, #2c2920);
+    font-family: var(--font-gb-body), system-ui, sans-serif;
+}
+
+html.gb-portals .premium-portal h2 {
+    font-family: var(--font-gb-display), Georgia, serif;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+}
+
+html.gb-portals .premium-portal.inset-y-0 {
+    border-radius: 0;
+}
+
+@media (min-width: 640px) {
+    html.gb-portals .premium-portal.inset-y-0 {
+        border-radius: 26px 0 0 26px;
+    }
+}
+
+html.gb-portals .premium-portal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+html.gb-portals .premium-portal select,
+html.gb-portals .premium-portal textarea {
+    border-radius: 14px !important;
+    border-color: var(--gb-line, rgba(44, 41, 32, 0.16));
+    background: #ffffff;
+    color: var(--gb-ink, #2c2920);
+}
+
+html.gb-portals .premium-portal input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):focus,
+html.gb-portals .premium-portal select:focus,
+html.gb-portals .premium-portal textarea:focus {
+    border-color: var(--gb-ink, #2c2920);
+    outline: none;
+    box-shadow: 0 0 0 3px var(--gb-butter-deep, #f0dc99);
+}
+
+html.gb-portals .premium-portal button.bg-primary,
+html.gb-portals .premium-portal button[type="submit"] {
+    border-radius: 999px !important;
+    background: var(--gb-brand, #7fa650) !important;
+    color: var(--gb-on-brand, #2c2920) !important;
+}
+
+html.gb-portals .premium-portal > button {
+    border-radius: 999px;
+    border-color: transparent;
+    background: var(--gb-butter, #f7ecc6);
+    color: var(--gb-ink, #2c2920);
 }
 
 html:has([data-store-theme-id="mizu-springs"]) [data-sonner-toast][data-type="success"] {

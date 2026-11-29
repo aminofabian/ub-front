@@ -20,6 +20,8 @@ import { comilmartPaletteVars } from "@/components/storefront/templates/store/co
 import cmStyles from "@/components/storefront/templates/store/comilmart.module.css";
 import { dailyGazetteFontVariables } from "@/components/storefront/templates/store/daily-gazette-fonts";
 import dgStyles from "@/components/storefront/templates/store/daily-gazette.module.css";
+import { grainBowlFontVariables } from "@/components/storefront/templates/store/grain-bowl-fonts";
+import gbStyles from "@/components/storefront/templates/store/grain-bowl.module.css";
 import { mizuSpringsFontVariables } from "@/components/storefront/templates/store/mizu-springs-fonts";
 import { useMizuPaletteStyle } from "@/components/storefront/templates/store/use-mizu-palette";
 import msStyles from "@/components/storefront/templates/store/mizu-springs.module.css";
@@ -36,6 +38,7 @@ import { useShopCartOptional } from "@/hooks/use-shop-cart";
 import {
   isComilmartStoreTheme,
   isDailyGazetteStoreTheme,
+  isGrainBowlStoreTheme,
   isMizuSpringsStoreTheme,
   isZetuStoreTheme,
 } from "@/lib/storefront-theme-detect";
@@ -290,6 +293,7 @@ function StorefrontSignInSheet({
   const tenant = useOptionalTenant();
   const comilmart = isComilmartStoreTheme();
   const gazette = isDailyGazetteStoreTheme();
+  const grain = isGrainBowlStoreTheme();
   const mizu = isMizuSpringsStoreTheme();
   const zetu = isZetuStoreTheme();
   const mizuPalette = useMizuPaletteStyle();
@@ -319,11 +323,13 @@ function StorefrontSignInSheet({
   const finishSignedIn = useCallback(async () => {
     onOpenChange(false);
     toast.success(
-      mizu
-        ? "You're in"
-        : gazette
-          ? "Press pass stamped"
-          : "You're in",
+      grain
+        ? "You're in. The basket stays with you."
+        : mizu
+          ? "You're in"
+          : gazette
+            ? "Press pass stamped"
+            : "You're in",
     );
     try {
       await cart?.refresh();
@@ -428,12 +434,13 @@ function StorefrontSignInSheet({
     router,
     onOpenChange,
     entry?.reason,
+    grain,
     mizu,
     gazette,
   ]);
 
   const shopLabel = displayName.split("|")[0]?.trim() || displayName;
-  const themed = comilmart || gazette || mizu || zetu;
+  const themed = comilmart || gazette || grain || mizu || zetu;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -446,12 +453,18 @@ function StorefrontSignInSheet({
                 dailyGazetteFontVariables,
                 "z-[90] max-h-[min(88dvh,36rem)] gap-0 overflow-hidden p-0 sm:max-w-[400px]",
               )
-            : mizu
+            : grain
               ? cn(
-                  msStyles.signInSheet,
-                  mizuSpringsFontVariables,
+                  gbStyles.signInSheet,
+                  grainBowlFontVariables,
                   "z-[90] max-h-[min(88dvh,36rem)] gap-0 overflow-hidden p-0 sm:max-w-[400px]",
                 )
+              : mizu
+                ? cn(
+                    msStyles.signInSheet,
+                    mizuSpringsFontVariables,
+                    "z-[90] max-h-[min(88dvh,36rem)] gap-0 overflow-hidden p-0 sm:max-w-[400px]",
+                  )
               : comilmart
                 ? cn(
                     cmStyles.signInSheet,
@@ -478,8 +491,10 @@ function StorefrontSignInSheet({
           className={
             gazette
               ? dgStyles.signInHead
-              : mizu
-                ? msStyles.signInHead
+              : grain
+                ? gbStyles.signInHead
+                : mizu
+                  ? msStyles.signInHead
                 : comilmart
                   ? cmStyles.signInHead
                   : zetu
@@ -502,8 +517,10 @@ function StorefrontSignInSheet({
               className={
                 gazette
                   ? dgStyles.signInTitle
-                  : mizu
-                    ? msStyles.signInTitle
+                  : grain
+                    ? gbStyles.signInTitle
+                    : mizu
+                      ? msStyles.signInTitle
                     : comilmart
                       ? cmStyles.signInTitle
                       : zetu
@@ -513,8 +530,10 @@ function StorefrontSignInSheet({
             >
               {gazette
                 ? "Press pass"
-                : mizu
-                  ? mizuSheetTitle(formPhase, door)
+                : grain
+                  ? grainSheetTitle(formPhase, door)
+                  : mizu
+                    ? mizuSheetTitle(formPhase, door)
                   : comilmart
                     ? "Welcome back"
                     : zetu
@@ -525,8 +544,10 @@ function StorefrontSignInSheet({
               className={
                 gazette
                   ? dgStyles.signInLead
-                  : mizu
-                    ? msStyles.signInLead
+                  : grain
+                    ? gbStyles.signInLead
+                    : mizu
+                      ? msStyles.signInLead
                     : comilmart
                       ? cmStyles.signInLead
                       : zetu
@@ -538,8 +559,10 @@ function StorefrontSignInSheet({
                 ? shopLabel
                   ? `Sign the register at ${shopLabel} to hold orders.`
                   : "Sign the register to hold orders and track them."
-                : mizu
-                  ? mizuSheetLead(formPhase, door, shopLabel)
+                : grain
+                  ? grainSheetLead(formPhase, door, shopLabel)
+                  : mizu
+                    ? mizuSheetLead(formPhase, door, shopLabel)
                   : comilmart
                     ? shopLabel
                       ? `Log in to your ${shopLabel} account.`
@@ -557,8 +580,10 @@ function StorefrontSignInSheet({
           className={
             gazette
               ? dgStyles.signInBody
-              : mizu
-                ? msStyles.signInBody
+              : grain
+                ? gbStyles.signInBody
+                : mizu
+                  ? msStyles.signInBody
                 : comilmart
                   ? cmStyles.signInBody
                   : zetu
@@ -1287,6 +1312,46 @@ export function UnifiedSignInForm({
       ) : null}
     </form>
   );
+}
+
+export function grainSheetTitle(
+  phase: StorefrontSignInPhase,
+  door: StorefrontSignInDoor,
+): string {
+  if (door === "staff") return "Staff sign in";
+  switch (phase) {
+    case "signup":
+      return "Open an account";
+    case "code":
+      return "Enter the code";
+    case "verify":
+      return "Check your email";
+    case "new-pin":
+      return "Choose a PIN";
+    default:
+      return "Sign in";
+  }
+}
+
+export function grainSheetLead(
+  phase: StorefrontSignInPhase,
+  door: StorefrontSignInDoor,
+  shop: string,
+): string {
+  const at = shop ? ` at ${shop}` : "";
+  if (door === "staff") return `Sign in to run ${shop || "the shop"}.`;
+  switch (phase) {
+    case "signup":
+      return `Save your name and phone so the next order${at} is quicker.`;
+    case "code":
+      return "We sent a short code to confirm this phone.";
+    case "verify":
+      return "Confirm your email to finish the account.";
+    case "new-pin":
+      return "Four digits. You'll use them next time.";
+    default:
+      return "Phone or email, then your PIN. This basket stays with you.";
+  }
 }
 
 function mizuSheetTitle(

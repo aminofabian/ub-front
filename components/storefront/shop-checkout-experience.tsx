@@ -11,6 +11,7 @@ import { BlankDropCheckout } from "@/components/storefront/templates/store/blank
 import { ButcherBoardCheckoutChrome } from "@/components/storefront/templates/store/butcher-board-checkout-chrome";
 import { ComilmartCheckoutChrome } from "@/components/storefront/templates/store/comilmart-checkout-chrome";
 import { DailyGazetteCheckoutChrome } from "@/components/storefront/templates/store/daily-gazette-checkout-chrome";
+import { GrainBowlCheckoutChrome } from "@/components/storefront/templates/store/grain-bowl-checkout-chrome";
 import { MizuSpringsCheckoutChrome } from "@/components/storefront/templates/store/mizu-springs-checkout-chrome";
 import { SoftVitrineCheckoutChrome } from "@/components/storefront/templates/store/soft-vitrine-checkout-chrome";
 import { ZetuCheckoutChrome } from "@/components/storefront/templates/store/zetu-checkout-chrome";
@@ -23,6 +24,7 @@ import {
   isButcherBoardStoreTheme,
   isComilmartStoreTheme,
   isDailyGazetteStoreTheme,
+  isGrainBowlStoreTheme,
   isMizuSpringsStoreTheme,
   isSoftVitrineStoreTheme,
   isZetuStoreTheme,
@@ -45,6 +47,7 @@ export function ShopCheckoutExperience({ slug, mode }: Props) {
   const butcher = isButcherBoardStoreTheme();
   const comilmart = isComilmartStoreTheme();
   const gazette = isDailyGazetteStoreTheme();
+  const grainBowl = isGrainBowlStoreTheme();
   const mizu = isMizuSpringsStoreTheme();
   const softVitrine = isSoftVitrineStoreTheme();
   const zetu = isZetuStoreTheme();
@@ -113,6 +116,17 @@ export function ShopCheckoutExperience({ slug, mode }: Props) {
         </MizuSpringsCheckoutChrome>
       );
     }
+    if (grainBowl) {
+      return (
+        <GrainBowlCheckoutChrome
+          onClose={onClose}
+          orderPlaced={orderPlaced}
+          thankYou={thankYou}
+        >
+          {form}
+        </GrainBowlCheckoutChrome>
+      );
+    }
     if (softVitrine) {
       return (
         <SoftVitrineCheckoutChrome
@@ -172,7 +186,9 @@ export function ShopCheckoutExperience({ slug, mode }: Props) {
     ? DailyGazetteCheckoutChrome
     : mizu
       ? MizuSpringsCheckoutChrome
-      : softVitrine
+      : grainBowl
+        ? GrainBowlCheckoutChrome
+        : softVitrine
         ? SoftVitrineCheckoutChrome
         : zetu
           ? ZetuCheckoutChrome
@@ -194,7 +210,9 @@ export function ShopCheckoutExperience({ slug, mode }: Props) {
           ? "File this order"
           : mizu
             ? "Complete your order"
-            : softVitrine || beautyEdit || zetu
+            : grainBowl
+              ? "Pack this order"
+              : softVitrine || beautyEdit || zetu
               ? "Checkout"
               : butcher
                 ? "Settle the slip"
@@ -206,7 +224,9 @@ export function ShopCheckoutExperience({ slug, mode }: Props) {
           ? "dg-slide-over"
           : mizu
             ? "ms-slide-over"
-            : softVitrine
+            : grainBowl
+              ? "gb-checkout-over"
+              : softVitrine
               ? "sv-slide-over"
               : zetu
                 ? "zt-slide-over"

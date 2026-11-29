@@ -6,9 +6,12 @@
   --cl-ink: #eef3f6;
   --cl-muted: #8aa0ae;
   --cl-neon: #84cc16;
+  /* Static percentage, not calc(var(--cl-glow) * 12%): a calc() share cannot
+     be resolved at build time, so the legacy color-mix fallback was skipped
+     and this tint was dropped outright on Chrome < 111. */
   --cl-neon-soft: color-mix(
     in srgb,
-    var(--cl-neon) calc(var(--cl-glow, 1) * 12%),
+    var(--cl-neon) 12%,
     transparent
   );
   --cl-on-neon: #0b1116;
@@ -91,7 +94,7 @@
   --cl-on-neon: #f7f5ee;
   --cl-neon-soft: color-mix(
     in srgb,
-    var(--cl-neon) calc(var(--cl-glow, 1) * 10%),
+    var(--cl-neon) 10%,
     transparent
   );
   --cl-amber-deep: #8a430c;

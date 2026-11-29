@@ -12,22 +12,42 @@ import { useShopCart } from "@/hooks/use-shop-cart";
 import { useShopTillListen } from "@/hooks/use-shop-till-listen";
 import { joinProductNameParts } from "@/lib/catalog-display";
 import { APP_ROUTES } from "@/lib/config";
+import { isGrainBowlStoreTheme } from "@/lib/storefront-theme-detect";
 import { formatDisplayPrice } from "@/lib/public-storefront";
 import { cn } from "@/lib/utils";
 import { cartIsCheckoutReady, type PublicWebCart } from "@/lib/web-cart";
 
 function CartEmptyState({ onShop }: { onShop: () => void }) {
+  const grain = isGrainBowlStoreTheme();
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-5 py-10 text-center">
-      <div className="flex size-16 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/15">
+      <div
+        className={cn(
+          "flex size-16 items-center justify-center bg-primary/10 text-primary ring-1 ring-primary/15",
+          grain ? "rounded-full" : "rounded-2xl",
+        )}
+      >
         <ShoppingBag className="size-7" strokeWidth={1.5} aria-hidden />
       </div>
-      <h3 className="mt-4 text-base font-semibold tracking-tight">Your cart is empty</h3>
-      <p className="mt-1.5 max-w-[14rem] text-xs leading-relaxed text-muted-foreground">
-        Tap <span className="font-medium text-foreground">+</span> on any product to add it here.
+      <h3 className="mt-4 text-base font-semibold tracking-tight">
+        {grain ? "The basket is empty" : "Your cart is empty"}
+      </h3>
+      <p className="mt-1.5 max-w-[16rem] text-xs leading-relaxed text-muted-foreground">
+        {grain ? (
+          "Add a bin from the shop and we'll measure it out."
+        ) : (
+          <>
+            Tap <span className="font-medium text-foreground">+</span> on any product to add it here.
+          </>
+        )}
       </p>
-      <Button asChild size="sm" className="mt-5 h-9 rounded-xl px-6" onClick={onShop}>
-        <Link href={APP_ROUTES.shop}>Start shopping</Link>
+      <Button
+        asChild
+        size="sm"
+        className={cn("mt-5 h-9 px-6", grain ? "rounded-full" : "rounded-xl")}
+        onClick={onShop}
+      >
+        <Link href={APP_ROUTES.shop}>{grain ? "Back to the bins" : "Start shopping"}</Link>
       </Button>
     </div>
   );
@@ -332,7 +352,11 @@ export function ShopCartPanelBody({ onClose, compactHeader, onExpand, hideHeader
                     )}
                     onClick={startCheckout}
                   >
-                    {whatsappCheckout?.usesChoiceSheet ? "Pick a till" : "Checkout"}
+                    {whatsappCheckout?.usesChoiceSheet
+                      ? "Pick a till"
+                      : isGrainBowlStoreTheme()
+                        ? "Pack this order"
+                        : "Checkout"}
                     <ArrowRight className="size-3.5" aria-hidden />
                   </Button>
                 ) : (

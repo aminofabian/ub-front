@@ -5,6 +5,7 @@ import { BlankDropCartPanel } from "@/components/storefront/templates/store/blan
 import { ButcherBoardCartPanel } from "@/components/storefront/templates/store/butcher-board-cart-panel";
 import { ComilmartCartPanel } from "@/components/storefront/templates/store/comilmart-cart-panel";
 import { DailyGazetteCartPanel } from "@/components/storefront/templates/store/daily-gazette-cart-panel";
+import { GrainBowlCartPanel } from "@/components/storefront/templates/store/grain-bowl-cart-panel";
 import { MizuSpringsCartPanel } from "@/components/storefront/templates/store/mizu-springs-cart-panel";
 import { SoftVitrineCartPanel } from "@/components/storefront/templates/store/soft-vitrine-cart-panel";
 import { ZetuCartPanel } from "@/components/storefront/templates/store/zetu-cart-panel";
@@ -19,6 +20,7 @@ import {
   isButcherBoardStoreTheme,
   isComilmartStoreTheme,
   isDailyGazetteStoreTheme,
+  isGrainBowlStoreTheme,
   isMizuSpringsStoreTheme,
   isSoftVitrineStoreTheme,
   isZetuStoreTheme,
@@ -28,7 +30,7 @@ import {
  * After add-to-cart on desktop: compact floating card, then full drawer.
  * Mobile web skips the overlay and uses the cart dock instead.
  * Blank-drop, Butcher board, Comilmart, Daily gazette, Mizu Springs, Soft
- * vitrine and Zetu use theme-specific bag panels.
+ * vitrine, Zetu and Grain bowl use theme-specific bag panels.
  */
 export function ShopCartDrawer() {
   const isMd = useMediaMd();
@@ -38,6 +40,7 @@ export function ShopCartDrawer() {
   const butcher = isButcherBoardStoreTheme();
   const comilmart = isComilmartStoreTheme();
   const gazette = isDailyGazetteStoreTheme();
+  const grainBowl = isGrainBowlStoreTheme();
   const mizu = isMizuSpringsStoreTheme();
   const softVitrine = isSoftVitrineStoreTheme();
   const zetu = isZetuStoreTheme();
@@ -106,6 +109,23 @@ export function ShopCartDrawer() {
         className="ms-slide-over"
       >
         <MizuSpringsCartPanel onClose={closeDrawer} />
+      </ShopSlideOver>
+    );
+  }
+
+  if (grainBowl) {
+    if (!isMd || cartViewMode === "focus") {
+      return <ShopCartMobileFloat themed="grain-bowl" />;
+    }
+    return (
+      <ShopSlideOver
+        variant="floating"
+        open={drawerOpen}
+        onClose={closeDrawer}
+        ariaLabel="Your basket"
+        className="gb-cart-over"
+      >
+        <GrainBowlCartPanel onClose={closeDrawer} />
       </ShopSlideOver>
     );
   }

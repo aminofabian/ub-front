@@ -49,6 +49,18 @@ describe("theme recommendation", () => {
     );
   });
 
+  test("cereal and grain shop names pick grain bowl", () => {
+    expect(recommendStoreThemeId({ name: "Wanjiku Cereals" })).toBe(
+      "grain-bowl",
+    );
+    expect(
+      recommendStoreThemeId({
+        name: "Kamau",
+        catalog: ["Maize", "Ndengu", "Njahi"],
+      }),
+    ).toBe("grain-bowl");
+  });
+
   test("pancake stall is not pastry case", () => {
     expect(recommendStoreThemeId({ name: "Pancake Stall" })).not.toBe(
       "pastry-case",

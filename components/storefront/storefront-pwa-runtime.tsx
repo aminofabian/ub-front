@@ -40,15 +40,15 @@ export function StorefrontPwaRuntime({
     const links = Array.from(
       document.querySelectorAll('link[rel="manifest"]'),
     );
+    // Every manifest link is pointed at the shop's manifest and none is taken out. React owns the links that come
+    // from page metadata: removing one here leaves React holding a detached node, and the next navigation that
+    // drops that metadata throws on `parentNode.removeChild` and never shows the new page. Two links with one
+    // address are harmless — the browser reads the first.
     let kept = false;
     for (const node of links) {
       if (!(node instanceof HTMLLinkElement)) continue;
-      if (!kept) {
-        node.href = manifestHref;
-        kept = true;
-      } else {
-        node.remove();
-      }
+      node.href = manifestHref;
+      kept = true;
     }
     if (!kept) {
       const link = document.createElement("link");

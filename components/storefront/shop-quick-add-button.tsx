@@ -19,6 +19,12 @@ type Props = {
   /** `card` = outlined +ADD / qty stepper for product grids; `stepper` = split qty + Add; `icon` = round + */
   variant?: "stepper" | "icon" | "card";
   maxQty?: number | null;
+  /** `card` only: the card has turned to its coloured back, so the control is the writing colour and its marks the shop's. */
+  inverted?: boolean;
+  /** The first one of this product has been asked for, before the shop has answered. */
+  onAddStart?: () => void;
+  /** The shop would not take it. */
+  onAddFail?: () => void;
   className?: string;
 };
 
@@ -48,6 +54,9 @@ export function ShopQuickAddButton({
   size = "md",
   variant = "stepper",
   maxQty,
+  inverted = false,
+  onAddStart,
+  onAddFail,
   className,
 }: Props) {
   const cartCtx = useShopCartOptional();
@@ -110,6 +119,7 @@ export function ShopQuickAddButton({
 
     setBusy(true);
     setHint(null);
+    onAddStart?.();
     try {
       await cartCtx.setLineQty(id, qty);
       cartCtx.notifyAdded(id);
@@ -117,6 +127,7 @@ export function ShopQuickAddButton({
       setJustAdded(true);
       bumpQty();
     } catch {
+      onAddFail?.();
       setHint(cartCtx.error ?? "Could not add to cart.");
     } finally {
       setBusy(false);
@@ -197,8 +208,12 @@ export function ShopQuickAddButton({
   }
 
   if (variant === "card") {
-    const cardStep =
-      "inline-flex size-7 shrink-0 items-center justify-center text-[var(--storefront-ink-muted,#5c6560)] transition-colors duration-100 hover:bg-black/[0.04] hover:text-[var(--storefront-ink,#141816)] active:scale-95 disabled:pointer-events-none disabled:opacity-30";
+    const cardStep = cn(
+      "inline-flex size-7 shrink-0 items-center justify-center transition-colors duration-100 active:scale-95 disabled:pointer-events-none disabled:opacity-30",
+      inverted
+        ? "text-primary hover:bg-primary/10"
+        : "text-[var(--storefront-ink-muted,#5c6560)] hover:bg-black/[0.04] hover:text-[var(--storefront-ink,#141816)]",
+    );
 
     return (
       <div
@@ -210,7 +225,10 @@ export function ShopQuickAddButton({
         {inCart ? (
           <div
             className={cn(
-              "flex h-7 items-center border border-[var(--storefront-card-border,#e2e5e2)] bg-[var(--storefront-paper,#f4f5f4)]",
+              "flex h-7 items-center border",
+              inverted
+                ? "border-primary-foreground bg-primary-foreground"
+                : "border-[var(--storefront-card-border,#e2e5e2)] bg-[var(--storefront-paper,#f4f5f4)]",
               justAdded && "animate-shop-cart-added",
             )}
           >
@@ -228,7 +246,10 @@ export function ShopQuickAddButton({
             </button>
             <span
               key={`card-cart-${qtyBump}`}
-              className="min-w-6 px-0.5 text-center text-[13px] font-bold tabular-nums leading-none text-[var(--storefront-ink,#141816)] animate-shop-qty-pop"
+              className={cn(
+                "min-w-6 px-0.5 text-center text-[13px] font-bold tabular-nums leading-none animate-shop-qty-pop",
+                inverted ? "text-primary" : "text-[var(--storefront-ink,#141816)]",
+              )}
               aria-live="polite"
             >
               {inCartQty}

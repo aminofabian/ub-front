@@ -64,6 +64,11 @@ import { PrintAtelierFlyLayer } from "@/components/storefront/templates/store/pr
 import { BlankDropHeader } from "@/components/storefront/templates/store/blank-drop-header";
 import { blankDropFontVariables } from "@/components/storefront/templates/store/blank-drop-fonts";
 import blankDropStyles from "@/components/storefront/templates/store/blank-drop.module.css";
+import { GrainBowlPortalTheme } from "@/components/storefront/templates/store/grain-bowl-checkout-chrome";
+import { GrainBowlHeader } from "@/components/storefront/templates/store/grain-bowl-header";
+import { grainBowlFontVariables } from "@/components/storefront/templates/store/grain-bowl-fonts";
+import { grainBowlPaletteVars } from "@/components/storefront/templates/store/grain-bowl-palette";
+import grainBowlStyles from "@/components/storefront/templates/store/grain-bowl.module.css";
 import { PastryCaseHeader } from "@/components/storefront/templates/store/pastry-case-header";
 import { pastryCaseFontVariables } from "@/components/storefront/templates/store/pastry-case-fonts";
 import pastryCaseStyles from "@/components/storefront/templates/store/pastry-case.module.css";
@@ -140,6 +145,10 @@ function FloatingCartButton({ accentHex }: { accentHex?: string | null }) {
       onClick={toggleDrawer}
       className={cn(
         "fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-4 z-[60] flex items-center gap-2.5 rounded-full border py-2.5 pl-3 pr-4 shadow-lg backdrop-blur-md transition-all duration-300 active:scale-[0.98] md:hidden",
+        // On a phone a product page has its add-to-cart bar along the foot of the screen; the pill rides above it
+        // rather than on top of the one button the page is for.
+        (pathname ?? "").startsWith("/products/") &&
+          "max-sm:bottom-[calc(5.75rem+env(safe-area-inset-bottom))]",
         drawerOpen
           ? "border-primary/30 bg-background shadow-xl ring-2 ring-primary/20"
           : "border-border/80 bg-background/95 shadow-black/10 ring-1 ring-black/[0.04] hover:scale-[1.02]",
@@ -217,7 +226,7 @@ export function ShopStorefrontChrome({
   locationHint?: string | null;
   categories: PublicCategory[];
   deliveryAreas?: PublicDeliveryArea[];
-  chromeVariant?: "default" | "dark" | "soft" | "oxide" | "tint-lab" | "milk-run" | "butcher-board" | "carbon-desk" | "boutique-shelf" | "beauty-edit" | "scent-story" | "chem-lab" | "spirits-cellar" | "print-atelier" | "blank-drop" | "pastry-case" | "comilmart" | "climax-floor" | "daily-gazette" | "mizu-springs" | "soft-vitrine" | "zetu";
+  chromeVariant?: "default" | "dark" | "soft" | "oxide" | "tint-lab" | "milk-run" | "butcher-board" | "carbon-desk" | "boutique-shelf" | "beauty-edit" | "scent-story" | "chem-lab" | "spirits-cellar" | "print-atelier" | "blank-drop" | "pastry-case" | "grain-bowl" | "comilmart" | "climax-floor" | "daily-gazette" | "mizu-springs" | "soft-vitrine" | "zetu";
   storeThemeId?: string | null;
   /** D8: `ub.session` presence hint from `StorefrontShell` (label-only). */
   hasPresence: boolean;
@@ -260,13 +269,14 @@ export function ShopStorefrontChrome({
   const isPrintAtelier = chromeVariant === "print-atelier";
   const isBlankDrop = chromeVariant === "blank-drop";
   const isPastryCase = chromeVariant === "pastry-case";
+  const isGrainBowl = chromeVariant === "grain-bowl";
   const isComilmart = chromeVariant === "comilmart";
   const isClimaxFloor = chromeVariant === "climax-floor";
   const isDailyGazette = chromeVariant === "daily-gazette";
   const isMizuSprings = chromeVariant === "mizu-springs";
   const isSoftVitrine = chromeVariant === "soft-vitrine";
   const isZetu = chromeVariant === "zetu";
-  const isCustomChrome = isZetu || isSoftVitrine || isOxide || isTintLab || isMilkRun || isButcherBoard || isCarbonDesk || isBoutiqueShelf || isBeautyEdit || isScentStory || isChemLab || isSpiritsCellar || isPrintAtelier || isBlankDrop || isPastryCase || isComilmart || isClimaxFloor || isDailyGazette || isMizuSprings;
+  const isCustomChrome = isZetu || isSoftVitrine || isOxide || isTintLab || isMilkRun || isButcherBoard || isCarbonDesk || isBoutiqueShelf || isBeautyEdit || isScentStory || isChemLab || isSpiritsCellar || isPrintAtelier || isBlankDrop || isPastryCase || isGrainBowl || isComilmart || isClimaxFloor || isDailyGazette || isMizuSprings;
   const showDefaultChrome = !compactChrome && !isCustomChrome;
 
   /**
@@ -329,6 +339,12 @@ export function ShopStorefrontChrome({
 
   const mizuStyle = isMizuSprings
     ? mizuThemeStyle(primaryHex, accentHex, initialDesign?.theme)
+    : null;
+  const grainStyle = isGrainBowl
+    ? {
+        ...grainBowlPaletteVars(primaryHex),
+        ...(themeOptionVars("grain-bowl", initialDesign?.theme) ?? {}),
+      }
     : null;
   usePublishMizuTheme(mizuStyle);
 
@@ -394,6 +410,8 @@ export function ShopStorefrontChrome({
                           ["--pc-frost" as string]: primaryHex || "#E56BA4",
                           ["--pc-ink" as string]: "#2B1520",
                         } as CSSProperties)
+                      : isGrainBowl
+                        ? grainStyle ?? undefined
                       : isComilmart
                         ? comilmartPaletteVars(primaryHex, accentHex)
                         : isClimaxFloor
@@ -524,6 +542,13 @@ export function ShopStorefrontChrome({
               pastryCaseStyles.body,
               pastryCaseFontVariables,
               "[--storefront-paper:#FFFBFC]",
+            ),
+          isGrainBowl &&
+            cn(
+              grainBowlStyles.root,
+              grainBowlStyles.body,
+              grainBowlFontVariables,
+              "[--storefront-paper:#F1EFE9]",
             ),
           isComilmart &&
             cn(
@@ -688,6 +713,18 @@ export function ShopStorefrontChrome({
       {isPastryCase && !compactChrome ? (
         <Suspense fallback={null}>
           <PastryCaseHeader
+            slug={slug}
+            storeName={headerTitle}
+            logoUrl={themedLogoUrl}
+            announcement={announcement}
+            whatsapp={whatsappNumber}
+          />
+        </Suspense>
+      ) : null}
+      {isGrainBowl && grainStyle ? <GrainBowlPortalTheme style={grainStyle} /> : null}
+      {isGrainBowl && !compactChrome ? (
+        <Suspense fallback={null}>
+          <GrainBowlHeader
             slug={slug}
             storeName={headerTitle}
             logoUrl={themedLogoUrl}

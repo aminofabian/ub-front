@@ -379,6 +379,7 @@ export async function StorefrontCatalogHome({
             themeId === "print-atelier" ||
             themeId === "blank-drop" ||
             themeId === "pastry-case" ||
+            themeId === "grain-bowl" ||
             themeId === "climax-floor" ||
             themeId === "daily-gazette" ||
             themeId === "mizu-springs" ||

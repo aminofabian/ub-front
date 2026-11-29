@@ -174,6 +174,7 @@ export async function StorefrontShell({
         chromeVariant === "print-atelier" && "bg-white dark:bg-white",
         chromeVariant === "blank-drop" && "bg-white dark:bg-white",
         chromeVariant === "pastry-case" && "bg-[#FFFBFC] dark:bg-[#FFFBFC]",
+        chromeVariant === "grain-bowl" && "bg-[#F1EFE9] dark:bg-[#F1EFE9]",
         chromeVariant === "comilmart" && "bg-[#F6F4EF] dark:bg-[#F6F4EF]",
         chromeVariant === "climax-floor" && "bg-[#FBFCFB] dark:bg-[#FBFCFB]",
         chromeVariant === "daily-gazette" && "bg-[#D2C19A] dark:bg-[#D2C19A]",

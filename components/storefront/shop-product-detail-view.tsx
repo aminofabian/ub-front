@@ -17,7 +17,9 @@ import { ClimaxFloorProduct } from "@/components/storefront/templates/store/clim
 import { DailyGazetteProduct } from "@/components/storefront/templates/store/daily-gazette-product";
 import { PrintAtelierProduct } from "@/components/storefront/templates/store/print-atelier-product";
 import { BlankDropProduct } from "@/components/storefront/templates/store/blank-drop-product";
+import { GrainBowlProduct } from "@/components/storefront/templates/store/grain-bowl-product";
 import { PastryCaseProduct } from "@/components/storefront/templates/store/pastry-case-product";
+import { MartProduct } from "@/components/storefront/templates/store/mart-product";
 import { MizuSpringsProduct } from "@/components/storefront/templates/store/mizu-springs-product";
 import { SoftVitrineProduct } from "@/components/storefront/templates/store/soft-vitrine-product";
 import { ZetuProduct } from "@/components/storefront/templates/store/zetu-product";
@@ -88,6 +90,13 @@ export function ShopProductDetailView({
       <PastryCaseProduct slug={slug} item={item} />,
     );
   }
+  if (theme === "grain-bowl") {
+    return withProductShare(
+      slug,
+      item,
+      <GrainBowlProduct slug={slug} item={item} />,
+    );
+  }
   if (theme === "climax-floor") {
     return withProductShare(
       slug,
@@ -129,6 +138,10 @@ export function ShopProductDetailView({
       item,
       <SoftVitrineProduct slug={slug} item={item} />,
     );
+  }
+  if (theme === "mart") {
+    // Mart keeps the shop's own header, so the share control sits inside the page rather than floating over it.
+    return <MartProduct slug={slug} item={item} />;
   }
   if (theme === "zetu") {
     return withProductShare(
