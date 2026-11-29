@@ -271,8 +271,14 @@ function ProductGridCard({
         showCartBadge={Boolean(slug && hasPrice)}
         back={back}
       />
+      {back ? <div aria-hidden className="storefront-ticket-foot" /> : null}
 
-      <div className="flex min-h-0 flex-1 flex-col gap-2 px-2.5 pb-2.5 pt-2 sm:px-3 sm:pb-3">
+      <div
+        className={cn(
+          "flex min-h-0 flex-1 flex-col gap-2 px-2.5 pb-2.5 pt-2 sm:px-3 sm:pb-3",
+          back && "pb-5 sm:pb-5",
+        )}
+      >
         <Link
           href={shopItemPathFromCard(item)}
           className={cn(

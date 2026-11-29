@@ -4,6 +4,7 @@ import { ChevronLeft, Loader2 } from "lucide-react";
 import { useMemo } from "react";
 
 import { DashboardFeedback } from "@/components/dashboard-page-ui";
+import { KioskTicket } from "@/components/ui/kiosk-ticket";
 import { rankReviewLines } from "@/lib/count-cycle/rank-review-lines";
 import { cn } from "@/lib/utils";
 
@@ -57,13 +58,19 @@ export function BatchReviewScreen({ sessionId, onBack }: Props) {
       </div>
       {review.error ? <DashboardFeedback kind="error" text={review.error} /> : null}
       <ReviewApplyPanel awaiting={awaiting} applying={review.applying} onApply={() => void review.applyAll()} />
-      <ul className={cn("divide-y border-y", COUNT_TONE.divide, COUNT_TONE.hair)}>
-        {lines.map((line) => (
-          <li key={line.lineId}>
-            <ReviewLineRow line={line} />
-          </li>
-        ))}
-      </ul>
+      <KioskTicket
+        dense
+        title="Counted products"
+        meta={`${lines.length} counted · ${differing} differ from the system`}
+      >
+        <ul className={cn("divide-y", COUNT_TONE.divide)}>
+          {lines.map((line) => (
+            <li key={line.lineId}>
+              <ReviewLineRow line={line} />
+            </li>
+          ))}
+        </ul>
+      </KioskTicket>
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import type { CountCycleBatchSummary } from "@/lib/api";
+import { KioskTicket } from "@/components/ui/kiosk-ticket";
 import { BATCH_SESSION_CLOSED } from "@/lib/count-cycle/batch-session-closed";
 import { cn } from "@/lib/utils";
 
@@ -16,16 +17,12 @@ export function BatchHistory({ batches, canApprove, onReview }: Props) {
   if (batches.length === 0) return null;
   const newestFirst = [...batches].reverse();
   return (
-    <section className="flex flex-col gap-1.5">
-      <h3
-        className={cn(
-          "text-[11px] font-semibold uppercase tracking-[0.12em]",
-          COUNT_TONE.mute,
-        )}
-      >
-        Batches
-      </h3>
-      <ul className={cn("divide-y border-y", COUNT_TONE.divide, COUNT_TONE.hair)}>
+    <KioskTicket
+      dense
+      title="Batches"
+      meta={`${newestFirst.length} ${newestFirst.length === 1 ? 'batch' : 'batches'} in this count`}
+    >
+      <ul className={cn("divide-y", COUNT_TONE.divide)}>
         {newestFirst.map((batch) => (
           <li key={batch.sessionId}>
             <BatchHistoryRow
@@ -39,6 +36,6 @@ export function BatchHistory({ batches, canApprove, onReview }: Props) {
           </li>
         ))}
       </ul>
-    </section>
+    </KioskTicket>
   );
 }

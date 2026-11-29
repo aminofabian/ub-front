@@ -1,5 +1,6 @@
 import type { BatchLineFilter } from "@/lib/count-cycle/filter-batch-lines";
 import type { BatchShelf } from "@/lib/count-cycle/group-batch-lines";
+import { KioskTicket } from "@/components/ui/kiosk-ticket";
 import { cn } from "@/lib/utils";
 
 import type { CountRowFocus } from "../_hooks/use-count-row-focus";
@@ -44,39 +45,29 @@ export function BatchShelfList({
   }
 
   return (
-    <div className={cn("flex flex-col pb-2", COUNT_TONE.surface)}>
+    <div className={cn("flex flex-col gap-1 pb-2", COUNT_TONE.surface)}>
       {shelves.map((shelf, index) => (
-        <section key={`${shelf.category}-${index}`} aria-label={shelf.category}>
-          <h3
-            className={cn(
-              "px-3 pb-1.5 pt-5 text-[11px] font-semibold uppercase tracking-[0.12em]",
-              COUNT_TONE.mute,
-            )}
+        <section key={`${shelf.category}-${index}`} aria-label={shelf.category} className="px-3 py-1.5">
+          <KioskTicket
+            dense
+            title={shelf.category}
+            meta={`${shelf.lines.length} ${shelf.lines.length === 1 ? 'product' : 'products'}`}
           >
-            {shelf.category}
-            <span
-              className={cn(
-                "ml-2 font-sans text-[11px] normal-case tracking-normal tabular-nums",
-                COUNT_TONE.faint,
-              )}
-            >
-              {shelf.lines.length}
-            </span>
-          </h3>
-          <ul className={cn("divide-y border-b", COUNT_TONE.divide, COUNT_TONE.hair)}>
-            {shelf.lines.map((line) => (
-              <li key={line.lineId}>
-                <BatchCountRow
-                  line={line}
-                  showSystemStock={showSystemStock}
-                  saving={savingLineIds.has(line.lineId)}
-                  inputRef={register(line.lineId)}
-                  onCommit={onCommit}
-                  onNext={onNext}
-                />
-              </li>
-            ))}
-          </ul>
+            <ul className={cn("divide-y", COUNT_TONE.divide)}>
+              {shelf.lines.map((line) => (
+                <li key={line.lineId}>
+                  <BatchCountRow
+                    line={line}
+                    showSystemStock={showSystemStock}
+                    saving={savingLineIds.has(line.lineId)}
+                    inputRef={register(line.lineId)}
+                    onCommit={onCommit}
+                    onNext={onNext}
+                  />
+                </li>
+              ))}
+            </ul>
+          </KioskTicket>
         </section>
       ))}
     </div>

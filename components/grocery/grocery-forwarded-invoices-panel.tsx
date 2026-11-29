@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { GroceryInvoiceResponse } from "@/lib/grocery-api";
 import { getRealtimeClient } from "@/lib/realtime";
+import { KioskTicket, KioskTicketTag } from "@/components/ui/kiosk-ticket";
 import { cn } from "@/lib/utils";
 
 type ForwardedLifecycle =
@@ -79,6 +80,13 @@ function statusConfig(lifecycle: ForwardedLifecycle): {
   }
 }
 
+function tagTone(lifecycle: ForwardedLifecycle): "quiet" | "ok" | "warn" | "danger" {
+  if (lifecycle === "paid") return "ok";
+  if (lifecycle === "cancelled") return "danger";
+  if (lifecycle === "expired") return "warn";
+  return "quiet";
+}
+
 function ForwardedInvoiceCard({
   invoice,
   currency,
@@ -110,38 +118,22 @@ function ForwardedInvoiceCard({
   }, [isTerminal, invoice.id, onDismiss]);
 
   return (
-    <div
-      className={cn(
-        "border-b border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)] px-4 py-4 sm:px-5",
-        voiding && "opacity-50",
-      )}
+    <KioskTicket
+      dense
+      className={cn("mx-3 my-2.5", voiding && "opacity-50")}
+      title={<span className="font-mono text-[13.5px] tracking-wide">{invoice.barcodeCode}</span>}
+      meta={`${itemCount} item${itemCount === 1 ? "" : "s"} · ${currency} ${invoice.grandTotal.toFixed(2)}`}
+      right={<KioskTicketTag tone={tagTone(lifecycle)}>{status.label}</KioskTicketTag>}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <button
-            type="button"
-            onClick={() => onViewInvoice(invoice)}
-            className="text-left"
-          >
-            <p className="font-mono text-sm font-semibold tracking-wide text-foreground">
-              {invoice.barcodeCode}
-            </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {itemCount} item{itemCount === 1 ? "" : "s"} ·{" "}
-              {currency} {invoice.grandTotal.toFixed(2)}
-            </p>
-          </button>
-          <p
-            className={cn(
-              "mt-2 inline-flex items-center gap-1.5 text-xs font-medium",
-              status.tone,
-            )}
-          >
-            {status.icon}
-            {status.label}
-          </p>
-        </div>
-        <div className="flex shrink-0 items-start gap-1">
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => onViewInvoice(invoice)}
+          className="inline-flex h-9 items-center justify-center rounded-[3px] border border-border bg-background px-3 text-[12px] font-semibold text-foreground transition-colors hover:bg-muted"
+        >
+          View invoice
+        </button>
+        <div className="flex shrink-0 items-center gap-1">
           {showVoid ? (
             <button
               type="button"
@@ -167,18 +159,10 @@ function ForwardedInvoiceCard({
             >
               <X className="size-4" />
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onViewInvoice(invoice)}
-              className="rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-2.5 py-1.5 text-[12px] font-semibold text-[var(--order-ink,#15231f)] hover:border-[color-mix(in_srgb,var(--order-ink,#15231f)_26%,transparent)]"
-            >
-              View
-            </button>
-          )}
+          ) : null}
         </div>
       </div>
-    </div>
+    </KioskTicket>
   );
 }
 

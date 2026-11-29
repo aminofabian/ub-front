@@ -66,6 +66,9 @@
   "browserslist": [
     "> 0.2%",
     "last 4 versions",
+    "Chrome >= 109",
+    "Firefox >= 115",
+    "Edge >= 109",
     "iOS >= 12.2",
     "Safari >= 12.1",
     "not dead"

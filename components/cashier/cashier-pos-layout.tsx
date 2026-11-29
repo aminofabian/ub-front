@@ -702,6 +702,7 @@ function PosTileFrame({
       <div className="pointer-events-none relative z-[1] flex h-full min-h-0 flex-col">
         {children}
       </div>
+      <span aria-hidden className="pos-ticket-edge" />
     </div>
   );
 }

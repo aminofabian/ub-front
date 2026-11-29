@@ -9396,3 +9396,54 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
     background: radial-gradient(circle at 6px 0, var(--till-rail) 5px, transparent 5.5px) 0 0 / 12px 6px repeat-x;
     pointer-events: none;
 }
+
+
+/* A ticket's paper edge, drawn as one repeating radial gradient: no clip-path, mask or SVG, so the last Chrome on
+   Windows 7 (109) and old Safari paint it. `--card` is a literal hex in this app's theme, not an oklch token. */
+.kiosk-ticket__edge {
+    position: absolute;
+    top: -9px;
+    left: 0;
+    right: 0;
+    height: 10px;
+    background-image: radial-gradient(circle at 10px 10px, var(--card, #fff) 9px, transparent 9.5px);
+    background-size: 20px 10px;
+    background-repeat: repeat-x;
+    pointer-events: none;
+}
+/* Cashier tiles wear the same scallop as a narrow brand foot; the tile's own overflow clips it. */
+.pos-ticket-edge {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 5px;
+    background-image: radial-gradient(circle at 8px 5px, var(--pos-primary, #1d4b3b) 7px, transparent 7.5px);
+    background-size: 16px 5px;
+    background-repeat: repeat-x;
+    pointer-events: none;
+}
+
+
+/* Storefront: a paper foot under the coloured back, so the shop's card wears the same ticket edge. */
+.storefront-ticket-foot {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    height: 9px;
+    border-radius: 0 0 3px 3px;
+    background: var(--storefront-paper-elevated, #fff);
+    pointer-events: none;
+}
+.storefront-ticket-foot::before {
+    content: "";
+    position: absolute;
+    top: -9px;
+    right: 0;
+    left: 0;
+    height: 10px;
+    background-image: radial-gradient(circle at 10px 10px, var(--storefront-paper-elevated, #fff) 9px, transparent 9.5px);
+    background-size: 20px 10px;
+    background-repeat: repeat-x;
+}

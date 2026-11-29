@@ -1,6 +1,7 @@
 import { ArrowRight, Loader2 } from "lucide-react";
 
 import type { CountCycleRecord } from "@/lib/api";
+import { KioskTicket } from "@/components/ui/kiosk-ticket";
 import { cn } from "@/lib/utils";
 
 import { COUNT_TONE } from "./count-tone";
@@ -50,27 +51,7 @@ export function TodayBatchPanel({
 }: Props) {
   const copy = panelCopy(cycle);
   return (
-    <section
-      className={cn(
-        "flex flex-col gap-3 border px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4",
-        COUNT_TONE.hair,
-        COUNT_TONE.tealWash,
-      )}
-    >
-      <div className="min-w-0 flex-1">
-        <h3
-          className={cn(
-            "text-[1.15rem] font-normal leading-tight tracking-[-0.02em]",
-            COUNT_TONE.ink,
-            COUNT_TONE.display,
-          )}
-        >
-          {copy.title}
-        </h3>
-        <p className={cn("mt-0.5 text-[12.5px] leading-snug", COUNT_TONE.mute)}>
-          {copy.body}
-        </p>
-      </div>
+    <KioskTicket title={copy.title} meta={copy.body}>
       {canRun ? (
         <button
           type="button"
@@ -78,7 +59,7 @@ export function TodayBatchPanel({
           onClick={onOpenBatch}
           className={cn(
             copy.primary ? COUNT_TONE.primaryButton : COUNT_TONE.quietButton,
-            "sm:w-auto sm:min-w-[11.5rem] sm:shrink-0",
+            "w-full sm:w-auto sm:min-w-[11.5rem]",
           )}
         >
           {opening ? (
@@ -92,6 +73,6 @@ export function TodayBatchPanel({
           Counting needs stock-take permission.
         </p>
       )}
-    </section>
+    </KioskTicket>
   );
 }
