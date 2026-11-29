@@ -9,3 +9,31 @@
     display: contents;
   }
 }
+
+/* Signed-out visitors get one cue on the sign-in door, once per tab: a ring
+   leaves the button and it settles. Placement, size and contrast do the
+   lasting work; this never loops. The ring takes the link's own colour unless
+   the header sets --signin-cue-color, so each theme keeps its identity. */
+.cue {
+  animation: signin-cue 900ms cubic-bezier(0.22, 1, 0.36, 1) 1200ms 1 backwards;
+}
+
+@keyframes signin-cue {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 var(--signin-cue-color, currentColor);
+  }
+  35% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 12px rgba(255, 255, 255, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cue {
+    animation: none;
+  }
+}

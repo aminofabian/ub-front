@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { MouseEvent, ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 
 import styles from "@/components/storefront/storefront-account-link.module.css";
 import { useStorefrontSignIn, buildStorefrontSignInHref, type StorefrontSignInPhase } from "@/components/storefront/storefront-sign-in-sheet";
@@ -22,6 +22,41 @@ export const STOREFRONT_SIGNUP_HREF = buildStorefrontSignInHref({
   next: APP_ROUTES.shopAccount,
   signup: true,
 });
+
+const SIGN_IN_CUE_KEY = "kiosk.signin.cue";
+/** One decision per page load, shared by every header that renders the door. */
+let signInCueDecision: boolean | null = null;
+
+function shouldPlaySignInCue(): boolean {
+  if (signInCueDecision !== null) {
+    return signInCueDecision;
+  }
+  try {
+    signInCueDecision =
+      window.sessionStorage.getItem(SIGN_IN_CUE_KEY) !== "1";
+    window.sessionStorage.setItem(SIGN_IN_CUE_KEY, "1");
+  } catch {
+    signInCueDecision = false;
+  }
+  return signInCueDecision;
+}
+
+/**
+ * Class for the one-time cue on the sign-in door. Empty until the session is
+ * known to be signed out, and empty on every later page in the same tab.
+ */
+export function useSignInCueClass(signedOut: boolean): string {
+  const ready = useClientSessionReady();
+  const [play, setPlay] = useState(false);
+
+  useEffect(() => {
+    if (ready && signedOut && shouldPlaySignInCue()) {
+      setPlay(true);
+    }
+  }, [ready, signedOut]);
+
+  return play && signedOut ? styles.cue : "";
+}
 
 /**
  * Account entry point for storefront theme headers: signed-in shoppers go to
@@ -137,10 +172,16 @@ export function StorefrontAccountLink({
 }) {
   const { href, label, signedIn, signUpHref, onActivate, onSignUpActivate } =
     useStorefrontAccountLink();
+  const cueClass = useSignInCueClass(!signedIn);
 
   return (
     <>
-      <Link href={href} className={className} aria-label={label} onClick={onActivate}>
+      <Link
+        href={href}
+        className={cueClass ? `${className ?? ""} ${cueClass}` : className}
+        aria-label={label}
+        onClick={onActivate}
+      >
         {children ? (
           <>
             {children}

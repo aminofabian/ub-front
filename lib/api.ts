@@ -1723,6 +1723,8 @@ export type FeatureFlagsPatchPayload = {
   };
   /** Show the Kiosk opening screen while pages load (default on when absent). */
   uiOpeningLoader?: boolean;
+  /** Paint the shop's name on the opening screen. Paying shops only. */
+  uiOpeningLoaderNamed?: boolean;
 };
 
 export type PatchBusinessPayload = {
@@ -12414,6 +12416,8 @@ export type PosTopProductRecord = {
   variantOfItemId?: string | null;
   packageVariant?: boolean | null;
   packageUnitsPerSale?: number | string | null;
+  weighed?: boolean | null;
+  unitType?: string | null;
   parentName?: string | null;
 };
 
@@ -15330,7 +15334,14 @@ export async function fetchPosStkPushStatus(
 
 /** Cashier waits for a direct Buy Goods till payment (no STK prompt). */
 export async function registerPosTillAwait(
-  body: { amount: number | string; phoneNumber?: string | null },
+  body: {
+    amount: number | string;
+    phoneNumber?: string | null;
+    /** Cart tab this await belongs to: the till then keeps one await per tab. */
+    slot?: string;
+    /** Tabs still open on this till; awaits for any other tab are closed. */
+    liveSlots?: string[];
+  },
   idempotencyKey: string,
 ): Promise<{ accepted: boolean; checkoutRequestId: string | null; message: string }> {
   return request("/api/v1/payments/mpesa/stk/till-await", {

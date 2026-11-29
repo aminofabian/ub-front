@@ -7,6 +7,11 @@ import type {
   ThemePhoneLayout,
   ThemePhoneSkin,
 } from "@/lib/storefront-templates";
+import {
+  MartMiniCart,
+  MartMiniHome,
+  MartMiniProduct,
+} from "@/components/business/theme-try-on-mart";
 import { tryOnMoneyLabel, type ThemeTryOnProduct } from "@/lib/theme-try-on";
 import { resolveLogoForTemplate } from "@/lib/branding-themed-logo";
 import { cn } from "@/lib/utils";
@@ -1258,7 +1263,19 @@ function StoreBody({
     );
   }
 
-  // aisles (mart) — supermarket hero + 3-up tiles
+  if (layout === "aisles") {
+    return (
+      <MartMiniHome
+        skin={skin}
+        storeName={storeName}
+        brand={brand}
+        products={products}
+        heroUrl={heroUrl}
+      />
+    );
+  }
+
+  // Fallback for a layout with no drawing of its own: hero + 3-up tiles.
   return (
     <>
       <div
@@ -1690,13 +1707,18 @@ function cartCta(layout: ThemePhoneLayout): string {
 function ProductBody({
   skin,
   storeName,
+  brand,
   product,
 }: {
   skin: ThemePhoneSkin;
   storeName: string;
+  brand: string;
   product?: ThemeTryOnProduct;
 }) {
   const layout = skin.layout;
+  if (layout === "aisles") {
+    return <MartMiniProduct skin={skin} brand={brand} product={product} />;
+  }
   const card = RADIUS_CARD[skin.radius];
   const name = product?.name || "A product of yours";
   const cta = productCta(layout);
@@ -2231,13 +2253,25 @@ function CartLine({
 
 function CartBody({
   skin,
+  brand,
   products,
   currency,
 }: {
   skin: ThemePhoneSkin;
+  brand: string;
   products: readonly ThemeTryOnProduct[];
   currency?: string | null;
 }) {
+  if (skin.layout === "aisles") {
+    return (
+      <MartMiniCart
+        skin={skin}
+        brand={brand}
+        products={products}
+        currency={currency}
+      />
+    );
+  }
   const layout = skin.layout;
   const card = RADIUS_CARD[skin.radius];
   const p0 = productAt(products, 0);
@@ -2446,19 +2480,6 @@ function CartBody({
           fallback="Your items land here"
         />
       ))}
-      {layout === "aisles" ? (
-        <div
-          className={cn(
-            "mt-[0.45em] flex items-center justify-center px-[0.5em] py-[0.4em] text-[0.55em] font-semibold",
-            card,
-          )}
-          style={{
-            backgroundColor: `color-mix(in srgb, ${skin.accent} 16%, transparent)`,
-          }}
-        >
-          Pay by M-Pesa
-        </div>
-      ) : null}
       {totalLabel ? (
         <div className="mt-[0.35em] flex items-center justify-between">
           <span className="text-[0.52em] font-semibold" style={{ color: skin.muted }}>
@@ -2590,7 +2611,8 @@ export function ThemeTryOnPhone({
               page === "home"
             ) ? (
               <ShopHeader
-                skin={skin}
+                // Mart paints its header cart in the shop's own colour.
+                skin={skin.layout === "aisles" ? { ...skin, accent: brand } : skin}
                 storeName={storeName}
                 logoUrl={markUrl}
                 brand={brand}
@@ -2612,10 +2634,16 @@ export function ThemeTryOnPhone({
               <ProductBody
                 skin={skin}
                 storeName={storeName}
+                brand={brand}
                 product={productAt(stock, 0)}
               />
             ) : page === "cart" ? (
-              <CartBody skin={skin} products={stock} currency={currency} />
+              <CartBody
+                skin={skin}
+                brand={brand}
+                products={stock}
+                currency={currency}
+              />
             ) : (
               <StoreBody
                 item={item}

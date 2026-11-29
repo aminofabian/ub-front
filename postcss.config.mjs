@@ -1,3 +1,5 @@
+import path from "node:path";
+
 // Tailwind v4 emits modern CSS colour functions (`oklch()` and
 // `color-mix()`) for every theme token and `/opacity` utility. Browsers older
 // than Chrome 111 / Safari 16.2 (notably the last Chrome on Windows 7/8,
@@ -18,6 +20,14 @@
 //
 // `scripts/verify-legacy-color-mix.mjs` runs after `next build` and fails it if
 // a color-mix() ever ships without a fallback again.
+// Absolute, because Turbopack (`next dev`) requires plugins from its own
+// build chunks, where a relative "./scripts/…" does not resolve. Webpack
+// (`next build --webpack`) accepts either form.
+const legacyColorMix = path.join(
+  process.cwd(),
+  "scripts/postcss-legacy-color-mix.cjs",
+);
+
 const config = {
   plugins: {
     "@tailwindcss/postcss": {},
@@ -25,7 +35,7 @@ const config = {
     "@csstools/postcss-color-mix-function": { preserve: true },
     // Finds app/ and components/ from the stylesheet being processed, so no
     // options (or cwd assumptions) are needed here.
-    "./scripts/postcss-legacy-color-mix.cjs": {},
+    [legacyColorMix]: {},
   },
 };
 

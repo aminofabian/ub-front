@@ -184,12 +184,14 @@ import {
   resetCartSessionKeepingTab,
   resolveCartTargetForAdd,
   cartSessionLabel,
+  cartWithMpesaConfirmed,
+  isCartAwaitingTill,
+  isTillAwaitLapsed,
   cartSessionItemCount,
   cartSessionGrandTotal,
   cartSessionTabKind,
   cartSessionAgeMs,
   clearInFlightMpesaCartFields,
-  isTillAwaitReplaced,
   MAX_CARTS,
   type CartSession,
 } from "@/lib/cart-session";
@@ -203,6 +205,7 @@ import { toKenyanMsisdn254 } from "@/lib/kenyan-phone";
 import { resolveReceiptWebsite } from "@/lib/branch-receipt";
 import { settleSplitTender } from "@/lib/split-tender";
 import { isApiReachable } from "@/lib/browser-network";
+import { disintegrateCartTab } from "@/components/cashier/cart-tab-disintegrate";
 import { CashDrawerOpenWatch } from "@/components/cashier/cash-drawer-open-watch";
 import { kickCashDrawer, printPosReceipt } from "@/lib/desktop-print";
 import { cn } from "@/lib/utils";
@@ -1163,27 +1166,59 @@ export function QuickSaleWorkspace({
       notifyStkPaymentConfirmed(checkoutId);
       // Till/STK verify wins even if Cash (or another method) was still selected —
       // switch to an STK tender so auto-complete records the sale against the receipt.
-      updateActiveCart((prev) => {
-        const locked =
-          verifiedAmount != null &&
-          Number.isFinite(verifiedAmount) &&
-          verifiedAmount > 0
-            ? roundMoney2(verifiedAmount)
-            : prev.stkLockedAmount != null && prev.stkLockedAmount > 0
-              ? prev.stkLockedAmount
-              : cartSessionGrandTotal(prev);
-        return {
-          ...prev,
-          payMethod: prev.payMethod === "kiosk_pay" ? "kiosk_pay" : "mpesa_manual",
-          splitPay: false,
-          stkPushStatus: "confirmed",
-          stkPushError: "",
-          mpesaRef: receipt,
-          stkLockedAmount: locked,
-        };
-      });
+      updateActiveCart((prev) =>
+        cartWithMpesaConfirmed(prev, receipt, verifiedAmount),
+      );
     },
     [notifyStkPaymentConfirmed, updateActiveCart],
+  );
+
+  /**
+   * A tab in the background was paid at the till ("Listen on open tabs"). Mark that tab
+   * paid and tell the cashier which one; the sale completes when they open it.
+   */
+  const settledBackgroundAwaitsRef = useRef<Set<string>>(new Set());
+  const activeCartIdLiveRef = useRef(activeCartId);
+  activeCartIdLiveRef.current = activeCartId;
+  const applyBackgroundTillPaid = useCallback(
+    (
+      cartId: string,
+      checkoutId: string,
+      receipt: string,
+      verifiedAmount?: number | null,
+    ) => {
+      const cart = cartsRef.current.find((c) => c.id === cartId);
+      if (
+        !cart ||
+        cart.stkPushCheckoutId !== checkoutId ||
+        !isCartAwaitingTill(cart) ||
+        settledBackgroundAwaitsRef.current.has(checkoutId)
+      ) {
+        return;
+      }
+      settledBackgroundAwaitsRef.current.add(checkoutId);
+      updateCartById(cartId, (prev) =>
+        prev.stkPushCheckoutId === checkoutId
+          ? cartWithMpesaConfirmed(prev, receipt, verifiedAmount)
+          : prev,
+      );
+      toast.success(`M-Pesa received on ${cartSessionLabel(cart)}`, {
+        description: "Open that tab to finish the sale.",
+        duration: 20_000,
+        action: {
+          label: "Open tab",
+          onClick: () => {
+            // The tab may have been sold or closed while the toast was up.
+            if (cartsRef.current.some((c) => c.id === cartId)) {
+              setActiveCartId(cartId);
+              setError("");
+              setNotice("");
+            }
+          },
+        },
+      });
+    },
+    [updateCartById],
   );
 
   usePosEvents({
@@ -1204,6 +1239,21 @@ export function QuickSaleWorkspace({
         return;
       }
       if (stkPushCheckoutIdRef.current !== checkout) {
+        const tab = cartsRef.current.find(
+          (c) => c.stkPushCheckoutId === checkout,
+        );
+        if (tab) {
+          const tabAmt =
+            data.amount != null && data.amount !== ""
+              ? Number(data.amount)
+              : null;
+          applyBackgroundTillPaid(
+            tab.id,
+            checkout,
+            receipt,
+            tabAmt != null && Number.isFinite(tabAmt) ? tabAmt : null,
+          );
+        }
         return;
       }
       const status = stkPushStatusRef.current;
@@ -1392,6 +1442,8 @@ export function QuickSaleWorkspace({
   /** Remove the cart used for a completed sale and focus a blank tab. */
   const clearCartAfterSale = useCallback(
     (cartIdToClear: string) => {
+      // While its tab is still on screen: the sold tab turns to dust.
+      disintegrateCartTab(cartIdToClear);
       const pendingSync = posDraftSyncTimers.current[cartIdToClear];
       if (pendingSync) {
         clearTimeout(pendingSync);
@@ -2419,6 +2471,8 @@ export function QuickSaleWorkspace({
             parentName: row.parentName ?? null,
             packageVariant: row.packageVariant === true,
             packageUnitsPerSale: row.packageUnitsPerSale ?? null,
+            isWeighed: row.weighed ?? undefined,
+            unitType: row.unitType ?? null,
             count: row.saleCount,
             qty: Number(row.totalQuantity) || 0,
             lastUsedAt: row.lastSoldAt ? Date.parse(row.lastSoldAt) : 0,
@@ -3358,9 +3412,10 @@ export function QuickSaleWorkspace({
             verified != null && Number.isFinite(verified) ? verified : null,
           );
         } else if (status.failed) {
-          if (isTillAwaitReplaced(stkPushCheckoutId, status.failureReason)) {
-            // A newer await took over this till — re-register instead of showing a
-            // failure, otherwise the till silently stops listening for the payment.
+          if (isTillAwaitLapsed(stkPushCheckoutId, status.failureReason)) {
+            // A newer await took over, or this one's window ran out (a tab that sat in
+            // the background) — re-register instead of showing a failure, otherwise the
+            // till silently stops listening for the payment.
             tillAwaitKeyRef.current = null;
             updateActiveCart({
               stkPushStatus: "idle",
@@ -3441,8 +3496,9 @@ export function QuickSaleWorkspace({
     const phone = isStkPhoneValid(stkAreaCode, stkPhone)
       ? buildStkPhoneNumber(stkAreaCode, stkPhone)
       : "";
+    // Per tab: two tabs with the same total are two listens, not one.
     const awaitKey = inStoreCheckout
-      ? `${roundKesWhole(payableTotal).toFixed(2)}|${phone}`
+      ? `${roundKesWhole(payableTotal).toFixed(2)}|${phone}|${activeCartId}`
       : "";
     tillListenDesiredRef.current = {
       listen: inStoreCheckout,
@@ -3491,6 +3547,8 @@ export function QuickSaleWorkspace({
       return;
     }
 
+    const registeringCartId = activeCartId;
+    const registeringAmount = roundKesWhole(payableTotal);
     const timer = window.setTimeout(() => {
       void (async () => {
         try {
@@ -3500,11 +3558,50 @@ export function QuickSaleWorkspace({
             {
               amount: roundKesWhole(payableTotal),
               phoneNumber: phone || null,
+              // "Listen on open tabs": this tab gets its own await, so the tabs behind it
+              // keep theirs. Tabs that were sold or removed are named by omission and
+              // the server closes their awaits.
+              ...(tillListenOpenCart
+                ? {
+                    slot: activeCartId,
+                    liveSlots: [
+                      activeCartId,
+                      ...cartsRef.current
+                        .filter(
+                          (c) => c.id !== activeCartId && isCartAwaitingTill(c),
+                        )
+                        .map((c) => c.id),
+                    ],
+                  }
+                : {}),
             },
             nextIdempotencyKey(),
           );
           const desired = tillListenDesiredRef.current;
           if (!desired.listen || desired.key !== awaitKey) {
+            // The cashier moved to another tab before this answered. The server opened
+            // the await for the tab that asked, so that tab must hold its id, or a
+            // payment would settle an await no tab is watching.
+            const checkoutId = result.checkoutRequestId;
+            if (
+              tillListenOpenCart &&
+              result.accepted &&
+              checkoutId &&
+              activeCartIdLiveRef.current !== registeringCartId
+            ) {
+              updateCartById(registeringCartId, (prev) =>
+                prev.stkPushStatus === "idle" ||
+                prev.stkPushStatus === "awaiting_till"
+                  ? {
+                      ...prev,
+                      stkPushStatus: "awaiting_till",
+                      stkPushCheckoutId: checkoutId,
+                      stkPushError: "",
+                      stkLockedAmount: registeringAmount,
+                    }
+                  : prev,
+              );
+            }
             return;
           }
           if (!result.accepted || !result.checkoutRequestId) {
@@ -3521,13 +3618,24 @@ export function QuickSaleWorkspace({
             return;
           }
           tillAwaitKeyRef.current = awaitKey;
-          updateActiveCart({
-            stkPushStatus: "awaiting_till",
-            stkPushCheckoutId: result.checkoutRequestId,
-            stkPushError: "",
-            mpesaRef: "",
-            stkLockedAmount: roundKesWhole(payableTotal),
-          });
+          const acceptedCheckoutId = result.checkoutRequestId;
+          // Never over a payment that was confirmed (or a prompt sent) while this was
+          // in flight: that would wipe the receipt.
+          updateActiveCart((prev) =>
+            prev.stkPushStatus === "confirmed" ||
+            prev.stkPushStatus === "sending" ||
+            (prev.stkPushStatus === "sent" &&
+              !prev.stkPushCheckoutId?.startsWith("till-await-"))
+              ? prev
+              : {
+                  ...prev,
+                  stkPushStatus: "awaiting_till",
+                  stkPushCheckoutId: acceptedCheckoutId,
+                  stkPushError: "",
+                  mpesaRef: "",
+                  stkLockedAmount: registeringAmount,
+                },
+          );
         } catch {
           /* STK path still available; webhook await is best-effort */
           tillAwaitKeyRef.current = awaitKey;
@@ -3563,7 +3671,88 @@ export function QuickSaleWorkspace({
     tillListenMpesa,
     checkoutDrawerOpen,
     tillListenRetryTick,
+    activeCartId,
+    updateCartById,
   ]);
+
+  // "Listen on open tabs": tabs behind the active one keep their own await on the server.
+  // Check on them here; the active tab is polled above. A background await that lapses is
+  // simply dropped: the tab listens again the next time it is opened.
+  // Not gated on the setting: if it is switched off mid-session, the awaits already open
+  // behind the active tab can still be paid until the server closes them.
+  const backgroundAwaitKeys = useMemo(
+    () =>
+      carts
+        .filter((c) => c.id !== activeCartId && isCartAwaitingTill(c))
+        .map((c) => `${c.id} ${c.stkPushCheckoutId}`)
+        .join("|"),
+    [carts, activeCartId],
+  );
+  useEffect(() => {
+    if (!backgroundAwaitKeys || !online) {
+      return;
+    }
+    const targets = backgroundAwaitKeys.split("|").map((pair) => {
+      const [cartId, checkoutId] = pair.split(" ");
+      return { cartId, checkoutId };
+    });
+    let cancelled = false;
+    let busy = false;
+    const poll = async () => {
+      if (busy) {
+        return;
+      }
+      busy = true;
+      try {
+        for (const { cartId, checkoutId } of targets) {
+          if (cancelled) {
+            return;
+          }
+          try {
+            const status = await fetchPosStkPushStatus(checkoutId);
+            if (cancelled) {
+              return;
+            }
+            const receipt = status.gatewayTransactionId?.trim();
+            if (status.success && receipt) {
+              const paid =
+                status.amount != null && status.amount !== ""
+                  ? Number(status.amount)
+                  : null;
+              applyBackgroundTillPaid(
+                cartId,
+                checkoutId,
+                receipt,
+                paid != null && Number.isFinite(paid) ? paid : null,
+              );
+            } else if (status.failed) {
+              updateCartById(cartId, (prev) =>
+                prev.stkPushCheckoutId === checkoutId
+                  ? {
+                      ...prev,
+                      stkPushStatus: "idle",
+                      stkPushCheckoutId: "",
+                      stkPushError: "",
+                      stkLockedAmount: null,
+                    }
+                  : prev,
+              );
+            }
+          } catch {
+            /* keep polling */
+          }
+        }
+      } finally {
+        busy = false;
+      }
+    };
+    const interval = setInterval(() => void poll(), 5000);
+    void poll();
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [backgroundAwaitKeys, online, applyBackgroundTillPaid, updateCartById]);
 
   const onRetryOutbox = useCallback(async () => {
     if (!online) {
@@ -5420,6 +5609,20 @@ export function QuickSaleWorkspace({
     canOpenShift,
   ]);
 
+  // Shifts switched back on (Till settings): forget that this till was already asked, so the
+  // opening count comes up once the shift check below settles. Not while the count is on
+  // screen: that is a failed "turn shifts off" being put back, and the count is already there.
+  const openShiftModalRef = useRef(openShiftModal);
+  openShiftModalRef.current = openShiftModal;
+  const prevShiftsDisabledRef = useRef(shiftsDisabled);
+  useEffect(() => {
+    const was = prevShiftsDisabledRef.current;
+    prevShiftsDisabledRef.current = shiftsDisabled;
+    if (was && !shiftsDisabled && !openShiftModalRef.current) {
+      openingPromptSessionRef.current = null;
+    }
+  }, [shiftsDisabled]);
+
   useEffect(() => {
     if (!isCashier) {
       return;
@@ -5796,6 +5999,12 @@ export function QuickSaleWorkspace({
           kind: cartSessionTabKind(c),
           ageMs: cartSessionAgeMs(c),
           syncStatus: c.syncStatus,
+          mpesa:
+            c.stkPushStatus === "confirmed"
+              ? ("paid" as const)
+              : isCartAwaitingTill(c)
+                ? ("listening" as const)
+                : undefined,
         }))}
         activeCartId={activeCartId}
         canCreateCart={carts.length < MAX_CARTS}

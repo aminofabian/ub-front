@@ -14,6 +14,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { toast, Toaster } from "sonner";
 
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
+import { SignInHandoff } from "@/components/auth/sign-in-handoff";
 import { useOptionalTenant } from "@/components/providers/tenant-provider";
 import { comilmartFontVariables } from "@/components/storefront/templates/store/comilmart-fonts";
 import { comilmartPaletteVars } from "@/components/storefront/templates/store/comilmart-palette";
@@ -300,6 +301,7 @@ function StorefrontSignInSheet({
   const [formPhase, setFormPhase] = useState<StorefrontSignInPhase>(
     entry?.initialPhase ?? "credentials",
   );
+  const [leavingForWorkspace, setLeavingForWorkspace] = useState(false);
 
   const displayName =
     storeName?.trim() ||
@@ -349,6 +351,9 @@ function StorefrontSignInSheet({
         router.push(dest);
         return;
       }
+      // Leaving the shop for the staff workspace: same receipt handoff as the
+      // staff sign-in page. It plays over the redirect, never before it.
+      setLeavingForWorkspace(true);
       void completeAuthAndNavigate(dest, tenant?.slug).catch(() => {
         window.location.assign(dest);
       });
@@ -443,6 +448,8 @@ function StorefrontSignInSheet({
   const themed = comilmart || gazette || grain || mizu || zetu;
 
   return (
+    <>
+    <SignInHandoff active={leavingForWorkspace} shopName={shopLabel} />
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         side={themed ? "center" : "bottom"}
@@ -607,6 +614,7 @@ function StorefrontSignInSheet({
         </div>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 

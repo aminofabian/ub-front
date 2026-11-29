@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { StorefrontPreviewFrameLinks } from "@/components/storefront/storefront-preview-frame-links";
 import { APP_ROUTES } from "@/lib/config";
 
 /**
@@ -19,6 +20,7 @@ export function StorefrontPreviewBanner({ lookName }: { lookName: string }) {
         show it to customers
       </Link>
       .
+      <StorefrontPreviewFrameLinks />
     </div>
   );
 }

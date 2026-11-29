@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import ShopAddToCart from "@/components/storefront/shop-add-to-cart";
+import { ShopProductPassport } from "@/components/storefront/shop-product-passport";
 import { ShopItemHeroMedia } from "@/components/storefront/shop-item-hero-media";
 import { ShopItemLivePrice } from "@/components/storefront/shop-item-live-price";
 import { ShopItemNotifyButton } from "@/components/storefront/shop-item-notify-button";
@@ -211,6 +212,8 @@ export function ShopProductDetailView({
                   ))}
                 </div>
               )}
+
+              <ShopProductPassport item={item} />
             </section>
 
             <section className="flex flex-col">

@@ -63,10 +63,7 @@ export function PrintAtelierAddButton({
       triggerPrintAtelierFly(btnRef.current, imageUrl, item.name);
       cart.notifyAdded(item.id);
       setJustAdded(true);
-      window.setTimeout(() => {
-        setJustAdded(false);
-        cart.openDrawer();
-      }, 780);
+      window.setTimeout(() => setJustAdded(false), 780);
     } catch {
       /* cart UI surfaces failures */
     } finally {

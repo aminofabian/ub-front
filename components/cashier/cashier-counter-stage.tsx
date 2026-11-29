@@ -32,6 +32,7 @@ import {
   X,
 } from "lucide-react";
 
+import { CountUpMoney } from "@/components/cashier/count-up-money";
 import { AirtimeQuickAction } from "@/components/airtime/airtime-quick-action";
 import { CashierFirstSaleDrawer } from "@/components/cashier/cashier-first-sale-drawer";
 import { CashierQtyControl } from "@/components/cashier/cashier-qty-control";
@@ -1512,7 +1513,7 @@ export function CashierCounterStage(props: CashierCounterStageProps) {
               >
                 <span>{checkoutLoading ? "Recording…" : "Pay"}</span>
                 <span className="font-mono tabular-nums">
-                  {grandTotal.toFixed(2)} {currency}
+                  <CountUpMoney value={grandTotal} /> {currency}
                 </span>
               </button>
               {allowClearSale &&

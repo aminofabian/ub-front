@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 
+import motion from "./sign-in-motion.module.css";
+
 type AuthAlertProps = {
   variant: "success" | "info" | "error";
   children: ReactNode;
@@ -14,7 +16,7 @@ export function AuthAlert({ variant, children }: AuthAlertProps) {
         : "border-destructive/25 bg-destructive/10 text-destructive";
 
   return (
-    <p role="status" className={`rounded-none border px-3 py-2 text-sm ${styles}`}>
+    <p role="status" className={`${motion.alert} rounded-none border px-3 py-2 text-sm ${styles}`}>
       {children}
     </p>
   );

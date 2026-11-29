@@ -1,6 +1,8 @@
 "use client";
 
 import { useOptionalDashboard } from "@/components/dashboard-provider";
+import { useFeatureFlags } from "@/components/providers/tenant-provider";
+import { tillListenFromFlags } from "@/lib/till-listen-settings";
 import { isServiceBusiness } from "@/lib/business-store-type";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
@@ -18,6 +20,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { useShiftsSwitch } from "@/components/setup/use-turn-off-shifts";
+import { ShiftsSwitchRow } from "@/components/shifts/shifts-switch";
 import { fetchUsers, updateBusiness, type UserRecord } from "@/lib/api";
 import { cashierTemplatesFor, type CashierTemplateId } from "@/lib/cashier-templates";
 import { useCashierTemplate } from "@/hooks/use-cashier-template";
@@ -94,7 +98,13 @@ export function CashierAdminCapabilitiesModal({
   const [staffError, setStaffError] = useState<string | null>(null);
   const [catalogHybrid, setCatalogHybrid] = useState(catalogHybridEnabled);
   const [mpesaCode, setMpesaCode] = useState(mpesaCodeEnabled);
+  // Same flag as "On open cart tab" in Business configuration; off unless a shop turns it on.
+  const listenOpenTabEnabled = tillListenFromFlags(useFeatureFlags()).openCart;
+  const [listenOpenTab, setListenOpenTab] = useState(listenOpenTabEnabled);
   const [saving, setSaving] = useState(false);
+  // Shifts save on their own tap (same switch as the shift count), not with the Save button.
+  const shifts = useShiftsSwitch();
+  const [shiftsError, setShiftsError] = useState("");
   const { preferred, setTemplate } = useCashierTemplate(branchId);
   // Phones get the same panel as a bottom sheet — a right-edge slide-over is a
   // desktop habit, and this drawer is opened from the till menu on a phone.
@@ -125,6 +135,7 @@ export function CashierAdminCapabilitiesModal({
     setDrawoutUserIds(cashierDrawoutUserIdsFromAccess(drawoutAccess));
     setCatalogHybrid(catalogHybridEnabled);
     setMpesaCode(mpesaCodeEnabled);
+    setListenOpenTab(listenOpenTabEnabled);
   }, [
     open,
     priceEditEnabled,
@@ -137,6 +148,7 @@ export function CashierAdminCapabilitiesModal({
     drawoutAccess,
     catalogHybridEnabled,
     mpesaCodeEnabled,
+    listenOpenTabEnabled,
   ]);
 
   useEffect(() => {
@@ -186,7 +198,8 @@ export function CashierAdminCapabilitiesModal({
     drawoutScope !== savedScope ||
     !sameIdSet(drawoutUserIds, savedUserIds) ||
     catalogHybrid !== catalogHybridEnabled ||
-    mpesaCode !== mpesaCodeEnabled;
+    mpesaCode !== mpesaCodeEnabled ||
+    listenOpenTab !== listenOpenTabEnabled;
 
   const toggleDrawoutUser = (userId: string) => {
     setDrawoutUserIds((prev) => {
@@ -219,6 +232,10 @@ export function CashierAdminCapabilitiesModal({
           },
           posCatalogHybrid: catalogHybrid,
           posCashierMpesaCode: mpesaCode,
+          // Only this one switch: the other "when to listen" choices stay as they are.
+          ...(listenOpenTab !== listenOpenTabEnabled
+            ? { tillListen: { openCart: listenOpenTab } }
+            : {}),
         },
       });
       await onSaved();
@@ -312,6 +329,41 @@ export function CashierAdminCapabilitiesModal({
               onCheckedChange={setAddPhoto}
             />
           </SettingSection>
+
+          {shifts.canChange ? (
+            <SettingSection
+              title="Shifts"
+              hint="Applies on every till as soon as you switch it."
+            >
+              <ShiftsSwitchRow
+                tone="pos"
+                className="px-3.5 py-2.5"
+                on={!shifts.shiftsOff}
+                saving={shifts.saving}
+                error={shiftsError}
+                confirmOn
+                onChange={(next) => {
+                  setShiftsError("");
+                  shifts
+                    .setShiftsOff(!next)
+                    .then(() =>
+                      toast.success(
+                        next
+                          ? "Shifts are on. Tills ask for an opening count."
+                          : "Shifts are off. Tills now sell without opening one.",
+                      ),
+                    )
+                    .catch((e: unknown) =>
+                      setShiftsError(
+                        e instanceof Error && e.message
+                          ? e.message
+                          : "Could not change shifts. Try again.",
+                      ),
+                    );
+                }}
+              />
+            </SettingSection>
+          ) : null}
 
           <SettingSection title="Cash">
             <SettingToggle
@@ -419,6 +471,12 @@ export function CashierAdminCapabilitiesModal({
               description="Type the code from the customer's message when they have already paid. Off waits for the prompt."
               checked={mpesaCode}
               onCheckedChange={setMpesaCode}
+            />
+            <SettingToggle
+              title="Listen on open tabs"
+              description="Start listening for a till payment as soon as the open tab has a total, before Checkout. Off waits for the pay drawer."
+              checked={listenOpenTab}
+              onCheckedChange={setListenOpenTab}
             />
           </SettingSection>
 

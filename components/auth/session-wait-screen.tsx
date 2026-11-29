@@ -4,6 +4,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { WaitingBoxes } from "@/components/auth/waiting-boxes";
+import styles from "@/components/auth/waiting-boxes.module.css";
 import { Button } from "@/components/ui/button";
 import { hardReloadTill } from "@/lib/stale-client";
 
@@ -39,31 +40,34 @@ export function SessionWaitScreen({
 
   const displayTitle =
     phase === "stuck"
-      ? "This crate jammed the belt"
+      ? "The till didn't open"
       : phase === "nudge"
         ? "Still packing up"
         : title;
 
   const displayMessage =
     phase === "stuck"
-      ? "Loading stalled. A quick restack clears it — open tickets stay on this till."
+      ? "A reload starts it again. Open tickets stay on this till."
       : phase === "nudge"
-        ? "Taking a beat longer than usual. Drag a crate, or hang tight."
+        ? "Taking a little longer. Move a crate if you like."
         : message;
 
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-muted/30 px-6 py-10">
-      <div className="w-full max-w-md text-center">
-        <WaitingBoxes />
-        <h1 className="font-heading mt-8 text-[1.65rem] font-semibold leading-tight tracking-[-0.03em] text-foreground">
-          {displayTitle}
-        </h1>
-        <p
-          className="mt-2 text-sm leading-relaxed text-muted-foreground"
-          aria-live="polite"
-        >
-          {displayMessage}
-        </p>
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-[#f4f1ea] px-4 py-10 text-[#121a16]">
+      <div className="w-full max-w-[40rem] text-center" role="status">
+        <WaitingBoxes hold={phase === "stuck"}>
+          <div key={phase} className={phase === "waiting" ? undefined : styles.swap}>
+            <h1 className="font-serif mt-4 text-[clamp(1.85rem,4.8vw,2.35rem)] font-medium leading-none tracking-[-0.02em]">
+              {displayTitle}
+            </h1>
+            <p
+              className="mt-2.5 text-[clamp(0.875rem,2.2vw,1.03rem)] leading-snug text-[#556159]"
+              aria-live="polite"
+            >
+              {displayMessage}
+            </p>
+          </div>
+        </WaitingBoxes>
         {phase === "stuck" ? (
           <div className="mt-6 space-y-3">
             <Button
@@ -80,10 +84,10 @@ export function SessionWaitScreen({
                 className={`size-4 shrink-0 ${busy ? "animate-spin" : ""}`}
                 aria-hidden
               />
-              {busy ? "Restacking…" : "Restack the till"}
+              {busy ? "Reloading…" : "Reload the till"}
             </Button>
-            <p className="text-xs text-muted-foreground">
-              Or press the browser refresh button — same idea.
+            <p className="text-xs text-[#556159]">
+              Or use the browser's refresh. Same thing.
             </p>
           </div>
         ) : null}

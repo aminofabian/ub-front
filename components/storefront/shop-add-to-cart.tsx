@@ -126,7 +126,6 @@ export default function ShopAddToCart({
           img?.currentSrc || img?.src || null,
           "Added",
         );
-        window.setTimeout(() => cartCtx.openDrawer(), 780);
       }
       cartCtx.notifyAdded(id);
       const label = unit ? `${formatCartQty(addQty)} ${unit}` : formatCartQty(addQty);

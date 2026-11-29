@@ -6,6 +6,7 @@ import { AuthRecoveryPanel } from "@/components/auth/auth-recovery-panel";
 import { SessionEndedScreen } from "@/components/auth/session-ended-screen";
 import { SessionReconnectBanner } from "@/components/auth/session-reconnect-banner";
 import { SessionWaitScreen } from "@/components/auth/session-wait-screen";
+import { SignInArrival } from "@/components/auth/sign-in-handoff";
 import { ConnectionHealthBanner } from "@/components/connection-health-banner";
 import { StaleClientReload } from "@/components/stale-client-reload";
 import { useAuthenticatedSession } from "@/hooks/use-authenticated-session";
@@ -50,7 +51,7 @@ export function AuthenticatedShellGate({ children }: AuthenticatedShellGateProps
     body = (
       <SessionWaitScreen
         title="Hold on a moment"
-        message="Drag a crate if you like — this only takes a second."
+        message="Drag a crate if you like. This only takes a second."
       />
     );
   } else if (!hasSession) {
@@ -59,11 +60,17 @@ export function AuthenticatedShellGate({ children }: AuthenticatedShellGateProps
     ) : (
       <SessionWaitScreen
         title="Hold on a moment"
-        message="Drag a crate if you like — this only takes a second."
+        message="Drag a crate if you like. This only takes a second."
       />
     );
   } else {
-    body = children;
+    // Straight after a sign-in, the receipt sheet lifts off the work, once.
+    body = (
+      <>
+        {children}
+        <SignInArrival />
+      </>
+    );
   }
 
   return (

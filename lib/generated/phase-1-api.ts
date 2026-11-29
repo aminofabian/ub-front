@@ -29700,6 +29700,8 @@ export interface components {
             hubAlerts?: components["schemas"]["HubAlertsFeatureFlagsPatch"];
             posCashierDrawoutAccess?: components["schemas"]["CashierDrawoutAccessPatch"];
             uiOpeningLoader?: boolean;
+            /** Paint the shop's name on the opening screen. Absent leaves the stored value. Default off. Paying shops only. */
+            uiOpeningLoaderNamed?: boolean;
             shiftsDisabled?: boolean;
             shiftsEmailCloseReports?: boolean;
             supplierCounterOrders?: boolean;

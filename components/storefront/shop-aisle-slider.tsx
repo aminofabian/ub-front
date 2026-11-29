@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 
 import { StorefrontCategoryPhotoButton } from "@/components/storefront/storefront-category-photo-button";
 import {
@@ -61,52 +62,69 @@ function AisleCard({
 }) {
   const staff = useStorefrontStaffEditOptional();
   const editing = Boolean(staff?.editMode && staff.canEditCategoryPhotos);
+  // A photo that fails to load falls back to the drawn tile, not a broken-image mark.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const photoSrc =
+    customIconSrc && customIconSrc !== failedSrc ? customIconSrc : null;
   const color = tint ?? tintFallback;
   const className = cn(
-    "group relative h-[5.75rem] w-[5.75rem] shrink-0 snap-start overflow-hidden rounded-[3px] border border-[var(--storefront-card-border,#e2e5e2)] transition-[border-color,box-shadow,transform] duration-200",
-    "hover:border-[var(--storefront-card-border-hover,#c8cdc8)] hover:shadow-[0_4px_14px_-6px_rgba(20,24,22,0.2)] sm:h-[6.25rem] sm:w-[6.25rem]",
+    "group relative h-[5.75rem] w-[5.75rem] shrink-0 snap-start overflow-hidden rounded-[3px] border border-[var(--storefront-card-border,#e2e5e2)] transition-[border-color,box-shadow] duration-200",
+    "hover:border-[var(--storefront-card-border-hover,#c8cdc8)] hover:shadow-[0_6px_16px_-8px_rgba(20,24,22,0.28)] sm:h-[6.25rem] sm:w-[6.25rem]",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2",
   );
-  const style = {
-    background: `linear-gradient(145deg, color-mix(in srgb, ${color} 24%, white) 0%, color-mix(in srgb, ${color} 62%, white) 100%)`,
-  };
+  // Drawn tiles are a light wash of the shop colour with the icon in that
+  // colour; only real photos get the dark scrim their white label needs.
+  const style = photoSrc
+    ? undefined
+    : { backgroundColor: `color-mix(in srgb, ${color} 11%, white)` };
+  const count =
+    typeof itemCount === "number" && itemCount >= 0
+      ? `${itemCount} ${itemCount === 1 ? "item" : "items"}`
+      : null;
 
-  const content = (
+  const content = photoSrc ? (
     <>
-      {customIconSrc ? (
-        <Image
-          src={customIconSrc}
-          alt=""
-          fill
-          className="object-cover transition-transform duration-300 group-hover:scale-105"
-          sizes="(max-width: 640px) 92px, 100px"
-          unoptimized
-        />
-      ) : (
-        <span className="absolute inset-0 flex items-center justify-center pb-4 text-white/90">
-          <Icon
-            className="size-8 drop-shadow-sm transition-transform duration-300 group-hover:scale-105 sm:size-9"
-            strokeWidth={1.5}
-            aria-hidden
-          />
-        </span>
-      )}
-
+      <Image
+        src={photoSrc}
+        alt=""
+        fill
+        className="object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+        sizes="(max-width: 640px) 92px, 100px"
+        unoptimized
+        onError={() => setFailedSrc(photoSrc)}
+      />
       <span
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/80 via-black/25 to-transparent"
         aria-hidden
       />
-
-      <span className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-px px-1.5 pb-1.5 pt-5 text-white">
-        <span className="line-clamp-2 text-[11px] font-semibold uppercase leading-tight tracking-wide drop-shadow-sm sm:text-[12px]">
+      <span className="absolute inset-x-0 bottom-0 z-10 flex flex-col gap-px px-2 pb-1.5 pt-5 text-white">
+        <span className="line-clamp-2 text-[12px] font-semibold leading-tight">
           {label}
         </span>
-        {typeof itemCount === "number" && itemCount >= 0 ? (
-          <span className="text-[9px] tabular-nums text-white/75 drop-shadow-sm">
-            {itemCount} {itemCount === 1 ? "item" : "items"}
-          </span>
+        {count ? (
+          <span className="text-[10px] tabular-nums text-white/85">{count}</span>
         ) : null}
       </span>
     </>
+  ) : (
+    <span className="absolute inset-0 flex flex-col justify-between p-2">
+      <Icon
+        className="size-6 transition-transform duration-300 group-hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:group-hover:translate-y-0 sm:size-7"
+        style={{ color }}
+        strokeWidth={1.6}
+        aria-hidden
+      />
+      <span className="flex flex-col gap-px">
+        <span className="line-clamp-2 text-[12px] font-semibold leading-tight text-[var(--storefront-ink,#141816)]">
+          {label}
+        </span>
+        {count ? (
+          <span className="text-[10px] tabular-nums text-[var(--storefront-ink-muted,#5c6560)]">
+            {count}
+          </span>
+        ) : null}
+      </span>
+    </span>
   );
 
   if (editing) {
@@ -177,17 +195,25 @@ export function ShopAisleSlider({
       ? accentHex.trim()
       : null;
 
-  if (categories.length === 0) return null;
+  const staff = useStorefrontStaffEditOptional();
+  const editing = Boolean(staff?.editMode && staff.canEditCategoryPhotos);
+  // Shoppers are not sent down an aisle known to be empty. Staff editing
+  // photos still see every aisle.
+  const aisles = editing
+    ? categories
+    : categories.filter((c) => c.itemCount !== 0);
+
+  if (aisles.length === 0) return null;
 
   return (
-    <div className="relative -mx-1 px-1" aria-label="Shop by aisle">
+    <div className="relative -mx-1 px-1">
       <div
         className={cn(
           "flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-1 sm:gap-2",
           "[scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden",
         )}
       >
-        {categories.map((c, i) => {
+        {aisles.map((c, i) => {
           const tint = i % 2 === 0 ? primary : accent;
           const tintFallback = i % 2 === 0 ? "var(--color-primary)" : "#0ea5e9";
           return (

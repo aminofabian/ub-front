@@ -1,0 +1,279 @@
+/* The till slip: a receipt that prints up from the foot of the screen when a
+   product is added, shows the running total, then slides back down. */
+
+.slip {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  z-index: 58;
+  width: min(22rem, calc(100vw - 1.5rem));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  transform: translate(-50%, calc(100% + 1rem));
+  /* The paper is cut by its torn edge, so the shadow rides on the wrapper. */
+  filter: drop-shadow(0 -10px 22px rgba(20, 24, 22, 0.22));
+  transition: transform 260ms cubic-bezier(0.55, 0.06, 0.68, 0.19);
+  pointer-events: none;
+}
+
+.slip[data-open="true"] {
+  transform: translate(-50%, 0);
+  transition: transform 460ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: auto;
+}
+
+.edge {
+  display: block;
+  width: 100%;
+  height: 9px;
+  margin-bottom: -1px;
+  color: #fffefb;
+}
+
+.paper {
+  padding: 0.55rem 1rem 0.8rem;
+  background: #fffefb;
+  color: #141816;
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.28rem 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  animation: slip-print 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.lineQty {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+  color: #5c6560;
+}
+
+.lineName {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lineTotal {
+  flex: 0 0 auto;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A line already on the slip that was added to again. */
+.line[data-bump="true"] .lineQty,
+.line[data-bump="true"] .lineTotal {
+  animation: slip-bump 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The same nudge for the cart count in the header and the phone cart pill. */
+.bump {
+  display: inline-flex;
+  animation: slip-bump 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rule {
+  height: 0;
+  margin: 0.35rem 0 0.5rem;
+  border: 0;
+  border-top: 1px dashed rgba(20, 24, 22, 0.28);
+}
+
+.totalRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.count {
+  font-size: 12px;
+  color: #5c6560;
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  position: relative;
+  font-size: 1.2rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* "+ KSh 70" lifts off the total as it is rung up. */
+.delta {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  padding-bottom: 0.1rem;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #1f7a4d;
+  pointer-events: none;
+  animation: slip-delta 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.6rem;
+}
+
+.view {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.9rem;
+  border: 1px solid #141816;
+  border-radius: 3px;
+  background: transparent;
+  color: #141816;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+
+.keep {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.5rem;
+  padding: 0 0.4rem;
+  border: 0;
+  background: transparent;
+  color: #5c6560;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.view:focus-visible,
+.keep:focus-visible {
+  outline: 2px solid #141816;
+  outline-offset: 2px;
+}
+
+/* How long the slip stays out: a hairline that runs down. */
+.timer {
+  height: 2px;
+  background: rgba(20, 24, 22, 0.1);
+}
+
+.timer span {
+  display: block;
+  height: 100%;
+  background: #141816;
+  transform-origin: left;
+  animation: slip-timer linear both;
+}
+
+.slip[data-held="true"] .timer span {
+  animation-play-state: paused;
+}
+
+@keyframes slip-print {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes slip-bump {
+  0% {
+    transform: scale(1);
+  }
+  40% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes slip-delta {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  20% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-4px);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+@keyframes slip-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .view:hover {
+    background: #141816;
+    color: #fffefb;
+  }
+
+  .keep:hover {
+    color: #141816;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slip,
+  .slip[data-open="true"] {
+    transition: opacity 160ms ease;
+  }
+
+  .slip {
+    transform: translate(-50%, 0);
+    opacity: 0;
+  }
+
+  .slip[data-open="true"] {
+    opacity: 1;
+  }
+
+  .line,
+  .bump,
+  .line[data-bump="true"] .lineQty,
+  .line[data-bump="true"] .lineTotal,
+  .delta {
+    animation: none;
+  }
+
+  .delta {
+    display: none;
+  }
+}

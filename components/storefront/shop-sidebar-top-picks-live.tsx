@@ -5,6 +5,10 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 
 import { ShopQuickAddButton } from "@/components/storefront/shop-quick-add-button";
+import {
+  SHOP_SIDEBAR_CARD,
+  SHOP_SIDEBAR_TITLE,
+} from "@/components/storefront/shop-sidebar-styles";
 import { useStorefrontCatalogSync } from "@/hooks/use-storefront-catalog-sync";
 import { shopItemPathFromCard } from "@/lib/config";
 import type { PublicCatalogItemCard } from "@/lib/public-storefront";
@@ -42,9 +46,9 @@ export function ShopSidebarTopPicksLive({
   }
 
   return (
-    <aside className="rounded-xl border border-border/40 bg-card p-4">
-      <p className="text-xs font-semibold text-foreground">Top Picks</p>
-      <ul className="mt-2.5 divide-y divide-border/30">
+    <aside className={SHOP_SIDEBAR_CARD}>
+      <p className={SHOP_SIDEBAR_TITLE}>Top picks</p>
+      <ul className="mt-2 divide-y divide-[var(--storefront-card-border,#e2e5e2)]">
         {visiblePicks.map((item) => {
           const title = item.variantName
             ? `${item.name} ${item.variantName}`
@@ -52,35 +56,35 @@ export function ShopSidebarTopPicksLive({
           const price = formatDisplayPrice(currency, item.price);
 
           return (
-            <li key={item.id} className="flex items-center gap-2.5 py-2">
+            <li key={item.id} className="flex items-center gap-3 py-2.5 last:pb-0">
               <Link
                 href={shopItemPathFromCard(item)}
-                className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted/40"
+                className="relative size-11 shrink-0 overflow-hidden rounded-[3px] border border-[var(--storefront-card-border,#e2e5e2)] bg-[var(--storefront-paper,#fafaf8)]"
               >
                 {item.imageUrl ? (
                   <Image
                     src={item.imageUrl}
                     alt=""
                     fill
-                    sizes="40px"
+                    sizes="44px"
                     className="object-contain p-1"
                     unoptimized
                   />
                 ) : (
-                  <span className="absolute inset-0 flex items-center justify-center text-[10px] font-medium text-muted-foreground/50">
-                    {item.name.slice(0, 1)}
+                  <span className="absolute inset-0 flex items-center justify-center text-[12px] font-semibold text-[var(--storefront-ink-muted,#5c6560)]">
+                    {item.name.slice(0, 1).toUpperCase()}
                   </span>
                 )}
               </Link>
               <div className="min-w-0 flex-1">
                 <Link
                   href={shopItemPathFromCard(item)}
-                  className="line-clamp-2 text-[12px] font-medium leading-snug text-foreground/85 hover:underline"
+                  className="line-clamp-2 text-[12.5px] font-medium leading-snug text-[var(--storefront-ink,#141816)] underline-offset-2 hover:underline"
                 >
                   {title}
                 </Link>
                 <div className="mt-0.5 flex items-center gap-1.5">
-                  <span className="text-[13px] font-bold tabular-nums text-foreground">
+                  <span className="text-[13px] font-bold tabular-nums text-[var(--storefront-ink,#141816)]">
                     {price}
                   </span>
                 </div>

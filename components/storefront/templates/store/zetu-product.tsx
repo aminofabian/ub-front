@@ -105,11 +105,8 @@ export function ZetuProduct({
         cart.cart?.lines.find((line) => line.itemId === item.id)?.quantity ?? 0;
       await cart.setLineQty(item.id, existing + (weighed ? 1 : qty));
       cart.notifyAdded(item.id);
-      if (goToCheckout) {
-        cart.openCheckout();
-      } else {
-        cart.openDrawer();
-      }
+      // "Buy now" goes on to checkout; a plain add leaves the shopper where they are.
+      if (goToCheckout) cart.openCheckout();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not add this piece.");
     } finally {

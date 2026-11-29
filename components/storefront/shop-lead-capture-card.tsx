@@ -3,6 +3,7 @@
 import { Check, MapPin, MessageCircle, Navigation, Sparkles, X } from "lucide-react";
 import { usePathname } from "next/navigation";
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -23,6 +24,10 @@ import { useShopCart } from "@/hooks/use-shop-cart";
 import { APP_ROUTES } from "@/lib/config";
 import type { PublicDeliveryArea } from "@/lib/public-storefront";
 import { isStkPhoneValid } from "@/lib/stk-phone";
+import {
+  useStorefrontDockOffer,
+  useStorefrontDockPhoneCornerTaken,
+} from "@/lib/storefront-dock";
 import { normalizeWhatsApp } from "@/lib/whatsapp-order";
 import { cn } from "@/lib/utils";
 import {
@@ -226,6 +231,21 @@ export function ShopLeadCaptureCard({
     checkoutOpen ||
     locationOpen;
 
+  // The invitation lives in the storefront dock (one corner button shared
+  // with the shop chat) instead of floating as its own pulsing pill.
+  const expandPhone = useCallback(() => setPhoneExpanded(true), []);
+  useStorefrontDockOffer(
+    {
+      id: "whatsapp-deals",
+      label: "Deals on WhatsApp",
+      hint: "Deals on WhatsApp?",
+      open: expandPhone,
+    },
+    phoneOpen && phoneReady && !hidePhoneForRoute && !phoneExpanded && !phoneSuccess,
+  );
+  // This card only mounts where the floating cart pill does (bottom-right on phones).
+  useStorefrontDockPhoneCornerTaken();
+
   function releaseCart() {
     const fn = continueToCartRef.current;
     continueToCartRef.current = null;
@@ -316,61 +336,18 @@ export function ShopLeadCaptureCard({
 
   return (
     <>
-      {phoneOpen && phoneReady && !hidePhoneForRoute ? (
+      {phoneOpen && phoneReady && !hidePhoneForRoute && (phoneExpanded || phoneSuccess) ? (
         <aside
           className={cn(
-            "fixed z-[55] origin-bottom-right",
-            "right-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] md:right-4",
-            // Above the cart pill, which itself rides above a product page's add-to-cart bar on a phone.
+            // Opens above the dock: bottom-left on phones, bottom-right from md up.
+            "fixed z-[55] origin-bottom-left md:origin-bottom-right",
+            "left-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:left-auto md:right-4",
             (pathname ?? "").startsWith("/products/") &&
-              "max-sm:bottom-[calc(10rem+env(safe-area-inset-bottom))]",
-            "animate-in fade-in-0 slide-in-from-bottom-2 duration-500",
+              "max-sm:bottom-[calc(9.75rem+env(safe-area-inset-bottom))]",
+            "animate-in fade-in-0 slide-in-from-bottom-2 duration-300",
           )}
           aria-label="WhatsApp deals"
         >
-          {!phoneExpanded && !phoneSuccess ? (
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setPhoneExpanded(true)}
-                className={cn(
-                  "group flex items-center gap-2.5 rounded-xl border border-white/15 py-2 pl-2 pr-3.5 text-left shadow-lg shadow-black/20 ring-1 ring-black/5 transition-transform hover:scale-[1.02] active:scale-[0.98]",
-                )}
-                style={{ background: headerBg }}
-              >
-                <span
-                  className="relative flex size-8 items-center justify-center rounded-lg shadow-sm"
-                  style={{
-                    backgroundColor: iconBg,
-                    color: accent ? "#0f172a" : "#fff",
-                  }}
-                >
-                  <MessageCircle className="size-4" aria-hidden />
-                  <span
-                    className="absolute inset-0 animate-ping rounded-lg opacity-35 [animation-duration:2.4s]"
-                    style={{ backgroundColor: iconBg }}
-                  />
-                </span>
-                <span className="flex flex-col items-start leading-tight">
-                  <span className="text-[11px] font-semibold text-white">
-                    Deals on WhatsApp?
-                  </span>
-                  <span className="text-[10px] text-white/70">
-                    Tap to leave your number
-                  </span>
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={dismissPhone}
-                className="flex size-8 items-center justify-center rounded-lg border border-white/20 bg-white/10 text-white/85 shadow-sm backdrop-blur-md transition-colors hover:bg-white/18 hover:text-white"
-                style={{ background: headerBg }}
-                aria-label="Dismiss"
-              >
-                <X className="size-3.5" />
-              </button>
-            </div>
-          ) : (
             <div
               className={cn(
                 "w-[min(calc(100vw-1.5rem),18.5rem)] overflow-hidden rounded-xl border border-border/50 bg-card shadow-[0_18px_44px_-14px_rgba(0,0,0,0.32)] ring-1 ring-black/[0.04]",
@@ -479,7 +456,6 @@ export function ShopLeadCaptureCard({
                 </div>
               )}
             </div>
-          )}
         </aside>
       ) : null}
 

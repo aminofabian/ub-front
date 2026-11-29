@@ -1,0 +1,561 @@
+/* Staff sign-in motion — one sequence, in the order a person meets it:
+
+     arrive    the form settles in, top to bottom, once
+     focus     a forest ledger line draws under the field being written in
+     pending   a line travels along the foot of the button while we wait
+     failure   the secret field shakes once and the reason slides in
+     success   the sign-in is rung up: receipt paper feeds over the page and is
+               stamped. It ends on the same ivory ground the next page opens on,
+               so the hop between documents has no flash.
+     arrive    on the dashboard, that paper lifts off the work.
+
+   Transform, opacity and clip-path on CSS animations: they keep running while
+   the browser is busy navigating. Nothing here waits for an animation to end.
+   Curve and timings are the ones in DESIGN.md. Plain colours only; Safari 15
+   has no color-mix(). */
+
+/* ── arrival ───────────────────────────────────────────────────────────── */
+.rise {
+  animation: sim-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+
+@keyframes sim-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The counter photograph is uncovered like a shutter, then rests. */
+.hero {
+  animation: sim-hero 600ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+@keyframes sim-hero {
+  from {
+    -webkit-clip-path: inset(0 0 0 100%);
+    clip-path: inset(0 0 0 100%);
+  }
+  to {
+    -webkit-clip-path: inset(0 0 0 0);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.heroImage {
+  animation: sim-hero-image 600ms cubic-bezier(0.22, 1, 0.36, 1) 80ms both;
+}
+
+@keyframes sim-hero-image {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: none;
+  }
+}
+
+/* ── fields ────────────────────────────────────────────────────────────── */
+.field {
+  background-image: linear-gradient(
+    var(--auth-primary, #1d4b3b),
+    var(--auth-primary, #1d4b3b)
+  );
+  background-repeat: no-repeat;
+  background-position: left bottom;
+  background-size: 0 2px;
+  caret-color: var(--auth-primary, #1d4b3b);
+  transition:
+    background-size 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.field:focus,
+.field:focus-visible {
+  background-size: 100% 2px;
+}
+
+.fieldGroup label {
+  transition: color 200ms ease;
+}
+
+.fieldGroup:focus-within label {
+  color: var(--auth-primary, #1d4b3b);
+}
+
+/* ── alerts ────────────────────────────────────────────────────────────── */
+.alert {
+  animation: sim-alert 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sim-alert {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ── primary action ────────────────────────────────────────────────────── */
+.cta {
+  position: relative;
+  overflow: hidden;
+}
+
+/* One pass of light when the form has settled. It runs once and is gone. */
+.cta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0) 35%,
+    rgba(255, 255, 255, 0.22) 50%,
+    rgba(255, 255, 255, 0) 65%
+  );
+  transform: translateX(-100%);
+  animation: sim-sheen 900ms cubic-bezier(0.22, 1, 0.36, 1) 700ms 1 both;
+  pointer-events: none;
+}
+
+@keyframes sim-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/* Pending: the wait is real, so the line keeps travelling until it ends. */
+.cta::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 40%;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0),
+    rgba(255, 255, 255, 0.85) 40%,
+    rgba(255, 255, 255, 0.85) 60%,
+    rgba(255, 255, 255, 0)
+  );
+  opacity: 0;
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+.cta[aria-busy="true"]::after {
+  opacity: 1;
+  animation: sim-pending 1100ms cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.cta[aria-busy="true"]::before,
+.cta[data-state="done"]::before {
+  animation: none;
+}
+
+@keyframes sim-pending {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+
+.cta[aria-busy="true"],
+.cta[data-state="done"] {
+  opacity: 1;
+}
+
+.ctaLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  animation: sim-label 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes sim-label {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.ctaArrow {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cta:hover .ctaArrow {
+    transform: translateX(3px);
+  }
+}
+
+.check {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: sim-check 260ms cubic-bezier(0.22, 1, 0.36, 1) 60ms forwards;
+}
+
+@keyframes sim-check {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* ── success: the receipt ──────────────────────────────────────────────── */
+.handoff {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  overflow: hidden;
+  color: #121a16;
+}
+
+.paper {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #f4f1ea;
+  animation: sim-feed 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* The torn edge leads the sheet up the screen. */
+.paper::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  height: 5px;
+  background:
+    linear-gradient(45deg, #f4f1ea 3.54px, rgba(244, 241, 234, 0) 0) left bottom / 10px 10px
+      repeat-x,
+    linear-gradient(-45deg, #f4f1ea 3.54px, rgba(244, 241, 234, 0) 0) left bottom / 10px 10px
+      repeat-x;
+}
+
+@keyframes sim-feed {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.slip {
+  position: relative;
+  width: min(19rem, 100%);
+}
+
+.slipName {
+  margin: 0;
+  font-family: var(--font-cormorant), "Cormorant Garamond", Georgia, serif;
+  font-size: 2rem;
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+  animation: sim-rise 360ms cubic-bezier(0.22, 1, 0.36, 1) 160ms both;
+}
+
+.slipRule {
+  height: 1px;
+  margin: 14px 0 12px;
+  background: #1d4b3b;
+  transform-origin: left center;
+  animation: sim-rule 420ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
+}
+
+@keyframes sim-rule {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.slipRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 3px 0;
+  font-family: var(--font-geist-mono), ui-monospace, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #556159;
+  font-variant-numeric: tabular-nums;
+  animation: sim-rise 300ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(300ms + var(--i, 0) * 60ms);
+}
+
+.slipRow strong {
+  font-weight: 500;
+  color: #121a16;
+}
+
+.stamp {
+  position: absolute;
+  right: -2px;
+  top: -40px;
+  padding: 5px 9px 4px;
+  border: 2px solid #1d4b3b;
+  border-radius: 2px;
+  font-family: var(--font-geist-mono), ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #1d4b3b;
+  transform: rotate(-7deg);
+  animation: sim-stamp 240ms cubic-bezier(0.22, 1, 0.36, 1) 520ms both;
+}
+
+@keyframes sim-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-7deg) scale(1.4);
+  }
+  to {
+    opacity: 0.92;
+    transform: rotate(-7deg) scale(1);
+  }
+}
+
+/* A receipt reads small on a wide screen; lift it the way the shop-door
+   loader lifts its diorama. Older engines keep the base size. */
+@media (min-width: 900px) {
+  .slip {
+    zoom: 1.3;
+  }
+}
+
+.slipFoot {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 26px;
+  animation: sim-rise 300ms cubic-bezier(0.22, 1, 0.36, 1) 480ms both;
+}
+
+/* Same status line and bar as the shop-door loader that follows. */
+.slipStatus {
+  margin: 0;
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #626d66;
+}
+
+.slipBar {
+  position: relative;
+  display: block;
+  width: 140px;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: #d9d3c6;
+}
+
+.slipBar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 40%;
+  background: linear-gradient(
+    90deg,
+    rgba(29, 75, 59, 0),
+    #1d4b3b 30%,
+    #1d4b3b 70%,
+    rgba(29, 75, 59, 0)
+  );
+  animation: sim-pending 1500ms cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+/* ── arrival on the dashboard: the paper lifts ─────────────────────────── */
+.arrival {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background: #f4f1ea;
+  pointer-events: none;
+  animation: sim-lift 520ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+.arrival::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 100%;
+  height: 5px;
+  background:
+    linear-gradient(135deg, #f4f1ea 3.54px, rgba(244, 241, 234, 0) 0) left top / 10px 10px
+      repeat-x,
+    linear-gradient(225deg, #f4f1ea 3.54px, rgba(244, 241, 234, 0) 0) left top / 10px 10px
+      repeat-x;
+}
+
+@keyframes sim-lift {
+  from {
+    transform: none;
+  }
+  to {
+    transform: translateY(calc(-100% - 8px));
+  }
+}
+
+/* ── signed out on a staff screen ──────────────────────────────────────── */
+.endedCta {
+  position: relative;
+  overflow: hidden;
+}
+
+/* The button fills as the automatic hop to sign-in approaches. */
+.endedFill {
+  position: absolute;
+  inset: 0;
+  background: #163b2e;
+  transform: scaleX(0);
+  transform-origin: left center;
+  animation: sim-countdown var(--sim-countdown, 4000ms) linear forwards;
+}
+
+@keyframes sim-countdown {
+  to {
+    transform: none;
+  }
+}
+
+.endedCta > span:not(.endedFill) {
+  position: relative;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .endedCta:hover .ctaArrow {
+    transform: translateX(3px);
+  }
+}
+
+/* ── reduced motion: keep the state changes, drop the travel ───────────── */
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .alert,
+  .ctaLabel,
+  .slipName,
+  .slipRow,
+  .slipFoot {
+    animation-name: sim-fade;
+    animation-duration: 200ms;
+    animation-delay: 0ms;
+  }
+
+  .hero,
+  .heroImage,
+  .cta::before,
+  .slipRule,
+  .endedFill {
+    animation: none;
+  }
+
+  .endedFill {
+    transform: none;
+    opacity: 0;
+  }
+
+  .field {
+    transition: border-color 200ms ease, box-shadow 200ms ease;
+  }
+
+  .ctaArrow {
+    transition: none;
+  }
+
+  .check {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+
+  .paper {
+    animation: sim-fade 200ms ease both;
+  }
+
+  .stamp {
+    animation: sim-stamp-still 200ms ease 120ms both;
+  }
+
+  .arrival {
+    animation: sim-fade-out 220ms ease both;
+  }
+
+  .cta[aria-busy="true"]::after,
+  .slipBar::after {
+    left: 30%;
+    transform: none;
+    animation: sim-breathe 1800ms ease-in-out infinite;
+  }
+}
+
+@keyframes sim-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes sim-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes sim-stamp-still {
+  from {
+    opacity: 0;
+    transform: rotate(-7deg);
+  }
+  to {
+    opacity: 0.92;
+    transform: rotate(-7deg);
+  }
+}
+
+@keyframes sim-breathe {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}

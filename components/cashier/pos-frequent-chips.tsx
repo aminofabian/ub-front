@@ -162,7 +162,7 @@ export function PosFrequentChips({
                     : `Add ${label}`
               }
               className={cn(
-                "group relative flex min-h-[4.25rem] items-stretch gap-2 overflow-hidden text-left",
+                "relative flex min-h-[4.25rem] items-stretch gap-2 overflow-hidden text-left",
                 "border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)]",
                 "bg-[color-mix(in_srgb,var(--card)_94%,#f7f3eb)] dark:bg-card",
                 "transition-[border-color,background-color,transform] duration-150",
@@ -175,17 +175,6 @@ export function PosFrequentChips({
                   "ring-2 ring-inset ring-[var(--pos-primary)]/50",
               )}
             >
-              {/* Same 3px edge cue as shelf tiles — ink when in cart, teal on hover */}
-              <span
-                className={cn(
-                  "pointer-events-none absolute left-0 top-0 z-[1] h-full w-[3px] transition-opacity duration-150",
-                  inCart
-                    ? "bg-[var(--pos-ink,#1c1915)] opacity-100"
-                    : "bg-[var(--pos-primary)] opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
-                )}
-                aria-hidden
-              />
-
               <span
                 className={cn(
                   "relative m-1.5 flex size-9 shrink-0 items-center justify-center bg-gradient-to-br",

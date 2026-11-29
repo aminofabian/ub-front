@@ -1,14 +1,16 @@
 "use client";
 
+import { StorefrontDock } from "@/components/storefront/storefront-dock";
 import {
   GuestSupportLauncher,
   type GuestSupportContext,
 } from "@/components/support/guest-support-chat";
 
 /**
- * Storefront buyer chat — a floating chat button on every shop page. Buyers
- * talk to the tenant's staff, who answer from the dashboard's support page
- * ("Storefront buyers" tab).
+ * Storefront buyer chat. Buyers talk to the tenant's staff, who answer from
+ * the dashboard's support page ("Storefront buyers" tab). The button is the
+ * storefront dock, which also carries anything else that would otherwise
+ * float on the page (see `lib/storefront-dock.ts`).
  */
 export function StorefrontSupportLauncher({
   slug,
@@ -37,5 +39,20 @@ export function StorefrontSupportLauncher({
     ],
   };
 
-  return <GuestSupportLauncher context={context} />;
+  return (
+    <GuestSupportLauncher
+      context={context}
+      renderLauncher={(chat) => (
+        <StorefrontDock
+          chatOpen={chat.open}
+          onToggleChat={chat.toggle}
+          unread={chat.unread}
+          live={chat.live}
+          busy={chat.busy}
+          teamName={context.teamName}
+          accentHex={context.accentHex}
+        />
+      )}
+    />
+  );
 }

@@ -1,9 +1,13 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import { ShoppingCart, Trash2 } from "lucide-react";
 
+import { CountUpMoney } from "@/components/cashier/count-up-money";
+import { KioskWaveLine } from "@/components/ui/kiosk-wave";
 import { Button } from "@/components/ui/button";
-import type { ItemSummaryRecord } from "@/lib/api";
+import { itemListThumbnailUrl, type ItemSummaryRecord } from "@/lib/api";
 import { isAirtimeCartLine } from "@/lib/airtime-cart-line";
 import {
   cashierItemPrimaryLabel,
@@ -64,6 +68,29 @@ type CashierCartSidePanelProps = {
   onToggleWeighed?: (lineKey: string) => void;
 };
 
+/** A small product stamp on a cart line; the receipt stays readable even when the image is missing. */
+function CartLineThumb({ item, label }: { item: ItemSummaryRecord; label: string }) {
+  const thumb = itemListThumbnailUrl(item);
+  return (
+    <span className="relative flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-l-[2px] rounded-r-full border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-[var(--pos-paper,#fffefa)]">
+      {thumb ? (
+        <Image
+          src={thumb}
+          alt=""
+          fill
+          sizes="32px"
+          unoptimized
+          className="object-contain p-0.5"
+        />
+      ) : (
+        <span className="text-[13px] font-semibold text-[var(--pos-primary)]" aria-hidden>
+          {label.slice(0, 1).toUpperCase()}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function lineSubtotal(line: CartLineLike): number {
   const q = Number(line.quantity);
   const p = Number(line.unitPrice);
@@ -105,8 +132,34 @@ export function CashierCartSidePanel({
       }),
   ).length;
 
+  const [removingKeys, setRemovingKeys] = useState<Set<string>>(() => new Set());
+  const removeTimers = useRef(new Map<string, number>());
+  useEffect(
+    () => () => {
+      for (const timer of removeTimers.current.values()) window.clearTimeout(timer);
+      removeTimers.current.clear();
+    },
+    [],
+  );
+  /** Let the receipt line slide off before its row is actually pulled from the cart. */
+  const requestRemove = (key: string) => {
+    if (removeTimers.current.has(key)) return;
+    setRemovingKeys((prev) => new Set(prev).add(key));
+    const timer = window.setTimeout(() => {
+      removeTimers.current.delete(key);
+      removeLine(key);
+      setRemovingKeys((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+    }, 190);
+    removeTimers.current.set(key, timer);
+  };
+
   return (
     <aside
+      data-pos-cart-target
       className={cn(
         "hidden h-full max-h-full min-h-0 w-[min(100%,22rem)] shrink-0 flex-col self-stretch overflow-hidden lg:flex xl:w-[24rem]",
         className,
@@ -119,7 +172,7 @@ export function CashierCartSidePanel({
           pulse && "outline outline-1 outline-[color-mix(in_srgb,var(--pos-primary)_45%,transparent)]",
         )}
       >
-        <div className="flex shrink-0 items-start justify-between gap-2 border-b border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)] px-3 py-2 dark:border-border/40">
+        <div className="relative flex shrink-0 items-start justify-between gap-2 px-3 py-2">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
               Till slip
@@ -140,6 +193,7 @@ export function CashierCartSidePanel({
             </p>
           </div>
           <ShoppingCart className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <KioskWaveLine className="absolute inset-x-3 -bottom-[3px] h-[5px] text-[var(--pos-primary)] opacity-35" />
         </div>
 
         <PharmacyTillCartStrip itemIds={lines.map((l) => l.itemId)} className="shrink-0 px-3" />
@@ -160,8 +214,8 @@ export function CashierCartSidePanel({
               </p>
             </div>
           ) : (
-            <ul className="divide-y divide-[color-mix(in_srgb,var(--pos-ink,#1c1915)_6%,transparent)] dark:divide-border/30">
-              {lines.map((line) => {
+            <ul>
+              {lines.map((line, index) => {
                 const qty = Number(line.quantity);
                 const full = cashierItemPrimaryLabel(line.item);
                 const { primary, option } = cashierItemTitleParts(line.item);
@@ -175,8 +229,16 @@ export function CashierCartSidePanel({
                 return (
                   <li
                     key={line.key}
-                    className="animate-pos-line-in flex items-center gap-1.5 px-1.5 py-2"
+                    className={cn(
+                      "animate-pos-line-in group relative flex items-center gap-1.5 px-1.5 py-2 transition-colors",
+                      "hover:bg-[color-mix(in_srgb,var(--pos-primary)_5%,transparent)]",
+                      removingKeys.has(line.key) && "pos-line-out pointer-events-none",
+                    )}
                   >
+                    {index > 0 ? (
+                      <KioskWaveLine className="absolute inset-x-2 top-0 h-[4px] text-[var(--pos-primary)] opacity-25" />
+                    ) : null}
+                    <CartLineThumb item={line.item} label={full} />
                     <div className="min-w-0 flex-1" title={full}>
                       <div className="flex min-w-0 items-start gap-1.5">
                         <div className="min-w-0 flex-1">
@@ -236,7 +298,10 @@ export function CashierCartSidePanel({
                             {Number(line.unitPrice).toFixed(2)}
                           </span>
                         )}
-                        <span>
+                        <span
+                          key={`${line.key}-${line.quantity}`}
+                          className="inline-block animate-pos-scale-tick"
+                        >
                           ×{" "}
                           {airtime
                             ? "1"
@@ -247,7 +312,7 @@ export function CashierCartSidePanel({
                         </span>
                         <CashierDottedLeader />
                         <span className="shrink-0 font-semibold text-foreground">
-                          {sub.toFixed(2)}
+                          <CountUpMoney value={sub} />
                         </span>
                       </div>
                     </div>
@@ -256,7 +321,7 @@ export function CashierCartSidePanel({
                         type="button"
                         className="flex size-9 shrink-0 items-center justify-center text-muted-foreground hover:text-destructive"
                         aria-label={`Remove ${full}`}
-                        onClick={() => removeLine(line.key)}
+                        onClick={() => requestRemove(line.key)}
                       >
                         <Trash2 className="size-3.5" />
                       </button>
@@ -274,7 +339,7 @@ export function CashierCartSidePanel({
                         onUnitPriceChange={(next) =>
                           updateLine(line.key, "unitPrice", next)
                         }
-                        onRemove={() => removeLine(line.key)}
+                        onRemove={() => requestRemove(line.key)}
                       />
                     )}
                   </li>
@@ -284,7 +349,8 @@ export function CashierCartSidePanel({
           )}
         </div>
 
-        <div className="shrink-0 border-t border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)] px-3 py-2.5 dark:border-border/40">
+        <div className="relative shrink-0 px-3 pb-2.5 pt-3">
+          <KioskWaveLine className="absolute inset-x-3 top-0 h-[5px] text-[var(--pos-primary)] opacity-35" />
           {tillListening ? (
             <p className="mb-2 rounded-none border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-medium leading-snug text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
               Listening for M-Pesa till payment…
@@ -303,11 +369,8 @@ export function CashierCartSidePanel({
               Total
             </span>
             <CashierDottedLeader />
-            <span
-              key={grandTotal.toFixed(2)}
-              className="pos-tile-line-total inline-flex items-baseline gap-1 text-xl font-bold tabular-nums tracking-tight text-foreground"
-            >
-              <span>{grandTotal.toFixed(2)}</span>
+            <span className="pos-tile-line-total inline-flex items-baseline gap-1 text-xl font-bold tabular-nums tracking-tight text-foreground">
+              <CountUpMoney value={grandTotal} />
               <CashierCurrencySuffix code={currency} />
             </span>
           </div>

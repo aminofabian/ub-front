@@ -48,7 +48,7 @@ export function AuthRecoveryPanel() {
       title="Still packing up"
       message={
         attempt > 0
-          ? "Drag a crate while we reconnect — you're still signed in on this device."
+          ? "Drag a crate while we reconnect. You're still signed in on this device."
           : "Drag a crate if you like. We're reconnecting in the background."
       }
       footer={

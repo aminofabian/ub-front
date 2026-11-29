@@ -14,7 +14,6 @@ import {
   hardReloadTill,
   isStaleClientFlagged,
   startStaleClientWatch,
-  STALE_CLIENT_USER_MESSAGE,
   subscribeStaleClient,
 } from "@/lib/stale-client";
 
@@ -47,29 +46,25 @@ export function StaleClientReload() {
       <DialogContent
         showCloseButton={false}
         overlayClassName="z-[400]"
-        className="z-[410] w-[min(24rem,calc(100%-2rem))] gap-0 p-5"
+        className="z-[410] w-[min(40rem,calc(100%-1.5rem))] max-w-[40rem] gap-0 border-[rgba(18,26,22,0.1)] bg-[#fcfaf5] p-6 sm:p-8"
         onPointerDownOutside={(event) => event.preventDefault()}
         onInteractOutside={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => event.preventDefault()}
       >
-        <div className="mb-4 flex flex-col items-center">
-          <WaitingBoxes size="compact" />
-        </div>
-        <div className="mb-3 flex items-center gap-2 text-foreground">
-          <RefreshCw className="size-5 shrink-0" aria-hidden />
+        <WaitingBoxes>
           <DialogTitle
             id="stale-client-title"
-            className="text-lg font-semibold tracking-tight"
+            className="font-serif mt-4 text-[clamp(1.7rem,4vw,2.05rem)] font-medium leading-none tracking-[-0.02em] text-[#121a16]"
           >
-            Reload to continue
+            Updating the app
           </DialogTitle>
-        </div>
-        <DialogDescription
-          id="stale-client-copy"
-          className="text-sm leading-relaxed text-muted-foreground"
-        >
-          {STALE_CLIENT_USER_MESSAGE} Open tickets stay on this till after reload.
-        </DialogDescription>
+          <DialogDescription
+            id="stale-client-copy"
+            className="mt-2.5 text-[clamp(0.875rem,2.2vw,1.03rem)] leading-snug text-[#556159]"
+          >
+            A new version is ready. Open tickets stay on this till.
+          </DialogDescription>
+        </WaitingBoxes>
         <button
           type="button"
           className={styles.btn}

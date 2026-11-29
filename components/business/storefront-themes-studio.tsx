@@ -14,7 +14,7 @@ import {
   Check,
   Columns2,
   DoorClosed,
-  ExternalLink,
+  MonitorSmartphone,
   Loader2,
   Save,
   Search,
@@ -30,6 +30,7 @@ import {
   dashboardInputClass,
   dashboardLabelClass,
 } from "@/components/dashboard-page-ui";
+import { ThemeLivePreviewDrawer } from "@/components/business/theme-live-preview-drawer";
 import { ThemeTryOnPhone } from "@/components/business/theme-try-on-phone";
 import {
   MilkRunWhatsAppDialog,
@@ -119,6 +120,7 @@ export function StorefrontThemesStudio({
   const [catalogTokens, setCatalogTokens] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
+  const [livePreviewOpen, setLivePreviewOpen] = useState(false);
   const isLg = useMediaLg();
   const [dockRoot, setDockRoot] = useState<HTMLDivElement | null>(null);
   const openedAtRef = useRef(Date.now());
@@ -304,6 +306,17 @@ export function StorefrontThemesStudio({
       shortlistCandidateRef.current = source === "shortlist" ? id : null;
     },
     [landingWhatsapp, mode, setMobileDetailOpen],
+  );
+
+  /** The real shop in a drawer, at phone / tablet / desktop widths. */
+  const openLivePreview = useCallback(
+    (id: string) => {
+      // One sheet at a time on phones: the look's detail sheet makes way.
+      setMobileDetailOpen(false);
+      setLivePreviewOpen(true);
+      trackStorefrontEditEvent("themes_live_preview_clicked", { id, mode });
+    },
+    [mode],
   );
 
   const togglePin = useCallback(
@@ -556,16 +569,20 @@ export function StorefrontThemesStudio({
                         role="option"
                         aria-selected={isSelected}
                         tabIndex={isSelected ? 0 : -1}
-                        onClick={() =>
-                          pick(item.id, showShortlist ? "shortlist" : "gallery")
-                        }
+                        onClick={() => {
+                          pick(item.id, showShortlist ? "shortlist" : "gallery");
+                          if (isLg) openLivePreview(item.id);
+                        }}
                         onKeyDown={(event) => {
                           if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
+                            // Stop the listbox handler; arrows only move the pick.
+                            event.stopPropagation();
                             pick(
                               item.id,
                               showShortlist ? "shortlist" : "gallery",
                             );
+                            if (isLg) openLivePreview(item.id);
                           }
                         }}
                         className={cn(
@@ -901,25 +918,14 @@ export function StorefrontThemesStudio({
       <div className="mt-auto flex flex-col gap-1 p-3">
         {previewUrl ? (
           <Button
-            asChild
+            type="button"
             size="sm"
             variant="outline"
             className={cn(SQUARE_BTN, "justify-start gap-1.5")}
+            onClick={() => openLivePreview(selectedId)}
           >
-            <a
-              href={previewUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() =>
-                trackStorefrontEditEvent("themes_live_preview_clicked", {
-                  id: selectedId,
-                  mode,
-                })
-              }
-            >
-              <ExternalLink className="size-3.5" aria-hidden />
-              See it as a customer
-            </a>
+            <MonitorSmartphone className="size-3.5" aria-hidden />
+            See it on phone, tablet and desktop
           </Button>
         ) : null}
         <Button
@@ -1062,6 +1068,19 @@ export function StorefrontThemesStudio({
             </div>
           </div>
         </FormDrawer>
+
+        <ThemeLivePreviewDrawer
+          open={livePreviewOpen}
+          onOpenChange={setLivePreviewOpen}
+          lookName={selected.name}
+          contextLabel={mode === "store" ? "Shop look" : "Closed-sign look"}
+          status={
+            selected.id === liveId
+              ? "Live for customers"
+              : "Trying on — customers do not see this yet"
+          }
+          url={previewUrl}
+        />
 
         <MilkRunWhatsAppDialog
           open={waPromptOpen}

@@ -1,0 +1,97 @@
+/* Shelf arriving. Bays settle once; a single light crosses the paper and rests.
+   Transform and opacity only, so it stays smooth while the catalog is painting. */
+
+.bay {
+  animation: bay-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.name,
+.price {
+  display: block;
+  background: color-mix(in srgb, var(--pos-ink, #1c1915) 11%, transparent);
+}
+
+.name {
+  height: 0.55rem;
+}
+
+.price {
+  width: 2.6rem;
+  height: 0.42rem;
+  background: color-mix(in srgb, var(--pos-primary, #1d4b3b) 28%, transparent);
+}
+
+.sweep {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.sweep::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 22%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 252 245 / 0.45) 50%,
+    transparent 100%
+  );
+  transform: translateX(-140%);
+  animation: shelf-light 2.4s linear infinite;
+}
+
+:global(.dark) .sweep::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.14) 50%,
+    transparent 100%
+  );
+}
+
+@keyframes bay-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes shelf-light {
+  0% {
+    transform: translateX(-140%);
+  }
+  62% {
+    transform: translateX(460%);
+  }
+  100% {
+    transform: translateX(460%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bay {
+    animation: bay-fade 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .sweep::after {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@keyframes bay-fade {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 1;
+  }
+}

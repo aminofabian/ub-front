@@ -2,6 +2,8 @@
 
 import { ShoppingBag } from "lucide-react";
 
+import tillStyles from "@/components/storefront/shop-till-slip.module.css";
+import { useCountUp } from "@/hooks/use-count-up";
 import { useShopCart } from "@/hooks/use-shop-cart";
 import { formatDisplayPrice } from "@/lib/public-storefront";
 import { cn } from "@/lib/utils";
@@ -23,7 +25,16 @@ export function ShopCartTrigger({
   const accent =
     accentHex && /^#[0-9a-fA-F]{6}$/.test(accentHex.trim()) ? accentHex.trim() : null;
 
+  // The header total is the till display: it rolls up as products go in.
+  const rolled = useCountUp(
+    cart?.subtotal != null && Number.isFinite(cart.subtotal) ? cart.subtotal : null,
+  );
   const priceLabel =
+    cart?.subtotal != null && Number.isFinite(cart.subtotal)
+      ? formatDisplayPrice(cart.currency, rolled ?? cart.subtotal)
+      : null;
+  // Screen readers get the settled figure, not the frames in between.
+  const finalPriceLabel =
     cart?.subtotal != null && Number.isFinite(cart.subtotal)
       ? formatDisplayPrice(cart.currency, cart.subtotal)
       : null;
@@ -38,7 +49,7 @@ export function ShopCartTrigger({
         className,
       )}
       aria-label={
-        itemCount > 0 ? `Cart, ${itemCount} items, ${priceLabel ?? ""}` : "Cart, empty"
+        itemCount > 0 ? `Cart, ${itemCount} items, ${finalPriceLabel ?? ""}` : "Cart, empty"
       }
     >
       <span
@@ -50,8 +61,10 @@ export function ShopCartTrigger({
         <ShoppingBag className="h-4.5 w-4.5" aria-hidden />
         {itemCount > 0 ? (
           <span
+            key={loading ? "loading" : itemCount}
             className={cn(
-              "absolute -right-1.5 -top-1.5 flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white shadow-md",
+              tillStyles.bump,
+              "absolute -right-1.5 -top-1.5 h-5 min-w-5 items-center justify-center rounded-full px-1 text-[11px] font-bold text-white shadow-md",
               !accent && "bg-primary",
             )}
             style={accent ? { backgroundColor: accent } : undefined}

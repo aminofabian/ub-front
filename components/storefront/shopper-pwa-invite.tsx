@@ -79,6 +79,12 @@ export function ShopperPwaInvite({ slug, name, primary }: Props) {
 
   useEffect(() => {
     const sync = () => {
+      // Inside a frame (the themes studio's live preview) nothing can be
+      // installed, and the card only covers the page being judged.
+      if (window.self !== window.top) {
+        setVisible(false);
+        return;
+      }
       const next = detectPwaInstallKind();
       setKind(next);
       if (next === "standalone") {

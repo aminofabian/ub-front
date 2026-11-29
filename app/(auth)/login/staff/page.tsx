@@ -1,9 +1,16 @@
 "use client";
 
-import { Eye, EyeOff, Loader2 } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import {
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 
 import { AuthAlert } from "@/components/auth/auth-alert";
 import { showConfirmModal } from "@/components/confirm-modal";
@@ -12,6 +19,8 @@ import {
   usePlatformGoogleOAuthEnabled,
 } from "@/components/auth/google-auth-button";
 import { AuthPageHeader } from "@/components/auth/auth-page-header";
+import { SignInHandoff } from "@/components/auth/sign-in-handoff";
+import motion from "@/components/auth/sign-in-motion.module.css";
 import { EmailNotVerifiedRecovery } from "@/components/auth/email-not-verified-recovery";
 import { StaffShopPickerDialog } from "@/components/auth/staff-shop-picker-dialog";
 import {
@@ -87,6 +96,11 @@ const fieldLabelClass =
 
 const LOGIN_BRIDGE = "/api/auth/login-bridge";
 
+/** Stagger slot for the arrival sequence (see sign-in-motion.module.css). */
+function riseSlot(i: number): CSSProperties {
+  return { "--i": i } as CSSProperties;
+}
+
 function LoginPageContent() {
   const tenant = useOptionalTenant();
   const searchParams = useSearchParams();
@@ -133,6 +147,12 @@ function LoginPageContent() {
   });
   const sessionEndedNotice = searchParams.get("notice")?.trim() === "session-ended";
   const [isSubmitting, setIsSubmitting] = useState(false);
+  /**
+   * Credentials accepted; the receipt sheet covers the form while the role
+   * lookup and the redirect finish. It never holds the redirect back.
+   */
+  const [handoff, setHandoff] = useState(false);
+  const secretFieldRef = useRef<HTMLDivElement>(null);
   const [pinSetup, setPinSetup] = useState(false);
   const [verifyRecovery, setVerifyRecovery] = useState(false);
   /**
@@ -166,6 +186,28 @@ function LoginPageContent() {
     platformGoogle === true
       ? "Use Google, or your email and office password"
       : "Use your email and office password";
+  // A refused sign-in shakes the secret field once. The message carries the
+  // reason; this only says "here". Skipped for reduced motion.
+  useEffect(() => {
+    const node = secretFieldRef.current;
+    if (!errorMessage || !node || typeof node.animate !== "function") {
+      return;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      return;
+    }
+    node.animate(
+      [
+        { transform: "translateX(0)" },
+        { transform: "translateX(-6px)" },
+        { transform: "translateX(5px)" },
+        { transform: "translateX(-3px)" },
+        { transform: "translateX(0)" },
+      ],
+      { duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+    );
+  }, [errorMessage]);
+
   useEffect(() => {
     if (searchParams.get("switch") === "1") {
       return;
@@ -346,6 +388,7 @@ function LoginPageContent() {
         }
         setShopPickerOpen(false);
         setIsSubmitting(true);
+        setHandoff(true);
         const dest = await resolveAfterStaffAuth({
           office: true,
           honorNext: true,
@@ -362,6 +405,7 @@ function LoginPageContent() {
         );
         setShopPickerBusy(false);
         setIsSubmitting(false);
+        setHandoff(false);
       }
     },
     [resolveAfterStaffAuth],
@@ -448,6 +492,7 @@ function LoginPageContent() {
     };
 
     await signInWithSecret();
+    setHandoff(true);
 
     if (usePin && !isOffice) {
       const pinDest = await resolveAfterStaffAuth({ honorNext: false });
@@ -465,6 +510,7 @@ function LoginPageContent() {
     if (IS_DESKTOP && !isOffice) {
       const me = await fetchMe().catch(() => null);
       if (me && me.hasPin === false) {
+        setHandoff(false);
         setSecret("");
         setPinSetup(true);
         return;
@@ -589,6 +635,7 @@ function LoginPageContent() {
     } finally {
       if (!navigatedAway) {
         setIsSubmitting(false);
+        setHandoff(false);
       }
     }
   };
@@ -613,6 +660,7 @@ function LoginPageContent() {
       }
       setErrorMessage("Could not open that shop. Try again or contact support.");
     } catch (error) {
+      setHandoff(false);
       const failure = error instanceof Error ? error.message : "Could not sign in to that shop.";
       if (getPosGuidanceKind(failure) === "register-till") {
         rememberRegisterTillAfterSignIn();
@@ -639,9 +687,11 @@ function LoginPageContent() {
     setPinSaving(true);
     try {
       await setOwnPin(pin);
+      setHandoff(true);
       const dest = await resolveAfterStaffAuth({ office: isOffice });
       await completeAuthAndNavigate(dest, tenant?.slug, { office: isOffice });
     } catch (error) {
+      setHandoff(false);
       setErrorMessage(
         error instanceof Error ? error.message : "Could not save your PIN.",
       );
@@ -734,6 +784,11 @@ function LoginPageContent() {
 
   return (
     <AuthSplitShell tenant={tenant}>
+      <SignInHandoff
+        active={handoff}
+        shopName={desktopShopName ?? tenantGreeting}
+        door={isOffice ? "office" : "staff"}
+      />
       <StaffShopPickerDialog
         open={shopPickerOpen}
         onOpenChange={(open) => {
@@ -1011,9 +1066,11 @@ function LoginPageContent() {
                   toast: false,
                 });
               }
+              setHandoff(true);
               if (IS_DESKTOP && !isOffice) {
                 const me = await fetchMe().catch(() => null);
                 if (me && me.hasPin === false) {
+                  setHandoff(false);
                   setVerifyRecovery(false);
                   setSecret("");
                   setPinSetup(true);
@@ -1028,6 +1085,7 @@ function LoginPageContent() {
                 office: isOffice,
               });
             } catch (error) {
+              setHandoff(false);
               setErrorMessage(
                 error instanceof Error
                   ? error.message
@@ -1072,7 +1130,7 @@ function LoginPageContent() {
             <input type="hidden" name="next" value={loginNextHint} />
             <input type="hidden" name="audience" value="staff" />
             {isOffice ? <input type="hidden" name="mode" value="office" /> : null}
-            <div>
+            <div className={cn(motion.rise, motion.fieldGroup)} style={riseSlot(2)}>
               <label className={fieldLabelClass} htmlFor="login-email">
                 Email
               </label>
@@ -1089,7 +1147,7 @@ function LoginPageContent() {
                 required
               />
             </div>
-            <div>
+            <div className={cn(motion.rise, motion.fieldGroup)} style={riseSlot(3)}>
               <div className="mb-1.5 flex items-center justify-between gap-2">
                 <label
                   className="text-[13px] font-medium text-foreground"
@@ -1104,7 +1162,7 @@ function LoginPageContent() {
                   Forgot password?
                 </Link>
               </div>
-              <div className="relative">
+              <div className="relative" ref={secretFieldRef}>
                 <input
                   id="login-secret"
                   className={cn(authInputClassName, "pr-12")}
@@ -1172,24 +1230,55 @@ function LoginPageContent() {
                 </div>
               </div>
             ) : null}
-            <button
-              type="submit"
-              className={primaryCtaClass}
-              disabled={isSubmitting}
-              aria-busy={isSubmitting}
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                  Signing in…
-                </>
-              ) : (
-                "Sign in"
-              )}
-            </button>
+            <div className={motion.rise} style={riseSlot(4)}>
+              <button
+                type="submit"
+                className={primaryCtaClass}
+                disabled={isSubmitting}
+                aria-busy={isSubmitting && !handoff}
+                data-state={handoff ? "done" : undefined}
+              >
+                {handoff ? (
+                  <span key="done" className={motion.ctaLabel}>
+                    <svg
+                      viewBox="0 0 16 16"
+                      className="size-4"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden
+                    >
+                      <path className={motion.check} d="M3 8.5l3.2 3.2L13 4.8" />
+                    </svg>
+                    Signed in
+                  </span>
+                ) : isSubmitting ? (
+                  <span key="busy" className={motion.ctaLabel}>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    Signing in…
+                  </span>
+                ) : (
+                  <span key="idle" className={motion.ctaLabel}>
+                    Sign in
+                    <ArrowRight
+                      className={cn(motion.ctaArrow, "size-4")}
+                      aria-hidden
+                    />
+                  </span>
+                )}
+              </button>
+            </div>
           </form>
 
-          <div className="mt-10 space-y-2.5 border-t border-black/[0.06] pt-6 text-center dark:border-white/10">
+          <div
+            className={cn(
+              motion.rise,
+              "mt-10 space-y-2.5 border-t border-black/[0.06] pt-6 text-center dark:border-white/10",
+            )}
+            style={riseSlot(5)}
+          >
             {isOffice ? (
               <p className="text-[13px] text-muted-foreground">
                 Working the till?{" "}

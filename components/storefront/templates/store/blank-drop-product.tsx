@@ -68,7 +68,6 @@ export function BlankDropProduct({
         cart.cart?.lines.find((l) => l.itemId === item.id)?.quantity ?? 0;
       await cart.setLineQty(item.id, existing + 1);
       cart.notifyAdded(item.id);
-      cart.openDrawer();
     } catch {
       /* cart surfaces errors */
     } finally {

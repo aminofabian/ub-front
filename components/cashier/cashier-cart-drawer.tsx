@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 
+import { CountUpMoney, formatMoneyAmount } from "@/components/cashier/count-up-money";
 import { Button } from "@/components/ui/button";
 import { MpesaRailPicker } from "@/components/payments/mpesa-rail-picker";
 import { MpesaTransactionCodeField } from "@/components/cashier/mpesa-transaction-code-field";
@@ -301,12 +302,14 @@ function PayMethodChip({
       onClick={onClick}
       title={hint ? `${label} — ${hint}` : label}
       aria-pressed={active}
+      data-active={active ? "true" : "false"}
       className={cn(
-        "inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-none border px-2 py-1.5 text-center transition-all duration-150 sm:min-h-9 sm:w-auto sm:justify-start sm:px-2.5 sm:text-left",
+        "pay-method-chip relative inline-flex min-h-[3.4rem] w-full items-center justify-center gap-1.5 rounded-[4px] border px-2 py-1.5 text-center transition-all duration-150",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary)] focus-visible:ring-offset-1",
         "disabled:cursor-not-allowed disabled:opacity-40",
         active
           ? "border-transparent text-[var(--pos-primary-ink)] shadow-sm"
-          : "border-border/45 bg-background/90 text-foreground hover:border-border hover:bg-card",
+          : "border-border/45 bg-background/90 text-foreground hover:-translate-y-px hover:border-border hover:bg-card",
       )}
       style={
         active
@@ -320,22 +323,27 @@ function PayMethodChip({
     >
       <span
         className={cn(
-          "inline-flex size-6 shrink-0 items-center justify-center rounded-none",
+          "pay-method-icon relative inline-flex size-6 shrink-0 items-center justify-center rounded-[3px]",
           active
             ? "bg-[color-mix(in_srgb,var(--pos-primary-ink)_14%,transparent)]"
             : "bg-muted/55 text-muted-foreground",
         )}
       >
         {icon}
+        {active ? (
+          <span className="pay-method-check absolute -right-1 -top-1 flex size-3 items-center justify-center rounded-full bg-[var(--pos-primary-ink)] text-[var(--pos-primary)]">
+            <Check className="size-2" strokeWidth={3.5} aria-hidden />
+          </span>
+        ) : null}
       </span>
       <span className="min-w-0 text-left">
-        <span className="block text-[12px] font-semibold leading-none tracking-tight">
+        <span className="block truncate text-[12px] font-semibold leading-none tracking-tight">
           {label}
         </span>
         {hint ? (
           <span
             className={cn(
-              "mt-0.5 block text-[9px] font-medium leading-tight",
+              "mt-0.5 block truncate text-[9px] font-medium leading-tight",
               active
                 ? "text-[color-mix(in_srgb,var(--pos-primary-ink)_72%,transparent)]"
                 : "text-muted-foreground",
@@ -527,6 +535,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
   } = props;
 
   const [linesOpen, setLinesOpen] = useState(false);
+  const autoOpenedLines = useRef(false);
   const [optionalFinderOpen, setOptionalFinderOpen] = useState(false);
   const [desktop, setDesktop] = useState(() =>
     typeof window !== "undefined"
@@ -541,6 +550,13 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
   }, []);
+
+  useEffect(() => {
+    if (autoOpenedLines.current || desktop || lines.length === 0) return;
+    // On a phone the payment sheet is tall; opening the receipt gives it context instead of an empty panel.
+    autoOpenedLines.current = true;
+    setLinesOpen(true);
+  }, [desktop, lines.length]);
   const saleComplete = lastSale != null && lastReceipt != null;
 
   const walletBalance = selectedCustomer
@@ -886,8 +902,8 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
               </DialogHeader>
               <div className="relative mt-1 flex items-end justify-between gap-3">
                 <div className="flex min-w-0 items-baseline gap-1.5">
-                  <span className="pos-market-section-label text-[2.1rem] leading-none tabular-nums">
-                    {grandTotal.toFixed(2)}
+                  <span className="pos-market-section-label min-w-0 whitespace-nowrap text-[clamp(1.45rem,6.2vw,2.1rem)] leading-none tabular-nums">
+                    <CountUpMoney value={grandTotal} duration={300} />
                   </span>
                   <CashierCurrencySuffix
                     code={currency}
@@ -913,7 +929,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
               </div>
               <PharmacyTillCartStrip itemIds={lines.map((l) => l.itemId)} className="mt-2 border border-border/40 bg-background/80" />
               {linesOpen && lines.length > 0 ? (
-                <ul className="pos-scroll mt-2 max-h-48 space-y-0.5 overflow-y-auto overscroll-contain rounded-none border border-border/40 bg-background/80 p-1 sm:max-h-28">
+                <ul className="pos-scroll mt-2 max-h-[min(34vh,16rem)] space-y-0.5 overflow-y-auto overscroll-contain rounded-none border border-border/40 bg-background/80 p-1 sm:max-h-28">
                   {lines.map((line) => {
                     const subtotal = lineSubtotal(line);
                     const full = cashierItemPrimaryLabel(line.item);
@@ -926,7 +942,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                     return (
                       <li
                         key={line.key}
-                        className="flex items-center gap-2 rounded-none px-2 py-1.5 text-[11px]"
+                        className="animate-pos-line-in flex items-center gap-2 rounded-none px-2 py-1.5 text-[11px] transition-colors hover:bg-muted/45"
                       >
                         <span className="min-w-0 flex-1 truncate font-medium">
                           {primary}
@@ -948,7 +964,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                               : "text-muted-foreground",
                           )}
                         >
-                          {subtotal.toFixed(2)}
+                          <CountUpMoney value={subtotal} />
                         </span>
                         <button
                           type="button"
@@ -1017,7 +1033,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                   ) : null}
 
                   {!splitPay ? (
-                    <div className="grid grid-cols-3 gap-1.5 sm:flex sm:flex-wrap sm:gap-1.5">
+                    <div className="grid grid-cols-3 gap-1.5">
                       <PayMethodChip
                         active={payMethod === "cash"}
                         onClick={() => setPayMethod("cash")}
@@ -2170,9 +2186,9 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                     : "Recording…"
                   : payMethod === "remote_bill"
                     ? billPhone.trim() && isValidCustomerPhone(billPhone)
-                      ? `Send bill · ${grandTotal.toFixed(2)} ${currency.trim()} · prompt`
-                      : `Send bill · ${grandTotal.toFixed(2)} ${currency.trim()} unpaid`
-                    : `Complete · ${grandTotal.toFixed(2)} ${currency.trim()}`}
+                      ? `Send bill · ${formatMoneyAmount(grandTotal)} ${currency.trim()} · prompt`
+                      : `Send bill · ${formatMoneyAmount(grandTotal)} ${currency.trim()} unpaid`
+                    : `Complete · ${formatMoneyAmount(grandTotal)} ${currency.trim()}`}
               </Button>
               </div>
             </div>

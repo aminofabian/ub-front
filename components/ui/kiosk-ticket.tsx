@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
+import { KioskWave } from "@/components/ui/kiosk-wave";
 
 export type KioskTicketTone = "quiet" | "ok" | "warn" | "danger";
 
@@ -84,7 +85,10 @@ export function KioskTicket({
         {right ? <div className="shrink-0 pt-0.5">{right}</div> : null}
       </div>
       <div className={cn("relative bg-card", dense ? "px-3 pb-3 pt-4" : "px-4 pb-4 pt-5")}>
-        <span aria-hidden className="kiosk-ticket__edge" />
+        <KioskWave
+          className="absolute -top-[10px] left-0 h-[11px] w-full"
+          style={{ color: "var(--card, #fff)" }}
+        />
         {children}
       </div>
     </div>

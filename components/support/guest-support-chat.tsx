@@ -164,7 +164,23 @@ function orderCardFromRealtime(data: Record<string, unknown>): ChatMessageShape[
 
 const TYPING_STOP_MS = 4000;
 
-export function GuestSupportLauncher({ context }: { context: GuestSupportContext }) {
+/** What a custom launcher needs to draw itself and drive the chat. */
+export type GuestSupportLauncherState = {
+  open: boolean;
+  toggle: () => void;
+  unread: number;
+  live: boolean;
+  busy: boolean;
+};
+
+export function GuestSupportLauncher({
+  context,
+  renderLauncher,
+}: {
+  context: GuestSupportContext;
+  /** Replaces the default floating button (the storefront uses its dock). */
+  renderLauncher?: (state: GuestSupportLauncherState) => React.ReactNode;
+}) {
   const [open, setOpen] = React.useState(false);
   const [unread, setUnread] = React.useState(0);
   const [connectionState, setConnectionState] =
@@ -217,48 +233,58 @@ export function GuestSupportLauncher({ context }: { context: GuestSupportContext
         </DialogContent>
       </Dialog>
 
-      <button
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-label={open ? "Close chat" : `Chat with ${context.teamName}`}
-        title={open ? "Close chat" : `Chat with ${context.teamName}`}
-        className={cn(
-          "support-chat-theme group fixed z-40 flex size-[3.6rem] items-center justify-center rounded-full outline-none transition-[transform,box-shadow,background-color] duration-200",
-          "bottom-[calc(env(safe-area-inset-bottom,0px)+1.15rem)] right-4",
-          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-          open
-            ? "bg-foreground text-background shadow-[var(--conversation-shadow-lift)] hover:scale-[1.03]"
-            : "text-primary-foreground shadow-[var(--conversation-shadow-lift)] hover:scale-[1.06] hover:shadow-[var(--conversation-shadow)]",
-        )}
-        style={{
-          backgroundColor: !open
-            ? context.type === "VISITOR"
-              ? "#1d4b3b"
-              : context.accentHex || "var(--primary)"
-            : undefined,
-        }}
-      >
-        <span className="relative transition-transform duration-200 group-hover:scale-105">
-          {open ? (
-            <X className="size-5" strokeWidth={2.25} aria-hidden />
-          ) : (
-            <MessageCircle className="size-6" strokeWidth={2} aria-hidden />
-          )}
-        </span>
-        <span
+      {renderLauncher ? (
+        renderLauncher({
+          open,
+          toggle: () => setOpen((value) => !value),
+          unread,
+          live,
+          busy,
+        })
+      ) : (
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-label={open ? "Close chat" : `Chat with ${context.teamName}`}
+          title={open ? "Close chat" : `Chat with ${context.teamName}`}
           className={cn(
-            "absolute bottom-0.5 right-0.5 size-3 rounded-full border-2 border-background",
-            live ? "bg-[var(--conversation-online)]" : busy ? "bg-[var(--conversation-away)]" : "bg-white/55",
+            "support-chat-theme group fixed z-40 flex size-[3.6rem] items-center justify-center rounded-full outline-none transition-[transform,box-shadow,background-color] duration-200",
+            "bottom-[calc(env(safe-area-inset-bottom,0px)+1.15rem)] right-4",
+            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+            open
+              ? "bg-foreground text-background shadow-[var(--conversation-shadow-lift)] hover:scale-[1.03]"
+              : "text-primary-foreground shadow-[var(--conversation-shadow-lift)] hover:scale-[1.06] hover:shadow-[var(--conversation-shadow)]",
           )}
-          title={live ? "Connected" : busy ? "Connecting…" : "Offline"}
-          aria-hidden
-        />
-        {unread > 0 && !open ? (
-          <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-[var(--conversation-accent-ink)] px-1 text-[10px] font-bold leading-none text-[var(--conversation-accent)] shadow-sm">
-            {unread > 9 ? "9+" : unread}
+          style={{
+            backgroundColor: !open
+              ? context.type === "VISITOR"
+                ? "#1d4b3b"
+                : context.accentHex || "var(--primary)"
+              : undefined,
+          }}
+        >
+          <span className="relative transition-transform duration-200 group-hover:scale-105">
+            {open ? (
+              <X className="size-5" strokeWidth={2.25} aria-hidden />
+            ) : (
+              <MessageCircle className="size-6" strokeWidth={2} aria-hidden />
+            )}
           </span>
-        ) : null}
-      </button>
+          <span
+            className={cn(
+              "absolute bottom-0.5 right-0.5 size-3 rounded-full border-2 border-background",
+              live ? "bg-[var(--conversation-online)]" : busy ? "bg-[var(--conversation-away)]" : "bg-white/55",
+            )}
+            title={live ? "Connected" : busy ? "Connecting…" : "Offline"}
+            aria-hidden
+          />
+          {unread > 0 && !open ? (
+            <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full border-2 border-background bg-[var(--conversation-accent-ink)] px-1 text-[10px] font-bold leading-none text-[var(--conversation-accent)] shadow-sm">
+              {unread > 9 ? "9+" : unread}
+            </span>
+          ) : null}
+        </button>
+      )}
     </>
   );
 }

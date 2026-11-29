@@ -466,23 +466,27 @@ function CustomerLoginPageContent() {
       </p>
         </>
       ) : null}
-      <p className="mt-3 text-center text-xs text-muted-foreground">
-        Store staff?{" "}
-        <Link
-          href={APP_ROUTES.staffLogin}
-          className="font-medium text-[var(--auth-accent)] hover:underline"
-        >
-          Staff sign-in
-        </Link>
-        {" · "}
-        Owner?{" "}
-        <Link
-          href={`${APP_ROUTES.staffLogin}?mode=office&next=${encodeURIComponent(APP_ROUTES.overview)}`}
-          className="font-medium text-[var(--auth-accent)] hover:underline"
-        >
-          Office sign-in
-        </Link>
-      </p>
+      {/* Staff who land on the shopper form need a door they cannot miss:
+          two full-width hairline buttons, not a line of small print. */}
+      <div className="mt-5 border-t border-black/[0.06] pt-4 dark:border-white/10">
+        <p className="text-center text-[13px] text-muted-foreground">
+          Work at this shop?
+        </p>
+        <div className="mt-2.5 grid grid-cols-2 gap-2">
+          <Link
+            href={APP_ROUTES.staffLogin}
+            className="inline-flex h-11 items-center justify-center rounded-[2px] border border-[var(--auth-accent)] text-[13px] font-semibold text-[var(--auth-accent)] transition-colors duration-200 ease-out hover:bg-[var(--auth-accent)] hover:text-[var(--auth-accent-ink)]"
+          >
+            Staff sign-in
+          </Link>
+          <Link
+            href={`${APP_ROUTES.staffLogin}?mode=office&next=${encodeURIComponent(APP_ROUTES.overview)}`}
+            className="inline-flex h-11 items-center justify-center rounded-[2px] border border-[var(--auth-accent)] text-[13px] font-semibold text-[var(--auth-accent)] transition-colors duration-200 ease-out hover:bg-[var(--auth-accent)] hover:text-[var(--auth-accent-ink)]"
+          >
+            Office sign-in
+          </Link>
+        </div>
+      </div>
       {!tenant ? (
         <button
           type="button"

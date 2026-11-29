@@ -1,11 +1,13 @@
-import { ArrowRight, Truck } from "lucide-react";
-import Image from "next/image";
-import Link from "next/link";
+import { Truck } from "lucide-react";
 
 import { ShopNewsletterCard } from "@/components/storefront/shop-newsletter-card";
 import { ShopOrderHistoryCard } from "@/components/storefront/shop-order-history-card";
+import {
+  SHOP_SIDEBAR_CARD,
+  SHOP_SIDEBAR_TEXT,
+  SHOP_SIDEBAR_TITLE,
+} from "@/components/storefront/shop-sidebar-styles";
 import { ShopSidebarTopPicksLive } from "@/components/storefront/shop-sidebar-top-picks-live";
-import { APP_ROUTES, shopItemPathFromCard } from "@/lib/config";
 import type { PublicCatalogItemCard } from "@/lib/public-storefront";
 import { formatDisplayPrice } from "@/lib/public-storefront";
 
@@ -13,6 +15,11 @@ function isHex(v: string | null | undefined): v is string {
   return !!v && /^#[0-9a-fA-F]{6}$/.test(v.trim());
 }
 
+/**
+ * The Mart sidebar, top to bottom: what to buy (top picks), what the shop
+ * offers (free delivery, only when the shop has set a threshold), then the
+ * shopper's own corner (orders, account).
+ */
 export function ShopSidebarWidgets({
   currency,
   featured,
@@ -26,21 +33,18 @@ export function ShopSidebarWidgets({
   primaryHex: string | null;
   accentHex: string | null;
   slug: string;
+  /**
+   * Order value above which delivery is free. Nothing is shown without it:
+   * a shop that never promised free delivery must not have it advertised.
+   */
   freeDeliveryThreshold?: number | null;
 }) {
   const primary = isHex(primaryHex) ? primaryHex.trim() : null;
   const accent = isHex(accentHex) ? accentHex.trim() : null;
   const picks = featured.slice(0, 4);
-  const threshold = freeDeliveryThreshold ?? 1500;
 
   return (
-    <div className="flex flex-col gap-4">
-      <FeaturedCard featured={featured} primary={primary} />
-      <FreeDeliveryCard
-        accent={accent}
-        threshold={threshold}
-        currency={currency}
-      />
+    <div className="flex flex-col gap-3">
       {picks.length > 0 ? (
         <ShopSidebarTopPicksLive
           picks={picks}
@@ -49,121 +53,38 @@ export function ShopSidebarWidgets({
           accent={accent}
         />
       ) : null}
-      <ShopNewsletterCard primary={primary} accent={accent} />
+      {freeDeliveryThreshold != null && freeDeliveryThreshold > 0 ? (
+        <FreeDeliveryCard threshold={freeDeliveryThreshold} currency={currency} />
+      ) : null}
+      <ShopOrderHistoryCard />
+      <ShopNewsletterCard primary={primary} />
     </div>
   );
 }
 
-function FeaturedCard({
-  featured,
-  primary,
-}: {
-  featured: PublicCatalogItemCard[];
-  primary: string | null;
-}) {
-  const reminders = featured.slice(0, 4);
-  if (reminders.length === 0) {
-    return <ShopOrderHistoryCard primaryHex={primary} />;
-  }
-
-  return (
-    <aside
-      className="overflow-hidden border"
-      style={{
-        borderColor: primary ? `${primary}30` : "var(--color-primary) / 0.2",
-      }}
-    >
-      <div className="px-4 pb-3 pt-4">
-        <p
-          className="text-sm font-bold"
-          style={{ color: primary ?? undefined }}
-        >
-          Featured picks
-        </p>
-      </div>
-      <div className="grid grid-cols-4 gap-1.5 px-4">
-        {reminders.map((t) => {
-          const label = t.variantName ? `${t.name} ${t.variantName}` : t.name;
-          return (
-            <Link
-              key={t.id}
-              href={shopItemPathFromCard(t)}
-              className="relative aspect-square overflow-hidden rounded-lg bg-white/90 ring-1 ring-white/15 transition-all duration-200 hover:scale-105 hover:ring-white/30"
-            >
-              {t.imageUrl ? (
-                <Image
-                  src={t.imageUrl}
-                  alt={label.trim() || "Product"}
-                  fill
-                  sizes="64px"
-                  className="object-contain p-1"
-                  unoptimized
-                />
-              ) : (
-                <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold text-muted-foreground/50">
-                  {(t.name || "?").slice(0, 1).toUpperCase()}
-                </span>
-              )}
-            </Link>
-          );
-        })}
-      </div>
-      <div className="px-4 pb-4 pt-3">
-        <Link
-          href={APP_ROUTES.shopAccount}
-          className="flex h-8 w-full items-center justify-center text-xs font-semibold transition-colors hover:underline"
-          style={{ color: primary ?? "var(--color-primary)" }}
-        >
-          Past orders & account
-        </Link>
-      </div>
-    </aside>
-  );
-}
-
 function FreeDeliveryCard({
-  accent,
   threshold,
   currency,
 }: {
-  accent: string | null;
   threshold: number;
   currency: string;
 }) {
-  const accentColor = accent ?? "#f59e0b";
   return (
-    <aside
-      className="relative overflow-hidden rounded-2xl border px-4 pb-4 pt-4"
-      style={{
-        backgroundColor: `${accentColor}0a`,
-        borderColor: `${accentColor}25`,
-      }}
-    >
-      <p
-        className="text-xs font-bold uppercase tracking-wide"
-        style={{ color: accentColor }}
-      >
-        Free Delivery
-      </p>
-      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-        On orders above{" "}
-        <span className="font-semibold tabular-nums text-foreground">
-          {formatDisplayPrice(currency, threshold)}
-        </span>
-      </p>
-      <Link
-        href="#shop-catalog"
-        className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg px-4 text-xs font-semibold text-white transition hover:brightness-110"
-        style={{ backgroundColor: accentColor }}
-      >
-        Shop Now
-        <ArrowRight className="h-3 w-3" />
-      </Link>
+    <aside className={`${SHOP_SIDEBAR_CARD} flex items-start gap-3`}>
       <Truck
-        className="pointer-events-none absolute -bottom-1 -right-1 h-16 w-16 opacity-[0.12]"
+        className="mt-0.5 size-5 shrink-0 text-primary"
+        strokeWidth={1.75}
         aria-hidden
-        style={{ color: accentColor }}
       />
+      <div className="min-w-0">
+        <p className={SHOP_SIDEBAR_TITLE}>Free delivery</p>
+        <p className={`mt-1 ${SHOP_SIDEBAR_TEXT}`}>
+          On orders above{" "}
+          <span className="font-semibold tabular-nums text-[var(--storefront-ink,#141816)]">
+            {formatDisplayPrice(currency, threshold)}
+          </span>
+        </p>
+      </div>
     </aside>
   );
 }

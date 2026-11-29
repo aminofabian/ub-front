@@ -1,307 +1,518 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  type CSSProperties,
-  type PointerEvent,
-} from "react";
+import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
 import styles from "./waiting-boxes.module.css";
 
-type CrateSpec = {
+type Slot = {
   x: number;
   y: number;
-  rot: number;
-  fill: string;
-  delay: string;
-  scatterX: number;
-  scatterY: number;
+  r: number;
 };
 
-/** Solid fills first so crates stay visible if `color-mix` / CSS chunks fail. */
-const STAGE: CrateSpec[] = [
-  {
-    x: 50,
-    y: 28,
-    rot: -6,
-    fill: "#6b4a28",
-    delay: "0ms",
-    scatterX: -18,
-    scatterY: -52,
-  },
-  {
-    x: 32,
-    y: 48,
-    rot: 5,
-    fill: "#b8955c",
-    delay: "180ms",
-    scatterX: -72,
-    scatterY: -12,
-  },
-  {
-    x: 68,
-    y: 50,
-    rot: -3,
-    fill: "#c9b089",
-    delay: "320ms",
-    scatterX: 74,
-    scatterY: -18,
-  },
-  {
-    x: 20,
-    y: 72,
-    rot: 8,
-    fill: "#c4a06a",
-    delay: "90ms",
-    scatterX: -88,
-    scatterY: 28,
-  },
-  {
-    x: 50,
-    y: 74,
-    rot: -2,
-    fill: "#4a6b3a",
-    delay: "240ms",
-    scatterX: 8,
-    scatterY: 46,
-  },
-  {
-    x: 80,
-    y: 72,
-    rot: 4,
-    fill: "#d4b88a",
-    delay: "400ms",
-    scatterX: 92,
-    scatterY: 22,
-  },
+/** Bottom row, then the middle, then the top. One crate at a time. */
+const SLOTS: Slot[] = [
+  { x: 360, y: 270, r: -1.5 },
+  { x: 448, y: 270, r: 1.2 },
+  { x: 536, y: 270, r: -0.8 },
+  { x: 404, y: 201, r: 1 },
+  { x: 492, y: 201, r: -1.2 },
+  { x: 448, y: 132, r: 0.8 },
 ];
 
-const COMPACT: CrateSpec[] = STAGE.slice(3).map((c, i) => ({
-  ...c,
-  x: 22 + i * 28,
-  y: 52,
-  delay: `${i * 140}ms`,
-}));
+const SC = 0.7;
+const BY = 270;
+const MX = 165;
+const EX = 12;
+const T0 = 0.22;
+const GAP = 0.62;
+const D = 1;
+const PACKED_AT = T0 + (SLOTS.length - 1) * GAP + D;
 
-const MINI: CrateSpec[] = [
-  { ...STAGE[3], x: 22, y: 56, rot: -7, delay: "0ms" },
-  { ...STAGE[4], x: 50, y: 56, rot: 3, delay: "120ms" },
-  { ...STAGE[5], x: 78, y: 56, rot: 6, delay: "240ms" },
-];
-
-const EASE_OUT = "cubic-bezier(0.23, 1, 0.32, 1)";
-const DRAG_THRESHOLD = 8;
+/** Terracotta while the line is working. Forest once the pallet is full. */
+const WORKING = "#a55237";
+const DONE = "#1d4b3b";
+/** Stamp sits under the head, then travels down to the lid. */
+const STAMP_Y = 168;
+const STAMP_DROP = 52;
+const ROD_Y = 160;
+const ROD_H = 10;
 
 type WaitingBoxesProps = {
   size?: "stage" | "compact" | "mini";
+  /** Pin the finished pallet. Used once the wait needs a person to act. */
+  hold?: boolean;
   className?: string;
+  children?: ReactNode;
 };
 
-function prefersReducedMotion(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    window.matchMedia("(prefers-reduced-motion: reduce)").matches
-  );
+type Pose = {
+  x: number;
+  y: number;
+  rot: number;
+  /** 1 open, 0 shut. */
+  lid: number;
+  mark: number;
+  sx: number;
+  sy: number;
+  a: number;
+  air: number;
+  landed: boolean;
+  /** 0..1, how far the stamp is through this crate. */
+  press: number;
+};
+
+function clamp(value: number, min = 0, max = 1) {
+  return Math.min(max, Math.max(min, value));
 }
 
-function settle(el: HTMLElement, x: number, y: number): void {
-  if (prefersReducedMotion() || (x === 0 && y === 0)) {
-    el.style.setProperty("--dx", "0px");
-    el.style.setProperty("--dy", "0px");
-    return;
-  }
-  el.style.setProperty("--dx", `${x}px`);
-  el.style.setProperty("--dy", `${y}px`);
-  const from = el.animate(
-    [
-      {
-        transform: `translate(${x}px, ${y}px) rotate(var(--rot, 0deg))`,
-      },
-      {
-        transform: "translate(0px, 0px) rotate(var(--rot, 0deg))",
-      },
-    ],
-    { duration: 480, easing: EASE_OUT, fill: "forwards" },
-  );
-  from.onfinish = () => {
-    el.style.setProperty("--dx", "0px");
-    el.style.setProperty("--dy", "0px");
-    from.cancel();
+function easeOut(t: number) {
+  return 1 - (1 - t) ** 3;
+}
+
+function easeInOut(t: number) {
+  return t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+}
+
+function restPose(index: number): Pose {
+  const slot = SLOTS[index];
+  return {
+    x: slot.x,
+    y: slot.y,
+    rot: slot.r,
+    lid: 0,
+    mark: 1,
+    sx: 1,
+    sy: 1,
+    a: 1,
+    air: 0,
+    landed: true,
+    press: 0,
   };
 }
 
 /**
- * Playable packing crates for reload / reconnect waits.
- * Idle bob is CSS; drag and scatter are pointer + WAAPI so they stay
- * interruptible and run off the main thread once started.
+ * Ride in on the belt, lid shuts, stamp marks the lid, hop onto the pallet.
+ * Nothing leaves, and nothing is rebuilt.
+ */
+function poseOf(index: number, t: number): Pose {
+  const slot = SLOTS[index];
+  const u = (t - (T0 + index * GAP)) / D;
+  if (u >= 1) {
+    const since = t - (T0 + index * GAP + D);
+    const sy = 1 - 0.1 * Math.exp(-since * 8) * Math.sin(since * 22);
+    return {
+      ...restPose(index),
+      sy,
+      sx: sy < 1 ? 1 + (1 - sy) * 0.55 : 1,
+    };
+  }
+  if (u <= 0) {
+    return {
+      x: EX,
+      y: BY,
+      rot: 0,
+      lid: 1,
+      mark: 0,
+      sx: 1,
+      sy: 1,
+      a: 0,
+      air: 0,
+      landed: false,
+      press: 0,
+    };
+  }
+
+  let x = MX;
+  let y = BY;
+  let rot = 0;
+  let lid = 0;
+  let mark = 0;
+  let sy = 1;
+  let a = 1;
+  let air = 0;
+  let press = 0;
+
+  if (u < 0.32) {
+    const v = u / 0.32;
+    x = EX + (MX - EX) * easeOut(v);
+    lid = 1;
+    a = clamp((x - EX) / 42);
+  } else if (u < 0.46) {
+    const v = (u - 0.32) / 0.14;
+    lid = 1 - easeInOut(v);
+    if (v > 0.82) sy = 1 - 0.03 * Math.sin((Math.PI * (v - 0.82)) / 0.18);
+  } else if (u < 0.64) {
+    const v = (u - 0.46) / 0.18;
+    press = Math.sin(Math.PI * v);
+    sy = 1 - 0.055 * press;
+    mark = v > 0.42 ? easeOut(clamp((v - 0.42) / 0.28)) : 0;
+  } else {
+    const v = (u - 0.64) / 0.36;
+    const along = easeInOut(v);
+    const arc = 128 * v * (1 - v);
+    x = MX + (slot.x - MX) * along;
+    y = BY + (slot.y - BY) * along - arc;
+    rot = slot.r * along - 5 * Math.sin(Math.PI * v) * (1 - along);
+    air = arc / 90;
+    mark = 1;
+  }
+
+  return {
+    x,
+    y,
+    rot,
+    lid,
+    mark,
+    sy,
+    sx: sy < 1 ? 1 + (1 - sy) * 0.55 : 1,
+    a,
+    air,
+    landed: false,
+    press,
+  };
+}
+
+function spring(v: number, x: number, target: number, k: number, c: number, dt: number) {
+  return v + (-k * (x - target) - c * v) * dt;
+}
+
+/**
+ * A crate is packed once: onto the belt, under the stamp, then onto the pallet.
+ * The line under the words fills with each crate and stays full.
  */
 export function WaitingBoxes({
   size = "stage",
+  hold = false,
   className,
+  children,
 }: WaitingBoxesProps) {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef<{
-    id: number;
-    startX: number;
-    startY: number;
-    originX: number;
-    originY: number;
-    moved: boolean;
-  } | null>(null);
-  const crates = size === "mini" ? MINI : size === "compact" ? COMPACT : STAGE;
+  const rawId = useId().replace(/:/g, "");
+  const svgRef = useRef<SVGSVGElement>(null);
+  const pileRef = useRef<SVGEllipseElement>(null);
+  const stampRef = useRef<SVGGElement>(null);
+  const rodRef = useRef<SVGGElement>(null);
+  const lightRef = useRef<SVGCircleElement>(null);
+  const fillRef = useRef<HTMLSpanElement>(null);
+  const holdRef = useRef(hold);
+  holdRef.current = hold;
 
-  const onPointerDown = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    const el = event.currentTarget;
-    el.setPointerCapture(event.pointerId);
-    dragRef.current = {
-      id: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      originX: Number.parseFloat(el.style.getPropertyValue("--dx") || "0") || 0,
-      originY: Number.parseFloat(el.style.getPropertyValue("--dy") || "0") || 0,
-      moved: false,
-    };
-    el.dataset.held = "true";
-    if (rootRef.current) {
-      rootRef.current.dataset.held = "true";
-    }
-    el.getAnimations().forEach((a) => a.cancel());
-  }, []);
-
-  const onPointerMove = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId) {
-      return;
-    }
-    const dx = drag.originX + (event.clientX - drag.startX);
-    const dy = drag.originY + (event.clientY - drag.startY);
-    if (Math.hypot(dx - drag.originX, dy - drag.originY) > DRAG_THRESHOLD) {
-      drag.moved = true;
-    }
-    event.currentTarget.style.setProperty("--dx", `${dx}px`);
-    event.currentTarget.style.setProperty("--dy", `${dy}px`);
-  }, []);
-
-  const release = useCallback((event: PointerEvent<HTMLDivElement>) => {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId) {
-      return;
-    }
-    dragRef.current = null;
-    const el = event.currentTarget;
-    el.dataset.held = "false";
-    if (rootRef.current) {
-      rootRef.current.dataset.held = "false";
-    }
-    if (el.hasPointerCapture(event.pointerId)) {
-      el.releasePointerCapture(event.pointerId);
-    }
-    if (!drag.moved) {
-      el.getAnimations().forEach((a) => a.cancel());
-      const hop = el.animate(
-        [
-          { transform: "translate(0px, 0px) rotate(var(--rot, 0deg))" },
-          { transform: "translate(0px, -22px) rotate(var(--rot, 0deg))" },
-          { transform: "translate(0px, 0px) rotate(var(--rot, 0deg))" },
-        ],
-        { duration: 420, easing: EASE_OUT },
-      );
-      hop.onfinish = () => hop.cancel();
-      return;
-    }
-    settle(el, Number.parseFloat(el.style.getPropertyValue("--dx") || "0") || 0,
-      Number.parseFloat(el.style.getPropertyValue("--dy") || "0") || 0);
-  }, []);
-
-  const scatter = useCallback(() => {
-    if (prefersReducedMotion() || dragRef.current) {
-      return;
-    }
-    const root = rootRef.current;
-    if (!root) {
-      return;
-    }
-    const buttons = root.querySelectorAll<HTMLElement>("[data-crate]");
-    buttons.forEach((el, i) => {
-      const spec = crates[i];
-      if (!spec) {
-        return;
+  useLayoutEffect(() => {
+    const stage = svgRef.current;
+    if (!stage) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const still = reduce || size === "mini";
+    const nodes = Array.from(stage.querySelectorAll<SVGGElement>("[data-crate]"));
+    const state = nodes.map((g, index) => {
+      const sh = g.querySelector<SVGGElement>("[data-sh]");
+      const art = g.querySelector<SVGGElement>("[data-art]");
+      const lid = g.querySelector<SVGGElement>("[data-lid]");
+      const mark = g.querySelector<SVGGElement>("[data-mark]");
+      if (!sh || !art || !lid || !mark) {
+        throw new Error("Crate markup is missing a part");
       }
-      el.getAnimations().forEach((a) => a.cancel());
-      el.style.setProperty("--dx", `${spec.scatterX}px`);
-      el.style.setProperty("--dy", `${spec.scatterY}px`);
-      window.setTimeout(() => settle(el, spec.scatterX, spec.scatterY), 520);
+      return {
+        g,
+        sh,
+        art,
+        lid,
+        mark,
+        index,
+        dx: 0,
+        dy: 0,
+        vx: 0,
+        vy: 0,
+        r: 0,
+        vr: 0,
+        lift: 0,
+        vlift: 0,
+        dragging: false,
+        tx: 0,
+        ty: 0,
+        px: 0,
+        py: 0,
+        dvx: 0,
+        dvy: 0,
+      };
     });
-  }, [crates]);
 
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root || prefersReducedMotion()) {
-      return;
-    }
-    const id = window.setInterval(scatter, 7_200);
-    return () => window.clearInterval(id);
-  }, [scatter]);
+    const point = stage.createSVGPoint();
+    const toSvg = (event: PointerEvent) => {
+      point.x = event.clientX;
+      point.y = event.clientY;
+      const matrix = stage.getScreenCTM();
+      if (!matrix) return { x: event.clientX, y: event.clientY };
+      const mapped = point.matrixTransform(matrix.inverse());
+      return { x: mapped.x, y: mapped.y };
+    };
+
+    let active: (typeof state)[number] | null = null;
+    const onDown = (event: PointerEvent) => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const g = target.closest("[data-crate]");
+      if (!(g instanceof SVGGElement)) return;
+      const crate = state[Number(g.dataset.crate)];
+      if (!crate || g.dataset.ready !== "true") return;
+      const p = toSvg(event);
+      active = crate;
+      crate.dragging = true;
+      crate.px = p.x - crate.dx;
+      crate.py = p.y - crate.dy;
+      crate.tx = crate.dx;
+      crate.ty = crate.dy;
+      crate.dvx = 0;
+      crate.dvy = 0;
+      g.parentNode?.appendChild(g);
+      g.dataset.dragging = "true";
+      stage.setPointerCapture?.(event.pointerId);
+      event.preventDefault();
+    };
+    const onMove = (event: PointerEvent) => {
+      if (!active) return;
+      const p = toSvg(event);
+      active.tx = clamp(p.x - active.px, -240, 200);
+      active.ty = clamp(p.y - active.py, -200, 50);
+    };
+    const release = () => {
+      if (!active) return;
+      const crate = active;
+      active = null;
+      crate.dragging = false;
+      delete crate.g.dataset.dragging;
+      crate.vx = clamp(crate.dvx, -600, 600);
+      crate.vy = clamp(crate.dvy, -700, 600);
+    };
+
+    stage.addEventListener("pointermove", onMove);
+    stage.addEventListener("pointerup", release);
+    stage.addEventListener("pointercancel", release);
+
+    let packedShown = -1;
+    let last = performance.now();
+    let started = last;
+    let frame = 0;
+    let looping = false;
+
+    const ensure = () => {
+      if (looping) return;
+      looping = true;
+      last = performance.now();
+      frame = window.requestAnimationFrame(tick);
+    };
+
+    const tick = (now: number) => {
+      const dt = Math.min(0.032, (now - last) / 1000);
+      last = now;
+      const elapsed = (now - started) / 1000;
+      const pinned = still || holdRef.current;
+      const t = pinned ? PACKED_AT + 1 : elapsed;
+
+      let packed = 0;
+      let press = 0;
+      for (const crate of state) {
+        const pose = pinned ? restPose(crate.index) : poseOf(crate.index, t);
+        if (pose.landed) packed += 1;
+        if (pose.press > press) press = pose.press;
+
+        if (crate.dragging && dt > 0) {
+          const px = crate.dx;
+          const py = crate.dy;
+          const follow = Math.min(1, dt * 28);
+          crate.dx += (crate.tx - crate.dx) * follow;
+          crate.dy += (crate.ty - crate.dy) * follow;
+          crate.dvx += ((crate.dx - px) / dt - crate.dvx) * 0.35;
+          crate.dvy += ((crate.dy - py) / dt - crate.dvy) * 0.35;
+          crate.vlift = spring(crate.vlift, crate.lift, 1, 260, 22, dt);
+          crate.lift += crate.vlift * dt;
+          crate.vr = spring(crate.vr, crate.r, clamp(crate.dvx * 0.025, -14, 14), 220, 18, dt);
+          crate.r += crate.vr * dt;
+        } else if (!crate.dragging) {
+          crate.vx = spring(crate.vx, crate.dx, 0, 150, 17, dt);
+          crate.dx += crate.vx * dt;
+          crate.vy = spring(crate.vy, crate.dy, 0, 150, 17, dt);
+          crate.dy += crate.vy * dt;
+          crate.vlift = spring(crate.vlift, crate.lift, 0, 260, 24, dt);
+          crate.lift += crate.vlift * dt;
+          crate.vr = spring(crate.vr, crate.r, 0, 190, 15, dt);
+          crate.r += crate.vr * dt;
+        }
+
+        const lifted = Math.max(0, crate.lift);
+        const elev = Math.min(1.4, lifted + pose.air + Math.max(0, -crate.dy) / 90);
+        const scale = SC * (1 + lifted * 0.06);
+        const ready = pose.landed && pose.a > 0.9;
+        if (ready) crate.g.dataset.ready = "true";
+        else delete crate.g.dataset.ready;
+
+        crate.g.style.opacity = pose.a.toFixed(3);
+        crate.g.setAttribute(
+          "transform",
+          `translate(${(pose.x + crate.dx).toFixed(2)},${(pose.y + crate.dy).toFixed(2)})`,
+        );
+        crate.art.setAttribute(
+          "transform",
+          `rotate(${(pose.rot + crate.r).toFixed(2)}) scale(${(scale * pose.sx).toFixed(4)},${(scale * pose.sy).toFixed(4)})`,
+        );
+        crate.lid.setAttribute(
+          "transform",
+          `rotate(${(-52 * pose.lid).toFixed(2)} -58 -24)`,
+        );
+        crate.mark.setAttribute("opacity", pose.mark.toFixed(3));
+        crate.sh.setAttribute(
+          "transform",
+          `scale(${SC}) rotate(${pose.rot.toFixed(2)}) translate(${(elev * 5).toFixed(1)},${(8 + elev * 16).toFixed(1)}) scale(${(1 + elev * 0.06).toFixed(3)})`,
+        );
+        crate.sh.setAttribute("opacity", (0.05 + Math.min(0.14, elev * 0.12)).toFixed(3));
+      }
+
+      const drop = STAMP_DROP * press;
+      stampRef.current?.setAttribute("transform", `translate(0,${(STAMP_Y + drop).toFixed(2)})`);
+      rodRef.current?.setAttribute(
+        "transform",
+        `translate(163,${ROD_Y}) scale(1,${((ROD_H + drop) / ROD_H).toFixed(3)})`,
+      );
+      if (lightRef.current) {
+        lightRef.current.style.fill = packed === SLOTS.length ? DONE : WORKING;
+      }
+      pileRef.current?.setAttribute("opacity", (0.16 * clamp(packed / 3)).toFixed(3));
+
+      if (size !== "mini" && fillRef.current && packed !== packedShown) {
+        packedShown = packed;
+        fillRef.current.style.transform = `scaleX(${packed / SLOTS.length})`;
+      }
+
+      const restless = state.some(
+        (crate) =>
+          crate.dragging ||
+          Math.abs(crate.vx) > 8 ||
+          Math.abs(crate.vy) > 8 ||
+          Math.abs(crate.dx) > 0.6 ||
+          Math.abs(crate.dy) > 0.6 ||
+          Math.abs(crate.r) > 0.4 ||
+          crate.lift > 0.02,
+      );
+      const packing = !pinned && elapsed < PACKED_AT + 0.45;
+      if (restless || packing) {
+        looping = true;
+        frame = window.requestAnimationFrame(tick);
+      } else {
+        looping = false;
+      }
+    };
+
+    const wake = (event: PointerEvent) => {
+      ensure();
+      onDown(event);
+    };
+    stage.addEventListener("pointerdown", wake);
+    tick(performance.now());
+    return () => {
+      window.cancelAnimationFrame(frame);
+      stage.removeEventListener("pointerdown", wake);
+      stage.removeEventListener("pointermove", onMove);
+      stage.removeEventListener("pointerup", release);
+      stage.removeEventListener("pointercancel", release);
+    };
+  }, [size]);
+
+  const p = rawId;
+  const viewBox = size === "mini" ? "312 88 276 248" : "0 72 640 276";
 
   return (
-    <div
-      ref={rootRef}
-      className={cn(
-        // Tailwind sizes as a safety net when the CSS module chunk is stale.
-        size === "mini"
-          ? "mx-auto h-[2.4rem] w-[6.75rem]"
-          : size === "compact"
-            ? "mx-auto h-[4.75rem] w-[11.5rem]"
-            : "mx-auto h-[11.5rem] w-[17.5rem]",
-        styles.root,
-        className,
-      )}
-      data-size={size}
-      aria-hidden="true"
-      onDoubleClick={scatter}
-    >
-      <div className={styles.floor} aria-hidden />
-      {crates.map((crate, i) => (
-        <div
-          key={i}
-          className={styles.slot}
-          style={
-            {
-              "--x": crate.x,
-              "--y": crate.y,
-              "--delay": crate.delay,
-            } as CSSProperties
-          }
-        >
-          <div className={styles.bob}>
-            <div
-              className={styles.crate}
-              data-crate=""
-              style={
-                {
-                  "--rot": `${crate.rot}deg`,
-                  "--fill": crate.fill,
-                  "--dx": "0px",
-                  "--dy": "0px",
-                } as CSSProperties
-              }
-              onPointerDown={onPointerDown}
-              onPointerMove={onPointerMove}
-              onPointerUp={release}
-              onPointerCancel={release}
-            >
-              <span className={styles.body} />
-              <span className={styles.lid} />
-              <span className={styles.tape} />
-              <span className={styles.flap} />
-            </div>
-          </div>
-        </div>
-      ))}
+    <div className={cn(styles.loader, className)} data-size={size}>
+      <svg
+        ref={svgRef}
+        className={styles.stage}
+        viewBox={viewBox}
+        role="presentation"
+        aria-hidden="true"
+      >
+        <defs>
+          <filter id={`${p}-floor`} x="-20%" y="-160%" width="140%" height="420%">
+            <feGaussianBlur stdDeviation="7" />
+          </filter>
+        </defs>
+
+        <ellipse
+          ref={pileRef}
+          cx="448"
+          cy="332"
+          rx="128"
+          ry="8"
+          fill="#121a16"
+          opacity="0.1"
+          filter={`url(#${p}-floor)`}
+        />
+
+        <g pointerEvents="none">
+          <rect x="4" y="308" width="292" height="10" rx="2" fill="#121a16" />
+          <rect x="10" y="310" width="8" height="6" rx="1" fill="#fcfaf5" opacity="0.22" />
+          <rect x="282" y="310" width="8" height="6" rx="1" fill="#fcfaf5" opacity="0.22" />
+        </g>
+
+        <g pointerEvents="none">
+          <rect x="338" y="314" width="16" height="10" rx="1" fill="#121a16" opacity="0.28" />
+          <rect x="440" y="314" width="16" height="10" rx="1" fill="#121a16" opacity="0.28" />
+          <rect x="542" y="314" width="16" height="10" rx="1" fill="#121a16" opacity="0.28" />
+          <rect x="320" y="304" width="256" height="8" rx="2" fill="#efebe2" />
+          <rect x="320" y="304" width="256" height="1" fill="#121a16" opacity="0.12" />
+        </g>
+
+        {SLOTS.map((slot, index) => (
+          <g key={index} data-crate={index} transform={`translate(${slot.x} ${slot.y})`}>
+            <g data-sh="" opacity="0.05" transform={`scale(${SC})`}>
+              <ellipse cx="0" cy="42" rx="46" ry="8" fill="#121a16" />
+            </g>
+            <g data-art="" transform={`rotate(${slot.r}) scale(${SC})`}>
+              <rect x="-44" y="-40" width="88" height="10" rx="2" fill="#121a16" opacity="0.14" />
+              <rect x="-54" y="-30" width="108" height="78" rx="4" fill="#efebe2" />
+              <line x1="0" y1="-30" x2="0" y2="48" stroke="#121a16" strokeOpacity=".12" />
+              <g data-lid="">
+                <rect x="-60" y="-50" width="120" height="30" rx="3" fill="#fcfaf5" />
+                <rect x="-60" y="-23" width="120" height="2" fill="#121a16" opacity=".1" />
+                <g data-mark="" opacity="1">
+                  <rect x="-5" y="-40" width="10" height="10" rx="2" fill="#1d4b3b" />
+                </g>
+              </g>
+            </g>
+          </g>
+        ))}
+
+        <g pointerEvents="none">
+          <rect x="112" y="164" width="6" height="140" rx="1" fill="#121a16" opacity="0.28" />
+          <rect x="212" y="164" width="6" height="140" rx="1" fill="#121a16" opacity="0.28" />
+          <rect x="106" y="300" width="18" height="4" rx="1" fill="#121a16" opacity="0.4" />
+          <rect x="206" y="300" width="18" height="4" rx="1" fill="#121a16" opacity="0.4" />
+          <g ref={rodRef} transform="translate(163, 160)">
+            <rect x="-1.5" y="0" width="3" height="10" rx="1" fill="#121a16" opacity="0.45" />
+          </g>
+          <g ref={stampRef} data-press="" transform="translate(0, 168)">
+            <rect x="149" y="0" width="32" height="12" rx="2" fill="#1d4b3b" />
+            <rect x="153" y="12" width="24" height="2.5" rx="1" fill="#163b2e" />
+          </g>
+          <rect
+            x="98"
+            y="134"
+            width="134"
+            height="28"
+            rx="2"
+            fill="#fcfaf5"
+            stroke="#121a16"
+            strokeOpacity="0.1"
+          />
+          <rect x="108" y="156" width="114" height="2" fill="#1d4b3b" />
+          <circle ref={lightRef} cx="116" cy="147" r="3.4" fill={DONE} />
+        </g>
+      </svg>
+
+      {children}
+
+      <div className={styles.track} aria-hidden="true">
+        <span ref={fillRef} className={styles.fill} />
+      </div>
     </div>
   );
 }

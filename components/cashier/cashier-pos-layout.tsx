@@ -25,8 +25,10 @@ import {
   PlusCircle,
   PackagePlus,
   ScanLine,
+  Info,
   Search,
   ShoppingCart,
+  SlidersHorizontal,
   Trash2,
   Truck,
   Users,
@@ -37,6 +39,11 @@ import { toast } from "sonner";
 
 import { useOptionalPosTillLock } from "@/components/auth/pos-till-lock";
 import { CashierFirstSaleDrawer } from "@/components/cashier/cashier-first-sale-drawer";
+import { CountUpMoney } from "@/components/cashier/count-up-money";
+import { CashierShelfSkeleton } from "@/components/cashier/cashier-shelf-skeleton";
+import { CART_QTY_PORTIONS } from "./cashier-qty-control";
+import { KioskWave, KioskWaveLine } from "@/components/ui/kiosk-wave";
+import { flyToCart } from "./pos-fly-to-cart";
 import { CashierOrderConfirmDrawer } from "@/components/cashier/cashier-order-confirm-drawer";
 import { OrderPadDrawer } from "@/components/order-pad/order-pad-drawer";
 import { TenantOrderDrawer } from "@/components/order/tenant-order-drawer";
@@ -86,6 +93,7 @@ import {
   salesToolBtnClass,
 } from "@/components/sales/sales-surface";
 import { TillMedicineLine, useTillBlocked } from "@/components/pharmacy/pharmacy-till";
+import cartTabMotion from "@/components/cashier/cart-tab-motion.module.css";
 import { cn } from "@/lib/utils";
 import {
   CashierProductModal,
@@ -267,6 +275,8 @@ export type CashierPosLayoutProps = {
     ageMs: number;
     /** Server-sync status for the active cart (idle = synced). */
     syncStatus?: string;
+    /** M-Pesa on this tab: waiting for a till payment, or paid and ready to finish. */
+    mpesa?: "listening" | "paid";
   }[];
   activeCartId: string;
   canCreateCart: boolean;
@@ -665,44 +675,450 @@ function KioskTileAddPhotoButton({
 }
 
 /** Tile chrome with a sibling pick-button so the camera is not nested in a <button>. */
+type PosTileInfo = {
+  sku?: string | null;
+  barcode?: string | null;
+  category?: string | null;
+  /** What the shelf says: price, whether it is on hand, etc. */
+  shelf: string;
+  weighed?: boolean;
+  unitType?: string | null;
+};
+
+function nearestFraction(value: number): string | null {
+  if (!Number.isFinite(value) || value <= 0 || value > 4) return null;
+  let best: { label: string; distance: number } | null = null;
+  for (const portion of CART_QTY_PORTIONS) {
+    const distance = Math.abs(portion.value - value);
+    if (!best || distance < best.distance) best = { label: portion.label, distance };
+  }
+  if (!best) return null;
+  return best.distance / value <= 0.18 ? best.label : null;
+}
+
+function FractionArc({ value }: { value: number }) {
+  const t = Math.min(1, Math.max(0, value));
+  const x = (1 - t) ** 2 * 2 + 2 * (1 - t) * t * 20 + t ** 2 * 38;
+  const y = (1 - t) ** 2 * 7 + 2 * (1 - t) * t * -1 + t ** 2 * 7;
+  return (
+    <svg aria-hidden viewBox="0 0 40 9" className="h-2 w-9 shrink-0 text-[var(--pos-primary,#1d4b3b)]">
+      <path d="M2 7 Q 20 -1 38 7" fill="none" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" />
+      <circle cx={x} cy={y} r="2.1" fill="currentColor" />
+    </svg>
+  );
+}
+
+type PosQuickAdd = { qty: number; label: string; hint: string };
+
+const POS_QUICK_ADD: PosQuickAdd[] = [
+  { qty: 1, label: "+1", hint: "one" },
+  { qty: 10, label: "+10", hint: "ten" },
+  { qty: 100, label: "+100", hint: "one hundred" },
+];
+
+/** Weighed goods are sold by fraction, not by whole-unit multiples. */
+const POS_FRACTION_ADD: PosQuickAdd[] = [
+  { qty: 0.25, label: "¼", hint: "a quarter" },
+  { qty: 0.5, label: "½", hint: "half" },
+  { qty: 0.75, label: "¾", hint: "three quarters" },
+  { qty: 1, label: "1", hint: "one" },
+];
+
+/** A deterministic, theme-inked barcode from the product's own code. It is decorative: the digits stay readable. */
+function PosBarcode({ value, compact = false }: { value: string; compact?: boolean }) {
+  const bars = useMemo(() => {
+    const seed = value.replace(/\s+/g, "") || "000000000000";
+    return Array.from(seed)
+      .slice(0, 28)
+      .flatMap((char, index) => {
+        const code = char.charCodeAt(0);
+        return [
+          { width: 1 + ((code + index) % 3), height: 64 + ((code * 7 + index * 11) % 34) },
+          { width: 1 + ((code * 3 + index) % 2), height: 76 + ((code + index * 5) % 24) },
+        ];
+      });
+  }, [value]);
+  return (
+    <div className="w-full rounded-[2px] border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_22%,transparent)] bg-white px-2 py-1">
+      <div
+        role="img"
+        aria-label={`Barcode ${value}`}
+        className={cn("flex items-center justify-center gap-[1px] overflow-hidden", compact ? "h-5" : "h-6")}
+      >
+        {bars.map((bar, index) => (
+          <span
+            key={index}
+            aria-hidden
+            className="block shrink-0 bg-[var(--pos-ink,#1c1915)]"
+            style={{ width: `${bar.width}px`, height: `${bar.height}%` }}
+          />
+        ))}
+      </div>
+      <p className={cn("truncate text-center font-mono font-semibold tracking-[0.12em] text-[var(--pos-ink,#1c1915)]", compact ? "mt-0 text-[8px]" : "mt-0.5 text-[9px]")}>
+        {value}
+      </p>
+    </div>
+  );
+}
+
 function PosTileFrame({
   onPick,
+  onPickQuantity,
+  onRemoveQuantity,
+  cartQty = 0,
   ariaLabel,
   title,
   className,
   itemId,
+  info,
+  compact = false,
   children,
 }: {
-  onPick: () => void;
+  onPick: (source?: HTMLElement | null) => void;
+  /** Add a multiple from the back without leaving the card. */
+  onPickQuantity?: (qty: number, source?: HTMLElement | null) => void;
+  /** Remove a multiple from the back without leaving the card. */
+  onRemoveQuantity?: (qty: number) => void;
+  cartQty?: number;
   ariaLabel: string;
   title: string;
   className?: string;
   /** Catalogue item on the tile; a pharmacy till will not add a medicine it cannot sell. */
   itemId?: string;
+  info?: PosTileInfo;
+  compact?: boolean;
   children: ReactNode;
 }) {
   const medicineBlocked = useTillBlocked(itemId);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [flipped, setFlipped] = useState(false);
+  const [mode, setMode] = useState<"add" | "remove" | "custom">("add");
+  const [customAmount, setCustomAmount] = useState("");
+  const [resolved, setResolved] = useState<{ weighed: boolean; unitType: string | null } | null>(null);
+  const [metaChecked, setMetaChecked] = useState(false);
+  const closeFlip = () => setFlipped(false);
+  /** Older top-product rows lack weighed metadata; the card asks the catalogue only when it is turned over. */
+  useEffect(() => {
+    if (!flipped || !itemId || info?.weighed != null || resolved) return;
+    let active = true;
+    void fetchItemById(itemId, { toast: false })
+      .then((detail) => {
+        if (active) {
+          setResolved({ weighed: detail.isWeighed === true, unitType: detail.unitType ?? null });
+        }
+      })
+      .catch(() => {
+        // Keep the whole-unit controls: the shelf still works without the extra lookup.
+      })
+      .finally(() => {
+        if (active) setMetaChecked(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [flipped, itemId, info?.weighed, resolved]);
+  const unitType = resolved?.unitType ?? info?.unitType ?? null;
+  // Trust any positive signal: some list payloads report the unit but not the boolean.
+  const weighed = Boolean(
+    resolved?.weighed ||
+      info?.weighed ||
+      (unitType && unitType.trim().toLowerCase() !== "each"),
+  );
+  const quickAdds = weighed ? POS_FRACTION_ADD : POS_QUICK_ADD;
+  const metaPending = flipped && info?.weighed == null && !metaChecked && Boolean(itemId);
+  const saleQty = weighed
+    ? `${Number(cartQty.toFixed(3))}${unitType ? ` ${unitType}` : ""}`
+    : String(Math.round(cartQty));
+  const unitPrice = parseShelfAmount(info?.shelf ?? "");
+  const customMoneyMode = weighed && unitPrice != null && unitPrice > 0;
+  const customRaw = Number(customAmount.replace(",", "."));
+  const customQty =
+    Number.isFinite(customRaw) && customRaw > 0
+      ? customMoneyMode
+        ? customRaw / unitPrice
+        : customRaw
+      : null;
+  const customFraction = customQty != null && weighed ? nearestFraction(customQty) : null;
+  const customPreview =
+    customQty == null
+      ? customMoneyMode
+        ? "Enter a shilling amount"
+        : weighed
+          ? `Enter ${unitType || "weight"}`
+          : "Enter a quantity"
+      : weighed
+        ? `${Number(customQty.toFixed(3))}${unitType ? ` ${unitType}` : ""}${customFraction ? ` · ${customFraction}` : ""}`
+        : `${Math.round(customQty)} ${customQty === 1 ? "unit" : "units"}`;
+  const applyCustom = () => {
+    if (customQty == null) return;
+    if (onPickQuantity) {
+      onPickQuantity(customQty, rootRef.current);
+    } else {
+      closeFlip();
+      onPick(rootRef.current);
+    }
+  };
   return (
     <div
+      ref={rootRef}
       className={cn(
         KIOSK_TILE_SHELL,
-        "focus-within:border-[color-mix(in_srgb,var(--pos-primary)_40%,transparent)]",
+        "pos-flip-wrap focus-within:border-[color-mix(in_srgb,var(--pos-primary)_40%,transparent)]",
         medicineBlocked && "cursor-not-allowed",
         className,
       )}
-      onClick={medicineBlocked ? undefined : onPick}
+      onClick={medicineBlocked ? undefined : flipped ? closeFlip : () => onPick(rootRef.current)}
     >
       <button
         type="button"
-        className="absolute inset-0 z-0"
+        className={cn("absolute inset-0 z-0", flipped && "pointer-events-none")}
         aria-label={medicineBlocked ? `${title} cannot be sold yet` : ariaLabel}
         title={title}
-        disabled={medicineBlocked}
+        disabled={medicineBlocked || flipped}
       />
       <div className="pointer-events-none relative z-[1] flex h-full min-h-0 flex-col">
         {children}
       </div>
-      <span aria-hidden className="pos-ticket-edge" />
+      {info && !flipped ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            setMode("add");
+            setFlipped(true);
+          }}
+          aria-label={flipped ? `Hide details for ${title}` : `Details and barcode for ${title}`}
+          aria-expanded={flipped}
+          title="Details & barcode"
+          className="absolute left-1/2 top-0 z-20 inline-flex h-6 w-7 -translate-x-1/2 items-center justify-center rounded-b-full border-x border-b border-[color-mix(in_srgb,var(--pos-primary,#1d4b3b)_45%,transparent)] bg-[var(--pos-paper,#fcfaf5)] text-[var(--pos-primary,#1d4b3b)] shadow-sm backdrop-blur-[1px]"
+        >
+          <Info className="size-3" aria-hidden />
+        </button>
+      ) : null}
+      <KioskWave className="absolute inset-x-0 bottom-0 h-1.5 w-full" style={{ color: "var(--pos-primary, #1d4b3b)" }} />
+      {info ? (
+        <div className="pos-flip-back" data-open={flipped ? "true" : "false"} aria-hidden={!flipped}>
+          <div className="flex h-full flex-col bg-[var(--pos-paper,#fcfaf5)]">
+            <div className={cn("flex items-center justify-between gap-2 bg-[var(--pos-primary,#1d4b3b)] text-[var(--pos-on-primary,#f4f1ea)]", compact ? "min-h-[2rem] px-2 py-1.5" : "min-h-[3rem] px-3 py-2")}>
+              <div className="min-w-0">
+                <p className={cn("font-semibold leading-snug", compact ? "line-clamp-1 text-[11px]" : "line-clamp-2 text-[12px]")}>{title}</p>
+                {info.category && !compact ? <p className="mt-0.5 truncate text-[10px] opacity-80">{info.category}</p> : null}
+              </div>
+              <button
+                type="button"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  closeFlip();
+                }}
+                aria-label="Close product details"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--pos-on-primary,#f4f1ea)] text-[var(--pos-on-primary,#f4f1ea)]"
+              >
+                <X className="size-3.5" aria-hidden />
+              </button>
+            </div>
+            <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--pos-paper,#fcfaf5)] pb-2", compact ? "px-2 pt-3" : "px-3 pt-4")}>
+              <KioskWave className="absolute -top-[10px] left-0 h-[11px] w-full" style={{ color: "var(--pos-paper, #fcfaf5)" }} />
+              <PosBarcode compact={compact} value={info.barcode || info.sku || "No code"} />
+              <div className="mt-auto w-full pt-1">
+              <KioskWaveLine className="mb-1 h-[3px] w-full text-[var(--pos-primary,#1d4b3b)] opacity-20" />
+              <div className="flex items-center justify-between gap-1">
+                <div className="flex min-w-0 flex-col leading-none">
+                  <span
+                    className={cn(
+                      "whitespace-nowrap font-semibold uppercase tracking-[0.1em] text-[var(--pos-muted,#6b6458)]",
+                      compact ? "text-[7px]" : "text-[8.5px]",
+                    )}
+                  >
+                    In sale
+                  </span>
+                  <span
+                    key={cartQty}
+                    className={cn(
+                      "mt-0.5 max-w-[4.5rem] animate-pos-line-in truncate font-bold tabular-nums text-[var(--pos-primary,#1d4b3b)]",
+                      compact ? "text-[11px]" : "text-[13px]",
+                    )}
+                  >
+                    {saleQty}
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-label="Quantity mode"
+                  className="inline-flex shrink-0 border border-[var(--pos-primary,#1d4b3b)]"
+                >
+                  <button
+                    type="button"
+                    aria-label="Add quantities"
+                    title="Add"
+                    aria-pressed={mode === "add"}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setMode("add");
+                    }}
+                    className={cn(
+                      "inline-flex items-center justify-center",
+                      compact ? "h-[18px] w-[17px]" : "h-5 w-5",
+                      mode === "add"
+                        ? "bg-[var(--pos-primary,#1d4b3b)] text-[var(--pos-on-primary,#f4f1ea)]"
+                        : "text-[var(--pos-primary,#1d4b3b)]",
+                    )}
+                  >
+                    <Plus className="size-3" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={cartQty <= 0 || !onRemoveQuantity}
+                    aria-label="Remove quantities"
+                    title="Remove"
+                    aria-pressed={mode === "remove"}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setMode("remove");
+                    }}
+                    className={cn(
+                      "inline-flex items-center justify-center border-l border-[var(--pos-primary,#1d4b3b)] disabled:opacity-35",
+                      compact ? "h-[18px] w-[17px]" : "h-5 w-5",
+                      mode === "remove"
+                        ? "bg-[var(--pos-primary,#1d4b3b)] text-[var(--pos-on-primary,#f4f1ea)]"
+                        : "text-[var(--pos-primary,#1d4b3b)]",
+                    )}
+                  >
+                    <Minus className="size-3" aria-hidden />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Custom quantity"
+                    title={customMoneyMode ? "Custom shilling amount" : "Custom quantity"}
+                    aria-pressed={mode === "custom"}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setMode("custom");
+                    }}
+                    className={cn(
+                      "inline-flex items-center justify-center border-l border-[var(--pos-primary,#1d4b3b)]",
+                      compact ? "h-[18px] w-[17px]" : "h-5 w-5",
+                      mode === "custom"
+                        ? "bg-[var(--pos-primary,#1d4b3b)] text-[var(--pos-on-primary,#f4f1ea)]"
+                        : "text-[var(--pos-primary,#1d4b3b)]",
+                    )}
+                  >
+                    <SlidersHorizontal className="size-3" aria-hidden />
+                  </button>
+                </div>
+              </div>
+              {mode === "custom" ? (
+                <div className="mt-1">
+                  <div className="flex items-stretch gap-1">
+                    <label
+                      className="relative flex h-8 min-w-0 flex-1 items-center gap-1 border border-b-0 border-[var(--pos-primary,#1d4b3b)] bg-white px-1.5"
+                      onClick={(event) => event.stopPropagation()}
+                      onPointerDown={(event) => event.stopPropagation()}
+                    >
+                      <span className="shrink-0 text-[8px] font-bold uppercase tracking-[0.08em] text-[var(--pos-muted,#6b6458)]">
+                        {customMoneyMode ? "KES" : "Qty"}
+                      </span>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        pattern="[0-9]*[.,]?[0-9]*"
+                        autoComplete="off"
+                        spellCheck={false}
+                        value={customAmount}
+                        onChange={(event) => {
+                          setCustomAmount(
+                            event.target.value.replace(/[^0-9.,]/g, "").replace(/,/g, "."),
+                          );
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter") {
+                            event.preventDefault();
+                            applyCustom();
+                          }
+                        }}
+                        placeholder="0"
+                        aria-label={
+                          customMoneyMode
+                            ? `Amount in shillings for ${title}`
+                            : `Custom quantity for ${title}`
+                        }
+                        className="min-w-0 flex-1 bg-transparent text-[12px] font-bold tabular-nums text-[var(--pos-ink,#1c1915)] outline-none placeholder:text-[var(--pos-muted,#6b6458)]/60"
+                      />
+                      <KioskWaveLine
+                        className="absolute inset-x-0 -bottom-[3px] h-[4px] text-[var(--pos-primary,#1d4b3b)]"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      disabled={customQty == null || medicineBlocked}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        applyCustom();
+                      }}
+                      className="flex h-8 w-9 shrink-0 items-center justify-center bg-[var(--pos-primary,#1d4b3b)] text-[9px] font-bold uppercase tracking-[0.04em] text-[var(--pos-on-primary,#f4f1ea)] disabled:opacity-40"
+                    >
+                      Add
+                    </button>
+                  </div>
+                  <p
+                    aria-live="polite"
+                    className="mt-0.5 flex items-center gap-1 truncate text-[8.5px] font-semibold text-[var(--pos-muted,#6b6458)]"
+                  >
+                    {customFraction ? <FractionArc value={customQty ?? 0} /> : null}
+                    <span className="truncate">{customPreview}</span>
+                  </p>
+                </div>
+              ) : metaPending ? (
+                <div
+                  aria-busy
+                  className={cn("mt-1 h-8 animate-pulse border border-dashed border-[var(--pos-primary,#1d4b3b)] opacity-40", compact ? "h-7" : "h-8")}
+                />
+              ) : (
+                <div className={cn("mt-1 grid gap-1", weighed ? "grid-cols-4" : "grid-cols-3")}>
+                  {quickAdds.map((add, index) => {
+                    const removing = mode === "remove";
+                    return (
+                      <button
+                        key={add.qty}
+                        type="button"
+                        disabled={medicineBlocked || (removing && cartQty <= 0)}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          if (removing) {
+                            onRemoveQuantity?.(add.qty);
+                          } else if (onPickQuantity) {
+                            onPickQuantity(add.qty, rootRef.current);
+                          } else {
+                            closeFlip();
+                            onPick(rootRef.current);
+                          }
+                        }}
+                        title={`${removing ? "Remove" : "Add"} ${add.hint}${unitType ? ` (${unitType})` : ""}`}
+                        aria-label={`${removing ? "Remove" : "Add"} ${add.hint}${unitType ? ` ${unitType}` : ""} of ${title} ${removing ? "from" : "to"} the sale`}
+                        className={cn(
+                          "flex items-center justify-center font-bold tabular-nums transition-colors disabled:opacity-40",
+                          compact ? "h-7 text-[10px]" : "h-8 text-[11px]",
+                          removing
+                            ? "border border-[var(--pos-primary,#1d4b3b)] text-[var(--pos-primary,#1d4b3b)] hover:bg-[var(--pos-primary,#1d4b3b)] hover:text-[var(--pos-on-primary,#f4f1ea)]"
+                            : index === 0
+                              ? "bg-[var(--pos-primary,#1d4b3b)] text-[var(--pos-on-primary,#f4f1ea)]"
+                              : "border border-[var(--pos-primary,#1d4b3b)] text-[var(--pos-primary,#1d4b3b)] hover:bg-[var(--pos-primary,#1d4b3b)] hover:text-[var(--pos-on-primary,#f4f1ea)]",
+                        )}
+                      >
+                        {removing ? `−${add.label.replace(/^\+/, "")}` : add.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              </div>
+              <KioskWave
+                className="absolute inset-x-0 bottom-0 h-1.5 w-full"
+                style={{ color: "var(--pos-primary, #1d4b3b)" }}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -746,15 +1162,6 @@ function KioskTileMedia({
         compact ? (phone ? "aspect-[5/4]" : "aspect-square") : "aspect-[4/3]",
       )}
     >
-      <span
-        className={cn(
-          "pointer-events-none absolute left-0 top-0 z-[1] h-full w-[3px] transition-opacity duration-200",
-          cartQty > 0
-            ? "bg-[var(--pos-ink,#1c1915)] opacity-100"
-            : "bg-[var(--pos-primary)] opacity-0 group-hover:opacity-100",
-        )}
-        aria-hidden
-      />
       {thumb ? (
         <Image
           src={thumb}
@@ -900,6 +1307,8 @@ function KioskTileTitle({
 function TopSellerTile({
   product,
   onPick,
+  onPickQuantity,
+  onRemoveQuantity,
   shelfLine,
   rank = null,
   highValue = false,
@@ -913,7 +1322,9 @@ function TopSellerTile({
   onOpenPhotoPicker,
 }: {
   product: TopProductRecord;
-  onPick: () => void;
+  onPick: (source?: HTMLElement | null) => void;
+  onPickQuantity?: (qty: number, source?: HTMLElement | null) => void;
+  onRemoveQuantity?: (qty: number) => void;
   shelfLine: string;
   rank?: number | null;
   highValue?: boolean;
@@ -930,6 +1341,9 @@ function TopSellerTile({
     id: product.id,
     name: product.name,
     sku: product.sku ?? "",
+    barcode: product.barcode,
+    isWeighed: product.isWeighed,
+    unitType: product.unitType ?? undefined,
     variantName: product.variantName ?? undefined,
     brand: product.brand ?? undefined,
     size: product.size ?? undefined,
@@ -947,8 +1361,13 @@ function TopSellerTile({
   return (
     <PosTileFrame
       onPick={onPick}
+      onPickQuantity={onPickQuantity}
+      onRemoveQuantity={onRemoveQuantity}
+      cartQty={cartQty}
+      compact={compact}
       itemId={product.id}
       title={title}
+      info={{ sku: itemLike.sku, barcode: itemLike.barcode, shelf: shelfLine, weighed: itemLike.isWeighed, unitType: itemLike.unitType }}
       ariaLabel={
         cartQty > 0
           ? `${title}, ${cartQty} in cart. Tap to add another. ${shelfLine}`
@@ -1004,6 +1423,8 @@ function TopSellerTile({
 function SearchHitTile({
   item,
   onPick,
+  onPickQuantity,
+  onRemoveQuantity,
   shelfLine,
   highValue = false,
   showCategory,
@@ -1016,7 +1437,9 @@ function SearchHitTile({
   onOpenPhotoPicker,
 }: {
   item: ItemSummaryRecord;
-  onPick: () => void;
+  onPick: (source?: HTMLElement | null) => void;
+  onPickQuantity?: (qty: number, source?: HTMLElement | null) => void;
+  onRemoveQuantity?: (qty: number) => void;
   shelfLine: string;
   highValue?: boolean;
   showCategory: boolean;
@@ -1036,8 +1459,13 @@ function SearchHitTile({
   return (
     <PosTileFrame
       onPick={onPick}
+      onPickQuantity={onPickQuantity}
+      onRemoveQuantity={onRemoveQuantity}
+      cartQty={cartQty}
+      compact={compact}
       itemId={item.id}
       title={title}
+      info={{ sku: item.sku, barcode: item.barcode, category: item.categoryName, shelf: shelfLine, weighed: item.isWeighed, unitType: item.unitType }}
       ariaLabel={
         cartQty > 0
           ? `${title}, ${cartQty} in cart. Tap to add another. ${shelfLine}`
@@ -1188,6 +1616,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
   );
   const drawerOpen = checkoutDrawerOpen;
   const [pulseCart, setPulseCart] = useState(false);
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const activeSaleTabRef = useRef<HTMLDivElement>(null);
   const [showScanner, setShowScanner] = useState(false);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
   const [createProductOpen, setCreateProductOpen] = useState(false);
@@ -1536,7 +1966,12 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
   /** Session cache of "is this item a group-label parent?" from chip lookups. */
   const parentCheckCache = useRef(new Map<string, boolean>());
 
-  const handlePickItem = (item: ItemSummaryRecord, presetShelfLine?: string) => {
+  const handlePickItem = (
+    item: ItemSummaryRecord,
+    presetShelfLine?: string,
+    qty = 1,
+    source?: HTMLElement | null,
+  ) => {
     if (isPosFamilyParent(item)) {
       // Family header — open the size picker instead of adding a non-sellable row.
       setVariantPicker({ parent: item });
@@ -1546,6 +1981,31 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       toast.error("This product is not for sale. Choose a size or flavour.");
       return;
     }
+    // A fraction can only post as a fraction when the line knows it is weighed. If the list row predates the
+    // metadata, resolve it once before adding; otherwise addLine would round 0.25 up to 1.
+    if (qty > 0 && Math.abs(qty - Math.round(qty)) > 0.0005 && item.isWeighed !== true && online && branchId?.trim()) {
+      void fetchItemById(item.id, { branchId: branchId.trim(), toast: false })
+        .then((detail) => {
+          if (isPosFamilyParent(detail)) {
+            setVariantPicker({
+              parent: { ...item, isWeighed: detail.isWeighed, unitType: detail.unitType ?? undefined },
+              preloaded: detail,
+            });
+            return;
+          }
+          handlePickItem(
+            { ...item, isWeighed: detail.isWeighed, unitType: detail.unitType ?? undefined },
+            presetShelfLine,
+            qty,
+            source,
+          );
+        })
+        .catch(() => {
+          toast.error("Could not check whether this item is sold by weight.");
+        });
+      return;
+    }
+
     const shelfLine = presetShelfLine ?? tileShelfPrices[item.id];
     const shelfAmount = shelfLine
       ? shelfPriceToInputString(splitShelfPriceDisplay(shelfLine).amount)
@@ -1553,9 +2013,10 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     const canQuickAdd =
       Boolean(shelfAmount) && online && !isPosPackageSellRow(item);
     if (canQuickAdd) {
-      const added = addLine(item, 1, shelfAmount);
+      const added = addLine(item, qty, shelfAmount);
       if (added) {
         markAdded(item.id);
+        flyToCart(source, cashierItemPrimaryLabel(item));
       }
       return;
     }
@@ -1569,11 +2030,17 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
    * parent we lazily check the catalog once per session: a family parent
    * opens the size picker instead of adding a non-sellable family header.
    */
-  const handleTopProductPick = (product: TopProductRecord) => {
+  const handleTopProductPick = (
+    product: TopProductRecord,
+    qty = 1,
+    source?: HTMLElement | null,
+  ) => {
     const item: ItemSummaryRecord = {
       id: product.id,
       name: product.name,
       sku: product.sku ?? "",
+      isWeighed: product.isWeighed,
+      unitType: product.unitType ?? undefined,
       thumbnailUrl: product.thumbnailUrl ?? null,
       variantName: product.variantName ?? undefined,
       brand: product.brand ?? undefined,
@@ -1584,9 +2051,32 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       parentName: product.parentName ?? undefined,
       stockQty: product.stockQty ?? undefined,
     };
+    // A fractional tap on an older top-product row has no weighed flag yet. Ask the catalogue once, then add
+    // the fraction with the item's real weighed metadata instead of letting the cart round it up to one.
+    if (qty > 0 && Math.abs(qty - Math.round(qty)) > 0.0005 && product.isWeighed !== true && online && branchId?.trim()) {
+      void fetchItemById(product.id, { branchId: branchId.trim(), toast: false })
+        .then((detail) => {
+          if (isPosFamilyParent(detail)) {
+            setVariantPicker({
+              parent: { ...item, isWeighed: detail.isWeighed, unitType: detail.unitType ?? undefined },
+              preloaded: detail,
+            });
+            return;
+          }
+          handlePickItem(
+            { ...item, isWeighed: detail.isWeighed, unitType: detail.unitType ?? undefined },
+            undefined,
+            qty,
+            source,
+          );
+        })
+        .catch(() => handlePickItem(item, undefined, qty, source));
+      return;
+    }
+
     // Known variant child — add it directly (matches tile behavior).
     if (product.variantOfItemId?.trim()) {
-      handlePickItem(item);
+      handlePickItem(item, undefined, qty, source);
       return;
     }
     const cached = parentCheckCache.current.get(product.id);
@@ -1594,13 +2084,13 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       if (cached) {
         setVariantPicker({ parent: item });
       } else {
-        handlePickItem(item);
+        handlePickItem(item, undefined, qty, source);
       }
       return;
     }
     // Can't verify parent status without the catalog — keep today's behavior.
     if (!online || !branchId?.trim()) {
-      handlePickItem(item);
+      handlePickItem(item, undefined, qty, source);
       return;
     }
     void fetchItemById(product.id, { branchId: branchId.trim(), toast: false })
@@ -1610,7 +2100,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
         if (isParent) {
           setVariantPicker({ parent: item, preloaded: detail });
         } else {
-          handlePickItem({ ...item, isSellable: detail.isSellable });
+          handlePickItem({ ...item, isSellable: detail.isSellable }, undefined, qty, source);
         }
       })
       .catch(() => {
@@ -1634,6 +2124,23 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     const t = window.setTimeout(() => setPulseCart(false), 700);
     return () => window.clearTimeout(t);
   }, [pulseCart]);
+
+  useEffect(() => {
+    const measure = () => setViewportHeight(window.innerHeight);
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+
+  useEffect(() => {
+    const el = activeSaleTabRef.current;
+    if (!el) return;
+    const frame = window.requestAnimationFrame(() => {
+      const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+      el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: reduced ? "auto" : "smooth" });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeCartId]);
 
   useEffect(() => {
     if (cart.error) {
@@ -1839,7 +2346,17 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
   ]);
 
   const mobilePhone = !isLg;
+  /** A 14-inch laptop is short in landscape; tighten the vertical rhythm while keeping every shelf row visible. */
+  const tillFit = !mobilePhone && viewportHeight > 0 && viewportHeight < 980;
   const tileCompact = compactShelf && !mobilePhone;
+  const topSellerGridClass = cn(
+    "grid gap-1.5 sm:gap-2",
+    mobilePhone
+      ? "grid-cols-3 gap-x-1.5 gap-y-1 sm:grid-cols-4 sm:gap-2.5 md:grid-cols-5"
+      : compactShelf
+        ? "grid-cols-5 gap-1 sm:grid-cols-6 sm:gap-1.5 md:grid-cols-7 lg:grid-cols-8 xl:grid-cols-9 2xl:grid-cols-10"
+        : "grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 md:grid-cols-4 lg:grid-cols-5",
+  );
 
   /**
    * Phone shelf: step a line's quantity straight from its tile. `updateLine`
@@ -1857,6 +2374,24 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       return;
     }
     cart.updateLine(line.key, "quantity", String(next));
+  };
+
+  /** Remove a multiple from the one shelf line for this item; the last unit removes the line. */
+  const handleRemoveQuantity = (itemId: string, qty: number) => {
+    // Weighted and price-edited lines are deliberately absent from shelfLineByItem; removal must still find them.
+    const line = cart.lines.find((candidate) => candidate.itemId === itemId && candidate.kind !== "airtime");
+    if (!line) return;
+    const current = Number(line.quantity);
+    const base = Number.isFinite(current) && current > 0 ? current : 0;
+    const next = base - qty;
+    if (next <= 0.0005) {
+      cart.removeLine(line.key);
+      return;
+    }
+    const text = line.item?.isWeighed
+      ? String(Number(next.toFixed(3)))
+      : String(Math.max(1, Math.round(next)));
+    cart.updateLine(line.key, "quantity", text);
   };
 
   const shelfStepper = (itemId: string, label: string): ReactNode => {
@@ -2014,9 +2549,11 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             "min-w-0 flex-1",
             mobilePhone
               ? "space-y-0"
-              : compactShelf
-                ? "space-y-1.5"
-                : "space-y-3 sm:space-y-4",
+              : tillFit
+                ? "space-y-1"
+                : compactShelf
+                  ? "space-y-1.5"
+                  : "space-y-3 sm:space-y-4",
             inDrawer &&
               "pos-scroll min-h-0 overflow-y-auto overscroll-y-contain pb-[calc(5.25rem+env(safe-area-inset-bottom,0px))] pr-0.5",
             !embeddedInDashboard &&
@@ -2029,7 +2566,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
         className={cn(
           "border-b bg-white/40 dark:border-border/40",
           salesHair,
-          compactShelf ? "pb-1.5" : "pb-3",
+          tillFit ? "pb-1" : compactShelf ? "pb-1.5" : "pb-3",
           mobilePhone && !offlineBanner && "hidden",
         )}
       >
@@ -2257,8 +2794,10 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       >
       {cartTabs.length > 0 && !showPhoneExtrasOnly ? (
           <div
+            role="tablist"
+            aria-label="Open sales"
             className={cn(
-              "flex items-center gap-1.5 overflow-x-auto px-1 py-1",
+              "pos-scroll flex items-center gap-1.5 overflow-x-auto px-1 py-1",
               "bg-[color-mix(in_srgb,#f4f7f5_92%,transparent)]",
               "supports-[backdrop-filter]:bg-[color-mix(in_srgb,#f4f7f5_82%,transparent)] supports-[backdrop-filter]:backdrop-blur-sm",
               "border-b dark:border-border/40 dark:bg-background/85",
@@ -2288,8 +2827,10 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                 tab.kind === "held" && tab.ageMs >= CART_VERY_STALE_MS;
               const stale =
                 tab.kind === "held" && tab.ageMs >= CART_STALE_MS;
-              const role = isActive
-                ? "Open"
+              const role = tab.mpesa === "paid"
+                ? "Paid"
+                : isActive
+                ? "Current"
                 : tab.kind === "held"
                   ? stale
                     ? "Stale"
@@ -2305,10 +2846,15 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
               return (
                 <div
                   key={tab.id}
+                  ref={isActive ? activeSaleTabRef : undefined}
+                  role="presentation"
+                  data-active={isActive ? "true" : "false"}
+                  data-cart-tab={tab.id}
                   className={cn(
-                    "pos-market-ticket group relative flex shrink-0 items-center gap-1.5 border px-2 py-1 text-xs font-medium transition-all duration-150",
+                    "pos-market-ticket animate-pos-line-in group relative flex shrink-0 items-center gap-1.5 border px-2 py-1 text-xs font-medium transition-all duration-150",
+                    tab.mpesa === "paid" && cartTabMotion.paid,
                     isActive
-                      ? "border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_22%,transparent)] bg-card text-foreground"
+                      ? "pos-sale-tab-active border-[color-mix(in_srgb,var(--pos-primary)_35%,transparent)] bg-card text-foreground"
                       : veryStale || stale
                         ? "border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-transparent text-foreground"
                         : tab.kind === "held"
@@ -2320,6 +2866,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                 >
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={isActive}
                     aria-current={isActive ? "true" : undefined}
                     onClick={() => onSwitchCart(tab.id)}
                     className={cn(
@@ -2327,22 +2875,31 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                       mobilePhone ? "flex-row items-center gap-1.5" : "flex-col gap-0.5",
                     )}
                     title={
-                      hasItems
+                      (hasItems
                         ? `${role} ${tab.label} · ${tab.itemCount} items · ${totalLabel} ${currency}`
-                        : `${role} · ${tab.label}`
+                        : `${role} · ${tab.label}`) +
+                      (tab.mpesa === "listening"
+                        ? " · listening for M-Pesa"
+                        : tab.mpesa === "paid"
+                          ? " · M-Pesa received"
+                          : "")
                     }
                   >
                     <span className="flex items-center gap-1.5">
                       <span
                         className={cn(
-                          "size-1.5 shrink-0 rounded-none",
+                          "size-1.5 shrink-0 rounded-full",
+                          tab.mpesa === "paid" && cartTabMotion.paidDot,
+                          tab.mpesa === "listening" && cartTabMotion.listenDot,
                           isActive
-                            ? "bg-[var(--pos-ink,#1c1915)]"
+                            ? "bg-[var(--pos-primary,#0f766e)]"
                             : veryStale || stale
-                              ? "bg-muted-foreground"
-                              : hasItems
-                                ? "bg-muted-foreground/50"
-                                : "bg-muted-foreground/25",
+                              ? "bg-rose-500"
+                              : tab.kind === "held"
+                                ? "bg-amber-500"
+                                : hasItems
+                                  ? "bg-muted-foreground/50"
+                                  : "bg-muted-foreground/25",
                         )}
                         aria-hidden
                       />
@@ -2384,8 +2941,9 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     </span>
                     {hasItems ? (
                       <span
+                        key={`${tab.id}-${tab.itemCount}-${tab.grandTotal}`}
                         className={cn(
-                          "tabular-nums text-muted-foreground",
+                          "animate-pos-scale-tick tabular-nums text-muted-foreground",
                           mobilePhone
                             ? "text-[10px]"
                             : "pl-3 text-[10px]",
@@ -2403,7 +2961,13 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     <button
                       type="button"
                       onClick={() => onRemoveCart(tab.id)}
-                      className="rounded p-0.5 text-muted-foreground/70 opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100"
+                      className={cn(
+                        "rounded p-0.5 text-muted-foreground/70 transition-all hover:bg-muted hover:text-foreground",
+                        "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--pos-primary)]",
+                        isActive
+                          ? "opacity-70 hover:opacity-100"
+                          : "opacity-0 group-hover:opacity-100 focus-visible:opacity-100 max-lg:opacity-100",
+                      )}
                       aria-label={`Close ${tab.label}`}
                     >
                       <X className="size-3" />
@@ -2778,7 +3342,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                 mobilePhone
                   ? "grid-cols-3 content-start gap-x-1.5 gap-y-1 sm:grid-cols-4 sm:gap-2.5 md:grid-cols-5"
                   : compactShelf
-                    ? "grid-cols-4 gap-1 sm:grid-cols-5 sm:gap-1.5 md:grid-cols-6 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8"
+                    ? "grid-cols-5 gap-1 sm:grid-cols-6 sm:gap-1.5 md:grid-cols-7 lg:grid-cols-8 xl:grid-cols-9 2xl:grid-cols-10"
                     : "grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6",
               )}
             >
@@ -2805,7 +3369,9 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                   onOpenPhotoPicker={
                     allowAddPhoto ? openProductPhotoPicker : undefined
                   }
-                  onPick={() => handlePickItem(item)}
+                  onPick={(source) => handlePickItem(item, undefined, 1, source)}
+                  onPickQuantity={(qty, source) => handlePickItem(item, undefined, qty, source)}
+                  onRemoveQuantity={(qty) => handleRemoveQuantity(item.id, qty)}
                 />
               );
               })}
@@ -2865,25 +3431,19 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             </div>
           </div>
           {alwaysShowTopProducts && topProductsLoading ? (
-            <div className="flex items-center justify-center gap-2 border border-dashed border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-[color-mix(in_srgb,var(--card)_50%,transparent)] py-5 text-xs text-muted-foreground sm:py-8">
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-              Loading top sellers…
-            </div>
+            <CashierShelfSkeleton
+              label="Loading top sellers"
+              className={topSellerGridClass}
+              count={mobilePhone ? 6 : 8}
+              compact={tileCompact || mobilePhone}
+              phone={mobilePhone}
+            />
           ) : alwaysShowTopProducts && topProducts.length === 0 ? (
             <p className="border border-dashed border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-[color-mix(in_srgb,var(--card)_50%,transparent)] py-5 text-center text-xs text-muted-foreground sm:py-8">
               No sales yet — top sellers will appear here after the first sale.
             </p>
           ) : (
-            <div
-              className={cn(
-                "grid gap-1.5 sm:gap-2",
-                mobilePhone
-                  ? "grid-cols-3 gap-x-1.5 gap-y-1 sm:grid-cols-4 sm:gap-2.5 md:grid-cols-5"
-                  : compactShelf
-                    ? "grid-cols-4 gap-1 sm:grid-cols-5 sm:gap-1.5 md:grid-cols-6 lg:grid-cols-6 xl:grid-cols-7 2xl:grid-cols-8"
-                    : "grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 md:grid-cols-4 lg:grid-cols-5",
-              )}
-            >
+            <div className={topSellerGridClass}>
               {topProducts.map((p, index) => {
                 const shelfLine = tileShelfLine(online, tileShelfPrices, p.id, uiCopy);
                 return (
@@ -2903,7 +3463,9 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                   onOpenPhotoPicker={
                     allowAddPhoto ? openProductPhotoPicker : undefined
                   }
-                  onPick={() => handleTopProductPick(p)}
+                  onPick={(source) => handleTopProductPick(p, 1, source)}
+                  onPickQuantity={(qty, source) => handleTopProductPick(p, qty, source)}
+                  onRemoveQuantity={(qty) => handleRemoveQuantity(p.id, qty)}
                 />
               );
               })}
@@ -2934,7 +3496,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
         <section
           className={cn(
             "border-t border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)] dark:border-border/40",
-            compactShelf ? "mt-2 space-y-2 pt-2" : "mt-3 space-y-3 pt-3",
+            tillFit ? "mt-1 space-y-1 pt-1" : compactShelf ? "mt-2 space-y-2 pt-2" : "mt-3 space-y-3 pt-3",
           )}
         >
           <div className="flex flex-wrap items-end justify-between gap-2">
@@ -3033,9 +3595,11 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                         "hover:border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_16%,transparent)] disabled:opacity-50",
                         "focus-visible:outline-none focus-visible:border-[color-mix(in_srgb,var(--pos-primary)_35%,transparent)]",
                         "dark:border-border/40 dark:bg-card",
-                        compactShelf
-                          ? "h-[5.25rem] w-[5.25rem]"
-                          : "h-[6.5rem] w-[6.5rem]",
+                        tillFit
+                          ? "h-[4.5rem] w-[4.5rem]"
+                          : compactShelf
+                            ? "h-[5.25rem] w-[5.25rem]"
+                            : "h-[6.5rem] w-[6.5rem]",
                       )}
                       onClick={() => {
                         if (!online) return;
@@ -3160,6 +3724,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           return (
             <button
               type="button"
+              data-pos-cart-target
               onClick={() => setCheckoutDrawerOpen(true)}
               className={cn(
                 "flex w-full items-center gap-3 px-4 py-3.5 transition-transform duration-200",
@@ -3201,7 +3766,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                   <span className="mt-1.5 flex items-end gap-1">
                     <CashierDottedLeader onPrimary />
                     <span className="inline-flex shrink-0 items-baseline gap-0.5 text-lg font-semibold tabular-nums">
-                      <span>{active.grandTotal.toFixed(2)}</span>
+                      <CountUpMoney value={active.grandTotal} />
                       <CashierCurrencySuffix code={currency} onPrimary />
                     </span>
                   </span>

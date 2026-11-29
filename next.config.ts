@@ -9,7 +9,19 @@ import type { NextConfig } from "next";
 const __impeccableLiveDev =
   process.env.NODE_ENV === "development" ? " http://localhost:8400" : "";
 
-const contentSecurityPolicy = [
+/**
+ * Who may frame a shop page that was opened as a merchant look preview
+ * (`?previewTheme=` / `?previewLanding=`): the Kiosk app itself, so the themes
+ * studio can show the real page at phone, tablet and desktop widths. Every
+ * other URL keeps `frame-ancestors 'none'`.
+ */
+const previewFrameAncestors = `frame-ancestors 'self' https://kiosk.ke https://*.kiosk.ke${
+  process.env.NODE_ENV === "development"
+    ? " http://localhost:* http://*.localhost:*"
+    : ""
+}`;
+
+const contentSecurityPolicyDirectives = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://*.googletagmanager.com${__impeccableLiveDev}`,
   "style-src 'self' 'unsafe-inline'",
@@ -20,25 +32,65 @@ const contentSecurityPolicy = [
   // CSP host-source grammar has no IPv6 literals, so [::1] is omitted — browsers
   // reject the whole source and warn.
   `connect-src 'self' https: wss: ws: http://127.0.0.1:19500 http://localhost:19500${__impeccableLiveDev}`,
+  // The themes studio embeds the merchant's own shop ({slug}.kiosk.ke) as a
+  // live look preview.
+  `frame-src 'self' https://kiosk.ke https://*.kiosk.ke${
+    process.env.NODE_ENV === "development"
+      ? " http://localhost:* http://*.localhost:*"
+      : ""
+  }`,
   "media-src 'self' blob:",
   "worker-src 'self' blob:",
-  "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
   "upgrade-insecure-requests",
+];
+
+const contentSecurityPolicy = [
+  ...contentSecurityPolicyDirectives,
+  "frame-ancestors 'none'",
 ].join("; ");
 
-const securityHeaders = [
-  { key: "X-Frame-Options", value: "DENY" },
+const previewContentSecurityPolicy = [
+  ...contentSecurityPolicyDirectives,
+  previewFrameAncestors,
+].join("; ");
+
+const baseSecurityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "Content-Security-Policy", value: contentSecurityPolicy },
   {
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=()",
   },
 ];
+
+const securityHeaders = [
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Content-Security-Policy", value: contentSecurityPolicy },
+  ...baseSecurityHeaders,
+];
+
+/**
+ * Look previews: no `X-Frame-Options` (it cannot name an allowed parent on
+ * another origin); `frame-ancestors` alone decides who may frame the page.
+ */
+const previewSecurityHeaders = [
+  { key: "Content-Security-Policy", value: previewContentSecurityPolicy },
+  ...baseSecurityHeaders,
+];
+
+/** Query params that mark a look preview; keep in sync with `lib/storefront-preview.ts`. */
+const PREVIEW_QUERY_KEYS = ["previewTheme", "previewLanding"] as const;
+/**
+ * Only customer shop pages can be framed as a preview. Any other path keeps
+ * the strict headers even when a preview param is tacked onto its URL.
+ * Keep in sync with `components/storefront/storefront-preview-frame-links.tsx`.
+ */
+const PREVIEW_FRAMEABLE_SOURCES = ["/", "/shop/:path*", "/products/:path*"];
+const NOT_PREVIEW_FRAMEABLE_SOURCE =
+  "/:path((?!shop(?:/|$)|products(?:/|$)).+)";
 
 const overviewRedirect = {
   source: "/overview",
@@ -130,8 +182,24 @@ const cloudOnlyConfig: NextConfig = {
     return [
       {
         source: "/:path*",
+        missing: PREVIEW_QUERY_KEYS.map((key) => ({
+          type: "query" as const,
+          key,
+        })),
         headers: securityHeaders,
       },
+      ...PREVIEW_QUERY_KEYS.flatMap((key) => [
+        ...PREVIEW_FRAMEABLE_SOURCES.map((source) => ({
+          source,
+          has: [{ type: "query" as const, key }],
+          headers: previewSecurityHeaders,
+        })),
+        {
+          source: NOT_PREVIEW_FRAMEABLE_SOURCE,
+          has: [{ type: "query" as const, key }],
+          headers: securityHeaders,
+        },
+      ]),
     ];
   },
   async redirects() {

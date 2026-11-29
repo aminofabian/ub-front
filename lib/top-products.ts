@@ -9,6 +9,9 @@ export type TopProductRecord = {
   id: string;
   name: string;
   sku?: string;
+  barcode?: string;
+  isWeighed?: boolean;
+  unitType?: string | null;
   variantName?: string | null;
   brand?: string | null;
   size?: string | null;
@@ -88,6 +91,9 @@ type ItemLike = Pick<
   | "id"
   | "name"
   | "sku"
+  | "barcode"
+  | "isWeighed"
+  | "unitType"
   | "thumbnailUrl"
   | "stockQty"
   | "variantName"
@@ -102,6 +108,9 @@ type ItemLike = Pick<
 function mergeMeta(existing: TopProductRecord | undefined, item: ItemLike): {
   name: string;
   sku?: string;
+  barcode?: string;
+  isWeighed?: boolean;
+  unitType?: string | null;
   thumbnailUrl: string | null;
   stockQty?: number | string | null;
   variantName?: string | null;
@@ -117,6 +126,9 @@ function mergeMeta(existing: TopProductRecord | undefined, item: ItemLike): {
   return {
     name: item.name?.trim() || existing?.name || "Item",
     sku: item.sku?.trim() || existing?.sku,
+    barcode: item.barcode?.trim() || existing?.barcode,
+    isWeighed: item.isWeighed ?? existing?.isWeighed,
+    unitType: item.unitType ?? existing?.unitType ?? null,
     thumbnailUrl: item.thumbnailUrl ?? existing?.thumbnailUrl ?? null,
     variantName: item.variantName ?? existing?.variantName ?? null,
     brand: item.brand ?? existing?.brand ?? null,

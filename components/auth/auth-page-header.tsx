@@ -1,4 +1,6 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
+
+import motion from "./sign-in-motion.module.css";
 
 type AuthPageHeaderProps = {
   title: string;
@@ -7,7 +9,7 @@ type AuthPageHeaderProps = {
 
 export function AuthPageHeader({ title, description }: AuthPageHeaderProps) {
   return (
-    <div className="mb-5">
+    <div className={`${motion.rise} mb-5`} style={{ "--i": 1 } as CSSProperties}>
       <h1 className="font-heading text-[1.625rem] font-semibold leading-[1.12] tracking-[-0.025em] text-foreground sm:text-[1.75rem]">
         {title}
       </h1>

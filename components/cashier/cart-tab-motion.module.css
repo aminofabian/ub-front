@@ -1,0 +1,39 @@
+/*
+ * Cart tab marks for M-Pesa: listening for a till payment, and paid.
+ * The paid pop plays once when the class arrives. Doubled selectors outrank the tab's
+ * entrance utility, which sets `animation` on the same element.
+ */
+
+.paid.paid {
+  border-color: var(--pos-primary, #1d4b3b);
+  background-color: rgba(29, 75, 59, 0.1);
+  color: var(--pos-primary, #1d4b3b);
+  animation: tab-paid 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tab-paid {
+  0% {
+    transform: scale(0.94);
+    box-shadow: 0 0 0 0 rgba(29, 75, 59, 0.4);
+  }
+  100% {
+    transform: none;
+    box-shadow: 0 0 0 5px rgba(29, 75, 59, 0);
+  }
+}
+
+.paidDot.paidDot {
+  background-color: var(--pos-primary, #1d4b3b);
+}
+
+/* Listening: the dot wears a ring. Still, not pulsing. */
+.listenDot.listenDot {
+  background-color: var(--pos-primary, #1d4b3b);
+  box-shadow: 0 0 0 2px rgba(29, 75, 59, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paid.paid {
+    animation: none;
+  }
+}

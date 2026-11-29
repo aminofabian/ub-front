@@ -16,6 +16,20 @@ import {
 import { shopItemPathFromCard } from "@/lib/shop-item-url";
 import { cn } from "@/lib/utils";
 
+/** The scoop mark on the round add buttons. */
+export function GrainBowlPlus() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden>
+      <path
+        d="M9 3.25v11.5M3.25 9h11.5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 /** One more of this item into the basket, then show the basket. */
 export function GrainBowlAddButton({
   item,
@@ -38,7 +52,6 @@ export function GrainBowlAddButton({
         cart.cart?.lines.find((l) => l.itemId === item.id)?.quantity ?? 0;
       await cart.setLineQty(item.id, existing + 1);
       cart.notifyAdded(item.id);
-      cart.openDrawer();
     } catch {
       /* cart UI surfaces failures */
     } finally {
@@ -80,6 +93,7 @@ export function GrainBowlCard({
 
   return (
     <article className={styles.card}>
+      <div className={styles.cardStage}>
       <div className={styles.cardBowl}>
         <div className={styles.cardRim}>
         <StorefrontProductImageShell
@@ -103,6 +117,10 @@ export function GrainBowlCard({
         </StorefrontProductImageShell>
         </div>
       </div>
+      <GrainBowlAddButton item={item} className={styles.cardAdd}>
+        <GrainBowlPlus />
+      </GrainBowlAddButton>
+      </div>
       <Link href={href} className={styles.cardName}>
         {item.name}
       </Link>
@@ -115,7 +133,6 @@ export function GrainBowlCard({
           </span>
         ) : null}
       </p>
-      <GrainBowlAddButton item={item} />
     </article>
   );
 }

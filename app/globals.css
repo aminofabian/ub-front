@@ -5786,37 +5786,14 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
 }
 
 .pos-market-ticket {
-    clip-path: polygon(
-        0 0,
-        100% 0,
-        100% calc(100% - 6px),
-        96% 100%,
-        92% calc(100% - 6px),
-        88% 100%,
-        84% calc(100% - 6px),
-        80% 100%,
-        76% calc(100% - 6px),
-        72% 100%,
-        68% calc(100% - 6px),
-        64% 100%,
-        60% calc(100% - 6px),
-        56% 100%,
-        52% calc(100% - 6px),
-        48% 100%,
-        44% calc(100% - 6px),
-        40% 100%,
-        36% calc(100% - 6px),
-        32% 100%,
-        28% calc(100% - 6px),
-        24% 100%,
-        20% calc(100% - 6px),
-        16% 100%,
-        12% calc(100% - 6px),
-        8% 100%,
-        4% calc(100% - 6px),
-        0 100%
-    );
+    position: relative;
+    border-radius: 3px 3px 11px 11px;
 }
+
+.pos-sale-tab-active {
+    box-shadow: inset 0 -2px 0 var(--pos-primary, #0f766e);
+}
+
 
 .pos-market-receipt {
     background:
@@ -6032,6 +6009,18 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
     animation: pos-line-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+@keyframes pos-line-out {
+    to {
+        opacity: 0;
+        transform: translateX(14px) scale(0.985);
+    }
+}
+
+.pos-line-out {
+    animation: pos-line-out 180ms ease-in both;
+    overflow: hidden;
+}
+
 @keyframes pos-scale-tick {
     from {
         transform: scale(0.92);
@@ -6050,7 +6039,8 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
 @media (prefers-reduced-motion: reduce) {
     .animate-pos-cart-pulse,
     .animate-pos-line-in,
-    .animate-pos-scale-tick {
+    .animate-pos-scale-tick,
+    .pos-line-out {
         animation: none;
     }
 }
@@ -8335,12 +8325,30 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
 }
 
 .kiosk-shop-name {
+    max-width: 148px;
+    overflow: hidden;
     font-family: var(--font-cormorant), Georgia, serif;
     font-size: 27px;
     font-weight: 500;
     line-height: 1;
     letter-spacing: -0.005em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     color: var(--ks-ink);
+}
+
+/* A shop name with no mark beside it can use the whole board. */
+.kiosk-shop-fascia--word .kiosk-shop-name {
+    max-width: 180px;
+}
+
+.kiosk-shop-name--medium {
+    font-size: 20px;
+}
+
+.kiosk-shop-name--long {
+    font-size: 16px;
+    letter-spacing: 0;
 }
 
 /* Awning: static fabric. It gives the facade its shop silhouette. */
@@ -9398,52 +9406,145 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
 }
 
 
-/* A ticket's paper edge, drawn as one repeating radial gradient: no clip-path, mask or SVG, so the last Chrome on
-   Windows 7 (109) and old Safari paint it. `--card` is a literal hex in this app's theme, not an oklch token. */
-.kiosk-ticket__edge {
+/* Cashier tile: an info face that turns in over the product, preserving shelf density. */
+.pos-flip-wrap { perspective: 900px; }
+.pos-flip-back {
     position: absolute;
-    top: -9px;
-    left: 0;
-    right: 0;
-    height: 10px;
-    background-image: radial-gradient(circle at 10px 10px, var(--card, #fff) 9px, transparent 9.5px);
-    background-size: 20px 10px;
-    background-repeat: repeat-x;
+    inset: 0;
+    z-index: 30;
+    opacity: 0;
     pointer-events: none;
+    transform: rotateY(180deg);
+    transform-origin: center;
+    visibility: hidden;
+    transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 120ms ease, visibility 0s linear 280ms;
+    background: var(--pos-paper, #fcfaf5);
 }
-/* Cashier tiles wear the same scallop as a narrow brand foot; the tile's own overflow clips it. */
-.pos-ticket-edge {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 5px;
-    background-image: radial-gradient(circle at 8px 5px, var(--pos-primary, #1d4b3b) 7px, transparent 7.5px);
-    background-size: 16px 5px;
-    background-repeat: repeat-x;
-    pointer-events: none;
+.pos-flip-back[data-open="true"] {
+    opacity: 1;
+    pointer-events: auto;
+    visibility: visible;
+    transform: rotateY(0deg);
+    transition-delay: 0s;
 }
 
 
-/* Storefront: a paper foot under the coloured back, so the shop's card wears the same ticket edge. */
-.storefront-ticket-foot {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    height: 9px;
-    border-radius: 0 0 3px 3px;
-    background: var(--storefront-paper-elevated, #fff);
-    pointer-events: none;
+/* Product page passport: one CSS turn, no JS animation, with the prefixed properties old Safari needs. */
+.storefront-passport { perspective: 900px; }
+.storefront-passport__inner {
+    position: relative;
+    height: 178px;
+    transform-style: preserve-3d;
+    -webkit-transform-style: preserve-3d;
+    transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-.storefront-ticket-foot::before {
+.storefront-passport[data-flipped="true"] .storefront-passport__inner { transform: rotateY(180deg); }
+.storefront-passport__face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.storefront-passport__back { transform: rotateY(180deg); }
+/* Old Safari can ignore backface-visibility; hide the face that is not current so the turn never shows mirrored text. */
+.storefront-passport__front, .storefront-passport__back { transition: opacity 120ms linear; }
+.storefront-passport[data-flipped="false"] .storefront-passport__back { opacity: 0; pointer-events: none; visibility: hidden; }
+.storefront-passport[data-flipped="true"] .storefront-passport__front { opacity: 0; pointer-events: none; visibility: hidden; }
+
+
+/* A receipt-sized product ticket flying to the cart. Plain DOM + CSS, no React re-render, no modern APIs. */
+.pos-fly-ticket {
+    position: fixed;
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    width: 82px;
+    height: 38px;
+    padding: 4px 6px 4px 9px;
+    pointer-events: none;
+    overflow: hidden;
+    border: 1px solid var(--pos-primary, #1d4b3b);
+    border-radius: 2px;
+    background: var(--pos-paper, #fffefa);
+    color: var(--pos-ink, #1c1915);
+    box-shadow: 0 12px 24px -14px rgba(15, 23, 20, 0.55);
+    will-change: transform, opacity;
+    transform-origin: center;
+}
+.pos-fly-ticket::before {
     content: "";
     position: absolute;
-    top: -9px;
-    right: 0;
+    top: 0;
+    bottom: 0;
     left: 0;
-    height: 10px;
-    background-image: radial-gradient(circle at 10px 10px, var(--storefront-paper-elevated, #fff) 9px, transparent 9.5px);
-    background-size: 20px 10px;
-    background-repeat: repeat-x;
+    width: 3px;
+    background: var(--pos-primary, #1d4b3b);
+}
+.pos-fly-ticket__label {
+    display: -webkit-box;
+    overflow: hidden;
+    min-width: 0;
+    font-size: 8.5px;
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.01em;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+.pos-fly-ticket__bars {
+    width: 24px;
+    height: 17px;
+    flex: none;
+    margin-left: auto;
+    background: repeating-linear-gradient(
+        90deg,
+        var(--pos-ink, #1c1915) 0 1px,
+        transparent 1px 3px
+    );
+    opacity: 0.72;
+}
+@keyframes pos-cart-pulse {
+    0% { outline: 0 solid transparent; outline-offset: 0; }
+    32% { outline: 3px solid var(--pos-primary, #1d4b3b); outline-offset: 3px; }
+    100% { outline: 0 solid transparent; outline-offset: 0; }
+}
+.pos-cart-target-pulse {
+    animation: pos-cart-pulse 620ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    .pos-cart-target-pulse { animation: none; }
+}
+
+
+/* Payment method tabs: the selected tender settles in with a tiny lift, while its icon punches once. */
+@keyframes pay-method-pop {
+    0% { transform: translateY(1px) scale(0.985); }
+    55% { transform: translateY(-1px) scale(1.012); }
+    100% { transform: translateY(0) scale(1); }
+}
+@keyframes pay-method-icon-pop {
+    0% { transform: scale(0.82) rotate(-7deg); }
+    60% { transform: scale(1.06) rotate(2deg); }
+    100% { transform: scale(1) rotate(0); }
+}
+@keyframes pay-method-check-in {
+    from { opacity: 0; transform: scale(0.35); }
+    to { opacity: 1; transform: scale(1); }
+}
+.pay-method-chip[data-active="true"] {
+    animation: pay-method-pop 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.pay-method-chip[data-active="true"] .pay-method-icon {
+    animation: pay-method-icon-pop 240ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.pay-method-check {
+    animation: pay-method-check-in 160ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .pay-method-chip[data-active="true"],
+    .pay-method-chip[data-active="true"] .pay-method-icon,
+    .pay-method-check {
+        animation: none;
+    }
 }

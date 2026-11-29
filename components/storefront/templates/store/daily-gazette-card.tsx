@@ -44,10 +44,7 @@ export function DailyGazetteAddButton({
       await cart.setLineQty(item.id, existing + 1);
       cart.notifyAdded(item.id);
       setJustAdded(true);
-      window.setTimeout(() => {
-        setJustAdded(false);
-        cart.openDrawer();
-      }, 640);
+      window.setTimeout(() => setJustAdded(false), 640);
     } catch {
       /* cart UI surfaces failures */
     } finally {

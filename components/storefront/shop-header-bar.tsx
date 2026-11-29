@@ -2,13 +2,17 @@
 
 import Link from "next/link";
 import { LogIn, Smartphone, UserRound } from "lucide-react";
-import { Suspense } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import ShopSearchBar from "@/components/storefront/shop-search-bar";
 import { ShopCartTrigger } from "@/components/storefront/shop-cart-trigger";
-import { useStorefrontAccountLink } from "@/components/storefront/storefront-account-link";
+import {
+  useSignInCueClass,
+  useStorefrontAccountLink,
+} from "@/components/storefront/storefront-account-link";
 import { StorefrontEditableLogo } from "@/components/storefront/storefront-editable-logo";
+import { readableInkOn } from "@/lib/color-contrast";
 import { APP_ROUTES } from "@/lib/config";
 import { activeStorefrontCategorySlugFromPathname } from "@/lib/shop-url";
 
@@ -17,6 +21,7 @@ function AccountNavLink({
   iconClassName,
   showLabel,
   showCompactLabel,
+  primaryHex,
 }: {
   className: string;
   iconClassName?: string;
@@ -27,12 +32,50 @@ function AccountNavLink({
    * "Account" after it, so the affordance is never unlabeled.
    */
   showCompactLabel?: boolean;
+  /** Shop colour for the signed-out button. */
+  primaryHex?: string | null;
 }) {
   const { href, label, onActivate } = useStorefrontAccountLink();
   // Pre-hydration the label reads "Account" (the hook's server snapshot), so
   // the glyph follows the label rather than the raw signed-in state.
-  const Icon = label === "Sign in" ? LogIn : UserRound;
+  const signedOut = label === "Sign in";
+  const Icon = signedOut ? LogIn : UserRound;
   const compactLabel = Boolean(showCompactLabel);
+  const cueClass = useSignInCueClass(signedOut);
+
+  // Signed out, this is the one door staff and shoppers both need, so it is a
+  // solid button in the shop's colour rather than grey text beside the cart.
+  // Once signed in it steps back to the quiet "Account" link.
+  if (signedOut && (showLabel || compactLabel)) {
+    const fill =
+      primaryHex && /^#[0-9a-fA-F]{6}$/.test(primaryHex.trim())
+        ? primaryHex.trim()
+        : "#141816";
+    return (
+      <Link
+        href={href}
+        aria-label={label}
+        onClick={onActivate}
+        className={[
+          "inline-flex shrink-0 items-center justify-center gap-2 rounded-[3px] font-semibold whitespace-nowrap",
+          "shadow-[0_6px_14px_-8px_rgba(20,24,22,0.55)] transition-[transform,filter] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+          "hover:brightness-[0.92] active:scale-[0.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--signin-cue-color)]",
+          compactLabel ? "h-9 px-3 text-[13px]" : "h-10 px-4 text-sm",
+          cueClass,
+        ].join(" ")}
+        style={
+          {
+            backgroundColor: fill,
+            color: readableInkOn(fill),
+            "--signin-cue-color": fill,
+          } as CSSProperties
+        }
+      >
+        <Icon className={compactLabel ? "size-4" : "size-[18px]"} aria-hidden />
+        {label}
+      </Link>
+    );
+  }
 
   return (
     <Link
@@ -132,6 +175,7 @@ export function ShopHeaderBar({
               ) : null}
               <AccountNavLink
                 showCompactLabel
+                primaryHex={primaryHex}
                 className="inline-flex size-9 items-center justify-center rounded-[3px] text-[var(--storefront-ink-muted,#5c6560)] transition-colors hover:bg-[var(--storefront-paper,#f4f5f4)] hover:text-[var(--storefront-ink,#141816)]"
               />
               {slug ? (
@@ -165,6 +209,7 @@ export function ShopHeaderBar({
             ) : null}
             <AccountNavLink
               showLabel
+              primaryHex={primaryHex}
               className="group inline-flex items-center gap-1.5 rounded-[3px] px-2 py-1.5 text-sm font-medium text-[var(--storefront-ink-muted,#5c6560)] transition-colors hover:bg-[var(--storefront-paper,#f4f5f4)] hover:text-[var(--storefront-ink,#141816)]"
             />
             {slug ? <ShopCartTrigger accentHex={primaryHex} /> : null}

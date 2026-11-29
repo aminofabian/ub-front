@@ -3,21 +3,17 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
+import {
+  SHOP_SIDEBAR_CARD,
+  SHOP_SIDEBAR_TEXT,
+  SHOP_SIDEBAR_TITLE,
+} from "@/components/storefront/shop-sidebar-styles";
 import { getSessionTokens, hasAccessSession } from "@/lib/auth";
 import { APP_ROUTES } from "@/lib/config";
 
-function isHex(v: string | null | undefined): v is string {
-  return !!v && /^#[0-9a-fA-F]{6}$/.test(v.trim());
-}
-
-export function ShopOrderHistoryCard({
-  primaryHex,
-}: {
-  primaryHex: string | null;
-}) {
+export function ShopOrderHistoryCard() {
   const [signedIn, setSignedIn] = useState(false);
   const [mounted, setMounted] = useState(false);
-  const primary = isHex(primaryHex) ? primaryHex.trim() : null;
 
   const sync = useCallback(() => {
     // Browser sessions are cookie-only: there is no JS-readable token, so go
@@ -45,17 +41,13 @@ export function ShopOrderHistoryCard({
       : "Sign in to view past orders and reorder.";
 
   return (
-    <aside className="rounded-xl border border-border/40 bg-card p-4">
-      <p className="text-xs font-semibold text-foreground">Order History</p>
-      <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-        {description}
-      </p>
+    <aside className={SHOP_SIDEBAR_CARD}>
+      <p className={SHOP_SIDEBAR_TITLE}>Order history</p>
+      <p className={`mt-1 ${SHOP_SIDEBAR_TEXT}`}>{description}</p>
+      {/* Quiet on purpose: the sign-up panel below carries the one filled action. */}
       <Link
         href={href}
-        className="mt-3 inline-flex h-8 w-full items-center justify-center rounded-lg text-xs font-semibold text-white transition hover:brightness-110"
-        style={{
-          backgroundColor: primary ?? "var(--color-primary)",
-        }}
+        className="mt-3 inline-flex h-10 w-full items-center justify-center rounded-[3px] border border-[var(--storefront-card-border-hover,#c8cdc8)] text-[13px] font-semibold text-[var(--storefront-ink,#141816)] transition-colors duration-200 hover:border-[var(--storefront-ink,#141816)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       >
         {cta}
       </Link>

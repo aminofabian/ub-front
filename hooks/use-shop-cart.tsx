@@ -81,7 +81,7 @@ type ShopCartContextValue = {
   setLineQty: (itemId: string, quantity: number) => Promise<void>;
   changeQty: (itemId: string, nextQty: number) => Promise<void>;
   removeLine: (itemId: string) => Promise<void>;
-  /** Open the add-to-cart overlay on desktop; mobile web uses the cart dock. */
+  /** Announce that a product was added. Never opens the basket. */
   notifyAdded: (itemId: string) => void;
 };
 
@@ -343,23 +343,11 @@ export function ShopCartProvider({
       changeQty,
       removeLine,
       notifyAdded: (itemId: string) => {
+        // Adding never opens the basket: the shopper keeps their place on the
+        // shelf and the till slip (ShopTillSlip) shows the running total. The
+        // event still lets the delivery-area prompt ask where to deliver.
         const id = itemId.trim();
-        const desktop =
-          typeof window !== "undefined" &&
-          window.matchMedia("(min-width: 768px)").matches;
-        if (!desktop) {
-          // Mobile web: the cart dock already updates. Skip the overlay.
-          if (id) notifyShopItemAdded(id, () => {});
-          return;
-        }
-        if (!id) {
-          openFullCart();
-          return;
-        }
-        setFocusItemId(id);
-        setCartViewMode("focus");
-        // Defer drawer until delivery-area modal completes (or skips).
-        notifyShopItemAdded(id, () => setDrawerOpen(true));
+        if (id) notifyShopItemAdded(id, () => {});
       },
     }),
     [

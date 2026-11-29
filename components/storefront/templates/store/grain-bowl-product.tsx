@@ -63,6 +63,7 @@ export function GrainBowlProduct({
       <div className={styles.page}>
         <div className={styles.sheet}>
           <aside className={styles.rail} aria-label="How this is sold">
+            <div className={styles.railInner}>
             <p className={styles.railTitle}>Bin card</p>
             {unit ? (
               <div className={styles.stat}>
@@ -98,6 +99,7 @@ export function GrainBowlProduct({
             <Link href={APP_ROUTES.shop} className={styles.railCta}>
               Back to the bins
             </Link>
+            </div>
           </aside>
 
           <div className={styles.main}>

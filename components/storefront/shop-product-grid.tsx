@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, PackageSearch, Store } from "lucide-react";
+import { ArrowRight, Info, PackageSearch, Store, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -12,6 +12,7 @@ import {
   useStorefrontDisplayImage,
 } from "@/components/storefront/storefront-staff-edit";
 import { Button } from "@/components/ui/button";
+import { KioskWave } from "@/components/ui/kiosk-wave";
 import {
   cartLineQuantity,
   findCartLine,
@@ -46,24 +47,39 @@ function isOutOfStockItem(item: PublicCatalogItemCard): boolean {
   return catalogStockStatus(item.qtyOnHand) === "out_of_stock";
 }
 
+/**
+ * A product with no photo yet. On the front it is a blank shelf-edge label in
+ * a wash of the shop's colour, carrying the product's initial large — a place
+ * held for the photo, not a broken one.
+ */
 function ProductImagePlaceholder({ name, back }: { name: string; back: boolean }) {
-  const initial = name.slice(0, 1).toUpperCase();
+  const initial = name.trim().slice(0, 1).toUpperCase() || "?";
+  if (back) {
+    return (
+      <div className="relative flex h-full items-center justify-center">
+        <span
+          className="text-3xl font-extrabold tracking-tight text-primary-foreground"
+          aria-hidden
+        >
+          {initial}
+        </span>
+      </div>
+    );
+  }
   return (
-    <div className="relative flex h-full items-center justify-center">
-      <span
-        className={cn(
-          "flex items-center justify-center font-semibold tracking-tight",
-          back
-            ? "text-3xl font-extrabold text-primary-foreground"
-            : "size-10 border border-[var(--storefront-card-border,#e2e5e2)] bg-white text-sm text-[var(--storefront-ink-quiet,#8a928c)]",
-        )}
-        aria-hidden
-      >
+    <div
+      className="relative flex h-full items-center justify-center bg-primary/[0.06]"
+      aria-hidden
+    >
+      <span className="text-[2.75rem] font-extrabold leading-none tracking-tight text-primary/30 sm:text-[3.25rem]">
         {initial}
       </span>
     </div>
   );
 }
+
+/** At or below this many left, the card says so. */
+const LOW_STOCK_AT = 5;
 
 /** Half a turn, in milliseconds: edge-on, then flat again. The whole flip is twice this. */
 const FLIP_HALF = 130;
@@ -164,11 +180,14 @@ function ProductCardImage({
   ariaTitle,
   showCartBadge,
   back,
+  detailLines = [],
 }: {
   item: PublicCatalogItemCard;
   ariaTitle: string;
   showCartBadge: boolean;
   back: boolean;
+  /** Shown on the coloured back, over the image: code, stock, unit. */
+  detailLines?: string[];
 }) {
   const imageUrl = useStorefrontDisplayImage(item.id, item.imageUrl);
   return (
@@ -212,7 +231,24 @@ function ProductCardImage({
         <ProductImagePlaceholder name={item.name} back={back} />
       )}
 
+      {/* The shelf the product stands on: a soft shadow where it meets the edge. */}
+      {!back ? (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-3 bg-gradient-to-t from-[rgba(20,24,22,0.07)] to-transparent"
+        />
+      ) : null}
+
       {showCartBadge ? <InCartQtyBadge itemId={item.id} back={back} /> : null}
+      {back && detailLines.length > 0 ? (
+        <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-[3px] bg-primary-foreground/90 px-2 py-1.5 text-center text-primary">
+          {detailLines.map((line) => (
+            <p key={line} className="truncate text-[9.5px] font-semibold leading-[1.35]">
+              {line}
+            </p>
+          ))}
+        </div>
+      ) : null}
     </StorefrontProductImageShell>
   );
 }
@@ -252,6 +288,7 @@ function ProductGridCard({
   // The card answers the tap, not the shop: it starts to turn the moment Add is pressed and turns back only if the
   // shop will not take the product. Waiting for the answer first made every add feel a beat late.
   const [asking, setAsking] = useState(false);
+  const [details, setDetails] = useState(false);
   useEffect(() => {
     if (inCart) setAsking(false);
   }, [inCart]);
@@ -261,17 +298,62 @@ function ProductGridCard({
     const t = window.setTimeout(() => setAsking(false), 6000);
     return () => window.clearTimeout(t);
   }, [asking]);
-  const { ref, back } = useCardFlip(Boolean(slug && hasPrice) && (inCart || asking));
+  const availability =
+    item.qtyOnHand == null
+      ? "Ask in shop"
+      : item.qtyOnHand <= 0
+        ? "Out of stock"
+        : `${formatCartQty(item.qtyOnHand)} in stock`;
+  const detailLines = [
+    item.sku ? `Code ${item.sku}` : null,
+    item.unitType ? `${availability} · ${item.unitType}` : availability,
+  ].filter((line): line is string => Boolean(line));
+  const unit = item.unitType?.trim() || null;
+  const lowStock =
+    item.qtyOnHand != null && item.qtyOnHand > 0 && item.qtyOnHand <= LOW_STOCK_AT
+      ? `Only ${formatCartQty(item.qtyOnHand)} left`
+      : null;
+  const { ref, back } = useCardFlip(Boolean(slug && hasPrice) && (inCart || asking || details));
+
+  // "/ kg" after the price on the front. The back already lists the unit.
+  const unitSuffix =
+    unit && !back ? (
+      <span className="ml-1 text-[11px] font-medium tracking-normal text-[var(--storefront-ink-muted,#5c6560)]">
+        / {unit}
+      </span>
+    ) : null;
 
   return (
     <article ref={ref} className={cn(CARD_SHELL, back && CARD_BACK)}>
+      {!back || !inCart ? (
+        <button
+          type="button"
+          onClick={() => setDetails((shown) => !shown)}
+          aria-label={back ? `Hide details for ${title}` : `More details for ${title}`}
+          aria-expanded={back}
+          className={cn(
+            "absolute right-1.5 top-1.5 z-20 inline-flex size-6 items-center justify-center rounded-full border transition-colors",
+            back
+              ? "border-primary-foreground/30 bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25"
+              : "border-[var(--storefront-card-border,#e2e5e2)] bg-[var(--storefront-paper-elevated,#fff)] text-[var(--storefront-ink-muted,#5c6560)] hover:text-[var(--storefront-ink,#141816)]",
+          )}
+        >
+          {back ? <X className="size-3.5" aria-hidden /> : <Info className="size-3.5" aria-hidden />}
+        </button>
+      ) : null}
       <ProductCardImage
         item={item}
         ariaTitle={ariaTitle}
         showCartBadge={Boolean(slug && hasPrice)}
         back={back}
+        detailLines={detailLines}
       />
-      {back ? <div aria-hidden className="storefront-ticket-foot" /> : null}
+      {back ? (
+        <KioskWave
+          className="absolute inset-x-0 bottom-0 h-2.5 w-full"
+          style={{ color: "var(--storefront-paper-elevated, #fff)" }}
+        />
+      ) : null}
 
       <div
         className={cn(
@@ -282,7 +364,7 @@ function ProductGridCard({
         <Link
           href={shopItemPathFromCard(item)}
           className={cn(
-            "text-[13px] font-medium leading-snug tracking-tight transition-colors",
+            "line-clamp-2 min-h-[2.75em] text-[13px] font-medium leading-snug tracking-tight transition-colors",
             back
               ? "text-primary-foreground hover:text-primary-foreground/90"
               : "text-[var(--storefront-ink,#141816)] hover:text-primary",
@@ -300,33 +382,43 @@ function ProductGridCard({
                     "min-w-0 break-words text-[13px] font-bold leading-snug tabular-nums tracking-tight sm:text-[14px]",
                     back
                       ? "w-fit max-w-full rounded-full bg-primary-foreground/15 px-2 py-0.5 text-primary-foreground"
-                      : "w-full text-[var(--storefront-ink,#141816)]",
+                      : "w-full text-[15px] text-[var(--storefront-ink,#141816)] sm:text-[16px]",
                   )}>
                   <span
                     className={cn(
-                      "mr-2 line-through",
+                      "mr-2 text-[12px] font-medium line-through",
                       back ? "text-primary-foreground/80" : "text-[var(--storefront-ink-muted,#5c6560)]",
                     )}
                   >
                     {regularPriceLabel}
                   </span>
                   {priceLabel}
+                  {unitSuffix}
                 </p>
               ) : (
                 <p className={cn(
                     "min-w-0 break-words text-[13px] font-bold leading-snug tabular-nums tracking-tight sm:text-[14px]",
                     back
                       ? "w-fit max-w-full rounded-full bg-primary-foreground/15 px-2 py-0.5 text-primary-foreground"
-                      : "w-full text-[var(--storefront-ink,#141816)]",
+                      : "w-full text-[15px] text-[var(--storefront-ink,#141816)] sm:text-[16px]",
                   )}>
                   {priceLabel}
+                  {unitSuffix}
                 </p>
               )}
+              {lowStock && !back ? (
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--storefront-ink,#141816)]">
+                  <span aria-hidden className="size-1.5 rounded-full bg-amber-500" />
+                  {lowStock}
+                </p>
+              ) : null}
               {hasDiscount && savedLabel ? (
                 <p
                   className={cn(
-                    "text-[11px] font-semibold",
-                    back ? "text-primary-foreground/90" : "text-[var(--storefront-ink-muted,#5c6560)]",
+                    "w-fit text-[11px] font-semibold",
+                    back
+                      ? "text-primary-foreground/90"
+                      : "rounded-[3px] bg-primary/10 px-1.5 py-0.5 text-[var(--storefront-ink,#141816)]",
                   )}
                 >
                   Save {savedLabel}

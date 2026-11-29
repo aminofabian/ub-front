@@ -17,6 +17,8 @@ import {
 import { ShopCartDrawer } from "@/components/storefront/shop-cart-drawer";
 import { ShopCheckoutDrawer } from "@/components/storefront/shop-checkout-drawer";
 import { ShopLeadCaptureCard } from "@/components/storefront/shop-lead-capture-card";
+import { ShopTillSlip } from "@/components/storefront/shop-till-slip";
+import tillStyles from "@/components/storefront/shop-till-slip.module.css";
 import { MilkRunHeader } from "@/components/storefront/templates/store/milk-run-header";
 import { MilkRunCheckoutChoice } from "@/components/storefront/templates/store/milk-run-checkout-choice";
 import { milkRunFontVariables } from "@/components/storefront/templates/store/milk-run-fonts";
@@ -96,6 +98,7 @@ import { useMediaMd } from "@/hooks/use-media-md";
 import { ShopCategoryRail } from "@/components/storefront/shop-category-rail";
 import { ShopHeaderBar } from "@/components/storefront/shop-header-bar";
 import { ShopUtilityBar } from "@/components/storefront/shop-utility-bar";
+import { useCountUp } from "@/hooks/use-count-up";
 import { ShopCartProvider, useShopCart, type WhatsAppCheckoutConfig } from "@/hooks/use-shop-cart";
 import { StorefrontSignInProvider } from "@/components/storefront/storefront-sign-in-sheet";
 import { StorefrontStaffEditProvider } from "@/components/storefront/storefront-staff-edit";
@@ -123,6 +126,7 @@ function FloatingCartButton({ accentHex }: { accentHex?: string | null }) {
   const pathname = usePathname();
   const { itemCount, cart, drawerOpen, checkoutOpen, checkoutChoiceOpen, whatsAppSheetOpen, toggleDrawer, loading } =
     useShopCart();
+  const rolledSubtotal = useCountUp(cart?.subtotal ?? null);
 
   if (pathname === APP_ROUTES.shopCheckout || checkoutOpen || checkoutChoiceOpen || whatsAppSheetOpen) {
     return null;
@@ -134,9 +138,10 @@ function FloatingCartButton({ accentHex }: { accentHex?: string | null }) {
     return null;
   }
 
+  // The pill is the phone's till display: the total rolls up as products go in.
   const subtotal =
-    cart?.subtotal != null
-      ? formatDisplayPrice(cart.currency, cart.subtotal)
+    cart?.subtotal != null && rolledSubtotal != null
+      ? formatDisplayPrice(cart.currency, rolledSubtotal)
       : null;
 
   return (
@@ -164,7 +169,13 @@ function FloatingCartButton({ accentHex }: { accentHex?: string | null }) {
         style={accent ? { backgroundColor: accent } : undefined}
       >
         <ShoppingBag className="size-5" aria-hidden />
-        <span className="absolute -right-0.5 -top-0.5 flex size-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[10px] font-bold text-background">
+        <span
+          key={itemCount}
+          className={cn(
+            tillStyles.bump,
+            "absolute -right-0.5 -top-0.5 size-5 min-w-5 items-center justify-center rounded-full bg-foreground px-1 text-[10px] font-bold text-background",
+          )}
+        >
           {itemCount > 99 ? "99+" : itemCount}
         </span>
       </span>
@@ -835,6 +846,9 @@ export function ShopStorefrontChrome({
       {!preview ? (
         <>
           <ShopCartDrawer />
+          {/* Adding a product prints a till slip instead of opening the basket. On phones the
+              default chrome's cart pill already carries the total, so the slip stays out of its way. */}
+          <ShopTillSlip hideOnPhones={!isCustomChrome} />
           <ShopCheckoutDrawer />
           <WhatsAppCheckoutSheet />
           {isMilkRun ? <MilkRunCheckoutChoice /> : null}

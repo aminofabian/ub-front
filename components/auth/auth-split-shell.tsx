@@ -14,10 +14,12 @@ import {
 import type { TenantContext } from "@/lib/public-storefront";
 import { cn } from "@/lib/utils";
 
+import motion from "./sign-in-motion.module.css";
+
 /** Shared input chrome for auth split + simple auth pages. */
 export const authInputClassName = cn(
   "w-full min-h-12 rounded-[2px] border px-4 py-3 text-base outline-none sm:min-h-11 sm:text-[15px]",
-  "transition-[border-color,box-shadow] duration-200 ease-out",
+  motion.field,
   "border-[var(--op-rule,rgba(18,26,22,0.12))] bg-[var(--op-surface,#FCFAF5)] text-[var(--op-ink,#121A16)] placeholder:text-[var(--op-faint,#626D66)]",
   "focus-visible:border-[var(--auth-primary)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--auth-primary)_18%,transparent)]",
   "dark:border-white/12 dark:bg-white/[0.05]",
@@ -25,8 +27,9 @@ export const authInputClassName = cn(
 
 /** Primary CTA — shared across staff/customer auth forms. */
 export const authPrimaryCtaClass = cn(
-  "inline-flex h-11 w-full items-center justify-center gap-2 rounded-[2px]",
-  "bg-[var(--auth-accent)] text-[var(--auth-accent-ink)] text-[13px] font-semibold tracking-[0.01em]",
+  motion.cta,
+  "inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[2px]",
+  "bg-[var(--auth-accent)] text-[var(--auth-accent-ink)] text-[15px] font-semibold tracking-[0.01em]",
   "shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_color-mix(in_srgb,var(--auth-primary)_18%,transparent)]",
   "transition-[transform,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
   "hover:bg-[var(--auth-primary-hover)] active:scale-[0.98]",
@@ -223,7 +226,7 @@ function AuthMasthead({
   const showWordmarkAlone = !sealSrc && Boolean(logoUrl);
 
   return (
-    <header className="relative z-[1] mb-8 flex items-start gap-3.5 border-b border-black/[0.06] pb-7 dark:border-white/10">
+    <header className={cn(motion.rise, "relative z-[1] mb-8 flex items-start gap-3.5 border-b border-black/[0.06] pb-7 dark:border-white/10")}>
       {showWordmarkAlone ? (
         <div className="min-w-0 flex-1">
           {/* eslint-disable-next-line @next/next/no-img-element -- tenant CDN */}
@@ -352,12 +355,12 @@ export function AuthSplitShell({ tenant, children }: AuthSplitShellProps) {
         </div>
 
         {/* Right — hero */}
-        <div className="relative hidden min-h-[320px] lg:block">
+        <div className={cn(motion.hero, "relative hidden min-h-[320px] overflow-hidden lg:block")}>
           <Image
             src={HERO_SRC}
             alt=""
             fill
-            className="object-cover object-[72%_center]"
+            className={cn(motion.heroImage, "object-cover object-[72%_center]")}
             sizes="(max-width: 1024px) 100vw, 460px"
             priority
           />

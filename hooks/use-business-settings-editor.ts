@@ -36,6 +36,8 @@ import {
   type TillListenSettings,
 } from "@/components/business/business-settings-types";
 import { useDashboard } from "@/components/dashboard-provider";
+import { useSubscriptionBillingStatus } from "@/hooks/use-subscription-billing-status";
+import { shopMayBrandOpeningLoader } from "@/lib/opening-loader-settings";
 import { useSessionBootstrapSnapshot } from "@/hooks/use-session-bootstrap-snapshot";
 import {
   fetchBranches,
@@ -59,6 +61,8 @@ export function useBusinessSettingsEditor() {
   const router = useRouter();
   const { canManageBusinessSettings, refreshSession, business } =
     useDashboard();
+  const { status: billingStatus } = useSubscriptionBillingStatus();
+  const mayBrandOpening = shopMayBrandOpeningLoader(billingStatus);
   const bootstrapBusiness = useSessionBootstrapSnapshot().business;
   const [snapshot, setSnapshot] = useState<BusinessRecord | null>(null);
   const [branches, setBranches] = useState<BranchRecord[]>([]);
@@ -510,12 +514,16 @@ export function useBusinessSettingsEditor() {
           };
         }
 
-        // Profile & billing owns the opening-screen switch. Merged after the
+        // Profile & billing owns the opening screen. Merged after the
         // operations block, which assigns `body.featureFlags` wholesale.
-        if (canManageBusinessSettings && includeProfile) {
+        // An unpaid shop omits both flags, so a stored choice survives until
+        // they pay. Sending the locked "Kiosk" display would wipe it.
+        if (canManageBusinessSettings && includeProfile && mayBrandOpening) {
           body.featureFlags = {
             ...body.featureFlags,
             uiOpeningLoader: editable.openingLoader,
+            uiOpeningLoaderNamed:
+              editable.openingLoader && editable.openingLoaderNamed,
           };
         }
 
@@ -559,6 +567,7 @@ export function useBusinessSettingsEditor() {
       branches,
       canManageBusinessSettings,
       cashierCapabilities,
+      mayBrandOpening,
       editable,
       inventory,
       posDrafts,

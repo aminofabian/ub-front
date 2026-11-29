@@ -7,7 +7,6 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type RefObject,
 } from "react";
 import { Banknote, Building2, Coins, DoorClosed, Minus, Plus, X } from "lucide-react";
 
@@ -62,6 +61,11 @@ import {
 } from "@/lib/shift-draft-storage";
 
 import { OpenBillsAtClose } from "./open-bills-at-close";
+import {
+  SHIFTS_STAND_DOWN_MS,
+  ShiftsStandDown,
+  ShiftsSwitchRow,
+} from "./shifts-switch";
 import { OpenOrdersAtClose } from "./open-orders-at-close";
 import { isPrefillOpeningFromLastCloseEnabled } from "@/lib/shift-settings";
 import { formatShiftOpenDuration } from "@/lib/pos-till-shift-gate";
@@ -588,75 +592,18 @@ function CashTotalField({
   );
 }
 
-const TURN_OFF_SHIFTS_OPEN =
-  "Sales will be saved without a cash-drawer count, and nobody has to open or close a shift. You can turn shifts back on in Business configuration; doing so clears unfinished carts saved on tills.";
+/** Stamp note and status line once shifts are switched off from a count. */
+const SHIFTS_OFF_OPEN_NOTE = "No count needed";
+const SHIFTS_OFF_CLOSE_NOTE = "This count is dropped";
+const SHIFTS_OFF_CLOSE_STATUS =
+  "Off. Tills sell straight away. This count is dropped and the shift stays as it is.";
 
-const TURN_OFF_SHIFTS_CLOSE =
-  "Tills sell without anyone opening or closing a shift. This count is dropped, and the shift stays as it is. You can turn shifts back on in Business configuration; doing so clears unfinished carts saved on tills.";
+/** The strip between the count and the buttons: one tap switches shifts off. */
+const SHIFT_MODAL_SWITCH_STRIP =
+  "shrink-0 border-t border-[var(--op-rule)] bg-[var(--op-surface)] px-4 py-2 sm:px-5";
 
-function TurnOffShiftsConfirm({
-  body,
-  skipping,
-  error,
-  panelRef,
-  onConfirm,
-  onKeep,
-}: {
-  body: string;
-  skipping: boolean;
-  error: string;
-  panelRef?: RefObject<HTMLDivElement | null>;
-  onConfirm: () => void;
-  onKeep: () => void;
-}) {
-  return (
-    <div
-      ref={panelRef}
-      role="group"
-      aria-label="Turn shifts off"
-      className="space-y-2 border border-[var(--op-rule)] px-3 py-2.5"
-    >
-      <p className="text-[13px] font-semibold text-[var(--op-ink)]">
-        Turn shifts off
-      </p>
-      <p className="text-[12px] leading-relaxed text-[var(--op-muted)]">{body}</p>
-      {error ? <DashboardFeedback kind="error" text={error} /> : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          disabled={skipping}
-          onClick={onConfirm}
-          className={SHIFT_MODAL_BTN_PRIMARY}
-        >
-          {skipping ? "Saving…" : "Turn shifts off"}
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={skipping}
-          onClick={onKeep}
-          className={SHIFT_MODAL_BTN_OUTLINE}
-        >
-          Keep shifts
-        </Button>
-      </div>
-    </div>
-  );
-}
-
-function TurnOffShiftsButton({ onClick }: { onClick: () => void }) {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      className={cn(SHIFT_MODAL_BTN_OUTLINE, "sm:mr-auto")}
-      onClick={onClick}
-    >
-      Turn shifts off
-    </Button>
-  );
+function waitMs(ms: number): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
 export function OpenShiftModal({
@@ -721,27 +668,21 @@ export function OpenShiftModal({
   /** When true, skip last-close API prefill — user draft takes priority. */
   const [skipPrefillFromDraft, setSkipPrefillFromDraft] = useState(false);
   const skipPersistRef = useRef(true);
-  const [confirmingSkip, setConfirmingSkip] = useState(false);
+  /** Shifts were just switched off here: the count stands down, then the modal closes. */
+  const [stoodDown, setStoodDown] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const [skipError, setSkipError] = useState("");
-  const skipPanelRef = useRef<HTMLDivElement | null>(null);
+  const skippingRef = useRef(false);
 
   const lockedBranch = lockBranchSelectionTo?.trim() ?? "";
 
-  // Each time the modal opens, start with the "sell without shifts" prompt folded away.
+  // Each time the modal opens, the count is live again.
   useEffect(() => {
     if (!open) return;
-    setConfirmingSkip(false);
+    setStoodDown(false);
     setSkipping(false);
     setSkipError("");
   }, [open]);
-
-  // The prompt sits at the top of the body; bring it into view if the count was scrolled.
-  useEffect(() => {
-    if (confirmingSkip) {
-      skipPanelRef.current?.scrollIntoView?.({ block: "nearest" });
-    }
-  }, [confirmingSkip]);
 
   // Restore draft or reset when modal opens.
   useEffect(() => {
@@ -961,19 +902,27 @@ export function OpenShiftModal({
   }, [branchId, notes, businessId, userId, onOpened, onClose]);
 
   const skipShifts = useCallback(async () => {
-    if (!onSkipShifts) return;
+    if (!onSkipShifts || skippingRef.current) return;
+    skippingRef.current = true;
     setSkipError("");
     setSkipping(true);
+    setStoodDown(true);
+    const tappedAt = Date.now();
     try {
       await onSkipShifts();
+      // Let the stamp land before the sheet goes; a slow save has already used the time.
+      const left = SHIFTS_STAND_DOWN_MS - (Date.now() - tappedAt);
+      if (left > 0) await waitMs(left);
       onClose();
     } catch (e) {
+      setStoodDown(false);
       setSkipError(
         e instanceof Error && e.message
           ? e.message
           : "Could not turn shifts off. Try again.",
       );
     } finally {
+      skippingRef.current = false;
       setSkipping(false);
     }
   }, [onSkipShifts, onClose]);
@@ -1027,21 +976,13 @@ export function OpenShiftModal({
           </DialogHeader>
         </div>
 
-          <div className={SHIFT_MODAL_BODY}>
+          <ShiftsStandDown
+            off={stoodDown}
+            note={SHIFTS_OFF_OPEN_NOTE}
+            className="flex min-h-0 flex-1 flex-col"
+            bodyClassName={SHIFT_MODAL_BODY}
+          >
             <div className="space-y-2">
-              {onSkipShifts && confirmingSkip ? (
-                <TurnOffShiftsConfirm
-                  body={TURN_OFF_SHIFTS_OPEN}
-                  skipping={skipping}
-                  error={skipError}
-                  panelRef={skipPanelRef}
-                  onConfirm={() => void skipShifts()}
-                  onKeep={() => {
-                    setConfirmingSkip(false);
-                    setSkipError("");
-                  }}
-                />
-              ) : null}
               {explain ? (
                 <SetupExplainer
                   items={[
@@ -1131,15 +1072,28 @@ export function OpenShiftModal({
 
               {error ? <DashboardFeedback kind="error" text={error} /> : null}
             </div>
-          </div>
+          </ShiftsStandDown>
 
+          {onSkipShifts ? (
+            <ShiftsSwitchRow
+              className={SHIFT_MODAL_SWITCH_STRIP}
+              on={!stoodDown}
+              saving={skipping}
+              error={skipError}
+              onChange={(next) => {
+                if (!next) void skipShifts();
+              }}
+            />
+          ) : null}
 
           <DialogFooter className={SHIFT_MODAL_FOOTER}>
-            {onSkipShifts && !confirmingSkip ? (
-              <TurnOffShiftsButton onClick={() => setConfirmingSkip(true)} />
-            ) : null}
             <DialogClose asChild>
-              <Button type="button" variant="outline" className={SHIFT_MODAL_BTN_OUTLINE}>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={skipping}
+                className={SHIFT_MODAL_BTN_OUTLINE}
+              >
                 {requireAction ? "Later" : explain ? "Not now" : "Cancel"}
               </Button>
             </DialogClose>
@@ -1147,7 +1101,7 @@ export function OpenShiftModal({
               <Button
                 type="button"
                 variant="outline"
-                disabled={loading || prefillBusy || skipping || confirmingSkip || !branchId}
+                disabled={loading || prefillBusy || skipping || !branchId}
                 onClick={() => void openWithEmptyFloat()}
                 className={SHIFT_MODAL_BTN_OUTLINE}
               >
@@ -1156,7 +1110,7 @@ export function OpenShiftModal({
             ) : null}
               <Button
                 type="button"
-                disabled={loading || prefillBusy || skipping || confirmingSkip}
+                disabled={loading || prefillBusy || skipping}
                 onClick={handleOpen}
                 className={SHIFT_MODAL_BTN_PRIMARY}
               >
@@ -1413,11 +1367,12 @@ export function CloseShiftModal({
   const [varianceReason, setVarianceReason] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [confirmingSkip, setConfirmingSkip] = useState(false);
+  /** Shifts were just switched off here: the count stands down, then the modal closes. */
+  const [stoodDown, setStoodDown] = useState(false);
   const [skipping, setSkipping] = useState(false);
   const [skipError, setSkipError] = useState("");
+  const skippingRef = useRef(false);
   const [openBillCount, setOpenBillCount] = useState(0);
-  const skipPanelRef = useRef<HTMLDivElement | null>(null);
   const [liveShift, setLiveShift] = useState<ShiftRecord | null>(shift);
   const [drawouts, setDrawouts] = useState<DrawoutRecord[]>([]);
   const canApproveDrawouts = hasPermission(
@@ -1665,32 +1620,34 @@ export function CloseShiftModal({
 
   useEffect(() => {
     if (!open) return;
-    setConfirmingSkip(false);
+    setStoodDown(false);
     setSkipping(false);
     setSkipError("");
   }, [open]);
 
-  useEffect(() => {
-    if (confirmingSkip) {
-      skipPanelRef.current?.scrollIntoView?.({ block: "nearest" });
-    }
-  }, [confirmingSkip]);
-
   const skipShifts = useCallback(async () => {
-    if (!onSkipShifts || !shift) return;
+    if (!onSkipShifts || !shift || skippingRef.current) return;
+    skippingRef.current = true;
     setSkipError("");
     setSkipping(true);
+    setStoodDown(true);
+    const tappedAt = Date.now();
     try {
-      clearCloseShiftDraft(businessId, userId, shift.id);
       await onSkipShifts();
+      // Only once it is saved: a failed save must leave the unfinished count to come back to.
+      clearCloseShiftDraft(businessId, userId, shift.id);
+      const left = SHIFTS_STAND_DOWN_MS - (Date.now() - tappedAt);
+      if (left > 0) await waitMs(left);
       onClose();
     } catch (e) {
+      setStoodDown(false);
       setSkipError(
         e instanceof Error && e.message
           ? e.message
           : "Could not turn shifts off. Try again.",
       );
     } finally {
+      skippingRef.current = false;
       setSkipping(false);
     }
   }, [onSkipShifts, shift, businessId, userId, onClose]);
@@ -1737,7 +1694,12 @@ export function CloseShiftModal({
           </DialogHeader>
         </div>
 
-          <div className={SHIFT_MODAL_BODY}>
+          <ShiftsStandDown
+            off={stoodDown}
+            note={SHIFTS_OFF_CLOSE_NOTE}
+            className="flex min-h-0 flex-1 flex-col"
+            bodyClassName={SHIFT_MODAL_BODY}
+          >
             {open ? <OpenOrdersAtClose branchId={shift?.branchId} /> : null}
             <OpenBillsAtClose
               branchId={shift?.branchId}
@@ -1746,19 +1708,6 @@ export function CloseShiftModal({
               onCount={setOpenBillCount}
             />
             <div className="space-y-2">
-              {onSkipShifts && confirmingSkip ? (
-                <TurnOffShiftsConfirm
-                  body={TURN_OFF_SHIFTS_CLOSE}
-                  skipping={skipping}
-                  error={skipError}
-                  panelRef={skipPanelRef}
-                  onConfirm={() => void skipShifts()}
-                  onKeep={() => {
-                    setConfirmingSkip(false);
-                    setSkipError("");
-                  }}
-                />
-              ) : null}
               {canSeeCashVarianceDetail ? (
                 <div className="space-y-2">
                   <div className="grid grid-cols-3 gap-px overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)]">
@@ -1983,13 +1932,22 @@ export function CloseShiftModal({
 
               {error ? <DashboardFeedback kind="error" text={error} /> : null}
             </div>
-          </div>
+          </ShiftsStandDown>
 
+          {onSkipShifts ? (
+            <ShiftsSwitchRow
+              className={SHIFT_MODAL_SWITCH_STRIP}
+              on={!stoodDown}
+              saving={skipping}
+              error={skipError}
+              offStatus={SHIFTS_OFF_CLOSE_STATUS}
+              onChange={(next) => {
+                if (!next) void skipShifts();
+              }}
+            />
+          ) : null}
 
           <DialogFooter className={SHIFT_MODAL_FOOTER}>
-            {onSkipShifts && !confirmingSkip ? (
-              <TurnOffShiftsButton onClick={() => setConfirmingSkip(true)} />
-            ) : null}
             {onContinue ? (
               <Button
                 type="button"
@@ -2014,7 +1972,7 @@ export function CloseShiftModal({
             )}
             <Button
               type="button"
-              disabled={loading || skipping || confirmingSkip || openBillCount > 0}
+              disabled={loading || skipping || openBillCount > 0}
               onClick={handleClose}
               className={SHIFT_MODAL_BTN_PRIMARY}
             >

@@ -258,6 +258,62 @@ export function isTillAwaitReplaced(
   );
 }
 
+/** Server reason when an await outlived the 10-minute Buy Goods match window. */
+const TILL_AWAIT_WINDOW_CLOSED_REASON = "Till listen window closed";
+
+/**
+ * The await ended without a payment and without anything going wrong: it was superseded,
+ * or its listen window ran out. The till listens again instead of showing an M-Pesa error.
+ */
+export function isTillAwaitLapsed(
+  checkoutId: string | null | undefined,
+  failureReason: string | null | undefined,
+): boolean {
+  if (!checkoutId?.startsWith(TILL_AWAIT_CHECKOUT_PREFIX)) {
+    return false;
+  }
+  const reason = (failureReason ?? "").trim();
+  return (
+    reason === TILL_AWAIT_REPLACED_REASON ||
+    reason === TILL_AWAIT_WINDOW_CLOSED_REASON
+  );
+}
+
+/** True while this cart holds an open Buy Goods await (listening for a till payment). */
+export function isCartAwaitingTill(cart: CartSession): boolean {
+  return (
+    cart.stkPushStatus === "awaiting_till" &&
+    Boolean(cart.stkPushCheckoutId?.startsWith(TILL_AWAIT_CHECKOUT_PREFIX))
+  );
+}
+
+/**
+ * A cart whose M-Pesa payment the gateway has verified. Till/STK verify wins even if Cash
+ * (or another method) was still selected: switch to an STK tender so the sale is recorded
+ * against the receipt.
+ */
+export function cartWithMpesaConfirmed(
+  prev: CartSession,
+  receipt: string,
+  verifiedAmount?: number | null,
+): CartSession {
+  const locked =
+    verifiedAmount != null && Number.isFinite(verifiedAmount) && verifiedAmount > 0
+      ? roundMoney2(verifiedAmount)
+      : prev.stkLockedAmount != null && prev.stkLockedAmount > 0
+        ? prev.stkLockedAmount
+        : cartSessionGrandTotal(prev);
+  return {
+    ...prev,
+    payMethod: prev.payMethod === "kiosk_pay" ? "kiosk_pay" : "mpesa_manual",
+    splitPay: false,
+    stkPushStatus: "confirmed",
+    stkPushError: "",
+    mpesaRef: receipt,
+    stkLockedAmount: locked,
+  };
+}
+
 /** Derive a display label: ticket #N, customer name, or New sale for blank carts. */
 export function cartSessionLabel(cart: CartSession): string {
   if (cart.selectedCustomer?.name?.trim()) {

@@ -1,0 +1,222 @@
+/*
+ * "Use shifts" switch and the count sheet standing down.
+ *
+ * Everything here is a transition on a data attribute, not a keyframe: a failed save flips the
+ * attribute back mid-flight and the motion retargets from where it is instead of restarting.
+ * Interactions 180–280ms on the platform curve (DESIGN.md); transform and opacity only.
+ * No color-mix() here, so iPadOS 15 / Safari 15 needs no fallback.
+ */
+
+.row {
+  --sh-accent: var(--op-accent, #1d4b3b);
+  --sh-ink: var(--op-ink, #121a16);
+  --sh-muted: var(--op-muted, #556159);
+  --sh-surface: var(--op-surface, #fcfaf5);
+  --sh-rule: var(--op-rule, rgba(18, 26, 22, 0.1));
+  --sh-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.pos {
+  --sh-accent: var(--pos-primary, #1d4b3b);
+}
+
+.main {
+  display: flex;
+  min-height: 44px;
+  cursor: pointer;
+  align-items: center;
+  gap: 0.75rem;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.main[data-saving="true"] {
+  cursor: progress;
+}
+
+/* ── The till glyph: its drawer is out while shifts are on, shut when they are off ── */
+
+.glyph {
+  flex: none;
+  width: 32px;
+  height: 28px;
+  color: var(--sh-accent);
+  transition: color 200ms ease;
+}
+
+.row[data-on="false"] .glyph {
+  color: var(--sh-muted);
+}
+
+.tray {
+  transform: translateY(6px);
+  transition: transform 260ms var(--sh-ease);
+}
+
+.row[data-on="false"] .tray {
+  transform: translateY(0);
+}
+
+.housing {
+  fill: var(--sh-surface);
+}
+
+/* ── Title and the two status lines, stacked in one cell so the row never changes height ── */
+
+.text {
+  min-width: 0;
+  flex: 1;
+}
+
+.title {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.012em;
+  color: var(--sh-ink);
+}
+
+.status {
+  display: grid;
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sh-muted);
+}
+
+.status > span {
+  grid-area: 1 / 1;
+  transition:
+    opacity 180ms ease,
+    transform 240ms var(--sh-ease);
+}
+
+.status > span[data-shown="false"] {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+/* ── Turning shifts back on clears carts, so that direction asks once ── */
+
+.ask {
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--sh-rule);
+  padding-top: 0.625rem;
+  animation: ask-in 240ms var(--sh-ease) both;
+}
+
+@keyframes ask-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.askBody {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sh-muted);
+}
+
+.askActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.error {
+  margin-top: 0.375rem;
+  font-size: 12px;
+  line-height: 1.4;
+  color: #8f3f27;
+}
+
+/* ── The count sheet standing down ── */
+
+.sheet {
+  position: relative;
+}
+
+.sheetBody {
+  transition: opacity 240ms ease;
+}
+
+.sheet[data-off="true"] .sheetBody {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.stamp {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 2;
+  border: 1.5px solid var(--op-accent, #1d4b3b);
+  border-radius: 2px;
+  background: var(--op-surface, #fcfaf5);
+  padding: 0.5rem 0.875rem 0.5625rem;
+  color: var(--op-accent, #1d4b3b);
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  /* Lifted off the paper until it is pressed. */
+  transform: translate(-50%, -50%) rotate(-4deg) scale(1.14);
+  transition:
+    opacity 140ms ease,
+    transform 200ms var(--sh-ease, cubic-bezier(0.22, 1, 0.36, 1));
+}
+
+.sheet[data-off="true"] .stamp {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(-4deg) scale(1);
+  /* Pressed once the count has dimmed under it. */
+  transition:
+    opacity 160ms ease 110ms,
+    transform 260ms cubic-bezier(0.22, 1, 0.36, 1) 110ms;
+}
+
+.stampTitle {
+  display: block;
+  font-family: var(--font-geist-mono), ui-monospace, monospace;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.stampNote {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  letter-spacing: 0;
+  opacity: 0.85;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tray,
+  .status > span,
+  .stamp,
+  .sheet[data-off="true"] .stamp {
+    transition-property: opacity, color;
+    transition-delay: 0s;
+  }
+
+  .status > span[data-shown="false"] {
+    transform: none;
+  }
+
+  .stamp {
+    transform: translate(-50%, -50%) rotate(-4deg);
+  }
+
+  .ask {
+    animation: ask-fade 180ms ease both;
+  }
+}
+
+@keyframes ask-fade {
+  from {
+    opacity: 0;
+  }
+}
