@@ -8,6 +8,7 @@ import { CashierPrinterGuideDrawer } from "@/components/cashier/cashier-printer-
 import {
   TillBridgeDownloadButton,
   TillBridgeTerminalInstall,
+  useTillBridgeOs,
 } from "@/components/cashier/till-bridge-download-button";
 import { TillBridgeUpdateDialog } from "@/components/cashier/till-bridge-update-dialog";
 import { CupsPrinterPicker } from "@/components/cups-printer-picker";
@@ -76,6 +77,7 @@ export function TillPrinterStatus({
   const [desktopCfg, setDesktopCfg] = useState<DesktopPrinterConfig | null>(
     null,
   );
+  const thisOs = useTillBridgeOs();
   const [netHost, setNetHost] = useState("");
   const [netPort, setNetPort] = useState(9100);
   /** A helper download was started here: watch closely for it to come up. */
@@ -464,7 +466,8 @@ export function TillPrinterStatus({
               }
             />
           ) : null}
-          {!bridgeUp ? (
+          {/* On a Mac the button above is already the Terminal line. */}
+          {!bridgeUp && thisOs === "linux" ? (
             <TillBridgeTerminalInstall
               compact={compact}
               onCopied={(os) =>

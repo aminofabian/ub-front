@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check, Copy, Download } from "lucide-react";
 import { toast } from "sonner";
 
@@ -48,6 +48,21 @@ function toastForOs(os: TillBridgeDownloadOs): string {
 }
 
 /**
+ * This computer's system, read after the page has loaded. The server cannot know it, so
+ * reading it while rendering made the server and browser draw different buttons.
+ * `null` until known.
+ */
+export function useTillBridgeOs(
+  forced?: TillBridgeDownloadOs,
+): TillBridgeDownloadOs | null {
+  const [os, setOs] = useState<TillBridgeDownloadOs | null>(forced ?? null);
+  useEffect(() => {
+    setOs(forced ?? detectTillBridgeDownloadOs());
+  }, [forced]);
+  return os;
+}
+
+/**
  * Starts a zip download of the Till Print Bridge installer for this OS.
  */
 export function TillBridgeDownloadButton({
@@ -57,7 +72,22 @@ export function TillBridgeDownloadButton({
   update = false,
   onDownloadStarted,
 }: TillBridgeDownloadButtonProps) {
-  const resolved = os ?? detectTillBridgeDownloadOs();
+  const detected = useTillBridgeOs(os);
+  if (!detected) return null;
+  const resolved = detected;
+  // A Mac never gets the downloaded installer: macOS blocks any unsigned file that came
+  // through a browser ("Apple could not verify ..."). The Terminal line installs the same
+  // helper and is never blocked, so on a Mac it is the only way offered.
+  if (resolved === "macos") {
+    return (
+      <TillBridgeTerminalInstall
+        os="macos"
+        compact={compact}
+        className={className}
+        onCopied={onDownloadStarted}
+      />
+    );
+  }
   const label = update
     ? resolved === "windows7"
       ? "Update helper (Windows 7)"
@@ -140,9 +170,10 @@ export function TillBridgeTerminalInstall({
   onCopied?: (os: TillBridgeDownloadOs) => void;
   className?: string;
 }) {
-  const resolved = os ?? detectTillBridgeDownloadOs();
+  const detected = useTillBridgeOs(os);
   const [copied, setCopied] = useState(false);
-  if (!tillBridgeHasTerminalInstall(resolved)) return null;
+  if (!detected || !tillBridgeHasTerminalInstall(detected)) return null;
+  const resolved = detected;
 
   const copy = async () => {
     try {
@@ -160,7 +191,7 @@ export function TillBridgeTerminalInstall({
     <div className={cn("flex flex-col gap-1", className)}>
       <p className={cn("leading-snug text-muted-foreground", compact ? "text-[10.5px]" : "text-[11.5px]")}>
         {resolved === "macos"
-          ? "Skips the macOS warning: open Terminal, paste this line and press Return."
+          ? "Copy this line. Open Terminal (press Cmd+Space, type Terminal, press Return), paste it and press Return."
           : "Or open a terminal, paste this line and press Enter."}
       </p>
       <div className="flex items-stretch gap-1">

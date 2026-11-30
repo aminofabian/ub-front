@@ -11,9 +11,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { TillBridgeTerminalInstall } from "@/components/cashier/till-bridge-download-button";
 import {
-  detectTillBridgeDownloadOs,
+  TillBridgeTerminalInstall,
+  useTillBridgeOs,
+} from "@/components/cashier/till-bridge-download-button";
+import {
   downloadTillPrintBridge,
   tillBridgeInstallHint,
   type TillBridgeDownloadOs,
@@ -41,7 +43,7 @@ function rememberDismiss(): void {
 export function TillBridgeUpdateDialog({ needed }: { needed: boolean }) {
   const [dismissed, setDismissed] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
-  const os = detectTillBridgeDownloadOs();
+  const os = useTillBridgeOs() ?? "unknown";
 
   useEffect(() => {
     setDismissed(updateWasDismissed());
@@ -61,15 +63,24 @@ export function TillBridgeUpdateDialog({ needed }: { needed: boolean }) {
             This computer&apos;s printer helper cannot record a drawer opening that has no sale and no drawout. Anyone at this till can update it.
           </DialogDescription>
         </DialogHeader>
-        {downloaded ? <UpdateSteps os={os} /> : <BeforeDownload os={os} />}
-        <TillBridgeTerminalInstall os={os} />
+        {os === "macos" ? (
+          // No download on a Mac: macOS would block the unsigned installer.
+          <TillBridgeTerminalInstall os="macos" />
+        ) : (
+          <>
+            {downloaded ? <UpdateSteps os={os} /> : <BeforeDownload os={os} />}
+            <TillBridgeTerminalInstall os={os} />
+          </>
+        )}
         <DialogFooter className="gap-2 sm:gap-2">
           <Button type="button" variant="outline" onClick={dismiss}>
             Not now
           </Button>
-          <Button type="button" onClick={() => void startDownload(setDownloaded)}>
-            {downloaded ? "Download again" : "Download the update"}
-          </Button>
+          {os === "macos" ? null : (
+            <Button type="button" onClick={() => void startDownload(setDownloaded)}>
+              {downloaded ? "Download again" : "Download the update"}
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
