@@ -1418,3 +1418,136 @@
     transform: none;
   }
 }
+
+/* ── Options grid: feedback motion ─────────────────────────────────────── */
+
+/* The ✓ draws itself from the short arm, like a pen tick. */
+.check path {
+  stroke-dasharray: 24 24;
+  stroke-dashoffset: -24;
+  transition: stroke-dashoffset 260ms var(--ease-out) 60ms;
+}
+
+.row[data-ready] .check path {
+  stroke-dashoffset: 0;
+}
+
+/* A cell that cannot be read as a number gives a small "nope". */
+.row input[aria-invalid="true"] {
+  animation: nudge 260ms var(--ease-in-out);
+}
+
+/* Status pill: amber while a number needs fixing. */
+.tick[data-tone="warn"] {
+  background: color-mix(in srgb, #d97706 14%, white);
+  color: #92400e;
+}
+
+/* Every option ready: the checks hop in a wave down the column. */
+.pad[data-wave] .row[data-ready] .check {
+  animation: hop 420ms var(--ease-out) calc(var(--i, 0) * 55ms) both;
+}
+
+.pad[data-wave] .row[data-ready] .wash {
+  animation: glow 520ms ease calc(var(--i, 0) * 55ms) both;
+}
+
+/* Removed rows sink back the way new rows rise in. */
+.row[data-leaving] {
+  animation: rowOut 160ms var(--ease-out) both;
+  pointer-events: none;
+}
+
+/* "Create 3 → 4 options": the number rolls up. */
+.count {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+  animation: countIn 220ms var(--ease-out);
+}
+
+/* The button arms: one light sweep, then still. */
+.create[data-stamp]:not([data-busy="true"])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 30%,
+    rgb(255 255 255 / 0.28) 50%,
+    transparent 70%
+  );
+  transform: translateX(-100%);
+  animation: sheen 650ms var(--ease-out) 80ms both;
+  pointer-events: none;
+}
+
+@keyframes nudge {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-3px);
+  }
+  45% {
+    transform: translateX(3px);
+  }
+  70% {
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes hop {
+  0%,
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    opacity: 1;
+    transform: translateY(-4px) scale(1.15);
+  }
+}
+
+@keyframes glow {
+  40% {
+    background: color-mix(in srgb, var(--catalog-primary, #0f766e) 18%, white);
+  }
+}
+
+@keyframes rowOut {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@keyframes countIn {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .check path {
+    transition: none;
+  }
+
+  .row input[aria-invalid="true"],
+  .pad[data-wave] .row[data-ready] .check,
+  .row[data-leaving],
+  .count,
+  .create[data-stamp]:not([data-busy="true"])::after {
+    animation: none;
+  }
+
+  /* Keep the colour cue, drop the movement. */
+  .pad[data-wave] .row[data-ready] .wash {
+    animation: glow 520ms ease both;
+  }
+}

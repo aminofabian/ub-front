@@ -5,6 +5,7 @@ import {
   useId,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -191,6 +192,11 @@ export function CreateGroupOptionsPad({
   const skipEnter = useRef<Set<string>>(new Set());
   const prevReady = useRef(0);
   const [inviteOn, setInviteOn] = useState(false);
+  /** Every started option just became ready: the checks do a one-off wave. */
+  const [wave, setWave] = useState(false);
+  const prevAllReady = useRef<boolean | null>(null);
+  /** Rows playing their exit before they are removed. */
+  const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
 
   const familyPrefix = normalizeFamilyPrefix(familyName);
   const ready = readyGroupOptions(rows, familyPrefix);
@@ -198,13 +204,23 @@ export function CreateGroupOptionsPad({
     (r) => r.label.trim() || r.unitPrice.trim(),
   ).length;
   const incomplete = startedCount - ready.length;
+  const readyKeys = new Set(ready.map((r) => r.key));
+  const costOk = (row: GroupOptionRow) =>
+    !row.buyingPrice.trim() || parseMoney(row.buyingPrice, true) != null;
+  const stockOk = (row: GroupOptionRow) => parseQty(row.stock) != null;
+  const badNumbers = rows.some(
+    (r) =>
+      (r.label.trim() || r.unitPrice.trim()) && (!costOk(r) || !stockOk(r)),
+  );
   const status =
     startedCount === 0
       ? familyPrefix
         ? "Add the size or flavour after the family name"
         : "Each option needs a name and sell price"
       : incomplete > 0
-        ? `${incomplete} still need a name and sell price`
+        ? badNumbers
+          ? `${incomplete} need a fix: stock and cost must be numbers`
+          : `${incomplete} still need a name and sell price`
         : ready.length === 1
           ? "1 ready to create"
           : `${ready.length} ready to create`;
@@ -213,6 +229,20 @@ export function CreateGroupOptionsPad({
     if (ready.length > prevReady.current) setInviteOn(true);
     prevReady.current = ready.length;
   }, [ready.length]);
+
+  const allReady = ready.length >= 2 && incomplete === 0;
+  useEffect(() => {
+    const was = prevAllReady.current;
+    prevAllReady.current = allReady;
+    // Skip the first render so a restored draft does not celebrate on open.
+    if (was === null || was || !allReady) return;
+    setWave(true);
+    const t = window.setTimeout(
+      () => setWave(false),
+      420 + Math.min(ready.length, 12) * 55,
+    );
+    return () => window.clearTimeout(t);
+  }, [allReady, ready.length]);
 
   useEffect(() => {
     const key = pendingFocus.current;
@@ -234,12 +264,44 @@ export function CreateGroupOptionsPad({
     window.setTimeout(() => skipEnter.current.delete(row.key), 240);
   };
 
-  const removeRow = (key: string) => {
-    if (disabled || rows.length <= 1) return;
+  const removeNow = (key: string) => {
     const row = rows.find((r) => r.key === key);
     if (row?.imagePreview) URL.revokeObjectURL(row.imagePreview);
     onChange(rows.filter((r) => r.key !== key));
   };
+
+  const removeRow = (key: string) => {
+    if (disabled || rows.length - leaving.size <= 1 || leaving.has(key)) {
+      return;
+    }
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) {
+      removeNow(key);
+      return;
+    }
+    setLeaving((prev) => new Set(prev).add(key));
+  };
+
+  // Remove after the exit plays. Reads the latest rows, so edits typed in
+  // other rows during the 160 ms are kept.
+  const latest = useRef({ rows, onChange });
+  latest.current = { rows, onChange };
+  useEffect(() => {
+    if (leaving.size === 0) return;
+    const t = window.setTimeout(() => {
+      const { rows: now, onChange: emit } = latest.current;
+      for (const r of now) {
+        if (leaving.has(r.key) && r.imagePreview) {
+          URL.revokeObjectURL(r.imagePreview);
+        }
+      }
+      emit(now.filter((r) => !leaving.has(r.key)));
+      setLeaving(new Set());
+    }, 160);
+    return () => window.clearTimeout(t);
+  }, [leaving]);
 
   const applyPhoto = (key: string, file: File | null) => {
     const prev = rows.find((r) => r.key === key);
@@ -276,12 +338,13 @@ export function CreateGroupOptionsPad({
         <span
           key={ready.length}
           className={cn(styles.tick, ready.length > 0 && styles.tickHot)}
+          data-tone={incomplete > 0 && badNumbers ? "warn" : undefined}
         >
           {status}
         </span>
       </div>
 
-      <div className={styles.pad}>
+      <div className={styles.pad} data-wave={wave ? "" : undefined}>
         <div className={styles.head} aria-hidden>
           <span className={styles.headNum}>#</span>
           <span className={styles.headPhoto}>Photo</span>
@@ -311,7 +374,9 @@ export function CreateGroupOptionsPad({
           const labelOk =
             composeOptionLabel(familyPrefix, row.label).length > 0;
           const started = labelOk || row.unitPrice.trim().length > 0;
-          const rowReady = sellOk && labelOk;
+          const rowReady = readyKeys.has(row.key);
+          const rowCostOk = costOk(row);
+          const rowStockOk = stockOk(row);
           const rowCode = row.barcode.trim();
           const dupIndex = rowCode
             ? rows.findIndex(
@@ -328,7 +393,9 @@ export function CreateGroupOptionsPad({
               key={row.key}
               id={`${modeId}-row-${row.key}`}
               className={styles.row}
+              style={{ "--i": index } as CSSProperties}
               data-ready={rowReady ? "" : undefined}
+              data-leaving={leaving.has(row.key) ? "" : undefined}
               data-enter={skipEnter.current.has(row.key) ? undefined : ""}
             >
               <div className={styles.wash} aria-hidden />
@@ -424,6 +491,9 @@ export function CreateGroupOptionsPad({
                     rowReady &&
                       "border-[color-mix(in_srgb,var(--catalog-primary,#0f766e)_40%,transparent)]",
                   )}
+                  aria-invalid={
+                    row.unitPrice.trim() && !sellOk ? true : undefined
+                  }
                   inputMode="decimal"
                   value={row.unitPrice}
                   disabled={disabled}
@@ -448,7 +518,12 @@ export function CreateGroupOptionsPad({
                 data-label="Stock"
               >
                 <input
-                  className={cn(cellClass, "text-right tabular-nums")}
+                  className={cn(
+                    cellClass,
+                    "text-right tabular-nums",
+                    started && !rowStockOk && "border-destructive/40",
+                  )}
+                  aria-invalid={started && !rowStockOk ? true : undefined}
                   inputMode="decimal"
                   value={row.stock}
                   disabled={disabled}
@@ -463,7 +538,12 @@ export function CreateGroupOptionsPad({
                 data-label="Cost"
               >
                 <input
-                  className={cn(cellClass, "text-right tabular-nums")}
+                  className={cn(
+                    cellClass,
+                    "text-right tabular-nums",
+                    !rowCostOk && "border-destructive/40",
+                  )}
+                  aria-invalid={!rowCostOk ? true : undefined}
                   inputMode="decimal"
                   value={row.buyingPrice}
                   disabled={disabled}

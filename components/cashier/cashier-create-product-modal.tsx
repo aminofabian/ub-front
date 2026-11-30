@@ -991,13 +991,25 @@ function CashierCreateProductSheet({
     (r) => r.label.trim() || r.unitPrice.trim(),
   ).length;
   const incompleteGroupCount = startedGroupCount - readyGroupVariants.length;
+  const readyGroupKeys = new Set(readyGroupVariants.map((r) => r.key));
+  const groupCostOk = (row: { buyingPrice: string }) =>
+    !row.buyingPrice.trim() || parseNonNegMoney(row.buyingPrice) != null;
+  const groupStockOk = (row: { stock: string }) =>
+    parsePosQty(row.stock, forReceive) != null;
+  const groupBadNumbers = groupVariants.some(
+    (r) =>
+      (r.label.trim() || r.unitPrice.trim()) &&
+      (!groupCostOk(r) || !groupStockOk(r)),
+  );
   const groupStatus =
     startedGroupCount === 0
       ? familyPrefix
         ? "Add the size or flavour after the family name"
         : "Each option needs a name and sell price"
       : incompleteGroupCount > 0
-        ? `${incompleteGroupCount} still need a name and sell price`
+        ? groupBadNumbers
+          ? `${incompleteGroupCount} need a fix: stock and cost must be numbers`
+          : `${incompleteGroupCount} still need a name and sell price`
         : readyGroupVariants.length === 1
           ? "1 ready to create"
           : `${readyGroupVariants.length} ready to create`;
@@ -1442,7 +1454,9 @@ function CashierCreateProductSheet({
                   const labelOk =
                     composeOptionLabel(familyPrefix, row.label).length > 0;
                   const started = labelOk || row.unitPrice.trim().length > 0;
-                  const rowReady = sellOk && labelOk;
+                  const rowReady = readyGroupKeys.has(row.key);
+                  const rowCostOk = groupCostOk(row);
+                  const rowStockOk = groupStockOk(row);
                   const onRowEnter = (
                     e: KeyboardEvent<HTMLInputElement>,
                   ) => {
@@ -1572,7 +1586,14 @@ function CashierCreateProductSheet({
                       </div>
                       <div className={cn(styles.cell, styles.cellStock)}>
                         <input
-                          className={cn(cellClass, "text-right tabular-nums")}
+                          className={cn(
+                            cellClass,
+                            "text-right tabular-nums",
+                            started && !rowStockOk && "border-red-300",
+                          )}
+                          aria-invalid={
+                            started && !rowStockOk ? true : undefined
+                          }
                           inputMode="decimal"
                           value={row.stock}
                           disabled={busy}
@@ -1588,7 +1609,12 @@ function CashierCreateProductSheet({
                       </div>
                       <div className={cn(styles.cell, styles.cellCost)}>
                         <input
-                          className={cn(cellClass, "text-right tabular-nums")}
+                          className={cn(
+                            cellClass,
+                            "text-right tabular-nums",
+                            !rowCostOk && "border-red-300",
+                          )}
+                          aria-invalid={!rowCostOk ? true : undefined}
                           inputMode="decimal"
                           value={row.buyingPrice}
                           disabled={busy}

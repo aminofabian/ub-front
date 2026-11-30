@@ -2186,7 +2186,18 @@ export function ProductCreateModal({
                       ? "Create family"
                       : readyOptions.length === 1
                         ? "Create 1 option"
-                        : `Create ${readyOptions.length} options`
+                        : (
+                            <>
+                              Create{" "}
+                              <span
+                                key={readyOptions.length}
+                                className={styles.count}
+                              >
+                                {readyOptions.length}
+                              </span>{" "}
+                              options
+                            </>
+                          )
                     : keepOpen
                       ? "Add & next"
                       : "Add product"}
