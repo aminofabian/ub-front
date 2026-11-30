@@ -94,6 +94,7 @@ import {
 } from "@/components/sales/sales-surface";
 import { TillMedicineLine, useTillBlocked } from "@/components/pharmacy/pharmacy-till";
 import cartTabMotion from "@/components/cashier/cart-tab-motion.module.css";
+import { fullRowsCount } from "@/lib/full-rows";
 import { cn } from "@/lib/utils";
 import {
   CashierProductModal,
@@ -710,6 +711,8 @@ function FractionArc({ value }: { value: number }) {
 
 type PosQuickAdd = { qty: number; label: string; hint: string };
 
+/** Units that mean "sold by measure" when a row has no weighed flag of its own. */
+const POS_WEIGHT_UNITS = new Set(["kg", "g", "lb", "l", "ml"]);
 const POS_QUICK_ADD: PosQuickAdd[] = [
   { qty: 1, label: "+1", hint: "one" },
   { qty: 10, label: "+10", hint: "ten" },
@@ -818,12 +821,15 @@ function PosTileFrame({
     };
   }, [flipped, itemId, info?.weighed, resolved]);
   const unitType = resolved?.unitType ?? info?.unitType ?? null;
-  // Trust any positive signal: some list payloads report the unit but not the boolean.
-  const weighed = Boolean(
-    resolved?.weighed ||
-      info?.weighed ||
-      (unitType && unitType.trim().toLowerCase() !== "each"),
-  );
+  // The product's own weighed flag decides. Only when a row carries no flag at all (older
+  // top-product rows) is the unit used as a hint, and then only a unit of weight or volume:
+  // "pcs", "bottle" or a "kg" left behind on a product that is no longer weighed must not
+  // turn the tile into a scale.
+  const weighedFlag = resolved ? resolved.weighed : info?.weighed;
+  const weighed =
+    weighedFlag != null
+      ? weighedFlag === true
+      : POS_WEIGHT_UNITS.has((unitType ?? "").trim().toLowerCase());
   const quickAdds = weighed ? POS_FRACTION_ADD : POS_QUICK_ADD;
   const metaPending = flipped && info?.weighed == null && !metaChecked && Boolean(itemId);
   const saleQty = weighed
@@ -2358,6 +2364,36 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
         : "grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 md:grid-cols-4 lg:grid-cols-5",
   );
 
+  // Best sellers end on a complete row: count the grid's real columns and show whole rows.
+  const [topSellerColumns, setTopSellerColumns] = useState(0);
+  const topSellerObserverRef = useRef<ResizeObserver | null>(null);
+  const topSellerGridRef = useCallback((el: HTMLDivElement | null) => {
+    topSellerObserverRef.current?.disconnect();
+    topSellerObserverRef.current = null;
+    if (!el) return;
+    const measure = () => {
+      const tracks = getComputedStyle(el)
+        .gridTemplateColumns.split(" ")
+        .filter(Boolean).length;
+      setTopSellerColumns((prev) => (tracks > 0 && tracks !== prev ? tracks : prev));
+    };
+    measure();
+    if (typeof ResizeObserver !== "undefined") {
+      const observer = new ResizeObserver(measure);
+      observer.observe(el);
+      topSellerObserverRef.current = observer;
+    }
+  }, []);
+  const shownTopProducts = useMemo(
+    () =>
+      topProducts.slice(0, fullRowsCount(topSellerColumns, topProducts.length)),
+    [topProducts, topSellerColumns],
+  );
+  const topProductsHeading = topProductsTitle.replace(
+    "{n}",
+    String(shownTopProducts.length || 24),
+  );
+
   /**
    * Phone shelf: step a line's quantity straight from its tile. `updateLine`
    * clamps at 1, so the last tap down removes the line instead.
@@ -2463,9 +2499,10 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           onOpenScanner={() => setShowScanner(true)}
           catalogHybrid={catalogHybrid}
           hits={hits}
-          topProducts={topProducts}
+          // The counter layout keeps its own fixed list.
+          topProducts={topProducts.slice(0, 24)}
           topProductsLoading={topProductsLoading}
-          topProductsTitle={topProductsTitle}
+          topProductsTitle={topProductsTitle.replace("{n}", "24")}
           alwaysShowTopProducts={alwaysShowTopProducts}
           shelfLine={(id) => tileShelfLine(online, tileShelfPrices, id, uiCopy)}
           cartQtyByItem={cartQtyByItem}
@@ -3383,7 +3420,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       {showCatalog && (alwaysShowTopProducts || topProducts.length > 0) ? (
         catalogHybrid ? (
           <PosFrequentChips
-            products={topProducts}
+            products={topProducts.slice(0, 24)}
             loading={alwaysShowTopProducts && topProductsLoading}
             title="Frequently sold"
             subtitle="Tap to add · shelf prices"
@@ -3416,12 +3453,12 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     mobilePhone ? "text-[0.82rem]" : "text-[0.95rem]",
                   )}
                 >
-                  {topProductsTitle}
+                  {topProductsHeading}
                 </h3>
               ) : (
                 <>
                   <h3 className="pos-market-section-label mt-0.5 text-lg leading-none text-[var(--pos-ink,#1c1915)] dark:text-foreground sm:text-xl">
-                    {topProductsTitle}
+                    {topProductsHeading}
                   </h3>
                   <p className="mt-1 truncate text-[11px] leading-tight text-muted-foreground">
                     Shelf prices · {topProductsSubtitle}
@@ -3443,8 +3480,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
               No sales yet — top sellers will appear here after the first sale.
             </p>
           ) : (
-            <div className={topSellerGridClass}>
-              {topProducts.map((p, index) => {
+            <div ref={topSellerGridRef} className={topSellerGridClass}>
+              {shownTopProducts.map((p, index) => {
                 const shelfLine = tileShelfLine(online, tileShelfPrices, p.id, uiCopy);
                 return (
                 <TopSellerTile

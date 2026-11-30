@@ -205,6 +205,7 @@ import { toKenyanMsisdn254 } from "@/lib/kenyan-phone";
 import { resolveReceiptWebsite } from "@/lib/branch-receipt";
 import { settleSplitTender } from "@/lib/split-tender";
 import { isApiReachable } from "@/lib/browser-network";
+import { TOP_SELLER_POOL } from "@/lib/full-rows";
 import { disintegrateCartTab } from "@/components/cashier/cart-tab-disintegrate";
 import { CashDrawerOpenWatch } from "@/components/cashier/cash-drawer-open-watch";
 import { kickCashDrawer, printPosReceipt } from "@/lib/desktop-print";
@@ -2446,7 +2447,9 @@ export function QuickSaleWorkspace({
 
   const refreshTopProducts = useCallback(() => {
     const bid = branchId?.trim();
-    const limit = 24;
+    // More than one screenful: the shelf shows whole rows, and how many fit depends on
+    // the screen (see fullRowsCount).
+    const limit = TOP_SELLER_POOL;
     if (!online || !bid) {
       setTopProducts(getTopProducts(business?.id ?? null, limit));
       setTopProductsLoading(false);
@@ -5936,10 +5939,16 @@ export function QuickSaleWorkspace({
         setSearch={setSearch}
         hits={hits}
         searchBanner={searchBanner}
-        topProducts={topProducts}
+        // The shelf layout picks how many of the pool make whole rows and fills in {n};
+        // the ledger layout keeps a fixed 24.
+        topProducts={isLedger ? topProducts.slice(0, 24) : topProducts}
         topProductsLoading={topProductsLoading}
         topProductsTitle={
-          variant === "cashier" ? "Top 24 best sellers" : "Best sellers"
+          variant !== "cashier"
+            ? "Best sellers"
+            : isLedger
+              ? "Top 24 best sellers"
+              : "Top {n} best sellers"
         }
         topProductsSubtitle={
           variant === "cashier"
