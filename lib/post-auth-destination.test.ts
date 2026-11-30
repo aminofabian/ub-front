@@ -99,9 +99,9 @@ describe("resolvePostAuthDestination", () => {
     ).toBe(APP_ROUTES.butcher);
   });
 
-  it("sends cashiers to shifts so they clock in before selling", () => {
+  it("sends cashiers to the till", () => {
     expect(resolvePostAuthDestination({ role: { key: "cashier" } })).toBe(
-      APP_ROUTES.shifts,
+      APP_ROUTES.cashier,
     );
   });
 
@@ -289,7 +289,7 @@ describe("resolvePostAuthDestination", () => {
         { role: { key: "cashier" } },
         APP_ROUTES.shopAccount,
       ),
-    ).toBe(APP_ROUTES.shifts);
+    ).toBe(APP_ROUTES.cashier);
   });
 
   it("sends shoppers from /shop/account to the shop floor", () => {
@@ -410,7 +410,7 @@ describe("resolvePostAuthDestination", () => {
         null,
         pendingOnboarding,
       ),
-    ).toBe(APP_ROUTES.shifts);
+    ).toBe(APP_ROUTES.cashier);
     expect(
       resolvePostAuthDestination(
         { role: { key: "stock_manager" } },
@@ -549,7 +549,7 @@ describe("resolvePostAuthDestination", () => {
     ).toBe(APP_ROUTES.business);
   });
 
-  it("sends cashiers to shifts even from office login", () => {
+  it("sends cashiers to the till even from office login", () => {
     expect(
       resolvePostAuthDestination(
         { role: { key: "cashier" } },
@@ -557,7 +557,7 @@ describe("resolvePostAuthDestination", () => {
         completedOnboarding,
         { office: true },
       ),
-    ).toBe(APP_ROUTES.shifts);
+    ).toBe(APP_ROUTES.cashier);
     expect(
       resolvePostAuthDestination(
         { role: { key: "cashier" } },
@@ -565,7 +565,7 @@ describe("resolvePostAuthDestination", () => {
         completedOnboarding,
         { office: true },
       ),
-    ).toBe(APP_ROUTES.shifts);
+    ).toBe(APP_ROUTES.cashier);
   });
 });
 
@@ -576,10 +576,10 @@ describe("destinationForShopAccountSignIn", () => {
     ).toBe("/");
   });
 
-  it("sends cashiers to shifts, butcher cashiers to the counter", () => {
+  it("sends cashiers to the till, butcher cashiers to the counter", () => {
     expect(
       destinationForShopAccountSignIn({ role: { key: "cashier" } }),
-    ).toBe(APP_ROUTES.shifts);
+    ).toBe(APP_ROUTES.cashier);
     expect(
       destinationForShopAccountSignIn({ role: { key: "butcher_cashier" } }),
     ).toBe(APP_ROUTES.butcher);
@@ -682,10 +682,10 @@ describe("roleLandingRedirect", () => {
     ).toBeNull();
   });
 
-  it("redirects cashier off /business onto shifts", () => {
+  it("redirects cashier off /business onto the till", () => {
     expect(
       roleLandingRedirect({ role: { key: "cashier" } }, APP_ROUTES.business),
-    ).toBe(APP_ROUTES.shifts);
+    ).toBe(APP_ROUTES.cashier);
   });
 
   it("redirects stock manager off /business", () => {

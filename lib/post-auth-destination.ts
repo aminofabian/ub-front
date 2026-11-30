@@ -186,8 +186,8 @@ function dedicatedRoleHome(
     return APP_ROUTES.restaurantKitchen;
   }
   if (roleKey === "cashier") {
-    // Clock the shift first; Sell is one tap from the header.
-    return APP_ROUTES.shifts;
+    // Straight to the till; it asks to open a shift when one is needed.
+    return APP_ROUTES.cashier;
   }
   if (roleKey === "stock_manager") {
     return `${APP_ROUTES.inventoryStock}?view=levels`;
@@ -276,7 +276,7 @@ export function isOnboardingIncomplete(
  * is configured. A missing business payload (failed fetch) must not force the
  * hub: that traps completed owners in a false “start setup again” loop after a
  * flaky `/businesses/me`. Staff/POS roles keep their dedicated homes (cashiers on
- * /shifts, grocery clerks on /grocery…). Configured owners/admins land on the
+ * /cashier, grocery clerks on /grocery…). Configured owners/admins land on the
  * admin dashboard (/overview). Office login (`options.office`) ignores leftover
  * storefront `?next=` so owners stay in the console. The onboarding gate is
  * cloud-only (`!IS_DESKTOP`): the desktop SKU uses its own `/setup` first-run
@@ -329,7 +329,7 @@ export function resolvePostAuthDestination(
   const roleHome = dedicatedRoleHome(me, business);
   if (roleHome) {
     // An owner or admin of a food-only shop works from the counter — or from the floor when
-    // the shop serves tables (a restaurant, a bar); the business hub stays in the nav. A cook, waiter or cashier keeps their own home (kitchen, floor, shifts). The
+    // the shop serves tables (a restaurant, a bar); the business hub stays in the nav. A cook, waiter or cashier keeps their own home (kitchen, floor, till). The
     // desktop app does not carry the restaurant screens, so it keeps the dashboard.
     if (
       !IS_DESKTOP &&

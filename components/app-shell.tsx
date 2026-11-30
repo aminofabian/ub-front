@@ -941,9 +941,11 @@ function isNavItemVisible(item: NavItem, gate: NavGate): boolean {
     if (gate.isServiceOnly) {
       return SERVICE_CASHIER_ROUTES.includes(item.href);
     }
+    // Shifts open and close from the till itself; the cashier gets their profile, not the
+    // shifts page.
     const allowed: string[] = [
       APP_ROUTES.cashier,
-      APP_ROUTES.shifts,
+      APP_ROUTES.myProfile,
       APP_ROUTES.grocery,
       APP_ROUTES.groceryInvoices,
     ];
@@ -1969,13 +1971,14 @@ export function AppShell({ children }: AppShellProps) {
           };
         }
         if (tab.id === "ops") {
+          // Shifts open and close from the till; this slot is the cashier's profile.
           return {
             ...tab,
-            label: "Shifts",
-            icon: Clock,
-            href: APP_ROUTES.shifts,
+            label: "Profile",
+            icon: UserRound,
+            href: APP_ROUTES.myProfile,
             workspace: undefined,
-            matchSectionIds: ["ops"],
+            matchSectionIds: ["org"],
           };
         }
         return tab;
@@ -1984,7 +1987,7 @@ export function AppShell({ children }: AppShellProps) {
           tab.id !== "overview" &&
           (!tab.href ||
             tab.href === APP_ROUTES.cashier ||
-            tab.href === APP_ROUTES.shifts ||
+            tab.href === APP_ROUTES.myProfile ||
             tab.id === "more"),
       );
     }
@@ -2312,9 +2315,10 @@ export function AppShell({ children }: AppShellProps) {
     }
 
     if (roleKey === "cashier") {
+      // No shifts page: the till opens and closes the shift. Anything else goes back to the till.
       const allowed: string[] = [
-        APP_ROUTES.shifts,
         APP_ROUTES.cashier,
+        APP_ROUTES.myProfile,
         ...(canAddSupplies
           ? [APP_ROUTES.purchasingAddSupplies, APP_ROUTES.supplierDirectory]
           : []),
@@ -2324,7 +2328,7 @@ export function AppShell({ children }: AppShellProps) {
         (prefix) => pathname === prefix || pathname.startsWith(prefix + "/"),
       );
       if (!isAllowed) {
-        router.replace(APP_ROUTES.shifts);
+        router.replace(APP_ROUTES.cashier);
       }
       return;
     }
