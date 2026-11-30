@@ -79,9 +79,14 @@
 
 /* ── Calling: a new order nobody has looked at ── */
 
+/*
+ * Not an endless loop: on an old Windows 7 till every animation frame restyles the whole
+ * page, and a button hopping non-stop kept a slowed-down till about a third busy. The
+ * colour holds; the hop plays twice when an order arrives and again with each chime
+ * (every 15 seconds), driven from the component.
+ */
 .calling {
   border-color: var(--wo-call);
-  animation: call-hop 1.5s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
 }
 
 .calling .icon {
@@ -90,24 +95,6 @@
 
 .calling .count {
   background: var(--wo-call);
-}
-
-/* A hop and a smaller second bounce, then stillness for most of the cycle. */
-@keyframes call-hop {
-  0%,
-  42%,
-  100% {
-    transform: translateY(0);
-  }
-  12% {
-    transform: translateY(-9px);
-  }
-  24% {
-    transform: translateY(0);
-  }
-  32% {
-    transform: translateY(-4px);
-  }
 }
 
 .newNote {

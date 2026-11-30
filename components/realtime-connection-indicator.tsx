@@ -76,7 +76,9 @@ export function RealtimeConnectionIndicator({
         className={cn(
           "size-1.5 shrink-0 rounded-full",
           config.dotClass,
-          config.pulse && "animate-pulse",
+          // No endless pulse: on an old till every animation frame restyles the whole
+          // page, and this state can last for hours. A ring marks it instead.
+          config.pulse && "ring-2 ring-amber-500/30",
         )}
         aria-hidden
       />

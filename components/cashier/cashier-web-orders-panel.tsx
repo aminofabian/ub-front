@@ -153,9 +153,31 @@ export function CashierWebOrdersPanel() {
   // While an order is waiting unseen, chime again every 15 seconds. The first chime is
   // played by the order alert when the order arrives; this keeps calling until someone
   // opens the panel.
+  // The hop plays in short bursts: now, then with every chime. Endless motion is what
+  // kept old tills busy (see the stylesheet).
+  const launcherRef = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     if (!isCalling) return;
-    const id = window.setInterval(() => playCashierChime("order"), 15_000);
+    const hop = () => {
+      const el = launcherRef.current;
+      if (!el || typeof el.animate !== "function") return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      el.animate(
+        [
+          { transform: "translateY(0)", offset: 0 },
+          { transform: "translateY(-9px)", offset: 0.25 },
+          { transform: "translateY(0)", offset: 0.5 },
+          { transform: "translateY(-4px)", offset: 0.7 },
+          { transform: "translateY(0)", offset: 1 },
+        ],
+        { duration: 900, iterations: 2, easing: "cubic-bezier(0.28, 0.84, 0.42, 1)" },
+      );
+    };
+    hop();
+    const id = window.setInterval(() => {
+      playCashierChime("order");
+      hop();
+    }, 15_000);
     return () => window.clearInterval(id);
   }, [isCalling]);
 
@@ -405,6 +427,7 @@ export function CashierWebOrdersPanel() {
 
       <button
         type="button"
+        ref={launcherRef}
         onClick={toggleOpen}
         aria-expanded={open}
         aria-haspopup="dialog"
