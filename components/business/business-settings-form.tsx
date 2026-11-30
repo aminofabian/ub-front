@@ -28,7 +28,6 @@ import {
 } from "lucide-react";
 
 import { FormDrawerFields } from "@/components/form-drawer";
-import { OpeningSignControl } from "@/components/business/opening-sign-control";
 import { TrustedTillsPanel } from "@/components/business/trusted-tills-panel";
 import {
   MilkRunWhatsAppDialog,
@@ -59,8 +58,6 @@ import { FrontWindowLandingEditor } from "@/components/business/front-window-lan
 import { BrandPosterLandingEditor } from "@/components/business/brand-poster-landing-editor";
 import type { BranchRecord } from "@/lib/api";
 import { APP_ROUTES } from "@/lib/config";
-import { shopMayBrandOpeningLoader } from "@/lib/opening-loader-settings";
-import { useSubscriptionBillingStatus } from "@/hooks/use-subscription-billing-status";
 import { SettingsTheatre } from "@/app/(dashboard)/business/settings/_components/settings-theatre";
 import type { ShopSnapshotOverview } from "@/app/(dashboard)/business/settings/_components/settings-theatre";
 import { cn } from "@/lib/utils";
@@ -250,8 +247,6 @@ export function BusinessSettingsForm({
     String(inventory.dailyAuditSampleSize),
   );
   const [milkRunWaPromptOpen, setMilkRunWaPromptOpen] = useState(false);
-  const { status: billingStatus } = useSubscriptionBillingStatus();
-  const mayBrandOpening = shopMayBrandOpeningLoader(billingStatus);
   const milkRunWaPromptedRef = useRef(false);
   const showOperations = variant === "all";
 
@@ -462,26 +457,6 @@ export function BusinessSettingsForm({
                 </span>
               </label>
             </div>
-            {canManageBusinessSettings ? (
-              <div className="sm:col-span-2">
-                <OpeningSignControl
-                  shopName={editable.name}
-                  loader={editable.openingLoader}
-                  named={editable.openingLoaderNamed}
-                  allowed={mayBrandOpening}
-                  onChange={({ loader, named }) =>
-                    setEditable((previous) => ({
-                      ...previous,
-                      openingLoader: loader,
-                      openingLoaderNamed: named,
-                    }))
-                  }
-                />
-                <p className={cn(hintClass(), "mt-1.5 px-0.5")}>
-                  A change can take a minute to show on the shop.
-                </p>
-              </div>
-            ) : null}
           </div>
     </ProfilePanel>
   ) : null;
