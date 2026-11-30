@@ -1,0 +1,36 @@
+/*
+ * Looks rail on the themes page.
+ *
+ * .scrollHint: a list that says when there is more of it. Soft shadows sit at the top and
+ * bottom edges and are covered by paper-coloured strips that travel with the content, so a
+ * shadow only shows on the side that still has rows to scroll to. Pure CSS backgrounds: no
+ * script, no layout cost, works in every browser the dashboard supports.
+ */
+
+.scrollHint {
+  --paper: #faf8f4;
+  background:
+    linear-gradient(var(--paper) 35%, rgba(250, 248, 244, 0)) top / 100% 32px no-repeat local,
+    linear-gradient(rgba(250, 248, 244, 0), var(--paper) 65%) bottom / 100% 32px no-repeat local,
+    linear-gradient(rgba(21, 35, 31, 0.16), rgba(21, 35, 31, 0)) top / 100% 12px no-repeat scroll,
+    linear-gradient(rgba(21, 35, 31, 0), rgba(21, 35, 31, 0.16)) bottom / 100% 12px no-repeat scroll;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(21, 35, 31, 0.28) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+
+.scrollHint::-webkit-scrollbar {
+  width: 8px;
+}
+
+.scrollHint::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 2px;
+  background: rgba(21, 35, 31, 0.28);
+  background-clip: padding-box;
+}
+
+.scrollHint::-webkit-scrollbar-thumb:hover {
+  background: rgba(21, 35, 31, 0.45);
+  background-clip: padding-box;
+}

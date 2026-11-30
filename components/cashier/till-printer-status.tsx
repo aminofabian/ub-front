@@ -5,7 +5,10 @@ import { BookOpen, Check, CheckCircle2, ChevronDown, Printer } from "lucide-reac
 import { toast } from "sonner";
 
 import { CashierPrinterGuideDrawer } from "@/components/cashier/cashier-printer-guide-drawer";
-import { TillBridgeDownloadButton } from "@/components/cashier/till-bridge-download-button";
+import {
+  TillBridgeDownloadButton,
+  TillBridgeTerminalInstall,
+} from "@/components/cashier/till-bridge-download-button";
 import { TillBridgeUpdateDialog } from "@/components/cashier/till-bridge-update-dialog";
 import { CupsPrinterPicker } from "@/components/cups-printer-picker";
 import { useDashboard } from "@/components/dashboard-provider";
@@ -79,6 +82,8 @@ export function TillPrinterStatus({
   const [installWait, setInstallWait] = useState<{
     os: TillBridgeDownloadOs;
     startedAt: number;
+    /** Downloaded from the browser, or the Terminal line was copied. */
+    via: "download" | "terminal";
   } | null>(null);
   /** What the automatic printer search found once the helper was up. */
   const [autoPick, setAutoPick] = useState<
@@ -455,13 +460,22 @@ export function TillPrinterStatus({
               compact={compact}
               update={Boolean(winEngineStale)}
               onDownloadStarted={(os) =>
-                setInstallWait({ os, startedAt: Date.now() })
+                setInstallWait({ os, startedAt: Date.now(), via: "download" })
+              }
+            />
+          ) : null}
+          {!bridgeUp ? (
+            <TillBridgeTerminalInstall
+              compact={compact}
+              onCopied={(os) =>
+                setInstallWait({ os, startedAt: Date.now(), via: "terminal" })
               }
             />
           ) : null}
           {installWait ? (
             <InstallProgress
               os={installWait.os}
+              via={installWait.via}
               helperUp={bridgeUp === true && !winEngineStale}
               printer={
                 autoPick === "connected"
@@ -646,20 +660,30 @@ export function TillPrinterStatus({
  */
 function InstallProgress({
   os,
+  via,
   helperUp,
   printer,
 }: {
   os: TillBridgeDownloadOs;
+  via: "download" | "terminal";
   helperUp: boolean;
   printer: "waiting" | "connected" | "choose";
 }) {
   const steps: { done: boolean; text: string }[] = [
-    { done: true, text: "Downloaded. It is in your Downloads folder." },
+    {
+      done: true,
+      text:
+        via === "terminal"
+          ? "Install line copied."
+          : "Downloaded. It is in your Downloads folder.",
+    },
     {
       done: helperUp,
       text: helperUp
         ? "Helper installed and running."
-        : `${tillBridgeInstallHint(os)} This page is watching for it.`,
+        : via === "terminal"
+          ? "Open Terminal, paste the line and press Return. This page is watching for it."
+          : `${tillBridgeInstallHint(os)} This page is watching for it.`,
     },
     {
       done: printer === "connected",

@@ -45,9 +45,13 @@ import {
   updateBusiness,
   type BusinessRecord,
 } from "@/lib/api";
-import { APP_ROUTES, PLATFORM_DOMAIN, slugDerivedShopUrl } from "@/lib/config";
+import studioCss from "@/components/business/themes-studio.module.css";
+import { APP_ROUTES } from "@/lib/config";
 import { parseStorefrontDesignJson } from "@/lib/storefront-design";
-import { storefrontPreviewUrl } from "@/lib/storefront-preview";
+import {
+  shopPreviewBaseFor,
+  storefrontPreviewUrl,
+} from "@/lib/storefront-preview";
 import {
   DEFAULT_LANDING_TEMPLATE_ID,
   DEFAULT_STORE_THEME_ID,
@@ -248,14 +252,29 @@ export function StorefrontThemesStudio({
         ? pool
         : pool.filter((item) => item.vibes.includes(activeVibe));
     const q = query.trim().toLowerCase();
-    if (!q) return vibeFiltered;
-    return vibeFiltered.filter(
-      (item) =>
-        item.name.toLowerCase().includes(q) ||
-        item.blurb.toLowerCase().includes(q) ||
-        item.vibes.some((v) => v.toLowerCase().includes(q)),
-    );
-  }, [items, activeVibe, showShortlist, shortlistIds, query]);
+    const matched = !q
+      ? vibeFiltered
+      : vibeFiltered.filter(
+          (item) =>
+            item.name.toLowerCase().includes(q) ||
+            item.blurb.toLowerCase().includes(q) ||
+            item.vibes.some((v) => v.toLowerCase().includes(q)),
+        );
+    // What customers see today leads the list, so it is never a scroll away.
+    const live = mode === "store" ? liveStoreId : liveLandingId;
+    const liveAt = matched.findIndex((item) => item.id === live);
+    if (liveAt <= 0) return matched;
+    return [matched[liveAt]!, ...matched.slice(0, liveAt), ...matched.slice(liveAt + 1)];
+  }, [
+    items,
+    activeVibe,
+    showShortlist,
+    shortlistIds,
+    query,
+    mode,
+    liveStoreId,
+    liveLandingId,
+  ]);
 
   const pinned = pinnedByMode[mode];
 
@@ -264,10 +283,9 @@ export function StorefrontThemesStudio({
   const dirty = storeDirty || landingDirty;
   const currentModeDirty = mode === "store" ? storeDirty : landingDirty;
 
-  const shopBase = business?.slug
-    ? slugDerivedShopUrl(business.slug) ||
-      `https://${business.slug}.${PLATFORM_DOMAIN}`
-    : "";
+  // The shop's real host (its own domain when it has one), not always {slug}.kiosk.ke:
+  // that host can answer with the platform's home page.
+  const shopBase = shopPreviewBaseFor(business);
   const previewUrl = shopBase
     ? storefrontPreviewUrl(shopBase, mode, selectedId)
     : null;
@@ -483,7 +501,7 @@ export function StorefrontThemesStudio({
             />
           </label>
           {vibes.length > 0 && !showShortlist ? (
-            <div className="flex flex-wrap gap-1 pb-0.5 lg:flex-nowrap lg:overflow-x-auto lg:[scrollbar-width:none] lg:[&::-webkit-scrollbar]:hidden">
+            <div className="flex flex-wrap gap-1 pb-0.5">
               {["All", ...vibes].map((vibe) => (
                 <button
                   key={vibe}
@@ -532,7 +550,10 @@ export function StorefrontThemesStudio({
           className={cn(
             "min-h-0",
             fill
-              ? "flex-1 overflow-y-auto overscroll-contain pb-[calc(var(--shell-bottom-inset,0px)+0.75rem)]"
+              ? cn(
+                  studioCss.scrollHint,
+                  "flex-1 overflow-y-auto overscroll-contain pb-[calc(var(--shell-bottom-inset,0px)+0.75rem)]",
+                )
               : null,
           )}
         >
@@ -1001,6 +1022,9 @@ export function StorefrontThemesStudio({
         <div
           className={cn(
             "hidden min-h-[26rem] flex-1 overflow-hidden border lg:grid",
+            // One row exactly as tall as the frame. Without it the row grows to the
+            // longest column, the frame clips it, and no column can scroll.
+            "lg:grid-rows-[minmax(0,1fr)]",
             "border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)]",
             "bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4.5%,#f3eee6)]",
             "lg:grid-cols-[minmax(15.5rem,17.5rem)_minmax(0,1fr)_minmax(20rem,23.5rem)]",

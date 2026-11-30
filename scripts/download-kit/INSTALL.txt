@@ -50,7 +50,8 @@ macOS
 -----
 
 Double-click: Install Kiosk Print Bridge.command
-(If macOS blocks it: right-click → Open)
+(If macOS blocks it: System Settings > Privacy & Security > Open Anyway.
+ On macOS 14 or older: right-click the file > Open.)
 
 Linux
 -----

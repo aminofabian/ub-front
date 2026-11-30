@@ -4,12 +4,27 @@ Kiosk Till Print Bridge for macOS
 Lets Kiosk Cashier print to a USB, local or network receipt printer
 connected to THIS Mac.
 
-Install or update
------------------
+Quickest (no macOS warning)
+---------------------------
+Open Terminal (press Cmd+Space, type Terminal, press Return), paste this line
+and press Return:
+
+    curl -fsSL https://kiosk.ke/downloads/install-print-bridge.sh | bash
+
+It downloads this same package and runs the installer below for you.
+
+Install or update from this folder
+----------------------------------
 1. Unzip this folder completely and keep the files together.
 2. Double-click:  Install Kiosk Print Bridge.command
-   If macOS says it cannot be opened, right-click it and choose Open,
-   then Open again.
+   macOS will say "Apple could not verify ... is free of malware". That is
+   expected: the installer is not signed with an Apple developer certificate.
+   Click Done, then:
+     a. Open System Settings > Privacy & Security.
+     b. Scroll down to Security. Next to "Install Kiosk Print Bridge.command
+        was blocked", click Open Anyway.
+     c. Click Open Anyway again and enter your Mac password.
+   On macOS 14 or older you can instead right-click the file and choose Open.
 3. A Terminal window opens and says "Installed and running".
    Press Enter to close it.
 4. Go back to Kiosk Cashier > Printer > Detect printers.

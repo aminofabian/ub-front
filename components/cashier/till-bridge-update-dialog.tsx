@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { TillBridgeTerminalInstall } from "@/components/cashier/till-bridge-download-button";
 import {
   detectTillBridgeDownloadOs,
   downloadTillPrintBridge,
@@ -61,6 +62,7 @@ export function TillBridgeUpdateDialog({ needed }: { needed: boolean }) {
           </DialogDescription>
         </DialogHeader>
         {downloaded ? <UpdateSteps os={os} /> : <BeforeDownload os={os} />}
+        <TillBridgeTerminalInstall os={os} />
         <DialogFooter className="gap-2 sm:gap-2">
           <Button type="button" variant="outline" onClick={dismiss}>
             Not now
@@ -105,7 +107,8 @@ function stepsFor(os: TillBridgeDownloadOs): string[] {
   if (os === "macos") {
     return [
       "Open Downloads and double-click kiosk-till-print-bridge-macos.zip to unzip it.",
-      "In that folder, double-click Install Kiosk Print Bridge.command. If macOS will not open it, right-click it and choose Open.",
+      "In that folder, double-click Install Kiosk Print Bridge.command.",
+      "If macOS says it could not verify the file: click Done, open System Settings, Privacy & Security, scroll to Security and click Open Anyway.",
       last,
     ];
   }

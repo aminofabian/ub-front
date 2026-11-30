@@ -1,4 +1,10 @@
 import {
+  APP_BASE_URL,
+  hostDerivedShopUrl,
+  PLATFORM_DOMAIN,
+  slugDerivedShopUrl,
+} from "@/lib/config";
+import {
   isLandingTemplateId,
   isStoreThemeId,
   type LandingTemplateId,
@@ -61,3 +67,70 @@ export function storefrontPreviewUrl(
   }
   return url;
 }
+
+/**
+ * Which origin to load a storefront preview from.
+ *
+ * A shop is not always at `{slug}.kiosk.ke`: one with its own domain answers there, and
+ * the slug host can show the platform's home page instead. So, in order:
+ *
+ *  1. the origin the merchant is on right now, when it is a shop host (they are looking at
+ *     `palmart.co.ke/business/themes`, so `palmart.co.ke` is certainly their shop, and a
+ *     same-origin frame cannot be refused);
+ *  2. the shop's primary domain;
+ *  3. the slug host.
+ *
+ * `platformHosts` are the hostnames that are the platform itself, never a shop.
+ */
+export function pickShopPreviewBase(input: {
+  currentOrigin?: string | null;
+  platformHosts: readonly string[];
+  primaryDomainUrl?: string | null;
+  slugUrl?: string | null;
+}): string {
+  const platform = new Set(input.platformHosts.map((h) => h.trim().toLowerCase()));
+  const current = (input.currentOrigin ?? "").trim();
+  if (current) {
+    try {
+      const host = new URL(current).hostname.toLowerCase();
+      if (host && !platform.has(host)) {
+        return current.replace(/\/+$/, "");
+      }
+    } catch {
+      // not an origin: fall through
+    }
+  }
+  const primary = (input.primaryDomainUrl ?? "").trim();
+  if (primary) return primary.replace(/\/+$/, "");
+  return (input.slugUrl ?? "").trim().replace(/\/+$/, "");
+}
+
+/**
+ * {@link pickShopPreviewBase} for a business, read in the browser. `""` when the business
+ * has no slug yet.
+ */
+export function shopPreviewBaseFor(
+  business: { slug?: string | null; primaryDomain?: string | null } | null | undefined,
+): string {
+  const slug = business?.slug?.trim() ?? "";
+  if (!slug) return "";
+  let appHost = "";
+  try {
+    appHost = new URL(APP_BASE_URL).hostname;
+  } catch {
+    // no configured base URL: the fixed list below still applies
+  }
+  return pickShopPreviewBase({
+    currentOrigin: typeof window !== "undefined" ? window.location.origin : null,
+    platformHosts: [
+      PLATFORM_DOMAIN,
+      `www.${PLATFORM_DOMAIN}`,
+      "localhost",
+      "127.0.0.1",
+      ...(appHost ? [appHost] : []),
+    ],
+    primaryDomainUrl: hostDerivedShopUrl(business?.primaryDomain),
+    slugUrl: slugDerivedShopUrl(slug) || `https://${slug}.${PLATFORM_DOMAIN}`,
+  });
+}
+

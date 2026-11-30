@@ -1,6 +1,7 @@
 "use client";
 
-import { Download } from "lucide-react";
+import { useState } from "react";
+import { Check, Copy, Download } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,9 @@ import {
   downloadTillPrintBridge,
   tillBridgeDownloadHref,
   tillBridgeDownloadLabel,
+  tillBridgeHasTerminalInstall,
   TILL_BRIDGE_DOWNLOADS,
+  TILL_BRIDGE_TERMINAL_INSTALL,
   type TillBridgeDownloadOs,
 } from "@/lib/till-print-bridge-download";
 import { cn } from "@/lib/utils";
@@ -119,3 +122,70 @@ export function TillBridgeDownloadButton({
     </div>
   );
 }
+
+/**
+ * macOS / Linux: the install as one line to paste into Terminal. Offered beside the
+ * download because macOS blocks the downloaded installer until it is allowed in System
+ * Settings; this way there is nothing to allow. Renders nothing on other systems.
+ */
+export function TillBridgeTerminalInstall({
+  os,
+  compact = false,
+  onCopied,
+  className,
+}: {
+  os?: TillBridgeDownloadOs;
+  compact?: boolean;
+  /** Called once the line is on the clipboard, so the caller can start watching. */
+  onCopied?: (os: TillBridgeDownloadOs) => void;
+  className?: string;
+}) {
+  const resolved = os ?? detectTillBridgeDownloadOs();
+  const [copied, setCopied] = useState(false);
+  if (!tillBridgeHasTerminalInstall(resolved)) return null;
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(TILL_BRIDGE_TERMINAL_INSTALL);
+    } catch {
+      toast.message("Select the line and copy it by hand.", { duration: 6_000 });
+      return;
+    }
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 4_000);
+    onCopied?.(resolved);
+  };
+
+  return (
+    <div className={cn("flex flex-col gap-1", className)}>
+      <p className={cn("leading-snug text-muted-foreground", compact ? "text-[10.5px]" : "text-[11.5px]")}>
+        {resolved === "macos"
+          ? "Skips the macOS warning: open Terminal, paste this line and press Return."
+          : "Or open a terminal, paste this line and press Enter."}
+      </p>
+      <div className="flex items-stretch gap-1">
+        <code
+          className="min-w-0 flex-1 select-all overflow-x-auto whitespace-nowrap border border-border bg-background px-2 py-1.5 font-mono text-[10.5px] text-foreground"
+        >
+          {TILL_BRIDGE_TERMINAL_INSTALL}
+        </code>
+        <Button
+          type="button"
+          variant="outline"
+          size={compact ? "xs" : "sm"}
+          className="h-auto shrink-0"
+          onClick={() => void copy()}
+          aria-label="Copy the install line"
+        >
+          {copied ? (
+            <Check className="size-3.5" aria-hidden />
+          ) : (
+            <Copy className="size-3.5" aria-hidden />
+          )}
+          {copied ? "Copied" : "Copy"}
+        </Button>
+      </div>
+    </div>
+  );
+}
+

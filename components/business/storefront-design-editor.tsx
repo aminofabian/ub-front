@@ -91,7 +91,7 @@ import {
   BRANDING_COLOR_PRESETS,
   brandingPresetMatches,
 } from "@/lib/branding-color-presets";
-import { APP_ROUTES, PLATFORM_DOMAIN, slugDerivedShopUrl } from "@/lib/config";
+import { APP_ROUTES } from "@/lib/config";
 import { trackStorefrontEditEvent } from "@/lib/storefront-staff-edit";
 import {
   STOREFRONT_DESIGN_VERSION,
@@ -127,7 +127,10 @@ import {
   type StorefrontSectionSettings,
   type StorefrontSocialSectionSettings,
 } from "@/lib/storefront-design";
-import { storefrontPreviewUrl } from "@/lib/storefront-preview";
+import {
+  shopPreviewBaseFor,
+  storefrontPreviewUrl,
+} from "@/lib/storefront-preview";
 import {
   isLandingTemplateId,
   isStoreThemeId,
@@ -1119,10 +1122,9 @@ export function StorefrontDesignEditor({
     stepRefs[id].current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
-  const shopBase = business?.slug
-    ? slugDerivedShopUrl(business.slug) ||
-      `https://${business.slug}.${PLATFORM_DOMAIN}`
-    : "";
+  // The shop's real host (its own domain when it has one), not always {slug}.kiosk.ke:
+  // that host can answer with the platform's home page.
+  const shopBase = shopPreviewBaseFor(business);
   const storeName =
     business?.branding?.displayName?.trim() || business?.name || "Your shop";
   const liveLandingId = normalizeLandingTemplateId(

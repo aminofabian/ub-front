@@ -235,6 +235,13 @@ for (const pkg of packages) {
   }
 }
 
+// Terminal install for macOS / Linux (`curl … | bash`): the same package, without the
+// browser's "could not verify" block on an unsigned download.
+const TERMINAL_INSTALLER = join(KIT, "install-print-bridge.sh");
+mustExist(TERMINAL_INSTALLER);
+copyFileSync(TERMINAL_INSTALLER, join(OUT, "install-print-bridge.sh"));
+built.push("install-print-bridge.sh");
+
 // Self-update: installed macOS / Linux helpers fetch the helper file and check it against
 // the size and SHA-256 listed here (see till-print-bridge.mjs). The Windows script stays
 // listed for helpers installed while the macOS / Linux packages still carried it: their

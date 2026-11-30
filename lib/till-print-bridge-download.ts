@@ -63,6 +63,20 @@ export function tillBridgeDownloadLabel(os: TillBridgeDownloadOs): string {
   }
 }
 
+/**
+ * macOS and Linux: one line for Terminal that downloads the package and runs its installer.
+ * A file fetched this way is not marked as a browser download, so macOS does not block the
+ * unsigned installer ("Apple could not verify ..."). Always the platform's own host, like
+ * the helper's updates.
+ */
+export const TILL_BRIDGE_TERMINAL_INSTALL =
+  "curl -fsSL https://kiosk.ke/downloads/install-print-bridge.sh | bash";
+
+/** True where the Terminal line applies. */
+export function tillBridgeHasTerminalInstall(os: TillBridgeDownloadOs): boolean {
+  return os === "macos" || os === "linux";
+}
+
 /** The one thing to do with the download, in the words of the system it was made for. */
 export function tillBridgeInstallHint(os: TillBridgeDownloadOs): string {
   switch (os) {

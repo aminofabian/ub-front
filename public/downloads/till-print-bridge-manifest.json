@@ -1,11 +1,12 @@
 {
-  "generatedAt": "2026-11-30T04:51:57.309Z",
+  "generatedAt": "2026-11-30T05:08:09.862Z",
   "files": [
     "kiosk-till-print-bridge-macos.zip",
     "kiosk-till-print-bridge-windows.zip",
     "Install-Kiosk-Print-Bridge.cmd",
     "kiosk-till-print-bridge-linux.zip",
-    "kiosk-till-print-bridge-windows7.zip"
+    "kiosk-till-print-bridge-windows7.zip",
+    "install-print-bridge.sh"
   ],
   "selfUpdate": {
     "files": [
