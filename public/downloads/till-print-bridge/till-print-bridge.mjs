@@ -46,7 +46,6 @@ import {
 import { homedir, platform as osPlatform, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { WINDOWS_RAW_PRINT_PS1 } from "./windows-raw-print-embed.mjs";
 
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
 const PRINT_ENGINE = "v5-bypass-epson";
@@ -57,6 +56,19 @@ const PLATFORM = osPlatform(); // darwin | linux | win32 | …
 const IS_WIN = PLATFORM === "win32";
 const IS_UNIX = PLATFORM === "darwin" || PLATFORM === "linux";
 const LOG_FILE = (process.env.TILL_PRINT_BRIDGE_LOG || "").trim();
+
+/**
+ * The PowerShell raw-print script, needed on Windows only. It is loaded only there, so the
+ * macOS and Linux packages do not have to carry a Windows file.
+ */
+let WINDOWS_RAW_PRINT_PS1 = "";
+if (IS_WIN) {
+  try {
+    ({ WINDOWS_RAW_PRINT_PS1 } = await import("./windows-raw-print-embed.mjs"));
+  } catch {
+    // Printing through a Windows queue will report the missing script when used.
+  }
+}
 
 function logLine(...parts) {
   const line = parts.map((p) => String(p)).join(" ");
@@ -621,7 +633,7 @@ function parsePort(raw) {
 //   - The source is one fixed HTTPS origin (the platform's own site). It is never taken
 //     from a request: any web page can reach this server, so a page-supplied URL would let
 //     any site run code on the till. Redirects are refused.
-//   - Only the two files below are ever replaced, each checked against the size and
+//   - Only the file(s) below are ever replaced, each checked against the size and
 //     SHA-256 the manifest lists, and the new copy must start (`--self-test`) before it
 //     is put in place. The previous files are kept as *.previous.
 //   - It only happens for a copy the installer put in ~/.palmart/till-print-bridge and that
@@ -629,7 +641,7 @@ function parsePort(raw) {
 //     being restarted. A copy run by hand (or from a source checkout) never rewrites itself.
 // TILL_PRINT_BRIDGE_NO_UPDATE=1 turns it off.
 
-const UPDATE_FILES = ["till-print-bridge.mjs", "windows-raw-print-embed.mjs"];
+const UPDATE_FILES = ["till-print-bridge.mjs"];
 const UPDATE_MAX_BYTES = 2_000_000;
 const UPDATE_EVERY_MS = 6 * 60 * 60 * 1000;
 const SELF_TEST = process.argv.includes("--self-test");
@@ -670,10 +682,14 @@ function installedHash(name) {
 /** Short fingerprint of the running helper, reported by /health. */
 const BUILD = installedHash("till-print-bridge.mjs").slice(0, 12);
 
-/** The manifest's file list, or null unless it names exactly the files we replace. */
+/**
+ * The manifest's entries for the files we replace, or null if one is missing or malformed.
+ * Other entries are ignored: the manifest still lists the Windows script for helpers
+ * installed when the macOS / Linux packages carried it.
+ */
 function readUpdateList(manifest) {
   const files = manifest?.selfUpdate?.files;
-  if (!Array.isArray(files) || files.length !== UPDATE_FILES.length) return null;
+  if (!Array.isArray(files)) return null;
   const out = [];
   for (const name of UPDATE_FILES) {
     const entry = files.find((f) => f && f.name === name);

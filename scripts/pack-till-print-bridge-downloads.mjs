@@ -69,10 +69,9 @@ mkdirSync(STAGE, { recursive: true });
 
 // Each package carries its own INSTALL.txt: a Mac download that opened with two pages of
 // Windows steps read as "no Mac installer in here".
-const common = [
-  ["till-print-bridge.mjs", BRIDGE],
-  ["windows-raw-print-embed.mjs", WIN_RAW_EMBED],
-];
+// The Windows raw-print script goes in the Windows package only; the helper loads it only
+// on Windows. A file named "windows-…" in a Mac download read as the wrong package.
+const common = [["till-print-bridge.mjs", BRIDGE]];
 
 const packages = [
   {
@@ -96,6 +95,7 @@ const packages = [
     zip: "kiosk-till-print-bridge-windows.zip",
     files: [
       ...common,
+      ["windows-raw-print-embed.mjs", WIN_RAW_EMBED],
       ["INSTALL.txt", join(KIT, "INSTALL.txt")],
       ["windows-raw-print.ps1", WIN_RAW],
       [
@@ -235,8 +235,10 @@ for (const pkg of packages) {
   }
 }
 
-// Self-update: installed macOS / Linux helpers fetch these two files, one by one, and
-// check each against the size and SHA-256 listed here (see till-print-bridge.mjs).
+// Self-update: installed macOS / Linux helpers fetch the helper file and check it against
+// the size and SHA-256 listed here (see till-print-bridge.mjs). The Windows script stays
+// listed for helpers installed while the macOS / Linux packages still carried it: their
+// updater expects both entries.
 const SELF_UPDATE_DIR = join(OUT, "till-print-bridge");
 rmSync(SELF_UPDATE_DIR, { recursive: true, force: true });
 mkdirSync(SELF_UPDATE_DIR, { recursive: true });

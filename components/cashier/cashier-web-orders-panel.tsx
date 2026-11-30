@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Phone, Printer, ShoppingBag, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -8,8 +8,17 @@ import { useOptionalDashboard } from "@/components/dashboard-provider";
 import {
   fetchWebOrders,
   updateWebOrderFulfillment,
+  voidWebOrder,
   type WebOrderSummary,
 } from "@/lib/api";
+import { playCashierChime } from "@/lib/cashier-chime";
+import {
+  markWebOrdersSeen,
+  ordersNeedingAttention,
+  readSeenWebOrders,
+} from "@/lib/web-order-attention";
+
+import css from "./cashier-web-orders.module.css";
 import { getSessionTokens, hasAccessSession } from "@/lib/auth";
 import {
   DESKTOP_THERMAL_WIDTH_MM,
@@ -91,9 +100,23 @@ export function CashierWebOrdersPanel() {
     hasPermission(me?.permissions, Permission.SalesSell) ||
     hasPermission(me?.permissions, Permission.StorefrontOrdersRead);
 
+  // Voiding goes through the same endpoint as the orders desk, which asks for this.
+  const canVoid = hasPermission(me?.permissions, Permission.StorefrontOrdersRead);
+
   const [orders, setOrders] = useState<WebOrderSummary[]>([]);
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+  /** The order whose "void?" question is showing. */
+  const [voidingId, setVoidingId] = useState<string | null>(null);
+  const [seen, setSeen] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    setSeen(readSeenWebOrders());
+  }, []);
+  /** Orders that were new when the panel was last opened: marked in the list. */
+  const [freshIds, setFreshIds] = useState<Set<string>>(() => new Set());
+
+  const calling = useMemo(() => ordersNeedingAttention(orders, seen), [orders, seen]);
+  const isCalling = calling.length > 0 && !open;
   const branchRef = useRef<string | undefined>(branchId);
   branchRef.current = branchId;
 
@@ -116,6 +139,35 @@ export function CashierWebOrdersPanel() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  // Another till may confirm or void an order: keep the list (and the call) honest even
+  // when no realtime frame arrives.
+  useEffect(() => {
+    if (!canView) return;
+    const id = window.setInterval(() => {
+      if (!document.hidden) void load();
+    }, 60_000);
+    return () => window.clearInterval(id);
+  }, [canView, load]);
+
+  // While an order is waiting unseen, chime again every 15 seconds. The first chime is
+  // played by the order alert when the order arrives; this keeps calling until someone
+  // opens the panel.
+  useEffect(() => {
+    if (!isCalling) return;
+    const id = window.setInterval(() => playCashierChime("order"), 15_000);
+    return () => window.clearInterval(id);
+  }, [isCalling]);
+
+  const toggleOpen = () => {
+    if (!open && calling.length > 0) {
+      // Opening the panel is "attended": the bounce and the chime stop on this till.
+      setFreshIds(new Set(calling));
+      setSeen((prev) => markWebOrdersSeen(prev, calling));
+    }
+    if (open) setVoidingId(null);
+    setOpen(!open);
+  };
 
   // Live refresh on new/paid order frames (skip historical polls).
   useEffect(() => {
@@ -161,6 +213,20 @@ export function CashierWebOrdersPanel() {
     }
   };
 
+  const voidOrder = async (order: WebOrderSummary) => {
+    setBusyId(order.id);
+    try {
+      await voidWebOrder(order.id);
+      setOrders((prev) => prev.filter((o) => o.id !== order.id));
+      setVoidingId(null);
+      toast.success(`#${codeOf(order)} voided. Its stock is back on the shelf.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not void this order.");
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const print = async (order: WebOrderSummary) => {
     setBusyId(order.id);
     try {
@@ -178,14 +244,21 @@ export function CashierWebOrdersPanel() {
     <div className="fixed bottom-3 left-3 z-40 print:hidden">
       {open ? (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute bottom-full left-0 z-50 mb-2 w-80 max-w-[calc(100vw-1.5rem)] border border-border bg-card shadow-xl">
+          <div className="fixed inset-0 z-40" onClick={toggleOpen} />
+          <div
+            role="dialog"
+            aria-label="Web orders"
+            className={cn(
+              css.panel,
+              "absolute bottom-full left-0 z-50 mb-2 w-80 max-w-[calc(100vw-1.5rem)] rounded-[2px] border border-[rgba(18,26,22,0.14)] bg-[#fcfaf5] text-[#121a16] shadow-[0_24px_56px_-24px_rgba(18,26,22,0.5)]",
+            )}
+          >
             <div className="flex items-center justify-between border-b border-border/40 px-3.5 py-2.5">
               <span className="text-sm font-semibold">Web orders</span>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
-                className="text-muted-foreground hover:text-foreground"
+                onClick={toggleOpen}
+                className="flex size-8 items-center justify-center text-muted-foreground hover:text-foreground"
                 aria-label="Close"
               >
                 <X className="size-4" />
@@ -197,11 +270,21 @@ export function CashierWebOrdersPanel() {
                 const busy = busyId === order.id;
                 const tel = (order.customerPhone ?? "").replace(/[^\d+]/g, "");
                 return (
-                  <div key={order.id} className="px-3.5 py-2.5">
+                  <div
+                    key={order.id}
+                    className={cn(
+                      css.row,
+                      freshIds.has(order.id) && css.rowNew,
+                      "px-3.5 py-2.5",
+                    )}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate text-xs font-semibold text-foreground">
                           {order.customerName?.trim() || "Customer"}
+                          {freshIds.has(order.id) ? (
+                            <span className={cn(css.newNote, "ml-1.5 text-[10px]")}>New</span>
+                          ) : null}
                         </p>
                         <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">
                           #{codeOf(order)}
@@ -257,7 +340,52 @@ export function CashierWebOrdersPanel() {
                           <Phone className="size-3" />
                         </a>
                       ) : null}
+                      {canVoid && voidingId !== order.id ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setVoidingId(order.id)}
+                          className="ml-auto px-1.5 py-1 text-[11px] font-medium text-[#8f3f27] underline-offset-2 hover:underline disabled:opacity-50"
+                        >
+                          Void
+                        </button>
+                      ) : null}
                     </div>
+                    {canVoid && voidingId === order.id ? (
+                      <div
+                        role="group"
+                        aria-label={`Void order ${codeOf(order)}`}
+                        className={cn(
+                          css.confirm,
+                          "mt-2 border-t border-[rgba(18,26,22,0.1)] pt-2",
+                        )}
+                      >
+                        <p className="text-[11.5px] leading-snug text-[#556159]">
+                          {isPaid(order)
+                            ? "Void this order? Its stock goes back on the shelf. Settle any payment already received with the customer."
+                            : "Void this order? Stock held for it goes back on the shelf."}
+                        </p>
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void voidOrder(order)}
+                            className="inline-flex items-center gap-1 rounded-[2px] bg-[#8f3f27] px-2.5 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                          >
+                            {busy ? <Loader2 className="size-3 animate-spin" /> : null}
+                            Void order
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setVoidingId(null)}
+                            className="rounded-[2px] border border-[rgba(18,26,22,0.14)] px-2.5 py-1 text-[11px] font-medium disabled:opacity-50"
+                          >
+                            Keep
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
                   </div>
                 );
               })}
@@ -277,14 +405,27 @@ export function CashierWebOrdersPanel() {
 
       <button
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleOpen}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className="inline-flex items-center gap-1.5 rounded-none border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground shadow-sm transition-colors hover:bg-muted/60"
+        aria-label={
+          isCalling
+            ? `Web orders: ${calling.length} new, ${orders.length} open`
+            : `Web orders: ${orders.length} open`
+        }
+        className={cn(css.launcher, isCalling && css.calling)}
       >
-        <ShoppingBag className="size-3.5" />
-        <span>Web orders</span>
-        <span className="inline-flex size-4 items-center justify-center rounded-none bg-primary text-[10px] font-bold text-primary-foreground">
+        <ShoppingBag className={css.icon} aria-hidden />
+        <span>
+          {isCalling ? (
+            <span className={css.newNote}>
+              {calling.length === 1 ? "New web order" : `${calling.length} new web orders`}
+            </span>
+          ) : (
+            "Web orders"
+          )}
+        </span>
+        <span key={orders.length} className={css.count} aria-hidden>
           {orders.length > 9 ? "9+" : orders.length}
         </span>
       </button>

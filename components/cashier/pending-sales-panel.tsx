@@ -18,8 +18,8 @@ import {
   salesInk,
   salesMute,
   salesSurface,
-  salesToolBtnClass,
 } from "@/components/sales/sales-surface";
+import tool from "@/components/cashier/cashier-tool-button.module.css";
 import { cn } from "@/lib/utils";
 import { useDashboard } from "@/components/dashboard-provider";
 import { showThemedConfirmToast } from "@/components/super-admin/themed-confirm-toast";
@@ -165,18 +165,20 @@ export function PendingSalesPanel({
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={cn(salesToolBtnClass(open), "gap-1.5 px-3 py-1.5 text-xs")}
+        className={cn(
+          tool.tool,
+          (open || pendingCount > 0) && tool.on,
+          open && tool.open,
+        )}
       >
-        <ShoppingCart className="size-3.5" />
+        <ShoppingCart className={tool.icon} aria-hidden />
         <span>Pending</span>
         {pendingCount > 0 && (
-          <span className="inline-flex size-4 min-w-4 items-center justify-center rounded-full bg-[var(--pos-primary,#0f766e)] text-[10px] font-bold text-white">
+          <span key={pendingCount} className={tool.count}>
             {pendingCount > 9 ? "9+" : pendingCount}
           </span>
         )}
-        <ChevronDown
-          className={cn("size-3 transition-transform", open && "rotate-180")}
-        />
+        <ChevronDown className={tool.chev} aria-hidden />
       </button>
 
       {open && (

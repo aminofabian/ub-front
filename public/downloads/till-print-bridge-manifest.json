@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-30T04:31:22.321Z",
+  "generatedAt": "2026-11-30T04:51:57.309Z",
   "files": [
     "kiosk-till-print-bridge-macos.zip",
     "kiosk-till-print-bridge-windows.zip",
@@ -11,8 +11,8 @@
     "files": [
       {
         "name": "till-print-bridge.mjs",
-        "bytes": 34726,
-        "sha256": "6fd781575c837a1971c6c8ecb24796dab4a2741c213d5538dbe8262c87295148"
+        "bytes": 35139,
+        "sha256": "dcdc4494427f4218d69247f2f4ed5741ea0e99633e5b280e2b43949158ad9821"
       },
       {
         "name": "windows-raw-print-embed.mjs",

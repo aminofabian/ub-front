@@ -25,8 +25,6 @@ What is in this folder
 ----------------------
 install-kiosk-print-bridge.sh   the installer (run this)
 till-print-bridge.mjs           the helper
-windows-raw-print-embed.mjs     a part the helper loads on every system;
-                                leave it next to the helper
 INSTALL.txt                     this file
 
 On Windows or macOS? Download that package from Kiosk Cashier instead.

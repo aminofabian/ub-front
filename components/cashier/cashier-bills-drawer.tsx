@@ -13,7 +13,7 @@ import {
 
 import { FormDrawer } from "@/components/form-drawer";
 import { showThemedConfirmToast } from "@/components/super-admin/themed-confirm-toast";
-import { salesToolBtnClass } from "@/components/sales/sales-surface";
+import tool from "@/components/cashier/cashier-tool-button.module.css";
 import { useDashboard } from "@/components/dashboard-provider";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { kickCashDrawer } from "@/lib/desktop-print";
@@ -104,12 +104,12 @@ export function CashierBillsButton({
     <button
       type="button"
       onClick={onOpen}
-      className={cn(salesToolBtnClass(count > 0), "gap-1.5 px-3 py-1.5 text-xs")}
+      className={cn(tool.tool, count > 0 && tool.on)}
     >
-      <Receipt className="size-3.5" aria-hidden />
+      <Receipt className={tool.icon} aria-hidden />
       <span>Bills</span>
       {count > 0 ? (
-        <span className="inline-flex size-4 min-w-4 items-center justify-center rounded-full bg-[var(--pos-primary,#0f766e)] text-[10px] font-bold text-white">
+        <span key={count} className={tool.count}>
           {count > 9 ? "9+" : count}
         </span>
       ) : null}

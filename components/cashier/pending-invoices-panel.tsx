@@ -23,8 +23,8 @@ import {
   salesInk,
   salesMute,
   salesSurface,
-  salesToolBtnClass,
 } from "@/components/sales/sales-surface";
+import tool from "@/components/cashier/cashier-tool-button.module.css";
 import { cn } from "@/lib/utils";
 import { useDashboard } from "@/components/dashboard-provider";
 import { showThemedConfirmToast } from "@/components/super-admin/themed-confirm-toast";
@@ -482,26 +482,21 @@ export function PendingInvoicesPanel({
         aria-expanded={open}
         aria-haspopup="dialog"
         className={cn(
-          salesToolBtnClass(open),
-          "gap-1.5 px-3 py-1.5 text-xs",
-          badgePulse && "ring-2 ring-[var(--pos-primary,#0f766e)]/30 ring-offset-1",
+          tool.tool,
+          (open || pendingCount > 0) && tool.on,
+          open && tool.open,
+          // A forwarded invoice just arrived: three small hops, then still.
+          badgePulse && !open && tool.nudge,
         )}
       >
-        <ClipboardList className="size-3.5" />
+        <ClipboardList className={tool.icon} aria-hidden />
         <span>Invoices</span>
         {pendingCount > 0 && (
-          <span
-            className={cn(
-              "inline-flex size-4 min-w-4 items-center justify-center rounded-full bg-[var(--pos-primary,#0f766e)] text-[10px] font-bold text-white",
-              badgePulse && "animate-pulse",
-            )}
-          >
+          <span key={pendingCount} className={tool.count}>
             {pendingCount > 9 ? "9+" : pendingCount}
           </span>
         )}
-        <ChevronDown
-          className={cn("size-3 transition-transform", open && "rotate-180")}
-        />
+        <ChevronDown className={tool.chev} aria-hidden />
       </button>
 
       {open && (

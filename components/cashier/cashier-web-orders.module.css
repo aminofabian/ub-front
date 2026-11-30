@@ -1,0 +1,180 @@
+/*
+ * Web orders on the till: the launcher, its "someone must look at this" call, and the panel.
+ *
+ * The bounce is the one deliberate endless animation here: it is an alarm, not decoration,
+ * and it stops the moment the panel is opened. Everything else is 180–280ms on the
+ * platform curve, transform and opacity only. No color-mix() (iPadOS 15).
+ */
+
+.launcher {
+  --wo-accent: var(--pos-primary, #1d4b3b);
+  --wo-call: #a55237;
+  --wo-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  position: relative;
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid rgba(18, 26, 22, 0.14);
+  border-radius: 2px;
+  background: #fcfaf5;
+  padding: 0.375rem 0.5rem 0.375rem 0.625rem;
+  color: #121a16;
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  box-shadow: 0 10px 28px -14px rgba(18, 26, 22, 0.45);
+  transition:
+    transform 160ms var(--wo-ease),
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.launcher:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .launcher:hover {
+    border-color: var(--wo-accent);
+  }
+}
+
+.launcher:focus-visible {
+  outline: 2px solid var(--wo-accent);
+  outline-offset: 2px;
+}
+
+.icon {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  color: var(--wo-accent);
+}
+
+.count {
+  display: inline-flex;
+  min-width: 20px;
+  height: 20px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  background: var(--wo-accent);
+  padding: 0 5px;
+  color: #fcfaf5;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  /* Replayed when the number changes (the element is keyed by it). */
+  animation: count-tick 240ms var(--wo-ease);
+}
+
+@keyframes count-tick {
+  from {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+}
+
+/* ── Calling: a new order nobody has looked at ── */
+
+.calling {
+  border-color: var(--wo-call);
+  animation: call-hop 1.5s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}
+
+.calling .icon {
+  color: var(--wo-call);
+}
+
+.calling .count {
+  background: var(--wo-call);
+}
+
+/* A hop and a smaller second bounce, then stillness for most of the cycle. */
+@keyframes call-hop {
+  0%,
+  42%,
+  100% {
+    transform: translateY(0);
+  }
+  12% {
+    transform: translateY(-9px);
+  }
+  24% {
+    transform: translateY(0);
+  }
+  32% {
+    transform: translateY(-4px);
+  }
+}
+
+.newNote {
+  color: var(--wo-call);
+  font-weight: 700;
+}
+
+/* ── Panel ── */
+
+.panel {
+  transform-origin: bottom left;
+  animation: panel-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.97);
+  }
+}
+
+.row {
+  transition: background-color 200ms ease;
+}
+
+.rowNew {
+  background: rgba(165, 82, 55, 0.07);
+}
+
+.confirm {
+  animation: confirm-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launcher,
+  .launcher:active {
+    transition: border-color 200ms ease;
+    transform: none;
+  }
+
+  /* No movement: the call is the colour and a ring that stays. */
+  .calling {
+    animation: none;
+    box-shadow:
+      0 0 0 3px rgba(165, 82, 55, 0.28),
+      0 10px 28px -14px rgba(18, 26, 22, 0.45);
+  }
+
+  .count,
+  .confirm {
+    animation: none;
+  }
+
+  .panel {
+    animation: panel-fade 160ms ease both;
+  }
+}
+
+@keyframes panel-fade {
+  from {
+    opacity: 0;
+  }
+}

@@ -31,8 +31,6 @@ What is in this folder
 Install Kiosk Print Bridge.command   the installer (run this)
 start-till-print-bridge.command      starts the helper by hand, if ever needed
 till-print-bridge.mjs                the helper
-windows-raw-print-embed.mjs          a part the helper loads on every system;
-                                     leave it next to the helper
 INSTALL.txt                          this file
 
 On Windows or Linux? Download that package from Kiosk Cashier instead.
