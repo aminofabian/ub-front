@@ -63,6 +63,22 @@ export function tillBridgeDownloadLabel(os: TillBridgeDownloadOs): string {
   }
 }
 
+/** The one thing to do with the download, in the words of the system it was made for. */
+export function tillBridgeInstallHint(os: TillBridgeDownloadOs): string {
+  switch (os) {
+    case "windows":
+      return "Open Install-Kiosk-Print-Bridge.cmd in Downloads and click Run.";
+    case "windows7":
+      return "Unzip it and open Install-Kiosk-Print-Bridge-Win7.cmd.";
+    case "macos":
+      return "Unzip it and double-click Install Kiosk Print Bridge.command.";
+    case "linux":
+      return "Unzip it and run install-kiosk-print-bridge.sh.";
+    default:
+      return "Unzip it and run the installer inside.";
+  }
+}
+
 function clickDownload(href: string, filename: string): void {
   const a = document.createElement("a");
   a.href = href;

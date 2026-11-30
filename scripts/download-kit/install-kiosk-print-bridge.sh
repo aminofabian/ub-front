@@ -30,6 +30,7 @@ After=network.target
 [Service]
 Type=simple
 WorkingDirectory=$INSTALL_DIR
+Environment=TILL_PRINT_BRIDGE_SUPERVISED=1
 ExecStart=$NODE_BIN $INSTALL_DIR/till-print-bridge.mjs
 Restart=on-failure
 RestartSec=3

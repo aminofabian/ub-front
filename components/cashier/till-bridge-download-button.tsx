@@ -21,6 +21,11 @@ type TillBridgeDownloadButtonProps = {
   os?: TillBridgeDownloadOs;
   /** When the bridge is already installed — label as update/reinstall. */
   update?: boolean;
+  /**
+   * Called when a download starts. A caller that then shows its own progress (waiting for
+   * the helper, connecting the printer) passes this, and the toast is left out.
+   */
+  onDownloadStarted?: (os: TillBridgeDownloadOs) => void;
 };
 
 function toastForOs(os: TillBridgeDownloadOs): string {
@@ -29,6 +34,12 @@ function toastForOs(os: TillBridgeDownloadOs): string {
   }
   if (os === "windows") {
     return "Download started. Open Install-Kiosk-Print-Bridge.cmd and click Run. It finds the printer and brings you back here.";
+  }
+  if (os === "macos") {
+    return "Download started. Unzip it, double-click Install Kiosk Print Bridge.command, then Detect printers.";
+  }
+  if (os === "linux") {
+    return "Download started. Unzip it, run install-kiosk-print-bridge.sh, then Detect printers.";
   }
   return "Download started. Unzip, run the installer once, then Detect printers.";
 }
@@ -41,6 +52,7 @@ export function TillBridgeDownloadButton({
   className,
   os,
   update = false,
+  onDownloadStarted,
 }: TillBridgeDownloadButtonProps) {
   const resolved = os ?? detectTillBridgeDownloadOs();
   const label = update
@@ -52,6 +64,10 @@ export function TillBridgeDownloadButton({
     : tillBridgeDownloadLabel(resolved);
   const onDownload = (target: TillBridgeDownloadOs) => {
     void downloadTillPrintBridge(target);
+    if (onDownloadStarted) {
+      onDownloadStarted(target);
+      return;
+    }
     toast.message(toastForOs(target), { duration: 8_000 });
   };
 

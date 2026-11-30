@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-23T15:38:21.957Z",
+  "generatedAt": "2026-11-30T04:31:22.321Z",
   "files": [
     "kiosk-till-print-bridge-macos.zip",
     "kiosk-till-print-bridge-windows.zip",
@@ -7,5 +7,19 @@
     "kiosk-till-print-bridge-linux.zip",
     "kiosk-till-print-bridge-windows7.zip"
   ],
+  "selfUpdate": {
+    "files": [
+      {
+        "name": "till-print-bridge.mjs",
+        "bytes": 34726,
+        "sha256": "6fd781575c837a1971c6c8ecb24796dab4a2741c213d5538dbe8262c87295148"
+      },
+      {
+        "name": "windows-raw-print-embed.mjs",
+        "bytes": 17212,
+        "sha256": "26cb8117d278396e2d3f026d0956c0a218582bdb92802bd4cd85ec31f7c8764c"
+      }
+    ]
+  },
   "note": "Windows 10/11: run Install-Kiosk-Print-Bridge.cmd (one file). Others: unzip, run the installer, then Detect printers in Cashier."
 }

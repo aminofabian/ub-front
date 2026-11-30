@@ -26,9 +26,24 @@
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { createConnection } from "node:net";
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { unlink, writeFile } from "node:fs/promises";
-import { platform as osPlatform, tmpdir } from "node:os";
+import { createHash } from "node:crypto";
+import {
+  appendFileSync,
+  existsSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import {
+  copyFile,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
+import { homedir, platform as osPlatform, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WINDOWS_RAW_PRINT_PS1 } from "./windows-raw-print-embed.mjs";
@@ -598,6 +613,246 @@ function parsePort(raw) {
   return Math.trunc(n);
 }
 
+// ── Self-update (installed macOS / Linux helpers) ────────────────────────────────────
+//
+// The helper keeps itself current so nobody at a till has to download an update.
+//
+// What it will run is decided here and nowhere else:
+//   - The source is one fixed HTTPS origin (the platform's own site). It is never taken
+//     from a request: any web page can reach this server, so a page-supplied URL would let
+//     any site run code on the till. Redirects are refused.
+//   - Only the two files below are ever replaced, each checked against the size and
+//     SHA-256 the manifest lists, and the new copy must start (`--self-test`) before it
+//     is put in place. The previous files are kept as *.previous.
+//   - It only happens for a copy the installer put in ~/.palmart/till-print-bridge and that
+//     launchd or systemd is keeping alive, because the update finishes by exiting and
+//     being restarted. A copy run by hand (or from a source checkout) never rewrites itself.
+// TILL_PRINT_BRIDGE_NO_UPDATE=1 turns it off.
+
+const UPDATE_FILES = ["till-print-bridge.mjs", "windows-raw-print-embed.mjs"];
+const UPDATE_MAX_BYTES = 2_000_000;
+const UPDATE_EVERY_MS = 6 * 60 * 60 * 1000;
+const SELF_TEST = process.argv.includes("--self-test");
+
+function resolveUpdateOrigin() {
+  const fixed = "https://kiosk.ke";
+  const override = (process.env.TILL_PRINT_BRIDGE_UPDATE_ORIGIN || "").trim().replace(/\/+$/, "");
+  if (!override) return fixed;
+  // For tests on this computer only: the one override accepted is this computer itself.
+  if (/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(override)) return override;
+  return fixed;
+}
+const UPDATE_ORIGIN = resolveUpdateOrigin();
+
+const INSTALLED_COPY =
+  IS_UNIX && SCRIPT_DIR === join(homedir(), ".palmart", "till-print-bridge");
+// Set by the installers in the launchd plist / systemd unit, and by nothing else: a shell
+// can inherit systemd's own markers, and a copy started by hand would not be restarted.
+const SUPERVISED = process.env.TILL_PRINT_BRIDGE_SUPERVISED === "1";
+const SELF_UPDATE =
+  !SELF_TEST &&
+  typeof fetch === "function" &&
+  process.env.TILL_PRINT_BRIDGE_NO_UPDATE !== "1" &&
+  (process.env.TILL_PRINT_BRIDGE_SELF_UPDATE === "1" || (INSTALLED_COPY && SUPERVISED));
+
+function sha256Hex(buf) {
+  return createHash("sha256").update(buf).digest("hex");
+}
+
+function installedHash(name) {
+  try {
+    return sha256Hex(readFileSync(join(SCRIPT_DIR, name)));
+  } catch {
+    return "";
+  }
+}
+
+/** Short fingerprint of the running helper, reported by /health. */
+const BUILD = installedHash("till-print-bridge.mjs").slice(0, 12);
+
+/** The manifest's file list, or null unless it names exactly the files we replace. */
+function readUpdateList(manifest) {
+  const files = manifest?.selfUpdate?.files;
+  if (!Array.isArray(files) || files.length !== UPDATE_FILES.length) return null;
+  const out = [];
+  for (const name of UPDATE_FILES) {
+    const entry = files.find((f) => f && f.name === name);
+    if (
+      !entry ||
+      typeof entry.sha256 !== "string" ||
+      !/^[0-9a-f]{64}$/.test(entry.sha256) ||
+      !Number.isInteger(entry.bytes) ||
+      entry.bytes <= 0 ||
+      entry.bytes > UPDATE_MAX_BYTES
+    ) {
+      return null;
+    }
+    out.push({ name, sha256: entry.sha256, bytes: entry.bytes });
+  }
+  return out;
+}
+
+async function fetchUpdateBytes(path) {
+  const res = await fetch(`${UPDATE_ORIGIN}${path}`, {
+    redirect: "error",
+    cache: "no-store",
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status} for ${path}`);
+  const declared = Number(res.headers.get("content-length") || 0);
+  if (declared > UPDATE_MAX_BYTES) throw new Error(`${path} is too large`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > UPDATE_MAX_BYTES) throw new Error(`${path} is too large`);
+  return buf;
+}
+
+function runSelfTest(file) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [file, "--self-test"], {
+      stdio: "ignore",
+      env: { ...process.env, TILL_PRINT_BRIDGE_LOG: "" },
+    });
+    const timer = setTimeout(() => child.kill("SIGKILL"), 20_000);
+    child.on("error", () => {
+      clearTimeout(timer);
+      resolve(false);
+    });
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      resolve(code === 0);
+    });
+  });
+}
+
+let updateBusy = false;
+let lastUpdateCheckAt = 0;
+let lastWorkAt = 0;
+let workInFlight = 0;
+
+// A new build has to prove itself. The swap leaves a marker; a helper that stays up for a
+// minute removes it. If the helper instead starts three times with the marker still there,
+// the build is crashing after start-up (the one thing --self-test cannot see): the previous
+// files are put back and that build is never fetched again.
+const UPDATE_MARKER = join(SCRIPT_DIR, ".update-pending");
+const UPDATE_SKIP = join(SCRIPT_DIR, ".update-skip");
+
+function restorePrevious(names) {
+  for (const name of names) {
+    const live = join(SCRIPT_DIR, name);
+    if (existsSync(`${live}.previous`)) {
+      writeFileSync(live, readFileSync(`${live}.previous`));
+    }
+  }
+}
+
+function guardAgainstBadUpdate() {
+  if (!SELF_UPDATE || !existsSync(UPDATE_MARKER)) return;
+  let marker;
+  try {
+    marker = JSON.parse(readFileSync(UPDATE_MARKER, "utf8"));
+  } catch {
+    marker = {};
+  }
+  const boots = (Number(marker.boots) || 0) + 1;
+  const names = (Array.isArray(marker.files) ? marker.files : []).filter((n) =>
+    UPDATE_FILES.includes(n),
+  );
+  if (boots < 3) {
+    writeFileSync(UPDATE_MARKER, JSON.stringify({ ...marker, files: names, boots }));
+    setTimeout(() => rmSync(UPDATE_MARKER, { force: true }), 60_000).unref();
+    return;
+  }
+  logLine("Self-update: the new build keeps stopping. Putting the previous one back.");
+  writeFileSync(UPDATE_SKIP, installedHash("till-print-bridge.mjs"));
+  restorePrevious(names);
+  rmSync(UPDATE_MARKER, { force: true });
+  process.exit(75);
+}
+
+/** @returns {Promise<"off"|"busy"|"current"|"updated"|"failed">} */
+async function checkForUpdate() {
+  if (!SELF_UPDATE) return "off";
+  if (updateBusy) return "busy";
+  updateBusy = true;
+  lastUpdateCheckAt = Date.now();
+  const stage = join(SCRIPT_DIR, ".update-stage");
+  try {
+    const manifest = JSON.parse(
+      (await fetchUpdateBytes("/downloads/till-print-bridge-manifest.json")).toString("utf8"),
+    );
+    const list = readUpdateList(manifest);
+    if (!list) {
+      logLine("Self-update: the manifest lists no update for this helper.");
+      return "current";
+    }
+    const stale = list.filter((f) => installedHash(f.name) !== f.sha256);
+    if (stale.length === 0) return "current";
+    const offered = list.find((f) => f.name === "till-print-bridge.mjs")?.sha256;
+    if (existsSync(UPDATE_SKIP) && readFileSync(UPDATE_SKIP, "utf8").trim() === offered) {
+      logLine("Self-update: this build was tried and put back. Waiting for a newer one.");
+      return "current";
+    }
+
+    // Build a complete copy beside the live one and prove it starts.
+    await rm(stage, { recursive: true, force: true });
+    await mkdir(stage, { recursive: true });
+    for (const f of list) {
+      const dest = join(stage, f.name);
+      if (!stale.includes(f)) {
+        await copyFile(join(SCRIPT_DIR, f.name), dest);
+        continue;
+      }
+      const buf = await fetchUpdateBytes(`/downloads/till-print-bridge/${f.name}`);
+      if (buf.length !== f.bytes || sha256Hex(buf) !== f.sha256) {
+        throw new Error(`${f.name} does not match the manifest`);
+      }
+      await writeFile(dest, buf, { mode: 0o755 });
+    }
+    if (!(await runSelfTest(join(stage, "till-print-bridge.mjs")))) {
+      throw new Error("the new helper did not pass its start-up test");
+    }
+
+    // Do not cut a receipt in half: wait until nothing is printing and the till has been
+    // quiet for 15 seconds, up to two minutes.
+    for (
+      let i = 0;
+      i < 24 && (workInFlight > 0 || Date.now() - lastWorkAt < 15_000);
+      i++
+    ) {
+      await new Promise((r) => setTimeout(r, 5_000));
+    }
+
+    const names = stale.map((f) => f.name);
+    for (const name of names) {
+      const live = join(SCRIPT_DIR, name);
+      await copyFile(live, `${live}.previous`);
+    }
+    try {
+      for (const name of names) {
+        await rename(join(stage, name), join(SCRIPT_DIR, name));
+      }
+    } catch (e) {
+      // Never leave a new file beside an old one: put every file back.
+      restorePrevious(names);
+      throw e;
+    }
+    writeFileSync(UPDATE_MARKER, JSON.stringify({ files: names, boots: 0 }));
+    await rm(stage, { recursive: true, force: true });
+    logLine(`Self-update: installed ${names.join(", ")}. Restarting.`);
+    // Let a request that slipped in finish, then leave. Non-zero so systemd
+    // (Restart=on-failure) restarts it too; launchd restarts either way.
+    server.close(() => process.exit(75));
+    setTimeout(() => process.exit(75), 5_000).unref();
+    return "updated";
+  } catch (e) {
+    logLine("Self-update failed:", e instanceof Error ? e.message : String(e));
+    await rm(stage, { recursive: true, force: true }).catch(() => {});
+    return "failed";
+  } finally {
+    updateBusy = false;
+  }
+}
+
 const server = createServer(async (req, res) => {
   if (req.method === "OPTIONS") {
     send(res, 204, "");
@@ -605,6 +860,22 @@ const server = createServer(async (req, res) => {
   }
 
   const url = req.url?.split("?")[0] ?? "/";
+
+  // Takes no input: it only asks this helper to look at its fixed update source now.
+  if (req.method === "POST" && (url === "/update/check" || url === "/update/check/")) {
+    const due = SELF_UPDATE && Date.now() - lastUpdateCheckAt > 60_000;
+    if (due) void checkForUpdate();
+    send(res, 202, { ok: true, selfUpdate: SELF_UPDATE, checking: due }, "application/json");
+    return;
+  }
+  if (req.method === "POST") {
+    lastWorkAt = Date.now();
+    workInFlight += 1;
+    res.once("close", () => {
+      workInFlight -= 1;
+      lastWorkAt = Date.now();
+    });
+  }
 
   if (req.method === "GET" && (url === "/health" || url === "/health/")) {
     send(
@@ -621,6 +892,8 @@ const server = createServer(async (req, res) => {
         printEngine: IS_WIN ? PRINT_ENGINE : "cups-or-network",
         ...(IS_WIN ? { listEngine: "usb-pnp-v2" } : {}),
         drawerSwitch: "queue",
+        selfUpdate: SELF_UPDATE,
+        build: BUILD,
         port: PORT,
       },
       "application/json",
@@ -757,7 +1030,21 @@ server.on("error", (err) => {
   process.exit(1);
 });
 
+if (SELF_TEST) {
+  // Everything above loaded and parsed: this copy can start. Used before an update is
+  // put in place. Does not open the port.
+  console.log("self-test ok");
+  process.exit(0);
+}
+
+guardAgainstBadUpdate();
+
 server.listen(PORT, HOST, () => {
+  if (SELF_UPDATE) {
+    logLine(`Self-update: on, from ${UPDATE_ORIGIN} (build ${BUILD})`);
+    setTimeout(() => void checkForUpdate(), 45_000).unref();
+    setInterval(() => void checkForUpdate(), UPDATE_EVERY_MS).unref();
+  }
   logLine(`Till Print Bridge listening on http://${HOST}:${PORT}`);
   logLine(`Platform: ${PLATFORM}`);
   if (IS_UNIX) {

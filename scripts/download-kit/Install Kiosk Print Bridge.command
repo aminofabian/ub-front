@@ -47,6 +47,11 @@ cat > "$PLIST_DST" <<EOF
   </array>
   <key>WorkingDirectory</key>
   <string>${INSTALL_DIR}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>TILL_PRINT_BRIDGE_SUPERVISED</key>
+    <string>1</string>
+  </dict>
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>

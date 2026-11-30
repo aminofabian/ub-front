@@ -14,6 +14,7 @@ import {
 import {
   detectTillBridgeDownloadOs,
   downloadTillPrintBridge,
+  tillBridgeInstallHint,
   type TillBridgeDownloadOs,
 } from "@/lib/till-print-bridge-download";
 
@@ -59,7 +60,7 @@ export function TillBridgeUpdateDialog({ needed }: { needed: boolean }) {
             This computer&apos;s printer helper cannot record a drawer opening that has no sale and no drawout. Anyone at this till can update it.
           </DialogDescription>
         </DialogHeader>
-        {downloaded ? <UpdateSteps os={os} /> : <BeforeDownload />}
+        {downloaded ? <UpdateSteps os={os} /> : <BeforeDownload os={os} />}
         <DialogFooter className="gap-2 sm:gap-2">
           <Button type="button" variant="outline" onClick={dismiss}>
             Not now
@@ -73,10 +74,10 @@ export function TillBridgeUpdateDialog({ needed }: { needed: boolean }) {
   );
 }
 
-function BeforeDownload() {
+function BeforeDownload({ os }: { os: TillBridgeDownloadOs }) {
   return (
     <p className="text-[13px] leading-snug text-[var(--op-muted,#556159)]">
-      The helper runs on this computer, next to the printer. Download puts the update in Downloads. Open that file and click Run. Selling can continue.
+      The helper runs on this computer, next to the printer. Download puts the update in Downloads. {tillBridgeInstallHint(os)} Selling can continue.
     </p>
   );
 }
@@ -99,10 +100,33 @@ function stepsFor(os: TillBridgeDownloadOs): string[] {
       "Leave this page open. This message closes when the helper has restarted.",
     ];
   }
+  const last =
+    "Leave this page open. This message closes when the helper has restarted.";
+  if (os === "macos") {
+    return [
+      "Open Downloads and double-click kiosk-till-print-bridge-macos.zip to unzip it.",
+      "In that folder, double-click Install Kiosk Print Bridge.command. If macOS will not open it, right-click it and choose Open.",
+      last,
+    ];
+  }
+  if (os === "linux") {
+    return [
+      "Open Downloads and unzip kiosk-till-print-bridge-linux.zip.",
+      "In that folder, run: bash install-kiosk-print-bridge.sh",
+      last,
+    ];
+  }
+  if (os === "windows7") {
+    return [
+      "Open Downloads and unzip the file.",
+      "Open Install-Kiosk-Print-Bridge-Win7.cmd in that folder.",
+      last,
+    ];
+  }
   return [
     "Open Downloads and unzip the file.",
     "Run the installer in that folder.",
-    "Leave this page open. This message closes when the helper has restarted.",
+    last,
   ];
 }
 

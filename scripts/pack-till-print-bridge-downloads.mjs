@@ -6,6 +6,7 @@
  */
 
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   copyFileSync,
   mkdirSync,
@@ -66,10 +67,11 @@ mkdirSync(OUT, { recursive: true });
 rmSync(STAGE, { recursive: true, force: true });
 mkdirSync(STAGE, { recursive: true });
 
+// Each package carries its own INSTALL.txt: a Mac download that opened with two pages of
+// Windows steps read as "no Mac installer in here".
 const common = [
   ["till-print-bridge.mjs", BRIDGE],
   ["windows-raw-print-embed.mjs", WIN_RAW_EMBED],
-  ["INSTALL.txt", join(KIT, "INSTALL.txt")],
 ];
 
 const packages = [
@@ -78,6 +80,7 @@ const packages = [
     zip: "kiosk-till-print-bridge-macos.zip",
     files: [
       ...common,
+      ["INSTALL.txt", join(KIT, "INSTALL-MACOS.txt")],
       [
         "Install Kiosk Print Bridge.command",
         join(KIT, "Install Kiosk Print Bridge.command"),
@@ -93,6 +96,7 @@ const packages = [
     zip: "kiosk-till-print-bridge-windows.zip",
     files: [
       ...common,
+      ["INSTALL.txt", join(KIT, "INSTALL.txt")],
       ["windows-raw-print.ps1", WIN_RAW],
       [
         "till-print-bridge-windows.ps1",
@@ -135,6 +139,7 @@ const packages = [
     zip: "kiosk-till-print-bridge-linux.zip",
     files: [
       ...common,
+      ["INSTALL.txt", join(KIT, "INSTALL-LINUX.txt")],
       [
         "install-kiosk-print-bridge.sh",
         join(KIT, "install-kiosk-print-bridge.sh"),
@@ -230,12 +235,31 @@ for (const pkg of packages) {
   }
 }
 
+// Self-update: installed macOS / Linux helpers fetch these two files, one by one, and
+// check each against the size and SHA-256 listed here (see till-print-bridge.mjs).
+const SELF_UPDATE_DIR = join(OUT, "till-print-bridge");
+rmSync(SELF_UPDATE_DIR, { recursive: true, force: true });
+mkdirSync(SELF_UPDATE_DIR, { recursive: true });
+const selfUpdateFiles = [
+  ["till-print-bridge.mjs", BRIDGE],
+  ["windows-raw-print-embed.mjs", WIN_RAW_EMBED],
+].map(([name, src]) => {
+  const bytes = readFileSync(src);
+  writeFileSync(join(SELF_UPDATE_DIR, name), bytes);
+  return {
+    name,
+    bytes: bytes.length,
+    sha256: createHash("sha256").update(bytes).digest("hex"),
+  };
+});
+
 writeFileSync(
   join(OUT, "till-print-bridge-manifest.json"),
   JSON.stringify(
     {
       generatedAt: new Date().toISOString(),
       files: built,
+      selfUpdate: { files: selfUpdateFiles },
       note: "Windows 10/11: run Install-Kiosk-Print-Bridge.cmd (one file). Others: unzip, run the installer, then Detect printers in Cashier.",
     },
     null,

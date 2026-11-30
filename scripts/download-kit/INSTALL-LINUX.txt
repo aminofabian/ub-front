@@ -1,0 +1,32 @@
+Kiosk Till Print Bridge for Linux
+=================================
+
+Lets Kiosk Cashier print to a USB, local or network receipt printer
+connected to THIS computer.
+
+Install or update
+-----------------
+1. Unzip this folder completely and keep the files together.
+2. In a terminal, in this folder, run:
+       bash install-kiosk-print-bridge.sh
+3. Go back to Kiosk Cashier > Printer > Detect printers.
+
+To update, run the same installer again. It replaces the old helper.
+
+Needs Node.js (for example: sudo apt install nodejs).
+
+After installing
+----------------
+- The helper runs as a user service and starts when you log in.
+- Check it: open http://127.0.0.1:19500/health in the browser on this computer.
+- Installed to:  ~/.palmart/till-print-bridge
+
+What is in this folder
+----------------------
+install-kiosk-print-bridge.sh   the installer (run this)
+till-print-bridge.mjs           the helper
+windows-raw-print-embed.mjs     a part the helper loads on every system;
+                                leave it next to the helper
+INSTALL.txt                     this file
+
+On Windows or macOS? Download that package from Kiosk Cashier instead.

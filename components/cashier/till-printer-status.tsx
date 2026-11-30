@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BookOpen, CheckCircle2, ChevronDown, Printer } from "lucide-react";
+import { BookOpen, Check, CheckCircle2, ChevronDown, Printer } from "lucide-react";
 import { toast } from "sonner";
 
 import { CashierPrinterGuideDrawer } from "@/components/cashier/cashier-printer-guide-drawer";
@@ -19,8 +19,15 @@ import {
 } from "@/lib/desktop-api";
 import { IS_DESKTOP } from "@/lib/runtime";
 import {
+  tillBridgeInstallHint,
+  type TillBridgeDownloadOs,
+} from "@/lib/till-print-bridge-download";
+import {
+  autoPickReceiptPrinter,
   fetchTillBridgeHealth,
+  fetchTillCupsPrinters,
   getLocalTillCupsName,
+  nudgeTillBridgeUpdate,
   tillBridgeNeedsDrawerUpdate,
   REQUIRED_WIN_LIST_ENGINE,
   REQUIRED_WIN_PRINT_ENGINE,
@@ -68,6 +75,15 @@ export function TillPrinterStatus({
   );
   const [netHost, setNetHost] = useState("");
   const [netPort, setNetPort] = useState(9100);
+  /** A helper download was started here: watch closely for it to come up. */
+  const [installWait, setInstallWait] = useState<{
+    os: TillBridgeDownloadOs;
+    startedAt: number;
+  } | null>(null);
+  /** What the automatic printer search found once the helper was up. */
+  const [autoPick, setAutoPick] = useState<
+    "idle" | "looking" | "connected" | "choose"
+  >("idle");
 
   useEffect(() => {
     setLocalName(getLocalTillCupsName());
@@ -135,6 +151,74 @@ export function TillPrinterStatus({
     };
   }, []);
 
+  // After a download, the person is off in Downloads running the installer. Check every
+  // few seconds (the normal check is once a minute) so the till notices the moment the
+  // helper starts, for up to ten minutes.
+  const awaitingHelper = installWait != null && bridgeUp !== true;
+  useEffect(() => {
+    if (!awaitingHelper || !installWait) return;
+    let cancelled = false;
+    const check = async () => {
+      if (Date.now() - installWait.startedAt > 600_000) {
+        setInstallWait(null);
+        return;
+      }
+      const h = await fetchTillBridgeHealth();
+      if (cancelled || !h?.ok) return;
+      setHealth(h);
+      setBridgeUp(true);
+    };
+    const id = window.setInterval(() => void check(), 2_500);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [awaitingHelper, installWait]);
+
+  // The helper is running and this till has no printer yet: look once, and if exactly one
+  // receipt printer is plugged in, use it. No Detect click. Like the Windows installer's
+  // own pick above, this is remembered on this computer only; saving it to the branch
+  // stays a deliberate owner action.
+  const autoPickTriedRef = useRef(false);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (IS_DESKTOP || bridgeUp !== true || autoPickTriedRef.current) return;
+    if (branchName || localName || health?.printerName?.trim()) return;
+    autoPickTriedRef.current = true;
+    // One attempt per page: it must survive this effect re-running on the next health
+    // check, so it is only dropped when the component itself goes away.
+    setAutoPick("looking");
+    void fetchTillCupsPrinters()
+      .then((list) => {
+        if (!mountedRef.current) return;
+        const pick = autoPickReceiptPrinter(list);
+        if (!pick) {
+          setAutoPick("choose");
+          // Something to choose from, or nothing found: open the tools so the next
+          // step is on screen instead of behind two taps.
+          if (installWait) {
+            setPanelOpen(true);
+            setSetupOpen(true);
+          }
+          return;
+        }
+        setLocalTillCupsName(pick);
+        setLocalName(pick);
+        onCupsNameChosen?.(pick);
+        setAutoPick("connected");
+        toast.success(`Receipt printer connected: ${pick}`, { duration: 6_000 });
+      })
+      .catch(() => {
+        if (mountedRef.current) setAutoPick("choose");
+      });
+  }, [bridgeUp, branchName, localName, health, installWait, onCupsNameChosen]);
+
   const desktopCupsName =
     desktopCfg?.mode === "cups" ? desktopCfg.cupsName?.trim() || null : null;
 
@@ -176,8 +260,32 @@ export function TillPrinterStatus({
       !winEngineStale &&
       (effectiveName || (IS_DESKTOP && desktopNetworkReady)),
   );
+  // A helper that updates itself is nudged to do it now and nobody is asked to download
+  // anything. Only helpers that cannot (Windows, and anything installed before
+  // self-update existed) still get the "update the printer helper" message.
+  const helperOutdated = !IS_DESKTOP && tillBridgeNeedsDrawerUpdate(health);
+  const helperSelfUpdates = health?.selfUpdate === true;
+  const nudgedRef = useRef(false);
+  /** The helper was asked to update itself and is still too old minutes later. */
+  const [selfUpdateStuck, setSelfUpdateStuck] = useState(false);
+  useEffect(() => {
+    if (!helperOutdated || !helperSelfUpdates) {
+      setSelfUpdateStuck(false);
+      return;
+    }
+    if (!nudgedRef.current) {
+      nudgedRef.current = true;
+      void nudgeTillBridgeUpdate();
+    }
+    // It may be offline or its update may have failed: do not leave the till silently on
+    // an old helper. Ask a person after five minutes, as for any other helper.
+    const t = window.setTimeout(() => setSelfUpdateStuck(true), 300_000);
+    return () => window.clearTimeout(t);
+  }, [helperOutdated, helperSelfUpdates]);
   const updateDialog = (
-    <TillBridgeUpdateDialog needed={!IS_DESKTOP && tillBridgeNeedsDrawerUpdate(health)} />
+    <TillBridgeUpdateDialog
+      needed={helperOutdated && (!helperSelfUpdates || selfUpdateStuck)}
+    />
   );
 
   const readyLabel = effectiveName
@@ -346,6 +454,22 @@ export function TillPrinterStatus({
             <TillBridgeDownloadButton
               compact={compact}
               update={Boolean(winEngineStale)}
+              onDownloadStarted={(os) =>
+                setInstallWait({ os, startedAt: Date.now() })
+              }
+            />
+          ) : null}
+          {installWait ? (
+            <InstallProgress
+              os={installWait.os}
+              helperUp={bridgeUp === true && !winEngineStale}
+              printer={
+                autoPick === "connected"
+                  ? "connected"
+                  : autoPick === "choose"
+                    ? "choose"
+                    : "waiting"
+              }
             />
           ) : null}
           {bridgeUp ? (
@@ -513,5 +637,62 @@ export function TillPrinterStatus({
         </div>
       ) : null}
     </div>
+  );
+}
+
+/**
+ * What happens after "Download", as three lines that tick themselves off. The person only
+ * does the middle one; the till notices the helper and finds the printer on its own.
+ */
+function InstallProgress({
+  os,
+  helperUp,
+  printer,
+}: {
+  os: TillBridgeDownloadOs;
+  helperUp: boolean;
+  printer: "waiting" | "connected" | "choose";
+}) {
+  const steps: { done: boolean; text: string }[] = [
+    { done: true, text: "Downloaded. It is in your Downloads folder." },
+    {
+      done: helperUp,
+      text: helperUp
+        ? "Helper installed and running."
+        : `${tillBridgeInstallHint(os)} This page is watching for it.`,
+    },
+    {
+      done: printer === "connected",
+      text:
+        printer === "connected"
+          ? "Receipt printer connected."
+          : !helperUp
+            ? "The till then finds your receipt printer by itself."
+            : printer === "choose"
+              ? "Pick your receipt printer below."
+              : "Looking for your receipt printer.",
+    },
+  ];
+  return (
+    <ol className="flex flex-col gap-1" aria-live="polite">
+      {steps.map((step, i) => (
+        <li key={i} className="flex items-start gap-1.5 leading-snug">
+          <span
+            aria-hidden
+            className={cn(
+              "mt-px flex size-3.5 shrink-0 items-center justify-center border text-[9px] font-semibold tabular-nums transition-colors duration-200",
+              step.done
+                ? "border-[var(--pos-primary,#1d4b3b)] bg-[var(--pos-primary,#1d4b3b)] text-white"
+                : "border-border text-muted-foreground",
+            )}
+          >
+            {step.done ? <Check className="size-2.5" strokeWidth={3} /> : i + 1}
+          </span>
+          <span className={step.done ? "text-muted-foreground" : "text-foreground"}>
+            {step.text}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }

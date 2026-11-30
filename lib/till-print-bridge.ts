@@ -41,6 +41,10 @@ export type TillBridgeHealth = {
    * queue. Older helpers omit it.
    */
   drawerSwitch?: string;
+  /** True when this helper keeps itself up to date (installed macOS / Linux helpers). */
+  selfUpdate?: boolean;
+  /** Short fingerprint of the running helper. */
+  build?: string;
   port?: number;
 };
 
@@ -51,6 +55,21 @@ export const TILL_BRIDGE_DRAWER_SWITCH = "queue";
 export function tillBridgeNeedsDrawerUpdate(health: TillBridgeHealth | null): boolean {
   if (!health?.ok) return false;
   return health.drawerSwitch !== TILL_BRIDGE_DRAWER_SWITCH;
+}
+
+/**
+ * Ask a self-updating helper to look for its update now instead of at its next six-hourly
+ * check. Sends nothing: the helper only ever fetches from its own fixed source.
+ */
+export async function nudgeTillBridgeUpdate(): Promise<void> {
+  try {
+    await fetch(`${TILL_PRINT_BRIDGE_URL}/update/check`, {
+      ...LOOPBACK_FETCH,
+      method: "POST",
+    });
+  } catch {
+    // The helper checks on its own schedule anyway.
+  }
 }
 
 /** Minimum Windows print engine required for Epson/ePOS USB receipts. */
@@ -182,6 +201,22 @@ export async function fetchTillBridgeHealth(): Promise<TillBridgeHealth | null> 
       done();
     }
   });
+}
+
+/**
+ * The receipt printer to connect without asking, or null when a person should choose.
+ *
+ * Only a certain answer is taken: exactly one queue that looks like a receipt printer.
+ * The system default is deliberately ignored: on most computers that is an office A4
+ * printer, and a receipt sent there wastes a page for every sale.
+ */
+export function autoPickReceiptPrinter(
+  list: Pick<TillCupsPrinterList, "printers"> | null | undefined,
+): string | null {
+  const thermal = (list?.printers ?? []).filter(
+    (p) => p.likelyThermal && p.name.trim(),
+  );
+  return thermal.length === 1 ? thermal[0].name.trim() : null;
 }
 
 /** List local printers on this machine via the till bridge. */
