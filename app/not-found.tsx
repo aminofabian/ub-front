@@ -1,4 +1,8 @@
-import Link from "next/link";
+// Plain links, not next/link: this boundary is drawn into every page's tree on the
+// server, and a next/link here made every page (the till included) fetch the code of the
+// shop's home page, which Next lists as Link's home. These pages are rare; a full load
+// to leave them is fine.
+/* eslint-disable @next/next/no-html-link-for-pages -- deliberate, see above */
 import type { Metadata } from "next";
 
 import { KioskLogo } from "@/components/brand/kiosk-logo";
@@ -38,30 +42,30 @@ export default function NotFound() {
           shop is still open. Go back to the counter, or browse the marketplace.
         </p>
         <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <Link href="/" className={goldCtaClass}>
+          <a href="/" className={goldCtaClass}>
             Back to the shop
-          </Link>
-          <Link href="/marketplace" className={ghostCtaClass}>
+          </a>
+          <a href="/marketplace" className={ghostCtaClass}>
             Browse the marketplace
-          </Link>
-          <Link
+          </a>
+          <a
             href="/help"
             className="inline-flex min-h-11 items-center px-1 text-[13px] font-medium text-[var(--kiosk-text-muted)] underline-offset-4 hover:text-[var(--kiosk-text)] hover:underline"
           >
             Get help
-          </Link>
+          </a>
         </div>
       </main>
 
       <footer className="mx-auto flex w-full max-w-[1100px] flex-wrap items-center justify-between gap-3 border-t border-[var(--kiosk-border)] px-5 pb-24 pt-5 font-mono sm:pb-5 text-[10px] uppercase tracking-[0.14em] text-[var(--kiosk-text-dim)] sm:px-8">
         <span>Kiosk · Retail, in order.</span>
         <span className="flex items-center gap-4">
-          <Link href="/privacy" className="hover:text-[var(--kiosk-text)]">
+          <a href="/privacy" className="hover:text-[var(--kiosk-text)]">
             Privacy
-          </Link>
-          <Link href="/terms" className="hover:text-[var(--kiosk-text)]">
+          </a>
+          <a href="/terms" className="hover:text-[var(--kiosk-text)]">
             Terms
-          </Link>
+          </a>
         </span>
       </footer>
     </div>

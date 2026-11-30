@@ -1,5 +1,9 @@
-import Link from "next/link";
 
+// Plain links, not next/link: this boundary is drawn into every page's tree on the
+// server, and a next/link here made every page (the till included) fetch the code of the
+// shop's home page, which Next lists as Link's home. These pages are rare; a full load
+// to leave them is fine.
+/* eslint-disable @next/next/no-html-link-for-pages -- deliberate, see above */
 import { KioskLogo } from "@/components/brand/kiosk-logo";
 import {
   ghostCtaClass,
@@ -39,12 +43,12 @@ export default function ForbiddenPage() {
           door for you.
         </p>
         <div className="mt-8 flex flex-col items-stretch gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-          <Link href={APP_ROUTES.staffLogin} className={goldCtaClass}>
+          <a href={APP_ROUTES.staffLogin} className={goldCtaClass}>
             Sign in
-          </Link>
-          <Link href="/" className={ghostCtaClass}>
+          </a>
+          <a href="/" className={ghostCtaClass}>
             Go to the shop
-          </Link>
+          </a>
         </div>
       </main>
 
