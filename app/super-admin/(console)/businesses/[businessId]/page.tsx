@@ -9,6 +9,8 @@ import { AuthAlert } from "@/components/auth/auth-alert";
 import { SaSmsCreditsPanel } from "@/components/super-admin/sa-sms-credits-panel";
 import { SaPickupMtaaniPanel } from "@/components/super-admin/sa-pickup-mtaani-panel";
 import { SaSubscriptionPanel } from "@/components/super-admin/sa-subscription-panel";
+import { SaTenantDevicesPanel } from "@/components/super-admin/sa-tenant-devices-panel";
+import { SaTenantPrintersPanel } from "@/components/super-admin/sa-tenant-printers-panel";
 import {
   SaShopHeroButton,
   SaShopPanel,
@@ -838,6 +840,9 @@ function BusinessDetailInner() {
           </Button>
         </div>
       </section>
+
+      {businessId ? <SaTenantDevicesPanel businessId={businessId} /> : null}
+      {businessId ? <SaTenantPrintersPanel businessId={businessId} /> : null}
 
       <div className="grid gap-5 xl:grid-cols-5">
         <SaShopPanel

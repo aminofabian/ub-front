@@ -99,6 +99,11 @@ export async function POST(request: NextRequest) {
     Accept: "application/json",
     Cookie: cookieHeader,
   };
+  // A refresh overwrites the session's device; keep it the visitor's.
+  const userAgent = request.headers.get("user-agent");
+  if (userAgent) {
+    headers["User-Agent"] = userAgent;
+  }
   if (tenantHost) {
     headers["X-Tenant-Host"] = tenantHost;
   }

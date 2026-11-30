@@ -31,6 +31,10 @@ import {
 } from "@/lib/escpos-cash-tender";
 import { IS_DESKTOP } from "@/lib/runtime";
 import {
+  printerConnectionOf,
+  reportTillPrinterStatus,
+} from "@/lib/till-printer-report";
+import {
   buildSupplyInvoiceEscPos,
   type SupplyInvoiceReceiptSnapshot,
 } from "@/lib/supply-invoice-receipt";
@@ -310,7 +314,16 @@ export async function printPosReceipt(
     await openDrawerBeforeReceipt(kickTarget, drawerNotice);
   }
 
+  // Printer status for Super Admin (ADR 0065). Fire-and-forget, throttled.
+  const reportBranch = kickTarget.branchId;
+  const reportTarget = printerConnectionOf(kickTarget);
+
   if (!cupsName && !host) {
+    void reportTillPrinterStatus({
+      outcome: "no_printer",
+      connection: "none",
+      branchId: reportBranch,
+    });
     if (!quiet && !openDrawer) {
       toast.message("No printer on this till. The receipt is on screen.", {
         duration: 6_000,
@@ -321,6 +334,11 @@ export async function printPosReceipt(
 
   const bridgeUp = await isTillPrintBridgeUp();
   if (!bridgeUp) {
+    void reportTillPrinterStatus({
+      outcome: "bridge_down",
+      ...reportTarget,
+      branchId: reportBranch,
+    });
     if (!quiet) {
       toast.message(
         "Printer helper is not running. The receipt is on screen — you can still sell.",
@@ -342,8 +360,22 @@ export async function printPosReceipt(
       });
     });
     if (!quiet) toast.success("Sent to receipt printer.");
+    void reportTillPrinterStatus({
+      outcome: "printed",
+      ...reportTarget,
+      branchId: reportBranch,
+    });
     return true;
   } catch (e) {
+    // A timeout may still have printed, so it is not reported as a failure.
+    if (!(e instanceof Error && e.name === TILL_PRINT_TIMEOUT_ERROR)) {
+      void reportTillPrinterStatus({
+        outcome: "failed",
+        ...reportTarget,
+        failure: e instanceof Error ? e.message : null,
+        branchId: reportBranch,
+      });
+    }
     if (!quiet) {
       const msg =
         e instanceof Error ? e.message : "Could not reach the receipt printer.";

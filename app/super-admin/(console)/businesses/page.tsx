@@ -35,11 +35,15 @@ import { APP_ROUTES, slugDerivedShopUrl } from "@/lib/config";
 import {
   type CreateSaBusinessPayload,
   type SaBusinessRow,
+  type SaPrinterSummary,
   type SaSupportPresencePayload,
+  type SaTenantDeviceSummary,
   createSaBusiness,
   deleteSaBusiness,
   ensureSaTenantSupportThread,
   fetchAllSaBusinesses,
+  fetchSaPrinterSummary,
+  fetchSaTenantDeviceSummary,
   fetchSaEmailRecipients,
   fetchSaSupportPresence,
   reactivateSaBusinessSubscription,
@@ -48,9 +52,11 @@ import { cn } from "@/lib/utils";
 
 import {
   BusinessesTheatre,
+  DEVICE_SUMMARY_DAYS,
   type BusinessesPanel,
   type TenantArrival,
 } from "./_components/businesses-theatre";
+import { PRINTER_SUMMARY_DAYS } from "./_components/printer-status";
 import {
   DEFAULT_FILTERS,
   EMPTY_PRESENCE,
@@ -148,6 +154,17 @@ export default function SuperAdminBusinessesPage() {
   const [watchedIds, setWatchedIds] = useState<Set<string>>(() => new Set());
   const [chatBusyId, setChatBusyId] = useState<string | null>(null);
   const [activatingId, setActivatingId] = useState<string | null>(null);
+  // Tenant id → device mix; null until loaded, and left null if it fails so
+  // the column says nothing rather than "no sign-ins".
+  const [deviceSummary, setDeviceSummary] = useState<ReadonlyMap<
+    string,
+    SaTenantDeviceSummary
+  > | null>(null);
+  // Tenant id → receipt printer state (ADR 0065); null until loaded or on failure.
+  const [printerSummary, setPrinterSummary] = useState<ReadonlyMap<
+    string,
+    SaPrinterSummary
+  > | null>(null);
   const [now, setNow] = useState(() => Date.now());
 
   const router = useRouter();
@@ -206,6 +223,24 @@ export default function SuperAdminBusinessesPage() {
     }
   }, []);
 
+  const reloadDevices = useCallback(async () => {
+    try {
+      const summary = await fetchSaTenantDeviceSummary(DEVICE_SUMMARY_DAYS);
+      setDeviceSummary(new Map(summary.map((row) => [row.businessId, row])));
+    } catch {
+      setDeviceSummary(null);
+    }
+  }, []);
+
+  const reloadPrinters = useCallback(async () => {
+    try {
+      const summary = await fetchSaPrinterSummary(PRINTER_SUMMARY_DAYS);
+      setPrinterSummary(new Map(summary.map((row) => [row.businessId, row])));
+    } catch {
+      setPrinterSummary(null);
+    }
+  }, []);
+
   const reload = useCallback(async () => {
     setLoadError("");
     if (loadedOnce.current) setRefreshing(true);
@@ -224,6 +259,8 @@ export default function SuperAdminBusinessesPage() {
       setStuckIds(new Set(stuck.rows.map((row) => row.businessId)));
       setNow(Date.now());
       void reloadPresence();
+      void reloadDevices();
+      void reloadPrinters();
     } catch (e) {
       setLoadError(
         e instanceof Error ? e.message : "Could not load businesses.",
@@ -233,7 +270,7 @@ export default function SuperAdminBusinessesPage() {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [reloadPresence]);
+  }, [reloadPresence, reloadDevices, reloadPrinters]);
 
   useEffect(() => {
     void reload();
@@ -979,6 +1016,8 @@ export default function SuperAdminBusinessesPage() {
         onToggleWatch={toggleWatch}
         activatingId={activatingId}
         onActivate={onActivateTenant}
+        deviceSummary={deviceSummary}
+        printerSummary={printerSummary}
         now={now}
         filters={filters}
         onFiltersChange={updateFilters}

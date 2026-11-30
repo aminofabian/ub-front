@@ -26,7 +26,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { slugDerivedShopUrl } from "@/lib/config";
-import type { SaBusinessRow } from "@/lib/super-admin-api";
+import {
+  SA_DEVICE_KIND_LABEL,
+  SA_DEVICE_KIND_ORDER,
+  type SaBusinessRow,
+  type SaPrinterSummary,
+  type SaTenantDeviceSummary,
+} from "@/lib/super-admin-api";
 import { cn } from "@/lib/utils";
 
 import {
@@ -48,6 +54,7 @@ import {
   whatsappHref,
   type LiveMode,
 } from "./tenant-filters";
+import { printerStatusOf } from "./printer-status";
 
 export type BusinessesPanel =
   | { kind: "create" }
@@ -68,9 +75,89 @@ const ICON_BUTTON =
  */
 const ICON_SLOT = "hidden size-7 shrink-0 @4xl:block";
 
-/** Checkbox | tenant | owner | plan | live | joined | actions */
+/** Checkbox | tenant | owner | plan | live | joined | devices | printer | actions */
 const WIDE_COLUMNS =
-  "@4xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.35fr)_4.5rem_minmax(0,1.3fr)_4.5rem_auto]";
+  "@4xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.35fr)_4.5rem_minmax(0,1.3fr)_4.5rem_minmax(0,1.2fr)_minmax(0,1.1fr)_auto]";
+
+/** Window the device summary covers; matches the API default. */
+export const DEVICE_SUMMARY_DAYS = 30;
+
+/**
+ * Devices a tenant's users signed in from: "Phone 2 · Computer 1" (distinct
+ * users per kind). `summary` undefined = no sign-in in the window; `loaded`
+ * false = the summary has not arrived (or failed), so say nothing.
+ */
+/** Receipt printer state (ADR 0065); `loaded` false = say nothing yet. */
+function PrinterState({
+  summary,
+  loaded,
+  now,
+}: {
+  summary: SaPrinterSummary | undefined;
+  loaded: boolean;
+  now: number;
+}) {
+  if (!loaded) {
+    return (
+      <span className="text-[11px] text-muted-foreground" aria-label="Printers not loaded">
+        —
+      </span>
+    );
+  }
+  const status = printerStatusOf(summary, now);
+  return (
+    <span
+      className={cn(
+        "min-w-0 truncate text-[11.5px]",
+        status.tone === "attention"
+          ? cn(ATTENTION, "font-semibold")
+          : status.tone === "ok"
+            ? "text-foreground/80"
+            : "text-muted-foreground",
+      )}
+      title={status.title}
+    >
+      <span className="@4xl:hidden">Printer: </span>
+      {status.label}
+    </span>
+  );
+}
+
+function DeviceMix({
+  summary,
+  loaded,
+}: {
+  summary: SaTenantDeviceSummary | undefined;
+  loaded: boolean;
+}) {
+  if (!loaded) {
+    return (
+      <span className="text-[11px] text-muted-foreground" aria-label="Devices not loaded">
+        —
+      </span>
+    );
+  }
+  const parts = SA_DEVICE_KIND_ORDER.flatMap((kind) => {
+    const n = summary?.usersByKind[kind];
+    return n ? [`${SA_DEVICE_KIND_LABEL[kind]} ${n}`] : [];
+  });
+  if (parts.length === 0) {
+    return (
+      <span className="text-[11px] text-muted-foreground">
+        No sign-ins in {DEVICE_SUMMARY_DAYS} days
+      </span>
+    );
+  }
+  const text = parts.join(" · ");
+  return (
+    <span
+      className="min-w-0 truncate text-[11.5px] text-foreground/80"
+      title={`Users signed in from, last ${DEVICE_SUMMARY_DAYS} days: ${text}`}
+    >
+      {text}
+    </span>
+  );
+}
 
 function panelEquals(a: BusinessesPanel | null, b: BusinessesPanel) {
   if (!a) return false;
@@ -594,6 +681,10 @@ function TenantRow({
   arrived,
   watched,
   activating,
+  devices,
+  devicesLoaded,
+  printer,
+  printersLoaded,
   onOpen,
   onToggleChecked,
   onToggleWatch,
@@ -609,6 +700,10 @@ function TenantRow({
   arrived: boolean;
   watched: boolean;
   activating: boolean;
+  devices: SaTenantDeviceSummary | undefined;
+  devicesLoaded: boolean;
+  printer: SaPrinterSummary | undefined;
+  printersLoaded: boolean;
   onOpen: () => void;
   onToggleChecked: (checked: boolean) => void;
   onToggleWatch: () => void;
@@ -753,6 +848,12 @@ function TenantRow({
             <span className="@4xl:hidden">Joined </span>
             {formatAgo(created, now)}
           </span>
+          <span className="flex min-w-0">
+            <DeviceMix summary={devices} loaded={devicesLoaded} />
+          </span>
+          <span className="flex min-w-0">
+            <PrinterState summary={printer} loaded={printersLoaded} now={now} />
+          </span>
         </div>
 
         <div className="col-start-2 flex items-center gap-0.5 @2xl:col-start-3 @2xl:row-start-2 @2xl:justify-end @2xl:self-center @4xl:col-auto @4xl:row-auto">
@@ -858,6 +959,10 @@ export type BusinessesTheatreProps = {
   /** Tenant whose Activate request is in flight, if any. */
   activatingId: string | null;
   onActivate: (row: SaBusinessRow) => void;
+  /** Device mix per tenant id; null until it loads (or when it failed). */
+  deviceSummary: ReadonlyMap<string, SaTenantDeviceSummary> | null;
+  /** Printer state per tenant id; null until it loads (or when it failed). */
+  printerSummary: ReadonlyMap<string, SaPrinterSummary> | null;
   /** ms epoch used for every "ago" label so the table stays consistent. */
   now: number;
   filters: TenantFilters;
@@ -899,6 +1004,8 @@ export function BusinessesTheatre({
   onToggleWatch,
   activatingId,
   onActivate,
+  deviceSummary,
+  printerSummary,
   now,
   filters,
   onFiltersChange,
@@ -1191,6 +1298,8 @@ export function BusinessesTheatre({
           <span>Plan</span>
           <span>Live</span>
           <span>Joined</span>
+          <span>Devices</span>
+          <span>Printer</span>
           <span className="sr-only">Actions</span>
         </div>
 
@@ -1218,6 +1327,10 @@ export function BusinessesTheatre({
                 arrived={arrivedIds.has(row.id)}
                 watched={watchedIds.has(row.id)}
                 activating={activatingId === row.id}
+                devices={deviceSummary?.get(row.id)}
+                devicesLoaded={deviceSummary !== null}
+                printer={printerSummary?.get(row.id)}
+                printersLoaded={printerSummary !== null}
                 onOpen={() => selectPanel({ kind: "business", id: row.id })}
                 onToggleChecked={(checked) =>
                   onToggleSelected(row.id, checked)

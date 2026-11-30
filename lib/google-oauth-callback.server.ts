@@ -196,6 +196,10 @@ export async function handleGoogleOAuthCallback(
         Accept: "application/json",
         // Carry ub.oauth_bind through for the browser-binding check.
         Cookie: req.headers.get("cookie") ?? "",
+        // Record the visitor's device on the new session.
+        ...(req.headers.get("user-agent")
+          ? { "User-Agent": req.headers.get("user-agent") as string }
+          : {}),
       },
       body: JSON.stringify({ code, state }),
       redirect: "manual",

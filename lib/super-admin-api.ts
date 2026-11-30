@@ -2662,6 +2662,145 @@ export async function fetchSaBusinessStats(
   );
 }
 
+/** Wire values from `GET /super-admin/businesses/{id}/devices` and `/device-summary`. */
+export type SaDeviceKind =
+  | "phone"
+  | "tablet"
+  | "computer"
+  | "mobile_app"
+  | "desktop_app"
+  | "unknown";
+
+export const SA_DEVICE_KIND_LABEL: Record<SaDeviceKind, string> = {
+  phone: "Phone",
+  tablet: "Tablet",
+  computer: "Computer",
+  mobile_app: "Mobile app",
+  desktop_app: "Desktop app",
+  unknown: "Unknown",
+};
+
+/** Display order: the kinds an operator cares about first. */
+export const SA_DEVICE_KIND_ORDER: SaDeviceKind[] = [
+  "phone",
+  "tablet",
+  "computer",
+  "mobile_app",
+  "desktop_app",
+  "unknown",
+];
+
+export type SaTenantDevice = {
+  userId: string;
+  userName: string | null;
+  kind: SaDeviceKind;
+  os: string | null;
+  browser: string | null;
+  firstSeenAt: string | null;
+  lastSeenAt: string | null;
+  sessionCount: number;
+};
+
+export type SaTenantDeviceSummary = {
+  businessId: string;
+  /** Kind → distinct users who signed in with it in the window. */
+  usersByKind: Partial<Record<SaDeviceKind, number>>;
+  lastSeenAt: string | null;
+};
+
+export async function fetchSaTenantDevices(
+  businessId: string,
+  days = 30,
+): Promise<SaTenantDevice[]> {
+  return saRequest<SaTenantDevice[]>(
+    `${API_ROUTES.superAdminBusinesses}/${businessId}/devices?days=${days}`,
+    { method: "GET" },
+  );
+}
+
+export async function fetchSaTenantDeviceSummary(
+  days = 30,
+): Promise<SaTenantDeviceSummary[]> {
+  return saRequest<SaTenantDeviceSummary[]>(
+    `${API_ROUTES.superAdminBusinesses}/device-summary?days=${days}`,
+    { method: "GET" },
+  );
+}
+
+/** `GET /super-admin/businesses/printer-summary` row (ADR 0065). */
+export type SaPrinterSummary = {
+  businessId: string;
+  /** Browser tills that reported in the window. */
+  tills: number;
+  printing: number;
+  /** Last print failed, or the Print Bridge was not running. */
+  failing: number;
+  /** Picked a printer, nothing printed since. */
+  configured: number;
+  noPrinter: number;
+  lastPrintedAt: string | null;
+  desktopInstalls: number;
+  desktopWithPrinter: number;
+};
+
+export type SaTillPrinterOutcome =
+  | "printed"
+  | "failed"
+  | "no_printer"
+  | "bridge_down"
+  | "configured";
+
+export type SaTillPrinter = {
+  deviceKey: string;
+  branchId: string | null;
+  branchName: string | null;
+  lastUserId: string | null;
+  lastUserName: string | null;
+  connection: "system" | "network" | "none";
+  printerName: string | null;
+  bridgeVersion: string | null;
+  bridgePlatform: string | null;
+  lastOutcome: SaTillPrinterOutcome;
+  lastFailure: string | null;
+  reportedAt: string;
+  lastPrintedAt: string | null;
+  lastFailedAt: string | null;
+};
+
+export type SaDesktopPrinter = {
+  installId: string;
+  cloudBusinessId: string | null;
+  businessName: string;
+  appVersion: string | null;
+  platform: string | null;
+  printerMode: "system" | "network" | "none" | null;
+  printerConfigured: boolean | null;
+  lastSeenAt: string;
+};
+
+export type SaBusinessPrinters = {
+  tills: SaTillPrinter[];
+  desktopInstalls: SaDesktopPrinter[];
+};
+
+export async function fetchSaPrinterSummary(
+  days = 90,
+): Promise<SaPrinterSummary[]> {
+  return saRequest<SaPrinterSummary[]>(
+    `${API_ROUTES.superAdminBusinesses}/printer-summary?days=${days}`,
+    { method: "GET" },
+  );
+}
+
+export async function fetchSaBusinessPrinters(
+  businessId: string,
+): Promise<SaBusinessPrinters> {
+  return saRequest<SaBusinessPrinters>(
+    `${API_ROUTES.superAdminBusinesses}/${businessId}/printers`,
+    { method: "GET" },
+  );
+}
+
 export type SaPlatformOverview = {
   tenants: {
     total: number;

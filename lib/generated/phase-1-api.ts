@@ -1524,6 +1524,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/till-printer-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A browser till reports its receipt printer (ADR 0065). The business is the session's and the till is the X-Till-Device-Id header. Latest state wins; an older report only moves the last-printed / last-failed times forward. 404 when branchId is not this business's. */
+        post: operations["reportTillPrinterStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/till-devices": {
         parameters: {
             query?: never;
@@ -3892,6 +3909,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/super-admin/businesses/printer-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Per tenant, browser tills by their latest print outcome and connected Kiosk Desktop installs with a printer, over the last `days` (default 90, 1-365). Tenants with nothing reported are omitted. ADR 0065. */
+        get: operations["printerSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/super-admin/businesses/{businessId}/printers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Every browser till and desktop install printer one tenant reported. 404 when the business does not exist. ADR 0065. */
+        get: operations["listPrinters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/super-admin/businesses/device-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Per tenant, how many distinct users signed in from each kind of device in the last `days` (default 30, 1-365). Worked out from the User-Agent stored on user sessions. Tenants with no sign-in in the window are omitted. */
+        get: operations["deviceSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/super-admin/businesses/{businessId}/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Each user's devices for one tenant in the last `days` (default 30, 1-365), newest first. 404 when the business does not exist. */
+        get: operations["listDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/super-admin/businesses/{businessId}/users/{userId}/resend-verification": {
         parameters: {
             query?: never;
@@ -4350,6 +4435,108 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["closeShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/{shiftId}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Moves the caller's own open shift onto the till named by X-Till-Device-Id (power cut, broken device). Same drawer, sales and counts; unpaid delivery bills held by the old till move with it. Opener only. 400 without a till id, 409 when the shift is closed or this till already has an open shift. Repeating the call on the same till returns the shift. Each move is recorded; a later POST /api/v1/sales from the old till whose clientSoldAt falls before the move is booked on this shift while it is open (ADR 0062). */
+        post: operations["transferShift"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/handover-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Colleagues who could take a till at this branch: active, hold shifts.open, work this branch or none, and have a PIN. Excludes the caller. Needs shifts.close. */
+        get: operations["handoverCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/{shiftId}/handovers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The shift's opener asks a colleague to take the till, from the till the shift is open on (409 otherwise). Replaces any pending handover for the shift; waits 30 minutes. 201 on success. Needs shifts.close. ADR 0064. */
+        post: operations["requestHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/handovers/incoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Pending handovers addressed to the caller on the till named by X-Till-Device-Id. No expected cash: the count is blind. */
+        get: operations["incomingHandovers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/handovers/{handoverId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description The incoming cashier's count and PIN, on the same till. 403 when addressed to someone else (PIN not tried), 422 wrong PIN, 423 locked, 409 expired / called off / other till / shift no longer open. Closes the outgoing shift on the count and returns the incoming shift; repeating after success returns it again. */
+        post: operations["acceptHandover"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/handovers/{handoverId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Calls off a pending handover: cancelled when the outgoing cashier calls it, declined when the incoming one does. */
+        post: operations["cancelHandover"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7847,6 +8034,262 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["setMyPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/profile-lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Whether this sign-in has opened My profile with the SMS code (ADR 0061). Phones are masked to the last four digits. */
+        get: operations["profileLockStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/profile-lock/send-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Texts a 6-digit code to the caller's approved phone. 409 without an approved phone, 429 within 45 s of the last code or after 5 wrong tries, 503 when no SMS provider is set up (the code is never returned unless app.staff-profile-lock.return-otp-when-stubbed is on). */
+        post: operations["sendProfileCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/profile-lock/unlock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Checks the code and opens My profile and GET /api/v1/payroll/me for this sign-in session, up to 12 hours. */
+        post: operations["unlockProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/phone-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Add or change your own phone (Kenyan mobile). It waits for someone else with users.update; it applies at once only when nobody else holds that permission. */
+        post: operations["requestPhone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-phone-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Pending phone numbers staff entered for themselves (users.update). */
+        get: operations["listPendingStaffPhoneRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-phone-requests/{requestId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Makes the number the user's phone (users.update). 403 on your own request, 409 when already handled. */
+        post: operations["approveStaffPhoneRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff-phone-requests/{requestId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["declineStaffPhoneRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/work-profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The caller's private work record: facts from the shop's records plus what they added. 423 until this sign-in has entered the profile SMS code (ADR 0061). ADR 0063. */
+        get: operations["getWorkProfile"];
+        /** @description Save headline, summary, skills (max 20), other jobs and education (max 10 each). 423 until this sign-in has entered the profile SMS code (ADR 0061). ADR 0063. */
+        put: operations["updateWorkProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description References I asked for (requested, written, declined). Referee contact only when they chose to share it. 423 until this sign-in has entered the profile SMS code (ADR 0061). ADR 0063. */
+        get: operations["myReferences"];
+        put?: never;
+        /** @description Ask an owner/admin (users.update) of this shop for a reference; one open request per referee. 423 until this sign-in has entered the profile SMS code (ADR 0061). ADR 0063. */
+        post: operations["requestReference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/references/referees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Who I can ask: users.update holders of this shop except me. 423 until this sign-in has entered the profile SMS code (ADR 0061). ADR 0063. */
+        get: operations["refereeCandidates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/references/{referenceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description Put a written reference on my CV or take it off. 423 until this sign-in has entered the profile SMS code (ADR 0061). ADR 0063. */
+        patch: operations["setReferenceOnCv"];
+        trace?: never;
+    };
+    "/api/v1/me/references/{referenceId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Withdraw a request or remove a reference. 423 until this sign-in has entered the profile SMS code (ADR 0061). ADR 0063. */
+        post: operations["withdrawReference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description References staff asked me for (users.update). ADR 0063. */
+        get: operations["referenceRequestsForMe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference-requests/{referenceId}/write": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Write or edit a reference addressed to me. 404 if it is not addressed to me, 409 once declined. ADR 0063. */
+        post: operations["writeReference"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reference-requests/{referenceId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Decline a reference request addressed to me. ADR 0063. */
+        post: operations["declineReference"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11437,6 +11880,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/login-supplier": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["loginSupplier"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login-pin": {
         parameters: {
             query?: never;
@@ -14882,6 +15341,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cash-drawer/opens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCashDrawerOpens"];
+        put?: never;
+        /** Save one cash-drawer opening (till pulse or key) */
+        post: operations["recordCashDrawerOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash-drawer/opens/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Drawer openings for a shift, each matched to one cash payment or drawout */
+        get: operations["logCashDrawerOpens"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cash-drawer/opens/{clientEventId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["closeCashDrawerOpen"];
+        trace?: never;
+    };
     "/api/v1/shifts/{shiftId}/drawer-balances": {
         parameters: {
             query?: never;
@@ -14906,6 +15415,23 @@ export interface paths {
             cookie?: never;
         };
         get: operations["lastClosedShiftFloat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/shifts/transferable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The caller's own open shifts at this branch bound to a different till than X-Till-Device-Id. Empty when the request has no till id. */
+        get: operations["transferableShifts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17213,6 +17739,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description 423 until this sign-in has entered the profile SMS code (ADR 0061). */
         get: operations["selfPortal"];
         put?: never;
         post?: never;
@@ -20090,6 +20617,36 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        HandoverCandidateResponse: {
+            userId?: string;
+            name?: string;
+        };
+        PostShiftHandoverRequest: {
+            toUserId: string;
+        };
+        PostAcceptHandoverRequest: {
+            countedCash: number;
+            denominations?: components["schemas"]["DenominationEntry"][];
+            pin: string;
+            notes?: string;
+        };
+        ShiftHandoverResponse: {
+            id?: string;
+            shiftId?: string;
+            branchId?: string;
+            tillLabel?: string;
+            fromUserId?: string;
+            fromUserName?: string;
+            toUserId?: string;
+            toUserName?: string;
+            status?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+            countedCash?: number;
+            newShiftId?: string;
+        };
         SetUserItemTypesRequest: {
             itemTypeIds: string[];
         };
@@ -23944,6 +24501,98 @@ export interface components {
             emailsSent?: string[];
             skipped?: string[];
         };
+        ReportTillPrinterStatusRequest: {
+            branchId?: string;
+            /** @enum {string} */
+            connection: "system" | "network" | "none";
+            /** @description OS print queue name. Never a network printer's address. */
+            printerName?: string;
+            bridgeVersion?: string;
+            bridgePlatform?: string;
+            /** @enum {string} */
+            outcome: "printed" | "failed" | "no_printer" | "bridge_down" | "configured";
+            failure?: string;
+            /** Format: date-time */
+            reportedAt: string;
+        };
+        SaPrinterSummaryResponse: {
+            businessId?: string;
+            /** Format: int32 */
+            tills?: number;
+            /** Format: int32 */
+            printing?: number;
+            /** Format: int32 */
+            failing?: number;
+            /** Format: int32 */
+            configured?: number;
+            /** Format: int32 */
+            noPrinter?: number;
+            /** Format: date-time */
+            lastPrintedAt?: string;
+            /** Format: int32 */
+            desktopInstalls?: number;
+            /** Format: int32 */
+            desktopWithPrinter?: number;
+        };
+        SaTillPrinterRow: {
+            deviceKey?: string;
+            branchId?: string;
+            branchName?: string;
+            lastUserId?: string;
+            lastUserName?: string;
+            /** @enum {string} */
+            connection?: "system" | "network" | "none";
+            printerName?: string;
+            bridgeVersion?: string;
+            bridgePlatform?: string;
+            /** @enum {string} */
+            lastOutcome?: "printed" | "failed" | "no_printer" | "bridge_down" | "configured";
+            lastFailure?: string;
+            /** Format: date-time */
+            reportedAt?: string;
+            /** Format: date-time */
+            lastPrintedAt?: string;
+            /** Format: date-time */
+            lastFailedAt?: string;
+        };
+        SaDesktopPrinterRow: {
+            installId?: string;
+            cloudBusinessId?: string;
+            businessName?: string;
+            appVersion?: string;
+            platform?: string;
+            /** @enum {string} */
+            printerMode?: "system" | "network" | "none";
+            printerConfigured?: boolean;
+            /** Format: date-time */
+            lastSeenAt?: string;
+        };
+        SaBusinessPrintersResponse: {
+            tills?: components["schemas"]["SaTillPrinterRow"][];
+            desktopInstalls?: components["schemas"]["SaDesktopPrinterRow"][];
+        };
+        SaTenantDeviceResponse: {
+            userId?: string;
+            userName?: string;
+            /** @enum {string} */
+            kind?: "phone" | "tablet" | "computer" | "mobile_app" | "desktop_app" | "unknown";
+            os?: string;
+            browser?: string;
+            /** Format: date-time */
+            firstSeenAt?: string;
+            /** Format: date-time */
+            lastSeenAt?: string;
+            /** Format: int64 */
+            sessionCount?: number;
+        };
+        SaTenantDeviceSummaryResponse: {
+            businessId?: string;
+            usersByKind?: {
+                [key: string]: number;
+            };
+            /** Format: date-time */
+            lastSeenAt?: string;
+        };
         SaImpersonateRequest: {
             userId?: string;
         };
@@ -24337,6 +24986,84 @@ export interface components {
             /** Format: int32 */
             quantity?: number;
             total?: number;
+        };
+        PostCashDrawerOpenRequest: {
+            /** Format: uuid */
+            clientEventId: string;
+            /**
+             * Format: date-time
+             * @description Till clock when the drawer opened
+             */
+            openedAt: string;
+            /** @enum {string} */
+            source: "KEY" | "TRIGGERED";
+            /** @enum {string} */
+            reason: "KEY" | "CASH_SALE" | "REPRINT" | "UNKNOWN";
+            branchId: string;
+            shiftId?: string;
+            saleId?: string;
+            sensorConfirmed?: boolean;
+        };
+        PatchCashDrawerOpenRequest: {
+            /** Format: date-time */
+            closedAt?: string;
+            sensorConfirmed?: boolean;
+        };
+        CashDrawerOpenResponse: {
+            id?: string;
+            clientEventId?: string;
+            branchId?: string;
+            shiftId?: string;
+            saleId?: string;
+            /** Format: date-time */
+            openedAt?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** @enum {string} */
+            source?: "KEY" | "TRIGGERED";
+            /** @enum {string} */
+            reason?: "KEY" | "CASH_SALE" | "REPRINT" | "UNKNOWN";
+            sensorConfirmed?: boolean;
+            performedBy?: string;
+            tillDeviceKey?: string;
+        };
+        CashDrawerOpenLogResponse: {
+            rows?: components["schemas"]["CashDrawerOpenLogRow"][];
+            /** @description Openings with no cash payment or drawout */
+            unmatched?: number;
+            /** @description Cash payments and drawouts on the shift. coincided is true when a drawer opening explains that tender. */
+            tenders?: components["schemas"]["CashDrawerOpenLogTender"][];
+        };
+        CashDrawerOpenLogTender: {
+            id?: string;
+            /** @enum {string} */
+            kind?: "CASH" | "DRAWOUT";
+            label?: string;
+            amount?: number;
+            /** Format: date-time */
+            at?: string;
+            /** @description True when this cash payment or drawout lines up with a drawer opening */
+            coincided?: boolean;
+            /** Format: date-time */
+            drawerOpenedAt?: string | null;
+        };
+        CashDrawerOpenLogRow: {
+            id?: string;
+            /** Format: date-time */
+            openedAt?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** @enum {string} */
+            source?: "KEY" | "TRIGGERED";
+            /** @enum {string} */
+            reason?: "KEY" | "CASH_SALE" | "REPRINT" | "UNKNOWN";
+            matched?: boolean;
+            /** @enum {string|null} */
+            matchKind?: "CASH" | "DRAWOUT" | null;
+            matchLabel?: string | null;
+            matchAmount?: number | null;
+            /** Format: date-time */
+            matchAt?: string | null;
         };
         ShiftResponse: {
             id?: string;
@@ -26358,6 +27085,12 @@ export interface components {
             cloudBusinessId?: string;
             licenseState?: string;
             plan?: string;
+            /**
+             * @description Receipt printer mode (ADR 0065); other values are ignored.
+             * @enum {string}
+             */
+            printerMode?: "system" | "network" | "none";
+            printerConfigured?: boolean;
         };
         StaffSmsSendRequest: {
             templateKey: string;
@@ -26470,6 +27203,10 @@ export interface components {
         PosTillAwaitRequest: {
             amount: number;
             phoneNumber?: string;
+            /** @description Optional id of the cart tab this await belongs to. With it the till keeps one open await per tab; without it, one per till. */
+            slot?: string;
+            /** @description Optional ids of the tabs still open on this till. This till's awaits for any other tab are closed. */
+            liveSlots?: string[];
         };
         PosTillAwaitResponse: {
             accepted?: boolean;
@@ -27818,7 +28555,9 @@ export interface components {
             lines: components["schemas"]["CreateGroceryInvoiceLineRequest"][];
             notes?: string;
             remote?: boolean;
+            /** @description Optional on a remote bill. When set, an M-Pesa prompt is sent. Blank sends the bill with no phone. */
             customerPhone?: string;
+            /** @description Optional link to an existing customer. A bill does not require a saved customer. */
             customerId?: string;
         };
         GroceryInvoiceLineResponse: {
@@ -27852,6 +28591,8 @@ export interface components {
             /** Format: date-time */
             cancelledAt?: string;
             cancelledReason?: string;
+            /** @description Register that sent this delivery bill. */
+            tillDeviceKey?: string;
             paidBy?: string;
             paidByName?: string;
             /** Format: date-time */
@@ -29699,13 +30440,16 @@ export interface components {
             tillListen?: components["schemas"]["PosTillListenFeatureFlagsPatch"];
             hubAlerts?: components["schemas"]["HubAlertsFeatureFlagsPatch"];
             posCashierDrawoutAccess?: components["schemas"]["CashierDrawoutAccessPatch"];
+            /** @description Show the opening screen while pages load. Absent leaves the stored value. Default on. An unpaid shop cannot turn it off. */
             uiOpeningLoader?: boolean;
-            /** Paint the shop's name on the opening screen. Absent leaves the stored value. Default off. Paying shops only. */
+            /** @description Paint the shop's own name on the opening screen. Absent leaves the stored value. Default off. Paying shops only. */
             uiOpeningLoaderNamed?: boolean;
             shiftsDisabled?: boolean;
+            /** @description Email stock (buying, selling, on-hand) and today's sales when a shift closes. Absent means on. */
             shiftsEmailCloseReports?: boolean;
+            /** @description Supplier shops only — clerks take counter orders the cashier is paid for. Absent keeps the stored value; default off. */
             supplierCounterOrders?: boolean;
-            /** Only registered tills may sell / PIN-unlock when the branch already has trusted tills. Absent / false keeps selling open (default). */
+            /** @description Only registered tills may sell / PIN-unlock when the branch already has trusted tills. Absent / false keeps selling open for any signed-in till worker (default). */
             tillRequireTrusted?: boolean;
         };
         HubAlertsFeatureFlagsPatch: {
@@ -30119,7 +30863,142 @@ export interface components {
         };
         UpdateMeRequest: {
             name?: string;
+            /** @description Files a phone request (see /api/v1/me/phone-request) instead of changing the phone directly. */
             phone?: string;
+        };
+        WorkFacts: {
+            name?: string;
+            email?: string;
+            phone?: string;
+            shopName?: string;
+            branchName?: string;
+            roleName?: string;
+            title?: string;
+            /** Format: date */
+            startDate?: string;
+            stillWorking?: boolean;
+            /** Format: int64 */
+            shiftsWorked?: number;
+        };
+        ExperienceItem: {
+            role?: string;
+            place?: string;
+            from?: string;
+            to?: string;
+            notes?: string;
+        };
+        EducationItem: {
+            course?: string;
+            school?: string;
+            year?: string;
+        };
+        WorkProfileResponse: {
+            facts?: components["schemas"]["WorkFacts"];
+            headline?: string;
+            summary?: string;
+            skills?: string[];
+            experience?: components["schemas"]["ExperienceItem"][];
+            education?: components["schemas"]["EducationItem"][];
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        UpdateWorkProfileRequest: {
+            headline?: string;
+            summary?: string;
+            skills?: string[];
+            experience?: components["schemas"]["ExperienceItem"][];
+            education?: components["schemas"]["EducationItem"][];
+        };
+        RefereeCandidate: {
+            userId?: string;
+            name?: string;
+            roleName?: string;
+        };
+        RequestReferenceRequest: {
+            refereeUserId: string;
+            note?: string;
+        };
+        IncludeOnCvRequest: {
+            includeOnCv?: boolean;
+        };
+        MyReferenceResponse: {
+            id?: string;
+            refereeUserId?: string;
+            refereeName?: string;
+            refereeTitle?: string;
+            /** @enum {string} */
+            status?: "requested" | "written" | "declined";
+            requestNote?: string;
+            referenceText?: string;
+            shareContact?: boolean;
+            refereePhone?: string;
+            refereeEmail?: string;
+            includeOnCv?: boolean;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: date-time */
+            respondedAt?: string;
+        };
+        ReferenceRequestResponse: {
+            id?: string;
+            staffUserId?: string;
+            staffName?: string;
+            staffRoleName?: string;
+            /** Format: date */
+            staffStartDate?: string;
+            /** Format: int64 */
+            staffShiftsWorked?: number;
+            /** @enum {string} */
+            status?: "requested" | "written";
+            requestNote?: string;
+            referenceText?: string;
+            refereeTitle?: string;
+            shareContact?: boolean;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: date-time */
+            respondedAt?: string;
+        };
+        WriteReferenceRequest: {
+            text: string;
+            refereeTitle?: string;
+            shareContact?: boolean;
+        };
+        ProfileLockStatusResponse: {
+            unlocked?: boolean;
+            /** Format: date-time */
+            unlockedUntil?: string;
+            hasPhone?: boolean;
+            phoneHint?: string;
+            pendingPhoneHint?: string;
+            /** Format: date-time */
+            pendingRequestedAt?: string;
+        };
+        ProfileUnlockRequest: {
+            code: string;
+        };
+        ProfileUnlockResponse: {
+            unlocked?: boolean;
+            /** Format: date-time */
+            unlockedUntil?: string;
+        };
+        PhoneChangeRequest: {
+            phone: string;
+        };
+        PhoneChangeResponse: {
+            /** @enum {string} */
+            status?: "pending" | "applied" | "unchanged";
+            phoneHint?: string;
+        };
+        StaffPhoneRequestResponse: {
+            id?: string;
+            userId?: string;
+            userName?: string;
+            userEmail?: string;
+            phone?: string;
+            currentPhone?: string;
+            /** Format: date-time */
+            requestedAt?: string;
         };
         PatchItemSupplierLinkRequest: {
             supplierSku?: string;
@@ -30526,6 +31405,8 @@ export interface components {
             parentItemName?: string;
             variantName?: string;
             packageVariant?: boolean;
+            /** @description Catalog department (item type) of the linked item */
+            itemTypeId?: string | null;
             /** Format: int64 */
             version?: number;
             /** Format: date-time */
@@ -32151,6 +33032,8 @@ export interface components {
             variantOfItemId?: string;
             packageVariant?: boolean;
             packageUnitsPerSale?: number;
+            weighed?: boolean;
+            unitType?: string;
             parentName?: string;
         };
         StaffPerformanceRow: {
@@ -34810,6 +35693,11 @@ export interface components {
             lastStkStatus?: string;
             /** Format: date-time */
             lastStkAt?: string;
+            /** @description Who the goods went to, when the cashier wrote a name. */
+            notes?: string;
+            cancelledReason?: string;
+            /** @description Register that sent this delivery bill. Other tills do not see it. */
+            tillDeviceKey?: string;
         };
         GroceryDraftListResponse: {
             drafts?: components["schemas"]["GroceryDraftSummaryResponse"][];
@@ -39476,6 +40364,30 @@ export interface operations {
             };
         };
     };
+    reportTillPrinterStatus: {
+        parameters: {
+            query?: never;
+            header: {
+                "X-Till-Device-Id": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTillPrinterStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     list: {
         parameters: {
             query: {
@@ -39989,6 +40901,8 @@ export interface operations {
             query: {
                 search?: string;
                 status?: string;
+                /** @description When set, only suppliers with an active product link to a catalog item in one of these departments (item types). An empty list returns no suppliers (used for grocery clerks with no department assignments). */
+                itemTypeIds?: string[];
                 pageable: components["schemas"]["Pageable"];
             };
             header?: never;
@@ -43550,6 +44464,96 @@ export interface operations {
             };
         };
     };
+    printerSummary: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaPrinterSummaryResponse"][];
+                };
+            };
+        };
+    };
+    listPrinters: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaBusinessPrintersResponse"];
+                };
+            };
+        };
+    };
+    deviceSummary: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaTenantDeviceSummaryResponse"][];
+                };
+            };
+        };
+    };
+    listDevices: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SaTenantDeviceResponse"][];
+                };
+            };
+        };
+    };
     resendUserVerification: {
         parameters: {
             query?: never;
@@ -44429,6 +45433,146 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ShiftResponse"];
+                };
+            };
+        };
+    };
+    transferShift: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shiftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShiftResponse"];
+                };
+            };
+        };
+    };
+    handoverCandidates: {
+        parameters: {
+            query: {
+                branchId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HandoverCandidateResponse"][];
+                };
+            };
+        };
+    };
+    requestHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                shiftId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostShiftHandoverRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShiftHandoverResponse"];
+                };
+            };
+        };
+    };
+    incomingHandovers: {
+        parameters: {
+            query: {
+                branchId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShiftHandoverResponse"][];
+                };
+            };
+        };
+    };
+    acceptHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                handoverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostAcceptHandoverRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShiftResponse"];
+                };
+            };
+        };
+    };
+    cancelHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                handoverId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShiftHandoverResponse"];
                 };
             };
         };
@@ -50392,6 +51536,374 @@ export interface operations {
             };
         };
     };
+    profileLockStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProfileLockStatusResponse"];
+                };
+            };
+        };
+    };
+    sendProfileCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageSealSendCodeResponse"];
+                };
+            };
+        };
+    };
+    unlockProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileUnlockRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ProfileUnlockResponse"];
+                };
+            };
+        };
+    };
+    requestPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PhoneChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PhoneChangeResponse"];
+                };
+            };
+        };
+    };
+    listPendingStaffPhoneRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StaffPhoneRequestResponse"][];
+                };
+            };
+        };
+    };
+    approveStaffPhoneRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    declineStaffPhoneRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    getWorkProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WorkProfileResponse"];
+                };
+            };
+        };
+    };
+    updateWorkProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["WorkProfileResponse"];
+                };
+            };
+        };
+    };
+    myReferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyReferenceResponse"][];
+                };
+            };
+        };
+    };
+    requestReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestReferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyReferenceResponse"];
+                };
+            };
+        };
+    };
+    refereeCandidates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RefereeCandidate"][];
+                };
+            };
+        };
+    };
+    setReferenceOnCv: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IncludeOnCvRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyReferenceResponse"];
+                };
+            };
+        };
+    };
+    withdrawReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    referenceRequestsForMe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReferenceRequestResponse"][];
+                };
+            };
+        };
+    };
+    writeReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteReferenceRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ReferenceRequestResponse"];
+                };
+            };
+        };
+    };
+    declineReference: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                referenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     mute: {
         parameters: {
             query?: never;
@@ -52964,6 +54476,10 @@ export interface operations {
             query?: {
                 branchId?: string;
                 status?: string;
+                /** @description When true, only delivery bills for one till. A bill on another till is not included. */
+                remote?: boolean;
+                /** @description Register to list when remote=true. Cashiers are always scoped to their own X-Till-Device-Id. */
+                tillDeviceKey?: string;
             };
             header?: never;
             path?: never;
@@ -56743,6 +58259,30 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LoginResponse"];
+                };
+            };
+        };
+    };
+    loginSupplier: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierPortalLoginRequest"];
             };
         };
         responses: {
@@ -63296,6 +64836,109 @@ export interface operations {
             };
         };
     };
+    listCashDrawerOpens: {
+        parameters: {
+            query: {
+                shiftId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Openings on that shift, newest first */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashDrawerOpenResponse"][];
+                };
+            };
+        };
+    };
+    recordCashDrawerOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostCashDrawerOpenRequest"];
+            };
+        };
+        responses: {
+            /** @description This client event was already stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashDrawerOpenResponse"];
+                };
+            };
+            /** @description Stored */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashDrawerOpenResponse"];
+                };
+            };
+        };
+    };
+    logCashDrawerOpens: {
+        parameters: {
+            query: {
+                shiftId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Oldest first. matched is false when no cash payment or drawout explains the opening. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashDrawerOpenLogResponse"];
+                };
+            };
+        };
+    };
+    closeCashDrawerOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clientEventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchCashDrawerOpenRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CashDrawerOpenResponse"];
+                };
+            };
+        };
+    };
     drawerBalances: {
         parameters: {
             query?: never;
@@ -63336,6 +64979,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LastClosedShiftFloatResponse"];
+                };
+            };
+        };
+    };
+    transferableShifts: {
+        parameters: {
+            query: {
+                branchId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ShiftResponse"][];
                 };
             };
         };
@@ -66666,6 +68331,13 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["StaffPaySelfResponse"];
                 };
+            };
+            /** @description Profile locked */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

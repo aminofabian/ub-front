@@ -111,6 +111,11 @@ export async function POST(request: NextRequest) {
     Accept: "application/json",
     "Idempotency-Key": newLoginIdempotencyKey(),
   };
+  // Record the visitor's device on the session, not this server's agent.
+  const userAgent = request.headers.get("user-agent");
+  if (userAgent) {
+    headers["User-Agent"] = userAgent;
+  }
   // Omitted on the platform apex: the API then resolves the shop from the email.
   if (tenantId) {
     headers["X-Tenant-Id"] = tenantId;

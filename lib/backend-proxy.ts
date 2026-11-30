@@ -27,6 +27,9 @@ import {
 
 const HEADER_ALLOWLIST = [
   "authorization",
+  // The visitor's browser, so sessions record the real device (super-admin →
+  // Devices). Without it every web session is stored as Node's own agent.
+  "user-agent",
   "content-type",
   "accept",
   "idempotency-key",

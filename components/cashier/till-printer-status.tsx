@@ -22,6 +22,7 @@ import {
   type DesktopPrinterConfig,
 } from "@/lib/desktop-api";
 import { IS_DESKTOP } from "@/lib/runtime";
+import { reportTillPrinterStatus } from "@/lib/till-printer-report";
 import {
   tillBridgeInstallHint,
   type TillBridgeDownloadOs,
@@ -56,6 +57,16 @@ type TillPrinterStatusProps = {
  * Cloud: Till Print Bridge download + Detect.
  * Desktop: built-in device bridge; Detect (CUPS) or network IP.
  */
+/** Super Admin printer status (ADR 0065): this till now has a printer chosen. */
+function reportPrinterPicked(name: string, branchId: string | null | undefined) {
+  void reportTillPrinterStatus({
+    outcome: "configured",
+    connection: "system",
+    printerName: name,
+    branchId,
+  });
+}
+
 export function TillPrinterStatus({
   cupsName,
   branchId,
@@ -110,8 +121,9 @@ export function TillPrinterStatus({
     setLocalTillCupsName(fromInstaller);
     setLocalName(fromInstaller);
     onCupsNameChosen?.(fromInstaller);
+    reportPrinterPicked(fromInstaller, branchId);
     toast.success(`Receipt printer ready: ${fromInstaller}`, { duration: 6_000 });
-  }, [health, branchName, localName, onCupsNameChosen]);
+  }, [health, branchName, localName, onCupsNameChosen, branchId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -218,13 +230,14 @@ export function TillPrinterStatus({
         setLocalTillCupsName(pick);
         setLocalName(pick);
         onCupsNameChosen?.(pick);
+        reportPrinterPicked(pick, branchId);
         setAutoPick("connected");
         toast.success(`Receipt printer connected: ${pick}`, { duration: 6_000 });
       })
       .catch(() => {
         if (mountedRef.current) setAutoPick("choose");
       });
-  }, [bridgeUp, branchName, localName, health, installWait, onCupsNameChosen]);
+  }, [bridgeUp, branchName, localName, health, installWait, onCupsNameChosen, branchId]);
 
   const desktopCupsName =
     desktopCfg?.mode === "cups" ? desktopCfg.cupsName?.trim() || null : null;
@@ -314,6 +327,7 @@ export function TillPrinterStatus({
       setLocalTillCupsName(cups);
       setLocalName(cups);
       onCupsNameChosen?.(cups);
+      reportPrinterPicked(cups, branchId);
 
       if (IS_DESKTOP) {
         setSaving(true);
