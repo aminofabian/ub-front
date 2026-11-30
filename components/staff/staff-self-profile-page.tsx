@@ -20,6 +20,7 @@ import {
 } from "@/components/dashboard-page-ui";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { useDashboard } from "@/components/dashboard-provider";
+import { StaffCvSection } from "@/components/staff/staff-cv-section";
 import { APP_ROUTES } from "@/lib/config";
 import {
   fetchMyOAuthLinks,
@@ -50,7 +51,7 @@ const ink = "text-[var(--order-ink,#15231f)]";
 const mute =
   "text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]";
 
-type SectionId = "overview" | "pay" | "complaint";
+type SectionId = "overview" | "pay" | "cv" | "complaint";
 
 /**
  * Employee self-service desk: identity, salary / advances, workplace concern.
@@ -73,6 +74,13 @@ export function StaffSelfProfilePage() {
   const [complaintSubject, setComplaintSubject] = useState("Workplace concern");
   const [complaintBody, setComplaintBody] = useState("");
   const [complaintSending, setComplaintSending] = useState(false);
+
+  // A "reference written" notification links to ?tab=cv.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "cv") {
+      setSection("cv");
+    }
+  }, []);
 
   const canReadPay =
     canViewPayrollSelf ||
@@ -220,6 +228,7 @@ export function StaffSelfProfilePage() {
             [
               ["overview", "You"],
               ["pay", "Pay"],
+              ["cv", "CV"],
               ["complaint", "Concern"],
             ] as const
           ).map(([id, label]) => (
@@ -502,6 +511,8 @@ export function StaffSelfProfilePage() {
               onRetry={() => void loadPay()}
             />
           ) : null}
+
+          {section === "cv" ? <StaffCvSection /> : null}
 
           {section === "complaint" ? (
             <div className="space-y-3">

@@ -44,6 +44,9 @@ const TYPE_LABELS: Record<string, string> = {
   "drawout.recorded": "Cash drawout recorded",
   "sale.voided": "Sale voided",
   "till.access_requested": "Till waiting to be trusted",
+  "staff.phone_requested": "Phone number to approve",
+  "staff.reference_requested": "Reference requested",
+  "staff.reference_written": "Your reference is ready",
   "profit_pocket.friday_reminder": "Friday Pocket",
 };
 
@@ -122,6 +125,12 @@ function defaultActionUrl(notificationType: string): string {
       return "/business/logs";
     case "till.access_requested":
       return "/tills/review";
+    case "staff.phone_requested":
+      return "/users?phoneRequests=1";
+    case "staff.reference_requested":
+      return "/users?references=1";
+    case "staff.reference_written":
+      return "/my-profile?tab=cv";
     case "profit_pocket.friday_reminder":
       return "/business?pocket=1";
     case "onboarding.web_order":

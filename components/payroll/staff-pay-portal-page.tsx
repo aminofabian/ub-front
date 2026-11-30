@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { AuthenticatedShellGate } from "@/components/auth/authenticated-shell-gate";
 import { StaffPayPortalLoader } from "@/components/payroll/staff-pay-portal-loader";
+import { ProfileLockGate } from "@/components/staff/profile-lock-gate";
 import { APP_ROUTES } from "@/lib/config";
 import { useDashboard } from "@/components/dashboard-provider";
 import { Permission, hasPermission } from "@/lib/permissions";
@@ -46,11 +47,13 @@ function StaffPayPortalGate({
   }
 
   return (
-    <StaffPayPortalLoader
-      branding={branding}
-      phoneSegment={phoneSegment}
-      backHref={APP_ROUTES.overview}
-    />
+    <ProfileLockGate className="min-h-[100dvh] justify-center">
+      <StaffPayPortalLoader
+        branding={branding}
+        phoneSegment={phoneSegment}
+        backHref={APP_ROUTES.overview}
+      />
+    </ProfileLockGate>
   );
 }
 

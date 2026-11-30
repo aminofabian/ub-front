@@ -66,6 +66,8 @@ import {
 } from "./_lib/create-user-draft";
 import { isDepartmentHeadRole } from "@/lib/department-counter";
 import { RolePicker } from "./_components/role-picker";
+import { StaffPhoneRequestsPanel } from "./_components/staff-phone-requests-panel";
+import { ReferenceRequestsPanel } from "./_components/reference-requests-panel";
 
 type Feedback = { kind: "success" | "error"; text: string } | null;
 
@@ -953,6 +955,15 @@ export default function UsersPage() {
             to invite users.
           </p>
         ) : null}
+
+        {canUpdate ? (
+          <StaffPhoneRequestsPanel
+            currentUserId={me?.id ?? null}
+            onResolved={() => void loadData()}
+          />
+        ) : null}
+
+        {canUpdate ? <ReferenceRequestsPanel /> : null}
 
         <UsersTheatre
           users={users}
