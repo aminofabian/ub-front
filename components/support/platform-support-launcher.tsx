@@ -4,11 +4,17 @@ import * as React from "react";
 import { usePathname } from "next/navigation";
 
 import { useOptionalTenant } from "@/components/providers/tenant-provider";
-import {
-  GuestSupportLauncher,
-  type GuestSupportContext,
-} from "@/components/support/guest-support-chat";
+import dynamic from "next/dynamic";
+
+import type { GuestSupportContext } from "@/components/support/guest-support-chat";
 import { PLATFORM_DOMAIN } from "@/lib/config";
+
+// The root layout mounts this on every page, but the chat only shows on the public
+// kiosk.ke pages: its code is fetched there, not on the till or the dashboard.
+const GuestSupportLauncher = dynamic(
+  () => import("@/components/support/guest-support-chat").then((m) => m.GuestSupportLauncher),
+  { ssr: false },
+);
 
 /**
  * Paths that are never part of the public kiosk.ke site. Pure URL gating — the

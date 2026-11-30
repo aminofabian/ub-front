@@ -2,9 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 
-import { BranchSetupDialog } from "@/components/setup/branch-setup-dialog";
-import { ShiftSetupDialog } from "@/components/setup/shift-setup-dialog";
-import { TillSetupDialog } from "@/components/setup/till-setup-dialog";
+import dynamic from "next/dynamic";
 import {
   activeSetupHostId,
   completeSetup,
@@ -13,6 +11,21 @@ import {
   registerSetupHost,
   subscribeSetup,
 } from "@/lib/setup-requirements";
+
+// Only drawn when something is missing, so their code (the shift count above all) is
+// fetched then, not with every page.
+const BranchSetupDialog = dynamic(
+  () => import("@/components/setup/branch-setup-dialog").then((m) => m.BranchSetupDialog),
+  { ssr: false },
+);
+const ShiftSetupDialog = dynamic(
+  () => import("@/components/setup/shift-setup-dialog").then((m) => m.ShiftSetupDialog),
+  { ssr: false },
+);
+const TillSetupDialog = dynamic(
+  () => import("@/components/setup/till-setup-dialog").then((m) => m.TillSetupDialog),
+  { ssr: false },
+);
 
 /**
  * Mount once per shell. Draws the "set this up first" dialog (branch, shift or till) whenever

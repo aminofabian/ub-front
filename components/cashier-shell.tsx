@@ -1,5 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { preloadWhenIdle, WhenOpened } from "@/components/when-opened";
+
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
@@ -33,8 +36,6 @@ import {
   MoreSection,
   useCashierMobileChrome,
 } from "@/components/cashier/cashier-app-chrome";
-import { CashierAdminCapabilitiesModal } from "@/components/cashier/cashier-admin-capabilities-modal";
-import { CashierReceiptShopModal } from "@/components/cashier/cashier-receipt-shop-modal";
 import { BranchRequiredBanner } from "@/components/branch-required-banner";
 import { SetupRequirementHost } from "@/components/setup/setup-requirement-host";
 import { PosReadinessBanner } from "@/components/pos-readiness-banner";
@@ -67,11 +68,20 @@ import {
 import { useCashierTemplate } from "@/hooks/use-cashier-template";
 import { cn } from "@/lib/utils";
 
+// Loaded the first time each is opened (see WhenOpened), and fetched quietly once the
+// till is idle so that first open is instant. Keeps them out of the first download.
+const loadCashierAdminCapabilitiesModal = () => import("@/components/cashier/cashier-admin-capabilities-modal").then((m) => m.CashierAdminCapabilitiesModal);
+const loadCashierReceiptShopModal = () => import("@/components/cashier/cashier-receipt-shop-modal").then((m) => m.CashierReceiptShopModal);
+const CashierAdminCapabilitiesModal = dynamic(loadCashierAdminCapabilitiesModal, { ssr: false });
+const CashierReceiptShopModal = dynamic(loadCashierReceiptShopModal, { ssr: false });
+const LAZY_DIALOGS_CASHIERSHELL = [loadCashierAdminCapabilitiesModal, loadCashierReceiptShopModal];
+
 type CashierShellProps = {
   children: React.ReactNode;
 };
 
 export function CashierShell({ children }: CashierShellProps) {
+  useEffect(() => preloadWhenIdle(LAZY_DIALOGS_CASHIERSHELL), []);
   const router = useRouter();
   const pathname = usePathname();
   const online = useOnlineStatus();
@@ -784,59 +794,63 @@ export function CashierShell({ children }: CashierShellProps) {
         ) : null}
 
         {canManageCashierCapabilities ? (
-          <CashierAdminCapabilitiesModal
-            open={capsOpen}
-            onOpenChange={setCapsOpen}
-            brandTheme={brandTheme}
-            priceEditEnabled={
-              featureFlags[POS_CASHIER_CAPABILITY_FLAGS.priceEdit] === true
-            }
-            createProductEnabled={
-              featureFlags[POS_CASHIER_CAPABILITY_FLAGS.createProduct] === true
-            }
-            weighedToggleEnabled={
-              featureFlags[POS_CASHIER_CAPABILITY_FLAGS.weighedToggle] !== false
-            }
-            addPhotoEnabled={
-              featureFlags[POS_CASHIER_CAPABILITY_FLAGS.addPhoto] === true
-            }
-            orderPadEnabled={
-              featureFlags[POS_CASHIER_CAPABILITY_FLAGS.orderPad] !== false
-            }
-            orderConfirmEnabled={
-              featureFlags[POS_CASHIER_CAPABILITY_FLAGS.orderConfirm] !== false
-            }
-            drawoutEnabled={
-              featureFlags[POS_CASHIER_CAPABILITY_FLAGS.drawout] === true
-            }
-            drawoutAccess={business?.cashierDrawout}
-            catalogHybridEnabled={
-              featureFlags[POS_CASHIER_CAPABILITY_FLAGS.catalogHybrid] === true
-            }
-            mpesaCodeEnabled={
-              featureFlags[POS_CASHIER_CAPABILITY_FLAGS.mpesaCode] === true
-            }
-            branchId={branchId}
-            onSaved={() => refreshSession()}
-          />
+          <WhenOpened open={capsOpen}>
+            <CashierAdminCapabilitiesModal
+              open={capsOpen}
+              onOpenChange={setCapsOpen}
+              brandTheme={brandTheme}
+              priceEditEnabled={
+                featureFlags[POS_CASHIER_CAPABILITY_FLAGS.priceEdit] === true
+              }
+              createProductEnabled={
+                featureFlags[POS_CASHIER_CAPABILITY_FLAGS.createProduct] === true
+              }
+              weighedToggleEnabled={
+                featureFlags[POS_CASHIER_CAPABILITY_FLAGS.weighedToggle] !== false
+              }
+              addPhotoEnabled={
+                featureFlags[POS_CASHIER_CAPABILITY_FLAGS.addPhoto] === true
+              }
+              orderPadEnabled={
+                featureFlags[POS_CASHIER_CAPABILITY_FLAGS.orderPad] !== false
+              }
+              orderConfirmEnabled={
+                featureFlags[POS_CASHIER_CAPABILITY_FLAGS.orderConfirm] !== false
+              }
+              drawoutEnabled={
+                featureFlags[POS_CASHIER_CAPABILITY_FLAGS.drawout] === true
+              }
+              drawoutAccess={business?.cashierDrawout}
+              catalogHybridEnabled={
+                featureFlags[POS_CASHIER_CAPABILITY_FLAGS.catalogHybrid] === true
+              }
+              mpesaCodeEnabled={
+                featureFlags[POS_CASHIER_CAPABILITY_FLAGS.mpesaCode] === true
+              }
+              branchId={branchId}
+              onSaved={() => refreshSession()}
+            />
+          </WhenOpened>
         ) : null}
 
         {roleKey !== "cashier" ? (
-          <CashierReceiptShopModal
-            open={receiptShopOpen}
-            onOpenChange={setReceiptShopOpen}
-            brandTheme={brandTheme}
-            shopName={business?.name?.trim() || ""}
-            branchId={branchId}
-            branchName={currentBranch?.name}
-            branchAddress={currentBranch?.address}
-            branchReceipt={currentBranch?.receipt}
-            lastReceiptNo={business?.lastReceiptNo}
-            nextReceiptNo={business?.nextReceiptNo}
-            onSaved={async () => {
-              await Promise.all([refreshSession(), refreshBranches()]);
-            }}
-          />
+          <WhenOpened open={receiptShopOpen}>
+            <CashierReceiptShopModal
+              open={receiptShopOpen}
+              onOpenChange={setReceiptShopOpen}
+              brandTheme={brandTheme}
+              shopName={business?.name?.trim() || ""}
+              branchId={branchId}
+              branchName={currentBranch?.name}
+              branchAddress={currentBranch?.address}
+              branchReceipt={currentBranch?.receipt}
+              lastReceiptNo={business?.lastReceiptNo}
+              nextReceiptNo={business?.nextReceiptNo}
+              onSaved={async () => {
+                await Promise.all([refreshSession(), refreshBranches()]);
+              }}
+            />
+          </WhenOpened>
         ) : null}
       </div>
     </CashierMobileChromeProvider>

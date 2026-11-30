@@ -1,5 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { preloadWhenIdle, WhenOpened } from "@/components/when-opened";
+
 import {
   useCallback,
   useEffect,
@@ -45,8 +48,6 @@ import { CART_QTY_PORTIONS } from "./cashier-qty-control";
 import { KioskWave, KioskWaveLine } from "@/components/ui/kiosk-wave";
 import { flyToCart } from "./pos-fly-to-cart";
 import { CashierOrderConfirmDrawer } from "@/components/cashier/cashier-order-confirm-drawer";
-import { OrderPadDrawer } from "@/components/order-pad/order-pad-drawer";
-import { TenantOrderDrawer } from "@/components/order/tenant-order-drawer";
 import { Button } from "@/components/ui/button";
 import {
   fetchItemById,
@@ -116,12 +117,8 @@ import {
 import { AirtimeQuickAction } from "@/components/airtime/airtime-quick-action";
 import type { AirtimeCartPayload } from "@/lib/airtime-cart-line";
 import { BarcodeScanner } from "@/components/barcode-scanner";
-import { CashierCreateProductModal } from "./cashier-create-product-modal";
 import { buildCashierTools } from "./cashier-pos-tools";
 import { CashierEditPriceModal } from "./cashier-edit-price-modal";
-import { CashierCreditTabsModal } from "./cashier-credit-tabs-modal";
-import { CashierReceiveTillDrawer } from "./cashier-receive-till-drawer";
-import { CashierSuppliersModal } from "./cashier-suppliers-modal";
 import {
   CASHIER_FOCUS_SELL_EVENT,
   CASHIER_OPEN_CART_EVENT,
@@ -130,6 +127,22 @@ import {
   dispatchCashierTools,
   type CashierMobileToolId,
 } from "@/lib/cashier-mobile-events";
+
+// Loaded the first time each is opened (see WhenOpened), and fetched quietly once the
+// till is idle so that first open is instant. Keeps them out of the first download.
+const loadCashierCreateProductModal = () => import("./cashier-create-product-modal").then((m) => m.CashierCreateProductModal);
+const loadCashierSuppliersModal = () => import("./cashier-suppliers-modal").then((m) => m.CashierSuppliersModal);
+const loadCashierReceiveTillDrawer = () => import("./cashier-receive-till-drawer").then((m) => m.CashierReceiveTillDrawer);
+const loadCashierCreditTabsModal = () => import("./cashier-credit-tabs-modal").then((m) => m.CashierCreditTabsModal);
+const loadOrderPadDrawer = () => import("@/components/order-pad/order-pad-drawer").then((m) => m.OrderPadDrawer);
+const loadTenantOrderDrawer = () => import("@/components/order/tenant-order-drawer").then((m) => m.TenantOrderDrawer);
+const CashierCreateProductModal = dynamic(loadCashierCreateProductModal, { ssr: false });
+const CashierSuppliersModal = dynamic(loadCashierSuppliersModal, { ssr: false });
+const CashierReceiveTillDrawer = dynamic(loadCashierReceiveTillDrawer, { ssr: false });
+const CashierCreditTabsModal = dynamic(loadCashierCreditTabsModal, { ssr: false });
+const OrderPadDrawer = dynamic(loadOrderPadDrawer, { ssr: false });
+const TenantOrderDrawer = dynamic(loadTenantOrderDrawer, { ssr: false });
+const LAZY_DIALOGS_CASHIERPOSLAYOUT = [loadCashierCreateProductModal, loadCashierSuppliersModal, loadCashierReceiveTillDrawer, loadCashierCreditTabsModal, loadOrderPadDrawer, loadTenantOrderDrawer];
 
 const POS_TOOL_CHIP = salesToolBtnClass;
 
@@ -1529,6 +1542,7 @@ function SearchHitTile({
 }
 
 export function CashierPosLayout(props: CashierPosLayoutProps) {
+  useEffect(() => preloadWhenIdle(LAZY_DIALOGS_CASHIERPOSLAYOUT), []);
   const {
     pageTitle = "Point of sale",
     checkoutCompletedKey = 0,
@@ -3878,99 +3892,111 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
         onPick={handlePickItem}
       />
 
-      <CashierCreateProductModal
-        open={createProductOpen}
-        onOpenChange={(o) => {
-          setCreateProductOpen(o);
-          if (!o) window.requestAnimationFrame(() => focusSearch());
-        }}
-        brandTheme={dialogBrandTheme}
-        currency={currency}
-        branchId={branchId}
-        itemTypes={itemTypes}
-        preferredItemTypeId={preferredItemTypeId}
-        canLinkSupplier={allowLinkSupplierProducts}
-        onCreated={(item, unitPrice) => {
-          const added = addLine(item, 1, unitPrice);
-          if (added) markAdded(item.id);
-        }}
-      />
+      <WhenOpened open={createProductOpen}>
+        <CashierCreateProductModal
+          open={createProductOpen}
+          onOpenChange={(o) => {
+            setCreateProductOpen(o);
+            if (!o) window.requestAnimationFrame(() => focusSearch());
+          }}
+          brandTheme={dialogBrandTheme}
+          currency={currency}
+          branchId={branchId}
+          itemTypes={itemTypes}
+          preferredItemTypeId={preferredItemTypeId}
+          canLinkSupplier={allowLinkSupplierProducts}
+          onCreated={(item, unitPrice) => {
+            const added = addLine(item, 1, unitPrice);
+            if (added) markAdded(item.id);
+          }}
+        />
+      </WhenOpened>
 
-      <CashierSuppliersModal
-        open={suppliersOpen}
-        onOpenChange={(o) => {
-          setSuppliersOpen(o);
-          if (!o) window.requestAnimationFrame(() => focusSearch());
-        }}
-        brandTheme={dialogBrandTheme}
-        canWrite={allowCreateSupplier}
-        canLink={allowLinkSupplierProducts}
-        canReceive={allowReceiveSupply}
-        onReceiveSupply={(supplier) => {
-          if (!supplier?.id) {
-            toast.message("Pick a supplier first", {
-              description: "Select a vendor, then Open till — you stay on cashier.",
+      <WhenOpened open={suppliersOpen}>
+        <CashierSuppliersModal
+          open={suppliersOpen}
+          onOpenChange={(o) => {
+            setSuppliersOpen(o);
+            if (!o) window.requestAnimationFrame(() => focusSearch());
+          }}
+          brandTheme={dialogBrandTheme}
+          canWrite={allowCreateSupplier}
+          canLink={allowLinkSupplierProducts}
+          canReceive={allowReceiveSupply}
+          onReceiveSupply={(supplier) => {
+            if (!supplier?.id) {
+              toast.message("Pick a supplier first", {
+                description: "Select a vendor, then Open till — you stay on cashier.",
+              });
+              return;
+            }
+            setSuppliersOpen(false);
+            setReceiveTillSupplier({
+              id: supplier.id,
+              name: supplier.name,
             });
-            return;
+            setReceiveTillOpen(true);
+          }}
+        />
+      </WhenOpened>
+
+      <WhenOpened open={receiveTillOpen}>
+        <CashierReceiveTillDrawer
+          open={receiveTillOpen}
+          onOpenChange={(o) => {
+            setReceiveTillOpen(o);
+            if (!o) {
+              setReceiveTillSupplier(null);
+              window.requestAnimationFrame(() => focusSearch());
+            }
+          }}
+          supplierId={receiveTillSupplier?.id ?? null}
+          supplierName={receiveTillSupplier?.name ?? null}
+        />
+      </WhenOpened>
+
+      <WhenOpened open={creditTabsOpen}>
+        <CashierCreditTabsModal
+          open={creditTabsOpen}
+          onOpenChange={(o) => {
+            setCreditTabsOpen(o);
+            if (!o) window.requestAnimationFrame(() => focusSearch());
+          }}
+          brandTheme={dialogBrandTheme}
+          currency={currency}
+          receiptPrinter={cart.receiptPrinter}
+        />
+      </WhenOpened>
+
+      <WhenOpened open={orderPadOpen}>
+        <OrderPadDrawer
+          open={orderPadOpen}
+          onOpenChange={(o) => {
+            setOrderPadOpen(o);
+            if (!o) window.requestAnimationFrame(() => focusSearch());
+          }}
+          branchId={branchId}
+          canWrite={canWriteOrderPad}
+        />
+      </WhenOpened>
+
+      <WhenOpened open={supplierOrderOpen}>
+        <TenantOrderDrawer
+          open={supplierOrderOpen}
+          onOpenChange={(o) => {
+            setSupplierOrderOpen(o);
+            if (!o) window.requestAnimationFrame(() => focusSearch());
+          }}
+          onOpenConfirm={
+            allowOrderConfirm
+              ? () => {
+                  setSupplierOrderOpen(false);
+                  setOrderConfirmOpen(true);
+                }
+              : undefined
           }
-          setSuppliersOpen(false);
-          setReceiveTillSupplier({
-            id: supplier.id,
-            name: supplier.name,
-          });
-          setReceiveTillOpen(true);
-        }}
-      />
-
-      <CashierReceiveTillDrawer
-        open={receiveTillOpen}
-        onOpenChange={(o) => {
-          setReceiveTillOpen(o);
-          if (!o) {
-            setReceiveTillSupplier(null);
-            window.requestAnimationFrame(() => focusSearch());
-          }
-        }}
-        supplierId={receiveTillSupplier?.id ?? null}
-        supplierName={receiveTillSupplier?.name ?? null}
-      />
-
-      <CashierCreditTabsModal
-        open={creditTabsOpen}
-        onOpenChange={(o) => {
-          setCreditTabsOpen(o);
-          if (!o) window.requestAnimationFrame(() => focusSearch());
-        }}
-        brandTheme={dialogBrandTheme}
-        currency={currency}
-        receiptPrinter={cart.receiptPrinter}
-      />
-
-      <OrderPadDrawer
-        open={orderPadOpen}
-        onOpenChange={(o) => {
-          setOrderPadOpen(o);
-          if (!o) window.requestAnimationFrame(() => focusSearch());
-        }}
-        branchId={branchId}
-        canWrite={canWriteOrderPad}
-      />
-
-      <TenantOrderDrawer
-        open={supplierOrderOpen}
-        onOpenChange={(o) => {
-          setSupplierOrderOpen(o);
-          if (!o) window.requestAnimationFrame(() => focusSearch());
-        }}
-        onOpenConfirm={
-          allowOrderConfirm
-            ? () => {
-                setSupplierOrderOpen(false);
-                setOrderConfirmOpen(true);
-              }
-            : undefined
-        }
-      />
+        />
+      </WhenOpened>
 
       <CashierOrderConfirmDrawer
         open={orderConfirmOpen}

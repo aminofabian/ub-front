@@ -1,5 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { preloadWhenIdle, WhenOpened } from "@/components/when-opened";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -143,7 +146,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { DispensingDialog } from "@/components/pharmacy/dispensing-dialog";
 import { PharmacyTillProvider, usePharmacyTillStore } from "@/components/pharmacy/pharmacy-till";
 import { isPharmacyBusiness } from "@/lib/business-store-type";
 import { fetchGenericHits, tillBlockedReason, tillMedicineBlocked, offlineDispensingCheck } from "@/lib/pharmacy-till";
@@ -229,11 +231,6 @@ import { CashierBillsButton, CashierBillsDrawer } from "./cashier-bills-drawer";
 import { PendingInvoicesPanel } from "./pending-invoices-panel";
 import { PendingSalesPanel } from "./pending-sales-panel";
 import {
-  CloseShiftModal,
-  DrawoutModal,
-  OpenShiftModal,
-} from "@/components/shifts/shift-action-modals";
-import {
   POS_DRAFT_FLAGS,
   cancelPosDraft,
   fetchPosDraft,
@@ -256,6 +253,22 @@ import {
   saveMirroredCart,
   saveMirroredCarts,
 } from "@/lib/pos-draft-store";
+
+// Shift counts and the pharmacy dispensing check: loaded when first opened, and fetched
+// quietly once the till is idle, so they stay out of the first download.
+const loadShiftModals = () => import("@/components/shifts/shift-action-modals");
+const OpenShiftModal = dynamic(() => loadShiftModals().then((m) => m.OpenShiftModal), {
+  ssr: false,
+});
+const CloseShiftModal = dynamic(() => loadShiftModals().then((m) => m.CloseShiftModal), {
+  ssr: false,
+});
+const DrawoutModal = dynamic(() => loadShiftModals().then((m) => m.DrawoutModal), {
+  ssr: false,
+});
+const loadDispensingDialog = () =>
+  import("@/components/pharmacy/dispensing-dialog").then((m) => m.DispensingDialog);
+const DispensingDialog = dynamic(loadDispensingDialog, { ssr: false });
 
 function payMethodNeedsCustomer(
   method: SalePaymentMethod | "remote_bill" | "kiosk_pay",
@@ -400,6 +413,10 @@ export function QuickSaleWorkspace({
   inShellDrawer = false,
   onRequestClose,
 }: QuickSaleWorkspaceProps) {
+  useEffect(
+    () => preloadWhenIdle([loadShiftModals, loadDispensingDialog]),
+    [],
+  );
   const router = useRouter();
   const {
     me,
@@ -6198,131 +6215,137 @@ export function QuickSaleWorkspace({
       />
       {useTillChrome ? (
         <>
-          <OpenShiftModal
-            open={openShiftModal}
-            onClose={() => {
-              setOpenShiftModal(false);
-              setOpenShiftGate(false);
-              setFirstSaleFloatMode(false);
-              setOpenShiftExplain(false);
-              // Closed without opening: let whatever was waiting on the shift stand down.
-              completeSetup("shift", false);
-            }}
-            requireAction={openShiftGate}
-            allowZeroFloat={firstSaleFloatMode}
-            explain={openShiftExplain}
-            onSkipShifts={
-              turnOffShifts
-                ? async () => {
-                    await turnOffShifts();
-                    completeSetup("shift", true);
-                  }
-                : undefined
-            }
-            branches={branches.filter((b) => b.active)}
-            preferredBranchId={branchId?.trim() || null}
-            lockBranchSelectionTo={
-              branchLockedRole ? (me?.branchId ?? null) : null
-            }
-            onOpened={() => {
-              const wasFirstSale = firstSaleFloatMode;
-              setOpenShiftModal(false);
-              setOpenShiftGate(false);
-              setFirstSaleFloatMode(false);
-              setNotice(
-                wasFirstSale
-                  ? "Shift open — tap a product to take your first sale."
-                  : "Shift opened successfully.",
-              );
-              if (wasFirstSale) {
-                toast.success("Shift open — tap a product to sell.");
+          <WhenOpened open={openShiftModal}>
+            <OpenShiftModal
+              open={openShiftModal}
+              onClose={() => {
+                setOpenShiftModal(false);
+                setOpenShiftGate(false);
+                setFirstSaleFloatMode(false);
+                setOpenShiftExplain(false);
+                // Closed without opening: let whatever was waiting on the shift stand down.
+                completeSetup("shift", false);
+              }}
+              requireAction={openShiftGate}
+              allowZeroFloat={firstSaleFloatMode}
+              explain={openShiftExplain}
+              onSkipShifts={
+                turnOffShifts
+                  ? async () => {
+                      await turnOffShifts();
+                      completeSetup("shift", true);
+                    }
+                  : undefined
               }
-              notifyPosGuidanceResolved("open-shift");
-              refetchBranchOpenShift();
-            }}
-          />
+              branches={branches.filter((b) => b.active)}
+              preferredBranchId={branchId?.trim() || null}
+              lockBranchSelectionTo={
+                branchLockedRole ? (me?.branchId ?? null) : null
+              }
+              onOpened={() => {
+                const wasFirstSale = firstSaleFloatMode;
+                setOpenShiftModal(false);
+                setOpenShiftGate(false);
+                setFirstSaleFloatMode(false);
+                setNotice(
+                  wasFirstSale
+                    ? "Shift open — tap a product to take your first sale."
+                    : "Shift opened successfully.",
+                );
+                if (wasFirstSale) {
+                  toast.success("Shift open — tap a product to sell.");
+                }
+                notifyPosGuidanceResolved("open-shift");
+                refetchBranchOpenShift();
+              }}
+            />
+          </WhenOpened>
           <CashierBillsDrawer
             open={billsOpen}
             onOpenChange={setBillsOpen}
             refreshKey={invoiceRefreshKey}
             onSettled={() => setInvoiceRefreshKey((k) => k + 1)}
           />
-          <CloseShiftModal
-            open={closeShiftModal}
-            onClose={() => {
-              setCloseShiftModal(false);
-              setStaleClosePrompt(false);
-            }}
-            onSkipShifts={
-              turnOffShifts
-                ? async () => {
-                    await turnOffShifts();
-                  }
-                : undefined
-            }
-            shift={branchOpenShift}
-            onContinue={
-              staleClosePrompt
-                ? () => {
-                    if (branchOpenShift) {
-                      markStaleShiftContinued(
-                        business?.id ?? "",
-                        me?.id ?? "",
-                        branchOpenShift.id,
-                      );
+          <WhenOpened open={closeShiftModal}>
+            <CloseShiftModal
+              open={closeShiftModal}
+              onClose={() => {
+                setCloseShiftModal(false);
+                setStaleClosePrompt(false);
+              }}
+              onSkipShifts={
+                turnOffShifts
+                  ? async () => {
+                      await turnOffShifts();
                     }
-                    setStaleClosePrompt(false);
-                    setCloseShiftModal(false);
-                    setNotice("Continuing the open shift.");
-                  }
-                : undefined
-            }
-            onClosed={() => {
-              if (branchOpenShift) {
-                clearStaleShiftContinued(
-                  business?.id ?? "",
-                  me?.id ?? "",
-                  branchOpenShift.id,
-                );
+                  : undefined
               }
-              // Closing the shift voids its unfinished sales server-side; wipe
-              // local till tabs so abandoned carts do not linger on this register.
-              cancelInFlightMpesa("Shift closed");
-              const bizId = business?.id?.trim();
-              const bid = branchId.trim();
-              const uid = me?.id?.trim();
-              if (cartLocalMirror && bizId && bid && uid) {
-                for (const cart of carts) {
-                  if (cart.lines.length > 0) {
-                    void removeMirroredCart(bizId, bid, uid, cart.id);
+              shift={branchOpenShift}
+              onContinue={
+                staleClosePrompt
+                  ? () => {
+                      if (branchOpenShift) {
+                        markStaleShiftContinued(
+                          business?.id ?? "",
+                          me?.id ?? "",
+                          branchOpenShift.id,
+                        );
+                      }
+                      setStaleClosePrompt(false);
+                      setCloseShiftModal(false);
+                      setNotice("Continuing the open shift.");
+                    }
+                  : undefined
+              }
+              onClosed={() => {
+                if (branchOpenShift) {
+                  clearStaleShiftContinued(
+                    business?.id ?? "",
+                    me?.id ?? "",
+                    branchOpenShift.id,
+                  );
+                }
+                // Closing the shift voids its unfinished sales server-side; wipe
+                // local till tabs so abandoned carts do not linger on this register.
+                cancelInFlightMpesa("Shift closed");
+                const bizId = business?.id?.trim();
+                const bid = branchId.trim();
+                const uid = me?.id?.trim();
+                if (cartLocalMirror && bizId && bid && uid) {
+                  for (const cart of carts) {
+                    if (cart.lines.length > 0) {
+                      void removeMirroredCart(bizId, bid, uid, cart.id);
+                    }
                   }
                 }
-              }
-              const fresh = createEmptyCartSession();
-              setActiveCartId(fresh.id);
-              setCarts([fresh]);
-              setPendingSalesRefreshKey((k) => k + 1);
-              setCheckoutDrawerOpen(false);
-              setCloseShiftModal(false);
-              setStaleClosePrompt(false);
-              setNotice("Shift closed — unfinished sales on this shift were voided.");
-              notifyPosGuidance("open-shift");
-              refetchBranchOpenShift();
-            }}
-          />
-          {branchOpenShift ? (
-            <DrawoutModal
-              open={drawoutModal}
-              onClose={() => setDrawoutModal(false)}
-              shiftId={branchOpenShift.id}
-              onCreated={() => {
-                setDrawoutModal(false);
-                setNotice(
-                  "Drawout recorded. It is already deducted from the expected till.",
-                );
+                const fresh = createEmptyCartSession();
+                setActiveCartId(fresh.id);
+                setCarts([fresh]);
+                setPendingSalesRefreshKey((k) => k + 1);
+                setCheckoutDrawerOpen(false);
+                setCloseShiftModal(false);
+                setStaleClosePrompt(false);
+                setNotice("Shift closed — unfinished sales on this shift were voided.");
+                notifyPosGuidance("open-shift");
                 refetchBranchOpenShift();
               }}
             />
+          </WhenOpened>
+          {branchOpenShift ? (
+            <WhenOpened open={drawoutModal}>
+              <DrawoutModal
+                open={drawoutModal}
+                onClose={() => setDrawoutModal(false)}
+                shiftId={branchOpenShift.id}
+                onCreated={() => {
+                  setDrawoutModal(false);
+                  setNotice(
+                    "Drawout recorded. It is already deducted from the expected till.",
+                  );
+                  refetchBranchOpenShift();
+                }}
+              />
+            </WhenOpened>
           ) : null}
         </>
       ) : null}
