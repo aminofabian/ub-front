@@ -15,6 +15,7 @@ import { ttNormsPro } from "@/app/fonts/tt-norms-pro";
 import { TenantProvider } from "@/components/providers/tenant-provider";
 import { PlatformSupportLauncher } from "@/components/support/platform-support-launcher";
 import { TenantFaviconSync } from "@/components/tenant-favicon-sync";
+import { StuckAnimationWatchdog } from "@/components/stuck-animation-watchdog";
 import { TenantHostSync } from "@/components/tenant-host-sync";
 import { TenantStatusPage } from "@/components/storefront/tenant-status-page";
 import type { TenantContext } from "@/lib/public-storefront";
@@ -135,6 +136,7 @@ export default async function RootLayout({
         suppressHydrationWarning
       >
         <TenantHostSync />
+        <StuckAnimationWatchdog />
         {withTenantProvider(
           tenant,
           <>
