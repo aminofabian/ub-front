@@ -5914,7 +5914,11 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
     display: none;
 }
 
-.pos-snap-row > * {
+/* Snap to each tile. The rows wrap their tiles in one flex track (`> div.flex`), so the
+   tiles are grandchildren; snapping only to that track left a single snap point at 0 and
+   mandatory snapping pulled every swipe back to the start (iPad Safari). */
+.pos-snap-row > *,
+.pos-snap-row > * > * {
     scroll-snap-align: start;
 }
 
