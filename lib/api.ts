@@ -11930,6 +11930,116 @@ export async function fetchCurrentShift(
   });
 }
 
+/**
+ * Your own open shifts at this branch that sit on another till. Offered when a cashier
+ * signs in on a different device (power cut, broken till) instead of opening a second drawer.
+ */
+export async function fetchTransferableShifts(
+  branchId: string,
+): Promise<ShiftRecord[]> {
+  const params = new URLSearchParams({ branchId: branchId.trim() });
+  return request<ShiftRecord[]>(
+    `/api/v1/shifts/transferable?${params.toString()}`,
+    { toast: false },
+  );
+}
+
+/** Moves your open shift onto this device's till. Safe to retry. */
+export async function postTransferShift(shiftId: string): Promise<ShiftRecord> {
+  return request<ShiftRecord>(
+    `/api/v1/shifts/${encodeURIComponent(shiftId)}/transfer`,
+    { method: "POST", toast: false },
+  );
+}
+
+/** A colleague who could take this till: active, allowed to open shifts here, with a PIN. */
+export type HandoverCandidate = { userId: string; name: string | null };
+
+/** A till handed from one cashier to another. No expected cash: the incoming count is blind. */
+export type ShiftHandoverRecord = {
+  id: string;
+  shiftId: string;
+  branchId: string;
+  tillLabel: string | null;
+  fromUserId: string;
+  fromUserName: string;
+  toUserId: string;
+  toUserName: string;
+  status: "pending" | "accepted" | "cancelled" | "declined" | "expired" | string;
+  requestedAt: string;
+  expiresAt: string;
+  countedCash: number | string | null;
+  newShiftId: string | null;
+};
+
+export async function fetchHandoverCandidates(
+  branchId: string,
+): Promise<HandoverCandidate[]> {
+  const params = new URLSearchParams({ branchId: branchId.trim() });
+  return request<HandoverCandidate[]>(
+    `/api/v1/shifts/handover-candidates?${params.toString()}`,
+    { toast: false },
+  );
+}
+
+/** Asks a colleague to take the shift open on this till. */
+export async function postShiftHandover(
+  shiftId: string,
+  toUserId: string,
+): Promise<ShiftHandoverRecord> {
+  return request<ShiftHandoverRecord>(
+    `/api/v1/shifts/${encodeURIComponent(shiftId)}/handovers`,
+    { method: "POST", body: { toUserId }, toast: false },
+  );
+}
+
+/** Handovers waiting for you on this till. */
+export async function fetchIncomingHandovers(
+  branchId: string,
+): Promise<ShiftHandoverRecord[]> {
+  const params = new URLSearchParams({ branchId: branchId.trim() });
+  return request<ShiftHandoverRecord[]>(
+    `/api/v1/shifts/handovers/incoming?${params.toString()}`,
+    { toast: false },
+  );
+}
+
+/** Your count of the drawer and your PIN. Returns your new shift. Safe to retry. */
+export async function postAcceptHandover(
+  handoverId: string,
+  body: {
+    countedCash: number;
+    denominations?: DenominationEntry[];
+    pin: string;
+    notes?: string | null;
+  },
+): Promise<ShiftRecord> {
+  const payload: Record<string, unknown> = {
+    countedCash: body.countedCash,
+    pin: body.pin,
+  };
+  if (body.denominations && body.denominations.length > 0) {
+    payload.denominations = body.denominations;
+  }
+  if (body.notes?.trim()) {
+    payload.notes = body.notes.trim();
+  }
+  return request<ShiftRecord>(
+    `/api/v1/shifts/handovers/${encodeURIComponent(handoverId)}/accept`,
+    { method: "POST", body: payload, toast: false },
+  );
+}
+
+/** Calls off a handover: the outgoing cashier cancels, the incoming one declines. */
+export async function postCancelHandover(
+  handoverId: string,
+): Promise<ShiftHandoverRecord> {
+  return request<ShiftHandoverRecord>(
+    `/api/v1/shifts/handovers/${encodeURIComponent(handoverId)}/cancel`,
+    { method: "POST", toast: false },
+  );
+}
+
 export async function postCloseShift(
   shiftId: string,
   body: {

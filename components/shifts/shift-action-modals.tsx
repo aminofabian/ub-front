@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { Banknote, Building2, Coins, DoorClosed, Minus, Plus, X } from "lucide-react";
+import { ArrowRightLeft, Banknote, Building2, Coins, DoorClosed, Minus, Plus, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -35,10 +35,12 @@ import {
   fetchLastClosedShiftFloat,
   fetchShiftDetail,
   fetchShiftDrawouts,
+  fetchTransferableShifts,
   initiateDrawout,
   patchShiftOpening,
   postCloseShift,
   postOpenShift,
+  postTransferShift,
   type BranchRecord,
   type DenominationEntry,
   type DenominationRecord,
@@ -73,29 +75,29 @@ import { formatMoney, resolveCurrencyCode } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 /** Centered shift / cash modals — marketplace paper shelf grammar. */
-const SHIFT_MODAL_CONTENT = cn(
+export const SHIFT_MODAL_CONTENT = cn(
   "premium-portal flex max-h-[min(92dvh,40rem)] w-full max-w-2xl flex-col gap-0 overflow-hidden overscroll-contain rounded-[2px] border border-[var(--op-rule)] p-0",
   "bg-[var(--op-surface)]",
   "shadow-[0_24px_64px_-24px_rgba(18,26,22,0.3)]",
   PHONE_BOTTOM_SHEET,
 );
 
-const SHIFT_MODAL_HEADER = cn(
+export const SHIFT_MODAL_HEADER = cn(
   "shrink-0 border-b border-[var(--op-rule)]",
   "bg-[var(--op-surface)] px-4 py-3 sm:px-5",
   "text-[var(--op-ink)]",
 );
 
-const SHIFT_MODAL_ICON = cn(
+export const SHIFT_MODAL_ICON = cn(
   "flex size-8 shrink-0 items-center justify-center rounded-[2px] border border-[var(--op-rule)]",
   "bg-[var(--op-accent-soft)] text-[var(--op-accent)]",
 );
 
 /** Tight body so the denomination grid fits without scrolling. */
-const SHIFT_MODAL_BODY =
+export const SHIFT_MODAL_BODY =
   "min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-2 sm:px-4";
 
-const SHIFT_MODAL_SECTION = cn(
+export const SHIFT_MODAL_SECTION = cn(
   "overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] p-0",
   "shadow-[2px_2px_0_0_color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)]",
 );
@@ -105,16 +107,16 @@ const SHIFT_MODAL_SECTION_TITLE = cn(
   "text-[color-mix(in_srgb,var(--pos-ink,#1c1915)_55%,transparent)]",
 );
 
-const SHIFT_MODAL_FOOTER = cn(
+export const SHIFT_MODAL_FOOTER = cn(
   "shrink-0 gap-2 border-t border-[var(--op-rule)] bg-[var(--op-surface)] px-4 py-2.5 sm:px-5",
 );
 
-const SHIFT_MODAL_BTN_OUTLINE = cn(
+export const SHIFT_MODAL_BTN_OUTLINE = cn(
   "rounded-[2px] border-[var(--op-rule)] bg-[var(--op-surface)] text-[var(--op-ink)] shadow-none",
   "hover:bg-[color-mix(in_srgb,var(--op-accent)_5%,var(--op-surface))]",
 );
 
-const SHIFT_MODAL_BTN_PRIMARY = cn(
+export const SHIFT_MODAL_BTN_PRIMARY = cn(
   "rounded-[2px] border border-[var(--op-accent)] bg-[var(--op-accent)] text-[var(--op-surface)]",
   "shadow-none hover:bg-[color-mix(in_srgb,var(--op-accent)_84%,black)] active:translate-y-0",
 );
@@ -126,7 +128,7 @@ const SHIFT_MODAL_CLOSE = cn(
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40",
 );
 
-function ShiftModalClose() {
+export function ShiftModalClose() {
   return (
     <DialogClose aria-label="Close" className={SHIFT_MODAL_CLOSE}>
       <X className="size-3.5" strokeWidth={2.25} />
@@ -673,8 +675,54 @@ export function OpenShiftModal({
   const [skipping, setSkipping] = useState(false);
   const [skipError, setSkipError] = useState("");
   const skippingRef = useRef(false);
+  /** Your shift left open on another till (power cut, broken device): move it here. */
+  const [movable, setMovable] = useState<ShiftRecord[]>([]);
+  const [moving, setMoving] = useState(false);
+  const [moveError, setMoveError] = useState("");
 
   const lockedBranch = lockBranchSelectionTo?.trim() ?? "";
+
+  useEffect(() => {
+    if (!open || !branchId) {
+      setMovable([]);
+      return;
+    }
+    let cancelled = false;
+    setMoveError("");
+    void fetchTransferableShifts(branchId)
+      .then((rows) => {
+        if (!cancelled) setMovable(rows);
+      })
+      .catch(() => {
+        // Not offered is the old behaviour: the cashier can still open a shift.
+        if (!cancelled) setMovable([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, branchId]);
+
+  const moveShiftHere = useCallback(
+    async (shiftId: string) => {
+      setMoveError("");
+      setMoving(true);
+      try {
+        const shift = await postTransferShift(shiftId);
+        clearOpenShiftDraft(businessId, userId);
+        onOpened(shift);
+        onClose();
+      } catch (e) {
+        setMoveError(
+          e instanceof Error && e.message
+            ? e.message
+            : "Could not move your shift. Try again.",
+        );
+      } finally {
+        setMoving(false);
+      }
+    },
+    [businessId, userId, onOpened, onClose],
+  );
 
   // Each time the modal opens, the count is live again.
   useEffect(() => {
@@ -885,11 +933,20 @@ export function OpenShiftModal({
     setError("");
     setLoading(true);
     try {
+      // An empty till: every note and coin counted as 0, so the opening count says so.
       const shift = await postOpenShift({
         branchId,
         openingCash: 0,
-        notes: notes.trim() || "First sale — empty opening float",
-        denominations: undefined,
+        notes:
+          notes.trim() ||
+          (zeroFloatOk ? "First sale — empty opening float" : "Started with an empty till"),
+        denominations: useDenomBreakdown
+          ? KES_DENOMINATIONS.map((d) => ({
+              denomination: d.value,
+              denominationType: d.type,
+              quantity: 0,
+            }))
+          : undefined,
       });
       clearOpenShiftDraft(businessId, userId);
       onOpened(shift);
@@ -899,7 +956,7 @@ export function OpenShiftModal({
     } finally {
       setLoading(false);
     }
-  }, [branchId, notes, businessId, userId, onOpened, onClose]);
+  }, [branchId, notes, zeroFloatOk, useDenomBreakdown, businessId, userId, onOpened, onClose]);
 
   const skipShifts = useCallback(async () => {
     if (!onSkipShifts || skippingRef.current) return;
@@ -996,6 +1053,42 @@ export function OpenShiftModal({
                     },
                   ]}
                 />
+              ) : null}
+              {movable.map((m) => (
+                <div
+                  key={m.id}
+                  className={cn(SHIFT_MODAL_SECTION, "space-y-2 p-3")}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <ArrowRightLeft
+                      className="mt-0.5 size-4 shrink-0 text-[var(--op-muted)]"
+                      aria-hidden
+                    />
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-[13px] font-medium text-[var(--op-ink)]">
+                        Your shift is still open on{" "}
+                        {m.tillLabel?.trim() || "another till"}
+                      </p>
+                      <p className="text-[12px] leading-relaxed text-[var(--op-muted)]">
+                        Opened {formatShiftOpenDuration(m.openedAt, Date.now())}{" "}
+                        ago with {moneyStr(m.openingCash, currency)}. Move it to
+                        this device to keep selling on the same drawer — no new
+                        count needed.
+                      </p>
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    disabled={moving || loading || skipping}
+                    onClick={() => void moveShiftHere(m.id)}
+                    className={cn(SHIFT_MODAL_BTN_PRIMARY, "w-full")}
+                  >
+                    {moving ? "Moving..." : "Move my shift to this device"}
+                  </Button>
+                </div>
+              ))}
+              {moveError ? (
+                <DashboardFeedback kind="error" text={moveError} />
               ) : null}
               {/* Branch select */}
               <div className="space-y-1.5">
@@ -1097,17 +1190,15 @@ export function OpenShiftModal({
                 {requireAction ? "Later" : explain ? "Not now" : "Cancel"}
               </Button>
             </DialogClose>
-            {zeroFloatOk ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={loading || prefillBusy || skipping || !branchId}
-                onClick={() => void openWithEmptyFloat()}
-                className={SHIFT_MODAL_BTN_OUTLINE}
-              >
-                Empty float
-              </Button>
-            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={loading || prefillBusy || skipping || !branchId}
+              onClick={() => void openWithEmptyFloat()}
+              className={SHIFT_MODAL_BTN_OUTLINE}
+            >
+              Start empty
+            </Button>
               <Button
                 type="button"
                 disabled={loading || prefillBusy || skipping}
@@ -1329,6 +1420,7 @@ export function CloseShiftModal({
   onClosed,
   onContinue,
   onSkipShifts,
+  onHandOver,
 }: {
   open: boolean;
   onClose: () => void;
@@ -1345,6 +1437,8 @@ export function CloseShiftModal({
    * message to show in place. Does not close the open shift.
    */
   onSkipShifts?: () => Promise<void>;
+  /** Your own shift: hand the till to a colleague instead of counting out. */
+  onHandOver?: () => void;
 }) {
   const dashboard = useOptionalDashboard();
   const currency = resolveCurrencyCode(dashboard?.business?.currency);
@@ -1970,6 +2064,17 @@ export function CloseShiftModal({
                 </Button>
               </DialogClose>
             )}
+            {onHandOver ? (
+              <Button
+                type="button"
+                variant="outline"
+                className={SHIFT_MODAL_BTN_OUTLINE}
+                disabled={loading || skipping}
+                onClick={onHandOver}
+              >
+                Hand over
+              </Button>
+            ) : null}
             <Button
               type="button"
               disabled={loading || skipping || openBillCount > 0}

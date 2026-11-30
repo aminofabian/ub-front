@@ -266,6 +266,14 @@ const CloseShiftModal = dynamic(() => loadShiftModals().then((m) => m.CloseShift
 const DrawoutModal = dynamic(() => loadShiftModals().then((m) => m.DrawoutModal), {
   ssr: false,
 });
+const loadShiftHandover = () => import("@/components/shifts/shift-handover");
+const HandoverShiftModal = dynamic(() => loadShiftHandover().then((m) => m.HandoverShiftModal), {
+  ssr: false,
+});
+const IncomingHandoverGate = dynamic(
+  () => loadShiftHandover().then((m) => m.IncomingHandoverGate),
+  { ssr: false },
+);
 const loadDispensingDialog = () =>
   import("@/components/pharmacy/dispensing-dialog").then((m) => m.DispensingDialog);
 const DispensingDialog = dynamic(loadDispensingDialog, { ssr: false });
@@ -5449,6 +5457,8 @@ export function QuickSaleWorkspace({
   /** Hub / setup-progress deep link: allow empty opening float. */
   const [firstSaleFloatMode, setFirstSaleFloatMode] = useState(false);
   const [drawoutModal, setDrawoutModal] = useState(false);
+  /** Handing this till to a colleague, who counts and confirms with their PIN. */
+  const [handoverModal, setHandoverModal] = useState(false);
   const openingPromptSessionRef = useRef<string | null>(null);
   const branchOpenShiftRef = useRef<ShiftRecord | null>(null);
   branchOpenShiftRef.current = branchOpenShift;
@@ -5737,6 +5747,8 @@ export function QuickSaleWorkspace({
     [business?.branding],
   );
 
+  /** Who is signed in: their own shift can be handed over even while bills are out. */
+  const signedInUserId = me?.id ?? null;
   const onPosShiftShortcut = useCallback(
     (action: "new-drawout" | "open-shift" | "close-shift" | "open-drawer") => {
       setError("");
@@ -5782,6 +5794,12 @@ export function QuickSaleWorkspace({
                   inv.status === "pending_payment" || inv.status === "expired",
               );
               if (openBills.length > 0) {
+                // Your own shift: open the count anyway. It lists the bills and keeps Close off,
+                // but Hand over still works — the bills stay on this till for the next cashier.
+                if (signedInUserId && branchOpenShift.openedBy === signedInUserId) {
+                  setCloseShiftModal(true);
+                  return;
+                }
                 setBillsOpen(true);
                 setError(
                   openBills.length === 1
@@ -5802,7 +5820,7 @@ export function QuickSaleWorkspace({
         setDrawoutModal(true);
       }
     },
-    [branchId, branchOpenShift, branches, canDrawout],
+    [branchId, branchOpenShift, branches, canDrawout, signedInUserId],
   );
 
   const currency = business?.currency?.trim() ?? "";
@@ -6266,6 +6284,27 @@ export function QuickSaleWorkspace({
             refreshKey={invoiceRefreshKey}
             onSettled={() => setInvoiceRefreshKey((k) => k + 1)}
           />
+          <WhenOpened open={handoverModal}>
+            <HandoverShiftModal
+              open={handoverModal}
+              onClose={() => setHandoverModal(false)}
+              shift={branchOpenShift}
+              onRequested={(h) =>
+                setNotice(`Handover sent. ${h.toUserName} signs in here to count and confirm.`)
+              }
+            />
+          </WhenOpened>
+          {useTillChrome && !shiftsDisabled && canOpenShift && online && branchShiftSettled ? (
+            <IncomingHandoverGate
+              branchId={branchId}
+              enabled
+              refreshKey={`${me?.id ?? ""}:${branchOpenShift?.id ?? "none"}`}
+              onAccepted={() => {
+                setNotice("You took over this till. Your shift is open.");
+                refetchBranchOpenShift();
+              }}
+            />
+          ) : null}
           <WhenOpened open={closeShiftModal}>
             <CloseShiftModal
               open={closeShiftModal}
@@ -6281,6 +6320,15 @@ export function QuickSaleWorkspace({
                   : undefined
               }
               shift={branchOpenShift}
+              onHandOver={
+                branchOpenShift && me?.id && branchOpenShift.openedBy === me.id
+                  ? () => {
+                      setCloseShiftModal(false);
+                      setStaleClosePrompt(false);
+                      setHandoverModal(true);
+                    }
+                  : undefined
+              }
               onContinue={
                 staleClosePrompt
                   ? () => {
