@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useDashboard } from "@/components/dashboard-provider";
 import { getBusinessStoreTypes } from "@/lib/business-store-type";
 import { COUNTER_VOICES, foodTillKind } from "@/lib/food-till";
+import { recordWork } from "@/lib/work-tally";
+import { WorkTallyPill } from "@/components/work-tally";
 
 import {
   DASHBOARD_MAX_WIDE,
@@ -659,10 +661,32 @@ export function OrderSheet({
 
           {open && rights.canTakeOrders && !order.booked ? (
             <div className="mt-3 grid gap-2">
+              <WorkTallyPill
+                desk="floor"
+                businessId={business?.id}
+                branchId={order.branchId}
+                sendTo={sendTo.replace(/^the /, "")}
+                className="justify-self-start"
+              />
               <Button
                 className="h-12 text-base"
                 disabled={busy || unsent.length === 0}
-                onClick={() => void act(() => sendOrder(orderId), "The order was not sent. Try again.")}
+                onClick={() => {
+                  // The round as it leaves: counted once (its lines' ids), with how many items went.
+                  const round = unsent.map((l) => l.id).sort().join(",");
+                  const items = unsent.reduce((n, l) => n + (Number(l.quantity) || 0), 0);
+                  void act(() => sendOrder(orderId), "The order was not sent. Try again.").then((sent) => {
+                    if (!sent) return;
+                    recordWork({
+                      desk: "floor",
+                      businessId: business?.id ?? "",
+                      branchId: order.branchId,
+                      key: `${orderId}:${round}`,
+                      amount: items,
+                      label: where,
+                    });
+                  });
+                }}
               >
                 {unsent.length === 0 ? "Nothing to send" : `Send ${unsent.length} to ${sendTo}`}
               </Button>

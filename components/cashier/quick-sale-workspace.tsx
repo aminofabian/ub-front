@@ -230,6 +230,8 @@ import { DesktopSyncPill } from "@/components/desktop/desktop-sync-pill";
 import { CashierBillsButton, CashierBillsDrawer } from "./cashier-bills-drawer";
 import { PendingInvoicesPanel } from "./pending-invoices-panel";
 import { PendingSalesPanel } from "./pending-sales-panel";
+import { WorkTallyPill } from "@/components/work-tally";
+import { recordWork, unrecordWork } from "@/lib/work-tally";
 import {
   POS_DRAFT_FLAGS,
   cancelPosDraft,
@@ -1097,6 +1099,18 @@ export function QuickSaleWorkspace({
 
   // Derived helpers that mirror old flat state for the rest of the code
   const lines = activeCart.lines;
+
+  // When each basket got its first product, for "served in 0:42" once it is paid. Per cart tab, so parking one
+  // basket to serve another does not mix their times.
+  const basketStartedAt = useRef(new Map<string, number>());
+  useEffect(() => {
+    const started = basketStartedAt.current;
+    if (lines.length === 0) {
+      started.delete(activeCart.id);
+    } else if (!started.has(activeCart.id)) {
+      started.set(activeCart.id, Date.now());
+    }
+  }, [activeCart.id, lines.length]);
   const payMethod = activeCart.payMethod;
   const mpesaRef = activeCart.mpesaRef;
   const customerPhoneQuery = activeCart.customerPhoneQuery;
@@ -4359,15 +4373,27 @@ export function QuickSaleWorkspace({
     const receiptBranchName = receiptBranch?.name?.trim() ?? "";
     const receiptCurrency = business?.currency?.trim() || "KES";
     const receiptBusinessName = business?.name?.trim() || "Store";
-    const recordTopSellers = () => {
+    const soldCartId = activeCartId;
+
+    const recordTopSellers = (saleId?: string | null) => {
       recordSaleLines(
         business?.id ?? null,
         linesSnapshot.filter((row) => !row.item.id.startsWith("airtime:")),
       );
       refreshTopProducts();
+      // Today's tally on this till, and the short note above the basket. Online or queued, it was sold here.
+      const startedAt = basketStartedAt.current.get(soldCartId);
+      basketStartedAt.current.delete(soldCartId);
+      recordWork({
+        desk: "till",
+        businessId: business?.id ?? "",
+        branchId: bid,
+        key: idem,
+        refId: saleId ?? null,
+        amount: payableTotal,
+        durationMs: startedAt != null ? Date.now() - startedAt : null,
+      });
     };
-
-    const soldCartId = activeCartId;
 
     setError("");
     setNotice("");
@@ -4764,7 +4790,7 @@ export function QuickSaleWorkspace({
             setLastReceipt(completedReceipt);
           }
           setVoidNotes("");
-          recordTopSellers();
+          recordTopSellers(sale.id);
           clearCartAfterSale(soldCartId);
           setNotice(
             `Grocery invoice ${activeCart.groceryBarcode ?? ""} paid. Sale ${sale.id} recorded. Grand total ${grandTotal.toFixed(2)}${business?.currency?.trim() ? ` ${business.currency.trim()}` : ""}.`,
@@ -4935,7 +4961,7 @@ export function QuickSaleWorkspace({
           setLastReceipt(completedReceipt);
         }
         setVoidNotes("");
-        recordTopSellers();
+        recordTopSellers(sale.id);
         const airtimeNote = await dispatchAirtimeForSale(sale.id, receiptCartLines);
         clearCartAfterSale(soldCartId);
         const ticketRef =
@@ -5149,6 +5175,13 @@ export function QuickSaleWorkspace({
           ? { ...prev, voided: true, status: updated.status }
           : prev,
       );
+      // A voided sale comes back off today's tally on this till.
+      unrecordWork({
+        desk: "till",
+        businessId: business?.id ?? "",
+        branchId: branchId.trim(),
+        refId: updated.id,
+      });
       setVoidNotes("");
       setNotice(
         `Sale ${updated.id} voided. Same-shift reversal applied to stock, ledger, and drawer (cash).`,
@@ -5158,7 +5191,7 @@ export function QuickSaleWorkspace({
     } finally {
       setVoidLoading(false);
     }
-  }, [lastSale, canVoid, voidNotes]);
+  }, [lastSale, canVoid, voidNotes, business, branchId]);
 
   /**
    * Ready for the next customer after a completed sale (receipt "New sale" /
@@ -6024,6 +6057,13 @@ export function QuickSaleWorkspace({
         }
         tillPrinterStatus={
           <>
+            <WorkTallyPill
+              desk="till"
+              businessId={business?.id}
+              branchId={branchId}
+              currency={business?.currency?.trim() || "KES"}
+              anchorSelector="[data-pos-cart-target]"
+            />
             <DesktopSyncPill />
             <TillPrinterStatus
               compact

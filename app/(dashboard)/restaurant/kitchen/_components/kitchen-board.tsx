@@ -40,6 +40,8 @@ import {
 } from "@/lib/restaurant-print";
 import { useRestaurantLive } from "@/lib/use-restaurant-live";
 import { cn } from "@/lib/utils";
+import { WorkTallyPill } from "@/components/work-tally";
+import { recordWork, unrecordWork } from "@/lib/work-tally";
 import { NoBranch } from "../../_components/no-branch";
 import { KitchenRequests } from "../../_components/kitchen-requests";
 
@@ -131,8 +133,28 @@ const TICKET_URGENCY_WORD: Record<TicketUrgency, string> = {
 };
 
 export function KitchenBoard({ canWork }: { canWork: boolean }) {
-  const { branchId } = useDashboard();
+  const { branchId, business } = useDashboard();
   const [tickets, setTickets] = useState<KitchenTicketRecord[] | null>(null);
+
+  /** Today's tally at this pass: an item counts when it is made ready, timed from when its ticket came in. */
+  const countReady = (ticket: KitchenTicketRecord, lines: KitchenTicketRecord["lines"]) => {
+    const bid = branchId?.trim() ?? "";
+    const sent = Date.parse(ticket.sentAt);
+    for (const line of lines) {
+      recordWork({
+        desk: "kitchen",
+        businessId: business?.id ?? "",
+        branchId: bid,
+        key: line.id,
+        amount: Number(line.quantity) || 1,
+        durationMs: Number.isFinite(sent) ? Date.now() - sent : null,
+        label: line.quantity > 1 ? `${line.quantity} × ${line.name}` : line.name,
+      });
+    }
+  };
+  const uncountReady = (lineId: string) => {
+    unrecordWork({ desk: "kitchen", businessId: business?.id ?? "", branchId: branchId?.trim() ?? "", key: lineId });
+  };
   const [stations, setStations] = useState<KitchenStationRecord[]>([]);
   const [station, setStation] = useState<string>(ALL);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
@@ -421,8 +443,22 @@ export function KitchenBoard({ canWork }: { canWork: boolean }) {
                       canWork={canWork}
                       busy={isBusy(line.id)}
                       onStart={() => void act(line.id, () => setKitchenLineStage(line.id, "PREPARING"))}
-                      onReady={() => void act(line.id, () => setKitchenLineStage(line.id, "READY"))}
-                      onUndo={() => void act(line.id, () => setKitchenLineStage(line.id, "PREPARING"))}
+                      onReady={() =>
+                        void act(line.id, () =>
+                          setKitchenLineStage(line.id, "READY").then((updated) => {
+                            countReady(ticket, [line]);
+                            return updated;
+                          }),
+                        )
+                      }
+                      onUndo={() =>
+                        void act(line.id, () =>
+                          setKitchenLineStage(line.id, "PREPARING").then((updated) => {
+                            uncountReady(line.id);
+                            return updated;
+                          }),
+                        )
+                      }
                     />
                   ))}
                 </ul>
@@ -458,7 +494,15 @@ export function KitchenBoard({ canWork }: { canWork: boolean }) {
                   <Button
                     className="h-12 text-base"
                     disabled={isBusy(ticket.id)}
-                    onClick={() => void act(ticket.id, () => setKitchenTicketStage(ticket.id, "READY"))}
+                    onClick={() => {
+                      const waiting = ticket.lines.filter((l) => l.stage !== "READY" && l.stage !== "SERVED" && l.stage !== "VOIDED");
+                      void act(ticket.id, () =>
+                        setKitchenTicketStage(ticket.id, "READY").then((updated) => {
+                          countReady(ticket, waiting);
+                          return updated;
+                        }),
+                      );
+                    }}
                   >
                     All ready
                   </Button>
@@ -503,6 +547,7 @@ export function KitchenBoard({ canWork }: { canWork: boolean }) {
   return (
     <div ref={boardRef} className={cn(DASHBOARD_MAX_WIDE, "bg-[var(--op-ground,#F6F1E7)]")}>
       <DashboardPageHero icon={ChefHat} title="Kitchen" description="Oldest first. Tap a plate when it is ready.">
+        {canWork ? <WorkTallyPill desk="kitchen" businessId={business?.id} branchId={branchId} /> : null}
         {canWork ? (
           <Button variant="outline" size="sm" onClick={() => setRunOutOpen(true)}>
             Something ran out

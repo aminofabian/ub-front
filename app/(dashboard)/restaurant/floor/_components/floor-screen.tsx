@@ -47,6 +47,7 @@ import { OrderSheet } from "./order-sheet";
 import { TableSeats } from "./table-seats";
 import { NoBranch } from "../../_components/no-branch";
 import { OpenForTheDay } from "../../_components/open-for-the-day";
+import { WorkTallyPill } from "@/components/work-tally";
 
 const kes = (n: number) => formatMoney(n, "KES");
 
@@ -360,6 +361,16 @@ export function FloorScreen(rights: FloorRights) {
       </DashboardPageHero>
 
       {rights.canTakeOrders ? <OpenForTheDay branchId={branchId} className="mb-2" /> : null}
+      {rights.canTakeOrders ? (
+        <div className="mb-2 flex">
+          <WorkTallyPill
+            desk="floor"
+            businessId={business?.id}
+            branchId={branchId}
+            sendTo={voice.making === "pouring" ? "bar" : "kitchen"}
+          />
+        </div>
+      ) : null}
 
       {showCarried ? (
         <section

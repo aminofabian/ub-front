@@ -158,6 +158,8 @@ import {
   type LocalReceiptPrinterTarget,
 } from "@/lib/desktop-print";
 import { groceryInvoiceReceiptFromResponse } from "@/lib/grocery-invoice-receipt";
+import { WorkTallyPill } from "@/components/work-tally";
+import { recordWork } from "@/lib/work-tally";
 
 // ── Helpers ────────────────────────────────────────────────────────
 
@@ -484,6 +486,12 @@ export function GroceryWorkspace() {
 
   // Cart state
   const [lines, setLines] = useState<GroceryCartLine[]>([]);
+  // When this invoice got its first product, for "built in 0:51" once it is issued.
+  const invoiceStartedAt = useRef<number | null>(null);
+  useEffect(() => {
+    if (lines.length === 0) invoiceStartedAt.current = null;
+    else if (invoiceStartedAt.current == null) invoiceStartedAt.current = Date.now();
+  }, [lines.length]);
   const [draftState, setDraftState] = useState<GroceryDraftState>(
     createGroceryDraftState(),
   );
@@ -1451,6 +1459,19 @@ export function GroceryWorkspace() {
       });
       setCartPanelTab("forwarded");
       setGeneratedInvoice(invoice);
+      // Today's tally at this counter. The toast already says it went to the cashier; the tally speaks up only
+      // for a milestone.
+      recordWork({
+        desk: "clerk",
+        businessId: business?.id ?? "",
+        branchId: bid,
+        key: invoice.id,
+        refId: invoice.id,
+        amount: Number(invoice.grandTotal) || 0,
+        durationMs: invoiceStartedAt.current != null ? Date.now() - invoiceStartedAt.current : null,
+        label: invoice.barcodeCode,
+      });
+      invoiceStartedAt.current = null;
       // Nudge the server-aggregated top-products to refresh so newly
       // popular items climb the list immediately.
       setTopProductsReloadKey((n) => n + 1);
@@ -1480,6 +1501,7 @@ export function GroceryWorkspace() {
       setLoading(false);
     }
   }, [
+    business,
     branchId,
     lines,
     groceryDraftPersistence,
@@ -1643,6 +1665,14 @@ export function GroceryWorkspace() {
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
+            <WorkTallyPill
+              desk="clerk"
+              businessId={business?.id}
+              branchId={branchId}
+              currency={business?.currency?.trim() || "KES"}
+              milestonesOnly
+              className="order-4 hidden sm:order-0 sm:inline-flex"
+            />
             <TillPrinterStatus
               compact
               cupsName={receiptPrinter.cupsName}
