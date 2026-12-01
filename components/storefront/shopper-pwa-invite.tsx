@@ -164,13 +164,7 @@ export function ShopperPwaInvite({ slug, name, primary }: Props) {
               <span className={styles.shine} />
               <ShopMark src={iconSrc} name={name} />
             </span>
-            <span className={styles.copy}>
-              <span className={styles.label}>{name}</span>
-              <span className={styles.hint}>Free</span>
-            </span>
-            <span className={styles.get} aria-hidden>
-              GET
-            </span>
+            <span className={styles.label}>Get the app</span>
           </button>
           <button
             type="button"
@@ -181,7 +175,7 @@ export function ShopperPwaInvite({ slug, name, primary }: Props) {
               hideForGood("dismissed");
             }}
           >
-            <X className="size-3.5" strokeWidth={2.4} aria-hidden />
+            <X className="size-3" strokeWidth={2.4} aria-hidden />
           </button>
         </div>
       ) : null}

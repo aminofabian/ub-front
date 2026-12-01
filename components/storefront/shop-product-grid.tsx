@@ -12,7 +12,6 @@ import {
   useStorefrontDisplayImage,
 } from "@/components/storefront/storefront-staff-edit";
 import { Button } from "@/components/ui/button";
-import { KioskWave } from "@/components/ui/kiosk-wave";
 import {
   cartLineQuantity,
   findCartLine,
@@ -36,12 +35,39 @@ const CARD_SHELL =
 const IMAGE_WELL =
   "relative block aspect-square w-full overflow-hidden bg-[linear-gradient(180deg,#fafbfa_0%,#f3f5f3_100%)]";
 
-/** The well on the back of a card: the shop's colour shows through, so the disc and the plate can sit on it. */
-const IMAGE_WELL_BACK = "relative block aspect-square w-full overflow-hidden";
+/**
+ * The well on the back of a card: the shop's colour, so the disc and the plate can sit on it. Its top corners follow
+ * the card's, so the colour does not poke past the border.
+ */
+const IMAGE_WELL_BACK = "relative block aspect-square w-full overflow-hidden rounded-t-[2px] bg-primary";
 
-/** The back of a card: the shop's colour all over, written on in the colour that clears it. */
+/** The back of a card: the shop's colour over the top half only, ending in a wave; the words stay on paper below. */
 const CARD_BACK =
-  "border-primary bg-primary text-primary-foreground hover:border-primary";
+  "border-primary/40 shadow-[0_6px_18px_-10px_rgba(20,24,22,0.28)] hover:border-primary/60";
+
+/**
+ * Where the shop's colour meets the paper on the back of a card. Two curves, out of phase: a pale echo of the
+ * colour rides just above the paper's edge, so the join reads as a swell of water rather than a cut line.
+ */
+function CardBackWave() {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 200 40"
+      preserveAspectRatio="none"
+      className="pointer-events-none absolute inset-x-0 bottom-[-1px] z-[5] h-[22%] w-full"
+    >
+      <path
+        d="M0 18 C 28 4, 58 2, 88 14 S 152 34, 200 10 L200 40 L0 40 Z"
+        className="fill-primary-foreground/25"
+      />
+      <path
+        d="M0 26 C 34 12, 66 14, 100 26 S 166 40, 200 22 L200 40 L0 40 Z"
+        style={{ fill: "var(--storefront-paper-elevated, #fff)" }}
+      />
+    </svg>
+  );
+}
 
 function isOutOfStockItem(item: PublicCatalogItemCard): boolean {
   return catalogStockStatus(item.qtyOnHand) === "out_of_stock";
@@ -56,7 +82,7 @@ function ProductImagePlaceholder({ name, back }: { name: string; back: boolean }
   const initial = name.trim().slice(0, 1).toUpperCase() || "?";
   if (back) {
     return (
-      <div className="relative flex h-full items-center justify-center">
+      <div className="relative flex h-full items-center justify-center pb-[18%]">
         <span
           className="text-3xl font-extrabold tracking-tight text-primary-foreground"
           aria-hidden
@@ -180,14 +206,11 @@ function ProductCardImage({
   ariaTitle,
   showCartBadge,
   back,
-  detailLines = [],
 }: {
   item: PublicCatalogItemCard;
   ariaTitle: string;
   showCartBadge: boolean;
   back: boolean;
-  /** Shown on the coloured back, over the image: code, stock, unit. */
-  detailLines?: string[];
 }) {
   const imageUrl = useStorefrontDisplayImage(item.id, item.imageUrl);
   return (
@@ -211,7 +234,7 @@ function ProductCardImage({
           </svg>
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-[12%] rounded-full bg-primary-foreground/15 ring-1 ring-primary-foreground/30"
+            className="pointer-events-none absolute inset-x-[16%] top-[8%] aspect-square rounded-full bg-primary-foreground/15 ring-1 ring-primary-foreground/30"
           />
         </>
       ) : null}
@@ -222,7 +245,7 @@ function ProductCardImage({
           fill
           className={cn(
             "object-contain transition-transform duration-300 ease-out group-hover:scale-[1.04]",
-            back ? "p-[20%]" : "p-3 sm:p-3.5",
+            back ? "px-[24%] pb-[32%] pt-[16%]" : "p-3 sm:p-3.5",
           )}
           sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 20vw"
           unoptimized
@@ -239,16 +262,8 @@ function ProductCardImage({
         />
       ) : null}
 
+      {back ? <CardBackWave /> : null}
       {showCartBadge ? <InCartQtyBadge itemId={item.id} back={back} /> : null}
-      {back && detailLines.length > 0 ? (
-        <div className="pointer-events-none absolute inset-x-2 bottom-2 z-10 rounded-[3px] bg-primary-foreground/90 px-2 py-1.5 text-center text-primary">
-          {detailLines.map((line) => (
-            <p key={line} className="truncate text-[9.5px] font-semibold leading-[1.35]">
-              {line}
-            </p>
-          ))}
-        </div>
-      ) : null}
     </StorefrontProductImageShell>
   );
 }
@@ -346,33 +361,31 @@ function ProductGridCard({
         ariaTitle={ariaTitle}
         showCartBadge={Boolean(slug && hasPrice)}
         back={back}
-        detailLines={detailLines}
       />
-      {back ? (
-        <KioskWave
-          className="absolute inset-x-0 bottom-0 h-2.5 w-full"
-          style={{ color: "var(--storefront-paper-elevated, #fff)" }}
-        />
-      ) : null}
 
-      <div
-        className={cn(
-          "flex min-h-0 flex-1 flex-col gap-2 px-2.5 pb-2.5 pt-2 sm:px-3 sm:pb-3",
-          back && "pb-5 sm:pb-5",
-        )}
-      >
+      <div className="flex min-h-0 flex-1 flex-col gap-2 px-2.5 pb-2.5 pt-2 sm:px-3 sm:pb-3">
         <Link
           href={shopItemPathFromCard(item)}
           className={cn(
             "line-clamp-2 min-h-[2.75em] text-[13px] font-medium leading-snug tracking-tight transition-colors",
-            back
-              ? "text-primary-foreground hover:text-primary-foreground/90"
-              : "text-[var(--storefront-ink,#141816)] hover:text-primary",
+            "text-[var(--storefront-ink,#141816)] hover:text-primary",
           )}
           title={title}
         >
           {title}
         </Link>
+        {back && detailLines.length > 0 ? (
+          <div className="-mt-1 flex flex-col gap-0.5">
+            {detailLines.map((line) => (
+              <p
+                key={line}
+                className="truncate text-[10.5px] font-medium leading-snug text-[var(--storefront-ink-muted,#5c6560)]"
+              >
+                {line}
+              </p>
+            ))}
+          </div>
+        ) : null}
 
         <div className="mt-auto flex min-w-0 flex-col gap-2">
           {priceLabel ? (
@@ -381,13 +394,13 @@ function ProductGridCard({
                 <p className={cn(
                     "min-w-0 break-words text-[13px] font-bold leading-snug tabular-nums tracking-tight sm:text-[14px]",
                     back
-                      ? "w-fit max-w-full rounded-full bg-primary-foreground/15 px-2 py-0.5 text-primary-foreground"
+                      ? "w-fit max-w-full rounded-full bg-primary/10 px-2 py-0.5 text-primary"
                       : "w-full text-[15px] text-[var(--storefront-ink,#141816)] sm:text-[16px]",
                   )}>
                   <span
                     className={cn(
                       "mr-2 text-[12px] font-medium line-through",
-                      back ? "text-primary-foreground/80" : "text-[var(--storefront-ink-muted,#5c6560)]",
+                      "text-[var(--storefront-ink-muted,#5c6560)]",
                     )}
                   >
                     {regularPriceLabel}
@@ -399,7 +412,7 @@ function ProductGridCard({
                 <p className={cn(
                     "min-w-0 break-words text-[13px] font-bold leading-snug tabular-nums tracking-tight sm:text-[14px]",
                     back
-                      ? "w-fit max-w-full rounded-full bg-primary-foreground/15 px-2 py-0.5 text-primary-foreground"
+                      ? "w-fit max-w-full rounded-full bg-primary/10 px-2 py-0.5 text-primary"
                       : "w-full text-[15px] text-[var(--storefront-ink,#141816)] sm:text-[16px]",
                   )}>
                   {priceLabel}
@@ -417,7 +430,7 @@ function ProductGridCard({
                   className={cn(
                     "w-fit text-[11px] font-semibold",
                     back
-                      ? "text-primary-foreground/90"
+                      ? "text-primary"
                       : "rounded-[3px] bg-primary/10 px-1.5 py-0.5 text-[var(--storefront-ink,#141816)]",
                   )}
                 >
@@ -438,7 +451,6 @@ function ProductGridCard({
                 itemId={item.id}
                 ariaLabel={`Add ${ariaTitle} to basket`}
                 variant="card"
-                inverted={back}
                 onAddStart={() => setAsking(true)}
                 onAddFail={() => setAsking(false)}
                 maxQty={item.qtyOnHand}

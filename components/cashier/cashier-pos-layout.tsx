@@ -692,6 +692,8 @@ function KioskTileAddPhotoButton({
 type PosTileInfo = {
   sku?: string | null;
   barcode?: string | null;
+  /** The row came without a barcode field (top-seller rows), so an empty one means "not asked yet", not "none". */
+  barcodeUnknown?: boolean;
   category?: string | null;
   /** What the shelf says: price, whether it is on hand, etc. */
   shelf: string;
@@ -741,7 +743,16 @@ const POS_FRACTION_ADD: PosQuickAdd[] = [
 ];
 
 /** A deterministic, theme-inked barcode from the product's own code. It is decorative: the digits stay readable. */
-function PosBarcode({ value, compact = false }: { value: string; compact?: boolean }) {
+function PosBarcode({
+  value,
+  compact = false,
+  label = null,
+}: {
+  value: string;
+  compact?: boolean;
+  /** "Barcode" or "SKU": which code is printed, so a SKU is not mistaken for something to scan. */
+  label?: string | null;
+}) {
   const bars = useMemo(() => {
     const seed = value.replace(/\s+/g, "") || "000000000000";
     return Array.from(seed)
@@ -755,10 +766,10 @@ function PosBarcode({ value, compact = false }: { value: string; compact?: boole
       });
   }, [value]);
   return (
-    <div className="w-full rounded-[2px] border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_22%,transparent)] bg-white px-2 py-1">
+    <div className="w-full rounded-[2px] border border-[rgba(28,25,21,0.22)] bg-white px-2 py-1 shadow-[0_4px_10px_-6px_rgba(20,24,22,0.35)]">
       <div
         role="img"
-        aria-label={`Barcode ${value}`}
+        aria-label={`${label ?? "Code"} ${value}`}
         className={cn("flex items-center justify-center gap-[1px] overflow-hidden", compact ? "h-5" : "h-6")}
       >
         {bars.map((bar, index) => (
@@ -771,9 +782,36 @@ function PosBarcode({ value, compact = false }: { value: string; compact?: boole
         ))}
       </div>
       <p className={cn("truncate text-center font-mono font-semibold tracking-[0.12em] text-[var(--pos-ink,#1c1915)]", compact ? "mt-0 text-[8px]" : "mt-0.5 text-[9px]")}>
+        {label === "SKU" ? <span className="mr-1 font-sans tracking-[0.08em] opacity-60">SKU</span> : null}
         {value}
       </p>
     </div>
+  );
+}
+
+/**
+ * Where the till colour meets the paper on the back of a tile: the storefront card's wave. Two curves out of phase,
+ * a pale echo of the colour above the paper's edge. Plain SVG with inline-style fills (no color-mix, no mask), so it
+ * paints the same on Chrome 109 / Windows 7 and Safari 15.
+ */
+function PosBackWave({ className }: { className?: string }) {
+  return (
+    <svg
+      aria-hidden
+      viewBox="0 0 200 40"
+      preserveAspectRatio="none"
+      className={cn("pointer-events-none absolute inset-x-0 bottom-[-1px] w-full", className)}
+    >
+      <path
+        d="M0 18 C 28 4, 58 2, 88 14 S 152 34, 200 10 L200 40 L0 40 Z"
+        fillOpacity={0.25}
+        style={{ fill: "var(--pos-on-primary, #f4f1ea)" }}
+      />
+      <path
+        d="M0 26 C 34 12, 66 14, 100 26 S 166 40, 200 22 L200 40 L0 40 Z"
+        style={{ fill: "var(--pos-paper, #fcfaf5)" }}
+      />
+    </svg>
   );
 }
 
@@ -810,17 +848,29 @@ function PosTileFrame({
   const [flipped, setFlipped] = useState(false);
   const [mode, setMode] = useState<"add" | "remove" | "custom">("add");
   const [customAmount, setCustomAmount] = useState("");
-  const [resolved, setResolved] = useState<{ weighed: boolean; unitType: string | null } | null>(null);
+  const [resolved, setResolved] = useState<{
+    weighed: boolean;
+    unitType: string | null;
+    barcode: string | null;
+  } | null>(null);
   const [metaChecked, setMetaChecked] = useState(false);
   const closeFlip = () => setFlipped(false);
-  /** Older top-product rows lack weighed metadata; the card asks the catalogue only when it is turned over. */
+  const needsBarcode = Boolean(info?.barcodeUnknown) && !info?.barcode?.trim();
+  /**
+   * Top-product rows lack the barcode, and older ones the weighed flag; the card asks the catalogue only when it is
+   * turned over.
+   */
   useEffect(() => {
-    if (!flipped || !itemId || info?.weighed != null || resolved) return;
+    if (!flipped || !itemId || (info?.weighed != null && !needsBarcode) || resolved) return;
     let active = true;
     void fetchItemById(itemId, { toast: false })
       .then((detail) => {
         if (active) {
-          setResolved({ weighed: detail.isWeighed === true, unitType: detail.unitType ?? null });
+          setResolved({
+            weighed: detail.isWeighed === true,
+            unitType: detail.unitType ?? null,
+            barcode: detail.barcode?.trim() || null,
+          });
         }
       })
       .catch(() => {
@@ -832,13 +882,17 @@ function PosTileFrame({
     return () => {
       active = false;
     };
-  }, [flipped, itemId, info?.weighed, resolved]);
+  }, [flipped, itemId, info?.weighed, needsBarcode, resolved]);
+  // The barcode is what the cashier scans, so it leads; the SKU stands in only for a product that has none.
+  const barcodeValue = info?.barcode?.trim() || resolved?.barcode || null;
+  const barcodePending = !barcodeValue && needsBarcode && !metaChecked && Boolean(itemId);
+  const codeValue = barcodeValue ?? (barcodePending ? null : info?.sku?.trim() || null);
   const unitType = resolved?.unitType ?? info?.unitType ?? null;
   // The product's own weighed flag decides. Only when a row carries no flag at all (older
   // top-product rows) is the unit used as a hint, and then only a unit of weight or volume:
   // "pcs", "bottle" or a "kg" left behind on a product that is no longer weighed must not
   // turn the tile into a scale.
-  const weighedFlag = resolved ? resolved.weighed : info?.weighed;
+  const weighedFlag = info?.weighed ?? resolved?.weighed;
   const weighed =
     weighedFlag != null
       ? weighedFlag === true
@@ -918,7 +972,21 @@ function PosTileFrame({
       {info ? (
         <div className="pos-flip-back" data-open={flipped ? "true" : "false"} aria-hidden={!flipped}>
           <div className="flex h-full flex-col bg-[var(--pos-paper,#fcfaf5)]">
-            <div className={cn("flex items-center justify-between gap-2 bg-[var(--pos-primary,#1d4b3b)] text-[var(--pos-on-primary,#f4f1ea)]", compact ? "min-h-[2rem] px-2 py-1.5" : "min-h-[3rem] px-3 py-2")}>
+            {/* The till colour over the top of the back, ending in a wave the barcode sits on. */}
+            <div
+              className={cn(
+                "relative shrink-0 overflow-hidden bg-[var(--pos-primary,#1d4b3b)] text-[var(--pos-on-primary,#f4f1ea)]",
+                compact ? "pb-[1.1rem]" : "pb-[1.5rem]",
+              )}
+            >
+              <svg
+                aria-hidden
+                viewBox="0 0 2 2"
+                className="pointer-events-none absolute -right-[35%] -top-[120%] w-[85%]"
+              >
+                <circle cx="1" cy="1" r="1" fillOpacity={0.14} style={{ fill: "var(--pos-on-primary, #f4f1ea)" }} />
+              </svg>
+              <div className={cn("relative z-[1] flex items-center justify-between gap-2", compact ? "min-h-[2rem] px-2 py-1.5" : "min-h-[3rem] px-3 py-2")}>
               <div className="min-w-0">
                 <p className={cn("font-semibold leading-snug", compact ? "line-clamp-1 text-[11px]" : "line-clamp-2 text-[12px]")}>{title}</p>
                 {info.category && !compact ? <p className="mt-0.5 truncate text-[10px] opacity-80">{info.category}</p> : null}
@@ -930,14 +998,26 @@ function PosTileFrame({
                   closeFlip();
                 }}
                 aria-label="Close product details"
-                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--pos-on-primary,#f4f1ea)] text-[var(--pos-on-primary,#f4f1ea)]"
+                className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[var(--pos-on-primary,#f4f1ea)] bg-[rgba(255,255,255,0.12)] text-[var(--pos-on-primary,#f4f1ea)]"
               >
                 <X className="size-3.5" aria-hidden />
               </button>
+              </div>
+              <PosBackWave className={compact ? "h-[1.1rem]" : "h-[1.5rem]"} />
             </div>
-            <div className={cn("relative flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--pos-paper,#fcfaf5)] pb-2", compact ? "px-2 pt-3" : "px-3 pt-4")}>
-              <KioskWave className="absolute -top-[10px] left-0 h-[11px] w-full" style={{ color: "var(--pos-paper, #fcfaf5)" }} />
-              <PosBarcode compact={compact} value={info.barcode || info.sku || "No code"} />
+            {/* Pulled up so the barcode label rides on the wave, the way the product sits on its plate in the shop. */}
+            <div className={cn("relative z-[1] flex min-h-0 flex-1 flex-col overflow-hidden pb-2", compact ? "-mt-[0.7rem] px-2" : "-mt-[0.95rem] px-3")}>
+              {barcodePending ? (
+                <div
+                  aria-label="Looking up barcode"
+                  className={cn(
+                    "w-full animate-pulse rounded-[2px] border border-[rgba(28,25,21,0.22)] bg-white shadow-[0_4px_10px_-6px_rgba(20,24,22,0.35)]",
+                    compact ? "h-[30px]" : "h-[38px]",
+                  )}
+                />
+              ) : (
+                <PosBarcode compact={compact} value={codeValue ?? "No code"} label={barcodeValue ? "Barcode" : codeValue ? "SKU" : null} />
+              )}
               <div className="mt-auto w-full pt-1">
               <KioskWaveLine className="mb-1 h-[3px] w-full text-[var(--pos-primary,#1d4b3b)] opacity-20" />
               <div className="flex items-center justify-between gap-1">
@@ -1386,7 +1466,7 @@ function TopSellerTile({
       compact={compact}
       itemId={product.id}
       title={title}
-      info={{ sku: itemLike.sku, barcode: itemLike.barcode, shelf: shelfLine, weighed: itemLike.isWeighed, unitType: itemLike.unitType }}
+      info={{ sku: itemLike.sku, barcode: itemLike.barcode, barcodeUnknown: true, shelf: shelfLine, weighed: itemLike.isWeighed, unitType: itemLike.unitType }}
       ariaLabel={
         cartQty > 0
           ? `${title}, ${cartQty} in cart. Tap to add another. ${shelfLine}`
