@@ -8600,6 +8600,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/items/{id}/barcode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Sets or clears one item's barcode and nothing else. Needs catalog.items.write or catalog.items.barcode (granted to till roles). A blank barcode clears it; a code that would not scan (non-digits, fewer than 4 digits) is 400; a barcode on another product in the business is 409. See ADR 0066. */
+        put: operations["setBarcode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/items/{id}/scans": {
         parameters: {
             query?: never;
@@ -27727,6 +27744,9 @@ export interface components {
         AttachVariantsRequest: {
             items: components["schemas"]["AttachVariantLineRequest"][];
             makeParentNonSellable?: boolean;
+        };
+        SetItemBarcodeRequest: {
+            barcode?: string;
         };
         RecordItemScanRequest: {
             source: string;
@@ -52459,6 +52479,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AttachVariantsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ItemResponse"];
+                };
+            };
+        };
+    };
+    setBarcode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetItemBarcodeRequest"];
             };
         };
         responses: {

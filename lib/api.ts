@@ -6768,6 +6768,25 @@ export async function patchItem(
   notifyTenantCatalogChanged();
 }
 
+/**
+ * Sets or clears one item's barcode (`PUT /items/{id}/barcode`, ADR 0066). Allowed with
+ * `catalog.items.write` or the till's narrower `catalog.items.barcode`. `null` / blank clears it.
+ * Throws `ApiRequestError` 400 (would not scan), 409 (on another product), 403 (no permission).
+ * The caller shows those itself, so no automatic toast.
+ */
+export async function setItemBarcode(
+  itemId: string,
+  barcode: string | null,
+): Promise<ItemDetailRecord> {
+  const saved = await request<ItemDetailRecord>(
+    `${API_ROUTES.items}/${encodeURIComponent(itemId)}/barcode`,
+    { method: "PUT", body: { barcode }, toast: false },
+  );
+  const { notifyTenantCatalogChanged } = await import("@/lib/tenant-catalog-events");
+  notifyTenantCatalogChanged();
+  return saved;
+}
+
 export type BulkItemImageImportResponse = {
   rowsParsed: number;
   updated: number;

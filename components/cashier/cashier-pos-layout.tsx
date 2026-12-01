@@ -27,6 +27,7 @@ import {
   Plus,
   PlusCircle,
   PackagePlus,
+  Pencil,
   ScanLine,
   Info,
   Search,
@@ -49,6 +50,9 @@ import { KioskWave, KioskWaveLine } from "@/components/ui/kiosk-wave";
 import { flyToCart } from "./pos-fly-to-cart";
 import { CashierOrderConfirmDrawer } from "@/components/cashier/cashier-order-confirm-drawer";
 import { Button } from "@/components/ui/button";
+import { PosBarcodeEditDialog } from "@/components/cashier/pos-barcode-edit-dialog";
+import { useOptionalDashboard } from "@/components/dashboard-provider";
+import { hasPermission, Permission } from "@/lib/permissions";
 import {
   fetchItemById,
   fetchItems,
@@ -884,8 +888,18 @@ function PosTileFrame({
     };
   }, [flipped, itemId, info?.weighed, needsBarcode, resolved]);
   // The barcode is what the cashier scans, so it leads; the SKU stands in only for a product that has none.
-  const barcodeValue = info?.barcode?.trim() || resolved?.barcode || null;
-  const barcodePending = !barcodeValue && needsBarcode && !metaChecked && Boolean(itemId);
+  // What the cashier saved from this card, if anything: it wins over the row and the lookup until the shelf reloads.
+  const [savedBarcode, setSavedBarcode] = useState<string | null | undefined>(undefined);
+  const [editingBarcode, setEditingBarcode] = useState(false);
+  const dashboard = useOptionalDashboard();
+  const canEditBarcode =
+    Boolean(itemId) &&
+    (hasPermission(dashboard?.me?.permissions, Permission.CatalogItemsWrite) ||
+      hasPermission(dashboard?.me?.permissions, Permission.CatalogItemsBarcode));
+  const barcodeValue =
+    savedBarcode !== undefined ? savedBarcode : info?.barcode?.trim() || resolved?.barcode || null;
+  const barcodePending =
+    savedBarcode === undefined && !barcodeValue && needsBarcode && !metaChecked && Boolean(itemId);
   const codeValue = barcodeValue ?? (barcodePending ? null : info?.sku?.trim() || null);
   const unitType = resolved?.unitType ?? info?.unitType ?? null;
   // The product's own weighed flag decides. Only when a row carries no flag at all (older
@@ -1016,7 +1030,32 @@ function PosTileFrame({
                   )}
                 />
               ) : (
-                <PosBarcode compact={compact} value={codeValue ?? "No code"} label={barcodeValue ? "Barcode" : codeValue ? "SKU" : null} />
+                canEditBarcode ? (
+                  <button
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setEditingBarcode(true);
+                    }}
+                    aria-label={barcodeValue ? `Change barcode for ${title}` : `Add a barcode for ${title}`}
+                    title={barcodeValue ? "Change barcode" : "Add barcode"}
+                    className="group/code relative block w-full text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--pos-primary,#1d4b3b)]"
+                  >
+                    <PosBarcode compact={compact} value={codeValue ?? "No code"} label={barcodeValue ? "Barcode" : codeValue ? "SKU" : null} />
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute -right-1 -top-1.5 inline-flex items-center gap-0.5 rounded-full bg-[var(--pos-primary,#1d4b3b)] font-bold uppercase leading-none text-[var(--pos-on-primary,#f4f1ea)] shadow-sm ring-2 ring-[var(--pos-paper,#fcfaf5)] transition-transform group-hover/code:scale-105",
+                        compact ? "px-1 py-[2px] text-[6.5px] tracking-[0.06em]" : "px-1.5 py-[3px] text-[7.5px] tracking-[0.08em]",
+                      )}
+                    >
+                      {barcodeValue ? <Pencil className="size-2" /> : <Plus className="size-2" />}
+                      {barcodeValue ? "Edit" : "Barcode"}
+                    </span>
+                  </button>
+                ) : (
+                  <PosBarcode compact={compact} value={codeValue ?? "No code"} label={barcodeValue ? "Barcode" : codeValue ? "SKU" : null} />
+                )
               )}
               <div className="mt-auto w-full pt-1">
               <KioskWaveLine className="mb-1 h-[3px] w-full text-[var(--pos-primary,#1d4b3b)] opacity-20" />
@@ -1217,6 +1256,20 @@ function PosTileFrame({
             </div>
           </div>
         </div>
+      ) : null}
+      {canEditBarcode && itemId ? (
+        <PosBarcodeEditDialog
+          open={editingBarcode}
+          onOpenChange={setEditingBarcode}
+          itemId={itemId}
+          itemTitle={title}
+          currentBarcode={barcodeValue}
+          sku={info?.sku?.trim() || null}
+          onSaved={(next) => {
+            setSavedBarcode(next);
+            toast.success(next ? `Barcode saved: ${next}` : "Barcode removed", { duration: 2500 });
+          }}
+        />
       ) : null}
     </div>
   );

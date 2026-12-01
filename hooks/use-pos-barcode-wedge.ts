@@ -11,6 +11,9 @@ function isEditableTarget(target: EventTarget | null): boolean {
   const tag = target.tagName;
   if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return true;
   if (target.isContentEditable) return true;
+  // A surface that takes its own scans (the till's barcode dialog) opts out whole, so a scan made while focus
+  // sits on its title or a button still does not ring up a sale behind it.
+  if (target.closest("[data-pos-wedge='off']")) return true;
   return Boolean(target.closest("[contenteditable='true']"));
 }
 

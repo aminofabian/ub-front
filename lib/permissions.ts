@@ -15,6 +15,8 @@ export const Permission = {
   UsersAssignRole: "users.assign_role",
   CatalogItemsRead: "catalog.items.read",
   CatalogItemsWrite: "catalog.items.write",
+  /** Set or clear a product's barcode from the till, nothing else (ADR 0066). */
+  CatalogItemsBarcode: "catalog.items.barcode",
   CatalogCategoriesWrite: "catalog.categories.write",
   CatalogItemsLinkSuppliers: "catalog.items.link_suppliers",
   CatalogGlobalRead: "catalog.global.read",
