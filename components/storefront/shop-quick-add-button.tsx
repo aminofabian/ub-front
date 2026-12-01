@@ -1,13 +1,16 @@
 "use client";
 
 import { Check, Minus, Plus, ShoppingBag, Sparkles } from "lucide-react";
-import { useCallback, useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 
+import { useOptimisticCartQty } from "@/hooks/use-optimistic-cart-qty";
 import {
   cartLineQuantity,
   findCartLine,
   useShopCartOptional,
 } from "@/hooks/use-shop-cart";
+import { formatDisplayPrice } from "@/lib/public-storefront";
+import { cartHaptic, flyToCart, prefersReducedMotion, shakeElement } from "@/lib/shop-cart-fx";
 import { cn } from "@/lib/utils";
 
 type Props = {
@@ -25,8 +28,65 @@ type Props = {
   onAddStart?: () => void;
   /** The shop would not take it. */
   onAddFail?: () => void;
+  /** `card` only: sold in the shop, not online — the control says so instead of offering Add. */
+  inStoreOnly?: boolean;
+  /** `card` only: unit shown after the quantity for weighed items (e.g. kg). */
+  unitLabel?: string | null;
+  /** `card` only: the photo that flies to the basket. */
+  imageUrl?: string | null;
+  /** `card` only: price of one, for the "+ KES 120" that rises on each tap. */
+  unitPrice?: number | null;
+  currency?: string;
   className?: string;
 };
+
+/** Hold + this long and it starts adding by itself, quicker the longer it is held. */
+const HOLD_DELAY_MS = 380;
+const HOLD_FIRST_GAP_MS = 170;
+const HOLD_FASTEST_GAP_MS = 70;
+
+type Pop = { key: number; text: string; tone: "add" | "limit" };
+
+/** "+ KES 120" rising off the stepper and fading. Placed by the parent; animates itself once. */
+function RisingPop({ pop, onDone }: { pop: Pop; onDone: (key: number) => void }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    const still = prefersReducedMotion();
+    if (!el || typeof el.animate !== "function") {
+      const t = window.setTimeout(() => onDone(pop.key), 900);
+      return () => window.clearTimeout(t);
+    }
+    const a = el.animate(
+      still
+        ? [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 1, offset: 0.8 }, { opacity: 0 }]
+        : [
+            { opacity: 0, transform: "translate(-50%, 4px) scale(0.9)" },
+            { opacity: 1, transform: "translate(-50%, -6px) scale(1)", offset: 0.25 },
+            { opacity: 1, transform: "translate(-50%, -16px) scale(1)", offset: 0.7 },
+            { opacity: 0, transform: "translate(-50%, -24px) scale(0.98)" },
+          ],
+      { duration: pop.tone === "limit" ? 1400 : 760, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "forwards" },
+    );
+    a.onfinish = () => onDone(pop.key);
+    return () => a.cancel();
+  }, [pop, onDone]);
+  return (
+    <span
+      ref={ref}
+      aria-hidden
+      className={cn(
+        "pointer-events-none absolute bottom-full left-1/2 z-30 mb-1 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[10.5px] font-bold tabular-nums shadow-sm",
+        pop.tone === "limit"
+          ? "bg-[var(--storefront-ink,#141816)] text-[var(--storefront-paper-elevated,#fff)]"
+          : "bg-primary text-primary-foreground",
+      )}
+      style={{ transform: "translate(-50%, 0)", opacity: 0 }}
+    >
+      {pop.text}
+    </span>
+  );
+}
 
 function capQty(qty: number, max: number | null | undefined): number {
   if (max == null || !Number.isFinite(max) || max <= 0) {
@@ -57,9 +117,74 @@ export function ShopQuickAddButton({
   inverted = false,
   onAddStart,
   onAddFail,
+  inStoreOnly = false,
+  unitLabel,
+  imageUrl,
+  unitPrice,
+  currency = "KES",
   className,
 }: Props) {
   const cartCtx = useShopCartOptional();
+  // The card stepper counts every tap at once and sends the newest total; see useOptimisticCartQty.
+  const optimistic = useOptimisticCartQty(itemId, { onFirstAdd: onAddStart, onFail: onAddFail });
+  const stepperRef = useRef<HTMLDivElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
+  const [pops, setPops] = useState<Pop[]>([]);
+  const popKey = useRef(0);
+  const dropPop = useCallback((key: number) => {
+    setPops((prev) => prev.filter((p) => p.key !== key));
+  }, []);
+  const pushPop = useCallback((text: string, tone: Pop["tone"]) => {
+    popKey.current += 1;
+    const key = popKey.current;
+    // Only the newest few: a held button makes many.
+    setPops((prev) => [...prev.slice(-2), { key, text, tone }]);
+  }, []);
+  const cardCap =
+    maxQty != null && Number.isFinite(maxQty) && maxQty > 0 ? Math.floor(maxQty) : null;
+  const addedText =
+    unitPrice != null && Number.isFinite(unitPrice) && unitPrice > 0
+      ? `+ ${formatDisplayPrice(currency, unitPrice)}`
+      : "+1";
+
+  /** One more, with the moments that go with it. False when stock stops it. */
+  const plusOne = useCallback((): boolean => {
+    const result = optimistic.step(1, cardCap);
+    if (result === "limit") {
+      shakeElement(stepperRef.current);
+      cartHaptic("limit");
+      pushPop(cardCap != null ? `All ${cardCap} in stock` : "No more in stock", "limit");
+      return false;
+    }
+    cartHaptic("add");
+    pushPop(addedText, "add");
+    flyToCart(stepperRef.current, imageUrl);
+    return true;
+  }, [optimistic, cardCap, pushPop, addedText, imageUrl]);
+
+  // Press and hold +: after a beat it keeps adding, a little faster each time, until let go or out of stock.
+  const holdTimer = useRef<number | null>(null);
+  const holdFired = useRef(false);
+  const stopHold = useCallback(() => {
+    if (holdTimer.current != null) window.clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+  }, []);
+  const startHold = useCallback(() => {
+    stopHold();
+    holdFired.current = false;
+    let gap = HOLD_FIRST_GAP_MS;
+    const tick = () => {
+      holdFired.current = true;
+      if (!plusOne()) {
+        holdTimer.current = null;
+        return;
+      }
+      gap = Math.max(HOLD_FASTEST_GAP_MS, Math.round(gap * 0.82));
+      holdTimer.current = window.setTimeout(tick, gap);
+    };
+    holdTimer.current = window.setTimeout(tick, HOLD_DELAY_MS);
+  }, [plusOne, stopHold]);
+  useEffect(() => stopHold, [stopHold]);
   const [pickQty, setPickQty] = useState(1);
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
@@ -208,12 +333,28 @@ export function ShopQuickAddButton({
   }
 
   if (variant === "card") {
+    const qty = optimistic.qty;
+    const cardInCart = qty > 0;
+    const cardAtMax = cardCap != null && qty >= cardCap;
     const cardStep = cn(
-      "inline-flex size-7 shrink-0 items-center justify-center transition-colors duration-100 active:scale-95 disabled:pointer-events-none disabled:opacity-30",
+      "inline-flex size-8 shrink-0 items-center justify-center transition-colors duration-100 active:scale-90 disabled:pointer-events-none disabled:opacity-30 sm:size-7",
       inverted
         ? "text-primary hover:bg-primary/10"
         : "text-[var(--storefront-ink-muted,#5c6560)] hover:bg-black/[0.04] hover:text-[var(--storefront-ink,#141816)]",
     );
+
+    if (inStoreOnly && !cardInCart) {
+      return (
+        <span
+          className={cn(
+            "inline-flex h-8 shrink-0 items-center border border-dashed border-[var(--storefront-card-border,#e2e5e2)] px-2 text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--storefront-ink-quiet,#8a928c)] sm:h-7",
+            className,
+          )}
+        >
+          In shop only
+        </span>
+      );
+    }
 
     return (
       <div
@@ -222,46 +363,70 @@ export function ShopQuickAddButton({
         aria-label={ariaLabel}
         onClick={stopLink}
       >
-        {inCart ? (
+        {pops.map((pop) => (
+          <RisingPop key={pop.key} pop={pop} onDone={dropPop} />
+        ))}
+        {cardInCart ? (
           <div
+            ref={stepperRef}
             className={cn(
-              "flex h-7 items-center border",
+              "flex h-8 items-center border sm:h-7",
               inverted
                 ? "border-primary-foreground bg-primary-foreground"
-                : "border-[var(--storefront-card-border,#e2e5e2)] bg-[var(--storefront-paper,#f4f5f4)]",
-              justAdded && "animate-shop-cart-added",
+                : "border-primary/35 bg-primary/[0.06]",
             )}
           >
             <button
               type="button"
               className={cardStep}
-              disabled={busy}
-              aria-label="Decrease quantity"
+              aria-label={qty <= 1 ? "Remove from cart" : "Decrease quantity"}
               onClick={(e) => {
                 stopLink(e);
-                void onMinus();
+                optimistic.setQty(qty - 1);
               }}
             >
               <Minus className="size-3.5" strokeWidth={2.25} aria-hidden />
             </button>
             <span
-              key={`card-cart-${qtyBump}`}
+              key={`card-cart-${qty}`}
               className={cn(
                 "min-w-6 px-0.5 text-center text-[13px] font-bold tabular-nums leading-none animate-shop-qty-pop",
                 inverted ? "text-primary" : "text-[var(--storefront-ink,#141816)]",
               )}
               aria-live="polite"
             >
-              {inCartQty}
+              {qty}
+              {unitLabel ? (
+                <span className="ml-0.5 text-[10px] font-semibold text-[var(--storefront-ink-muted,#5c6560)]">
+                  {unitLabel}
+                </span>
+              ) : null}
             </span>
             <button
               type="button"
-              className={cardStep}
-              disabled={busy || atMax}
-              aria-label={atMax ? "Maximum quantity" : "Increase quantity"}
+              className={cn(cardStep, "touch-manipulation select-none", cardAtMax && "opacity-40")}
+              aria-disabled={cardAtMax || undefined}
+              aria-label={cardAtMax ? "No more in stock" : "Increase quantity, hold to add more"}
+              title={cardAtMax && cardCap != null ? `All ${cardCap} in stock` : undefined}
+              style={{ WebkitTouchCallout: "none" }}
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={(e) => {
+                if (e.button !== 0 || cardAtMax) return;
+                startHold();
+              }}
+              onPointerUp={stopHold}
+              onPointerLeave={stopHold}
+              onPointerCancel={stopHold}
               onClick={(e) => {
                 stopLink(e);
-                void onPlusPick();
+                stopHold();
+                // A hold already counted its own taps; the click that ends it is not one more.
+                // Keyboard presses (detail 0) never come from a hold.
+                if (holdFired.current && e.detail !== 0) {
+                  holdFired.current = false;
+                  return;
+                }
+                plusOne();
               }}
             >
               <Plus className="size-3.5" strokeWidth={2.25} aria-hidden />
@@ -269,33 +434,32 @@ export function ShopQuickAddButton({
           </div>
         ) : (
           <button
+            ref={addRef}
             type="button"
-            disabled={busy}
             aria-label={ariaLabel}
             onClick={(e) => {
               stopLink(e);
-              void addOne();
+              optimistic.setQty(1);
+              cartHaptic("add");
+              pushPop(addedText, "add");
+              flyToCart(addRef.current, imageUrl);
             }}
             className={cn(
-              "inline-flex h-7 items-center gap-1 border border-[var(--storefront-card-border,#e2e5e2)] bg-[var(--storefront-paper-elevated,#fff)] px-2 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--storefront-ink-muted,#5c6560)] transition-colors duration-100",
-              "hover:border-primary/40 hover:text-primary active:scale-[0.98] disabled:opacity-60",
-              justAdded && "animate-shop-cart-added border-primary/35 text-primary",
+              "inline-flex h-8 items-center gap-1 border border-primary/40 bg-[var(--storefront-paper-elevated,#fff)] px-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-primary transition-[color,background-color,transform] duration-100 sm:h-7",
+              "hover:bg-primary hover:text-primary-foreground active:scale-[0.96]",
             )}
           >
-            {busy ? (
-              <span className="size-3 animate-spin rounded-full border-2 border-[var(--storefront-card-border,#e2e5e2)] border-t-[var(--storefront-ink-muted,#5c6560)]" />
-            ) : justAdded ? (
-              <Check className="size-3 stroke-[2.5]" aria-hidden />
-            ) : (
-              <Plus className="size-3" strokeWidth={2.5} aria-hidden />
-            )}
+            <Plus className="size-3" strokeWidth={2.5} aria-hidden />
             <span>Add</span>
           </button>
         )}
 
-        {hint ? (
-          <p className="absolute right-0 top-full mt-1 max-w-[8rem] text-right text-[10px] font-medium leading-tight text-destructive">
-            {hint}
+        {optimistic.error ? (
+          <p
+            role="alert"
+            className="absolute right-0 top-full z-10 mt-1 max-w-[9rem] text-right text-[10px] font-medium leading-tight text-destructive"
+          >
+            {optimistic.error}
           </p>
         ) : null}
       </div>

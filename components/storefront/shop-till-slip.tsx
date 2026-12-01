@@ -8,7 +8,11 @@ import { useCountUp } from "@/hooks/use-count-up";
 import { cartLineQuantity, useShopCart } from "@/hooks/use-shop-cart";
 import { formatCartQty, formatDisplayPrice } from "@/lib/public-storefront";
 import { cn } from "@/lib/utils";
-import { SHOP_ITEM_ADDED_EVENT, type ShopItemAddedDetail } from "@/lib/web-cart";
+import {
+  SHOP_ITEM_ADDED_EVENT,
+  SHOP_ITEM_BUMPED_EVENT,
+  type ShopItemAddedDetail,
+} from "@/lib/web-cart";
 
 /** How long the slip stays out after the last product is rung up. */
 const STAY_MS = 3800;
@@ -71,7 +75,12 @@ export function ShopTillSlip({
       setOpen(true);
     };
     window.addEventListener(SHOP_ITEM_ADDED_EVENT, onAdded);
-    return () => window.removeEventListener(SHOP_ITEM_ADDED_EVENT, onAdded);
+    // One more of the same: the slip rings it up as a fresh line, like the till does.
+    window.addEventListener(SHOP_ITEM_BUMPED_EVENT, onAdded);
+    return () => {
+      window.removeEventListener(SHOP_ITEM_ADDED_EVENT, onAdded);
+      window.removeEventListener(SHOP_ITEM_BUMPED_EVENT, onAdded);
+    };
   }, []);
 
   // Put the slip away after a pause, unless the shopper is on it.

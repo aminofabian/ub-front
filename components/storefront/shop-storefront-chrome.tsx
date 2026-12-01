@@ -162,6 +162,7 @@ function FloatingCartButton({ accentHex }: { accentHex?: string | null }) {
       aria-expanded={drawerOpen}
     >
       <span
+        data-shop-cart-target=""
         className={cn(
           "relative flex size-10 items-center justify-center rounded-full text-white shadow-md",
           !accent && "bg-primary",

@@ -43,6 +43,10 @@ export type PublicCatalogItemCard = {
   weighed?: boolean | null;
   /** Sale unit label (e.g. kg, each). */
   unitType?: string | null;
+  /** Set when this card is itself a variant: the parent product's id. */
+  variantOfItemId?: string | null;
+  /** On a parent product: its published, in-stock variants, so the card can offer them inline. */
+  variants?: PublicCatalogVariant[] | null;
 };
 
 export type PublicDeliveryArea = {

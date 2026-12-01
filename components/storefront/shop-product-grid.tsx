@@ -6,6 +6,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { StorefrontEmptyCatalogDrawer } from "@/components/storefront/storefront-empty-catalog-drawer";
+import {
+  ShopCardVariantPicker,
+  cardOptions,
+  optionUnavailable,
+  withoutVariantsShownOnParent,
+} from "@/components/storefront/shop-card-variant-picker";
 import { ShopQuickAddButton } from "@/components/storefront/shop-quick-add-button";
 import { StorefrontProductImageShell } from "@/components/storefront/storefront-product-image-shell";
 import {
@@ -19,7 +25,7 @@ import {
 } from "@/hooks/use-shop-cart";
 import { joinProductNameParts } from "@/lib/catalog-display";
 import { shopItemPathFromCard } from "@/lib/config";
-import type { PublicCatalogItemCard } from "@/lib/public-storefront";
+import type { PublicCatalogItemCard, PublicCatalogVariant } from "@/lib/public-storefront";
 import {
   catalogStockStatus,
   formatCartQty,
@@ -110,10 +116,15 @@ const LOW_STOCK_AT = 5;
 /** Half a turn, in milliseconds: edge-on, then flat again. The whole flip is twice this. */
 const FLIP_HALF = 130;
 
-function useInCart(itemId: string): boolean {
+/** How many of these items (a product and its options) the cart holds, together. */
+function useQtyInCart(itemIds: string[]): number {
   const cartCtx = useShopCartOptional();
-  const cartLine = findCartLine(cartCtx?.cart ?? null, itemId);
-  return (cartLine ? cartLineQuantity(cartLine.quantity) : 0) > 0;
+  let total = 0;
+  for (const id of itemIds) {
+    const cartLine = findCartLine(cartCtx?.cart ?? null, id);
+    total += cartLine ? cartLineQuantity(cartLine.quantity) : 0;
+  }
+  return total;
 }
 
 /**
@@ -175,16 +186,15 @@ function useCardFlip(inCart: boolean) {
   return { ref, back };
 }
 
-function InCartQtyBadge({ itemId, back }: { itemId: string; back: boolean }) {
-  const cartCtx = useShopCartOptional();
-  const cartLine = findCartLine(cartCtx?.cart ?? null, itemId);
-  const qty = cartLine ? cartLineQuantity(cartLine.quantity) : 0;
+function InCartQtyBadge({ itemIds, back }: { itemIds: string[]; back: boolean }) {
+  const qty = useQtyInCart(itemIds);
   if (qty <= 0) return null;
   const label = formatCartQty(qty);
   return (
     <span
+      key={qty}
       className={cn(
-        "absolute left-0 top-0 z-20 flex min-w-6 items-center justify-center px-1 text-[11px] font-bold tabular-nums leading-none shadow-sm",
+        "absolute left-0 top-0 z-20 flex min-w-6 items-center justify-center px-1 text-[11px] font-bold tabular-nums leading-none shadow-sm animate-shop-qty-pop",
         back ? "bg-primary-foreground text-primary" : "bg-primary text-primary-foreground",
       )}
       aria-label={`${label} in cart`}
@@ -206,13 +216,20 @@ function ProductCardImage({
   ariaTitle,
   showCartBadge,
   back,
+  optionIds,
+  optionImageUrl,
 }: {
   item: PublicCatalogItemCard;
   ariaTitle: string;
   showCartBadge: boolean;
   back: boolean;
+  /** The product and its options: the badge counts them together. */
+  optionIds: string[];
+  /** The chosen option's own photo, when it has one. */
+  optionImageUrl?: string | null;
 }) {
-  const imageUrl = useStorefrontDisplayImage(item.id, item.imageUrl);
+  const productImageUrl = useStorefrontDisplayImage(item.id, item.imageUrl);
+  const imageUrl = optionImageUrl || productImageUrl;
   return (
     <StorefrontProductImageShell
       href={shopItemPathFromCard(item)}
@@ -263,7 +280,7 @@ function ProductCardImage({
       ) : null}
 
       {back ? <CardBackWave /> : null}
-      {showCartBadge ? <InCartQtyBadge itemId={item.id} back={back} /> : null}
+      {showCartBadge ? <InCartQtyBadge itemIds={optionIds} back={back} /> : null}
     </StorefrontProductImageShell>
   );
 }
@@ -277,29 +294,48 @@ function ProductGridCard({
   currency: string;
   slug?: string;
 }) {
-  const variantSubtitle = formatCatalogVariantSubtitle(item.variantName);
+  const options = useMemo(() => cardOptions(item), [item]);
+  const optionIds = useMemo(() => options.map((o) => o.id), [options]);
+  const picking = options.length > 1;
+  const cartCtx = useShopCartOptional();
+  // Open on what the shopper already chose (an option in the cart), else the first one that can be bought.
+  const [chosenId, setChosenId] = useState<string | null>(null);
+  const firstInCart = options.find((o) => {
+    const line = findCartLine(cartCtx?.cart ?? null, o.id);
+    return line ? cartLineQuantity(line.quantity) > 0 : false;
+  });
+  const sel: PublicCatalogVariant =
+    options.find((o) => o.id === chosenId) ??
+    firstInCart ??
+    options.find((o) => optionUnavailable(o) == null) ??
+    options[0];
+  const blocked = optionUnavailable(sel);
+
+  // With a picker the chosen option shows in the picker, so the title stays the product's own name.
+  const variantSubtitle = picking ? null : formatCatalogVariantSubtitle(item.variantName);
   const title = productTitle(item.name, variantSubtitle);
-  const ariaTitle = title;
-  const hasPrice = hasCatalogPrice(item.price);
-  const hasRegularPrice = hasCatalogPrice(item.regularPrice);
+  const selLabel = picking ? formatCatalogVariantSubtitle(sel.variantName) : null;
+  const ariaTitle = selLabel ? productTitle(item.name, selLabel) : title;
+  const hasPrice = hasCatalogPrice(sel.price);
+  const hasRegularPrice = hasCatalogPrice(sel.regularPrice);
   const hasDiscount =
-    Boolean(item.discountName) &&
+    Boolean(sel.discountName) &&
     hasPrice &&
     hasRegularPrice &&
-    item.regularPrice != null &&
-    item.price != null &&
-    item.regularPrice !== item.price;
+    sel.regularPrice != null &&
+    sel.price != null &&
+    sel.regularPrice !== sel.price;
 
-  const priceLabel = hasPrice ? formatDisplayPrice(currency, item.price) : null;
+  const priceLabel = hasPrice ? formatDisplayPrice(currency, sel.price) : null;
   const regularPriceLabel = hasRegularPrice
-    ? formatDisplayPrice(currency, item.regularPrice ?? null)
+    ? formatDisplayPrice(currency, sel.regularPrice ?? null)
     : null;
   const savedLabel =
-    hasCatalogPrice(item.savedAmount) && item.savedAmount != null && item.savedAmount > 0
-      ? formatDisplayPrice(currency, item.savedAmount)
+    hasCatalogPrice(sel.savedAmount) && sel.savedAmount != null && sel.savedAmount > 0
+      ? formatDisplayPrice(currency, sel.savedAmount)
       : null;
 
-  const inCart = useInCart(item.id);
+  const inCart = useQtyInCart(optionIds) > 0;
   // The card answers the tap, not the shop: it starts to turn the moment Add is pressed and turns back only if the
   // shop will not take the product. Waiting for the answer first made every add feel a beat late.
   const [asking, setAsking] = useState(false);
@@ -314,19 +350,19 @@ function ProductGridCard({
     return () => window.clearTimeout(t);
   }, [asking]);
   const availability =
-    item.qtyOnHand == null
+    sel.qtyOnHand == null
       ? "Ask in shop"
-      : item.qtyOnHand <= 0
+      : sel.qtyOnHand <= 0
         ? "Out of stock"
-        : `${formatCartQty(item.qtyOnHand)} in stock`;
+        : `${formatCartQty(sel.qtyOnHand)} in stock`;
   const detailLines = [
-    item.sku ? `Code ${item.sku}` : null,
-    item.unitType ? `${availability} · ${item.unitType}` : availability,
+    sel.sku ? `Code ${sel.sku}` : null,
+    sel.unitType ? `${availability} · ${sel.unitType}` : availability,
   ].filter((line): line is string => Boolean(line));
-  const unit = item.unitType?.trim() || null;
+  const unit = sel.unitType?.trim() || null;
   const lowStock =
-    item.qtyOnHand != null && item.qtyOnHand > 0 && item.qtyOnHand <= LOW_STOCK_AT
-      ? `Only ${formatCartQty(item.qtyOnHand)} left`
+    sel.qtyOnHand != null && sel.qtyOnHand > 0 && sel.qtyOnHand <= LOW_STOCK_AT
+      ? `Only ${formatCartQty(sel.qtyOnHand)} left`
       : null;
   const { ref, back } = useCardFlip(Boolean(slug && hasPrice) && (inCart || asking || details));
 
@@ -361,6 +397,8 @@ function ProductGridCard({
         ariaTitle={ariaTitle}
         showCartBadge={Boolean(slug && hasPrice)}
         back={back}
+        optionIds={optionIds}
+        optionImageUrl={sel.id !== item.id ? sel.imageUrl : null}
       />
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 px-2.5 pb-2.5 pt-2 sm:px-3 sm:pb-3">
@@ -388,6 +426,15 @@ function ProductGridCard({
         ) : null}
 
         <div className="mt-auto flex min-w-0 flex-col gap-2">
+          {picking ? (
+            <ShopCardVariantPicker
+              item={item}
+              options={options}
+              selectedId={sel.id}
+              onSelect={setChosenId}
+              currency={currency}
+            />
+          ) : null}
           {priceLabel ? (
             <>
               {hasDiscount && regularPriceLabel ? (
@@ -447,13 +494,20 @@ function ProductGridCard({
           {slug && hasPrice ? (
             <div className="flex justify-end">
               <ShopQuickAddButton
+                // One stepper per option, so switching options never carries a half-sent tap across.
+                key={sel.id}
                 slug={slug}
-                itemId={item.id}
+                itemId={sel.id}
                 ariaLabel={`Add ${ariaTitle} to basket`}
                 variant="card"
                 onAddStart={() => setAsking(true)}
                 onAddFail={() => setAsking(false)}
-                maxQty={item.qtyOnHand}
+                maxQty={sel.qtyOnHand}
+                inStoreOnly={blocked === "in_store"}
+                unitLabel={sel.weighed ? unit : null}
+                imageUrl={sel.imageUrl || item.imageUrl}
+                unitPrice={sel.price}
+                currency={currency}
               />
             </div>
           ) : !hasPrice ? (
@@ -492,7 +546,7 @@ export default function ShopProductGrid({
   newFromIndex?: number;
 }) {
   const visibleItems = useMemo(
-    () => items.filter((item) => !isOutOfStockItem(item)),
+    () => withoutVariantsShownOnParent(items.filter((item) => !isOutOfStockItem(item))),
     [items],
   );
 

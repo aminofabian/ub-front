@@ -53,6 +53,7 @@ export function ShopCartTrigger({
       }
     >
       <span
+        data-shop-cart-target=""
         className={cn(
           "relative flex items-center justify-center rounded-xl bg-muted/40 text-muted-foreground transition-colors group-hover:bg-muted/70 group-hover:text-foreground",
           compact ? "size-9" : "h-9 w-9",

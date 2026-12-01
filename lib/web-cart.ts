@@ -565,6 +565,19 @@ export type ShopItemAddedDetail = {
   continueToCart: () => void;
 };
 
+/**
+ * One more of a product already in the basket. Separate from {@link SHOP_ITEM_ADDED_EVENT} so that only the
+ * first add asks where to deliver; the till slip listens to both and rings up each tap.
+ */
+export const SHOP_ITEM_BUMPED_EVENT = "ub-shop-item-bumped";
+
+export function notifyShopItemBumped(itemId: string): void {
+  if (typeof window === "undefined") return;
+  const id = itemId.trim();
+  if (!id) return;
+  window.dispatchEvent(new CustomEvent<{ itemId: string }>(SHOP_ITEM_BUMPED_EVENT, { detail: { itemId: id } }));
+}
+
 export function notifyShopItemAdded(
   itemId: string,
   continueToCart: () => void,
