@@ -12,6 +12,8 @@ import { isAirtimeCartLine } from "@/lib/airtime-cart-line";
 import {
   cashierItemPrimaryLabel,
   cashierItemTitleParts,
+  posPackQtyNoun,
+  posPluralPackNoun,
 } from "@/lib/cashier-item-display";
 import { isSellBelowCost } from "@/lib/margin-guard";
 import { isPackSellSku } from "@/lib/pack-sell-sku";
@@ -96,6 +98,13 @@ function lineSubtotal(line: CartLineLike): number {
   const p = Number(line.unitPrice);
   if (!Number.isFinite(q) || !Number.isFinite(p) || q <= 0 || p < 0) return 0;
   return Math.round(q * p * 100) / 100;
+}
+
+/** " trays" after a pack line's qty so "× 2" can't be read as two eggs. */
+function packQtySuffix(item: ItemSummaryRecord, qty: number): string {
+  const noun = posPackQtyNoun(item);
+  if (!noun || !Number.isFinite(qty)) return "";
+  return ` ${posPluralPackNoun(noun, qty)}`;
 }
 
 export function CashierCartSidePanel({
@@ -309,6 +318,9 @@ export function CashierCartSidePanel({
                               ? formatCartQtyLabel(qty)
                               : line.quantity}
                           {!airtime && line.item.isWeighed === true ? " kg" : ""}
+                          {!airtime && line.item.isWeighed !== true
+                            ? packQtySuffix(line.item, qty)
+                            : ""}
                         </span>
                         <CashierDottedLeader />
                         <span className="shrink-0 font-semibold text-foreground">

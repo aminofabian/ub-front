@@ -81,6 +81,8 @@ type SupplyDraftLineCardProps = {
   /** Receive date YYYY-MM-DD for shelf-life chips. */
   receivedYmd: string;
   packDefaults?: SupplyPackQtyDefaults | null;
+  /** "1 tray = 30 pcs" when the product is itself a pack; hides the pack toggle. */
+  packSkuHint?: string | null;
   packMode?: SupplyPackMode | null;
   onPackModeChange?: (next: SupplyPackMode | null) => void;
   /** Saved pack shapes offered by the supplier link — quick picks in the pack sheet. */
@@ -134,6 +136,7 @@ export function SupplyDraftLineCard({
   onFocusExpiry,
   receivedYmd,
   packDefaults = null,
+  packSkuHint = null,
   packMode = null,
   onPackModeChange,
   savedOptions = null,
@@ -295,6 +298,7 @@ export function SupplyDraftLineCard({
           disabled={busy}
           isReady={isReady}
           packDefaults={packDefaults}
+          packSkuHint={packSkuHint}
           initialPackPrice={packMode ? row.unitStr : null}
           knownEachPrice={packMode ? null : row.unitStr}
           packMode={packMode}

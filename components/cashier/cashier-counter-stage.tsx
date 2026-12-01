@@ -51,7 +51,10 @@ import {
   cashierItemPrimaryLabel,
   cashierItemTitleParts,
   isPosFamilyParent,
+  isPosPackageSellRow,
   isPosSellableSku,
+  posPackageShortName,
+  posPackageUnitsPerSale,
 } from "@/lib/cashier-item-display";
 import {
   formatShelfPriceLabel,
@@ -1649,6 +1652,15 @@ function HeroTicket({
   );
 }
 
+/** " / tray" for a multi-unit pack line so 450.00 doesn't read as per egg; " each" otherwise. */
+function priceUnitSuffix(item: ItemSummaryRecord): string {
+  const units = posPackageUnitsPerSale(item);
+  if (isPosPackageSellRow(item) && units != null && units > 1) {
+    return ` / ${posPackageShortName(item)}`;
+  }
+  return " each";
+}
+
 function OrderTicket({
   line,
   front,
@@ -1743,12 +1755,13 @@ function OrderTicket({
                 )}
                 onClick={() => onEditPrice(line.key)}
               >
-                {Number(line.unitPrice).toFixed(2)} each
+                {Number(line.unitPrice).toFixed(2)}
+                {priceUnitSuffix(line.item)}
               </button>
             ) : (
               <span className={cn("font-mono text-[12px] tabular-nums", below ? TERRACOTTA : MUTE)}>
                 {Number(line.unitPrice).toFixed(2)}
-                {weighed ? " / kg" : " each"}
+                {weighed ? " / kg" : priceUnitSuffix(line.item)}
                 {Number.isFinite(qty) && qty !== 1 ? ` · ${qty}` : ""}
               </span>
             )}

@@ -854,12 +854,21 @@ export function ProductDetailPanel(props: Props) {
                   Featured
                 </span>
               )}
-              {sharedStock && (
+              {packsInBulk ? (
                 <span className={detailBadgeClass}>
                   <Boxes className="size-2.5" aria-hidden />
                   Package
                 </span>
-              )}
+              ) : sharedStock ? (
+                // A one-unit Single that sells from its family's stock — not a pack.
+                <span
+                  className={detailBadgeClass}
+                  title="Sells one at a time from the main product's stock"
+                >
+                  <Boxes className="size-2.5" aria-hidden />
+                  Shares stock
+                </span>
+              ) : null}
               {detail.isWeighed === true && (
                 <span className={detailBadgeClass}>
                   <Scale className="size-2.5" aria-hidden />

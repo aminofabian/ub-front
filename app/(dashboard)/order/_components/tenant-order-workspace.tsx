@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { isMultiUnitPackSku, packSkuContentsLabel } from "@/lib/pack-sell-sku";
 
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import { CashierCreateProductModal } from "@/components/cashier/cashier-create-product-modal";
@@ -1050,8 +1051,11 @@ export function TenantOrderWorkspace({
       .map((l) => ({
         link: l,
         qty: cart[l.itemId] ?? 0,
-        pack: packByItemId[l.itemId] ?? null,
-        packOptionId: packByItemId[l.itemId]?.packOptionId ?? null,
+        // A tray/crate SKU is already a pack: never stack a buying pack on it.
+        pack: isMultiUnitPackSku(l) ? null : (packByItemId[l.itemId] ?? null),
+        packOptionId: isMultiUnitPackSku(l)
+          ? null
+          : (packByItemId[l.itemId]?.packOptionId ?? null),
         priceOverride: priceByItemId[l.itemId] ?? null,
         totalOverride: totalOverrideByItemId[l.itemId] ?? null,
       }));
@@ -1262,11 +1266,8 @@ export function TenantOrderWorkspace({
       notes: "Created from Order",
     });
     for (const line of linesToPost) {
-      await postPathAPurchaseOrderLine(po.id, {
-        itemId: line.itemId,
-        qtyOrdered: line.qtyOrdered,
-        unitEstimatedCost: line.unitEstimatedCost,
-      });
+      // Send the packaging too, so receiving shows "2 cartons × 24", not a bare 48.
+      await postPathAPurchaseOrderLine(po.id, line);
     }
     try {
       if (activeSupplier?.marketplaceSupplierId?.trim()) {
@@ -1725,7 +1726,7 @@ export function TenantOrderWorkspace({
       });
       setPackByItemId((prev) => {
         const link = links.find((l) => l.itemId === itemId);
-        if (!link) return prev;
+        if (!link || isMultiUnitPackSku(link)) return prev;
         if (packOptionId == null) {
           const next = { ...prev };
           delete next[itemId];
@@ -1797,7 +1798,8 @@ export function TenantOrderWorkspace({
             priceOverride,
             totalOverride,
           );
-          const packs = linkPacks(link);
+          const packSkuHint = packSkuContentsLabel(link);
+          const packs = packSkuHint ? [] : linkPacks(link);
           const lineSnapModes: {
             mode: Exclude<OrderRoundMode, "exact">;
             snapped: number;
@@ -1859,6 +1861,10 @@ export function TenantOrderWorkspace({
                           {packed
                             ? packagingLabel(pack.unit, pack.size)
                             : INDIVIDUAL_ITEM_LABEL}
+                        </p>
+                      ) : packSkuHint ? (
+                        <p className="mt-0.5 text-[12px] font-medium leading-snug text-[var(--order-ink,#15231f)]">
+                          {packSkuHint}
                         </p>
                       ) : null}
                     </div>
@@ -1987,6 +1993,7 @@ export function TenantOrderWorkspace({
                   >
                     +
                   </button>
+                  {packSkuHint ? null : (
                   <button
                     type="button"
                     className={cn(
@@ -2001,6 +2008,7 @@ export function TenantOrderWorkspace({
                   >
                     <Package className="size-3.5" aria-hidden />
                   </button>
+                  )}
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
                   <label className="inline-flex min-w-0 flex-col items-end gap-0.5">

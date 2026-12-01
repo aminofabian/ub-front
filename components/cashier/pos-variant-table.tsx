@@ -10,6 +10,7 @@ import {
   isPosSellableSku,
   posAvailablePackages,
   posPackageUnitsPerSale,
+  posStockUnitLabel,
 } from "@/lib/cashier-item-display";
 import {
   formatPosStockQty,
@@ -50,7 +51,9 @@ function stockLineFor(item: ItemSummaryRecord): string | null {
     if (units != null && units > 1) parts.push(`×${units} per sale`);
     if (packs != null) {
       parts.push(
-        packs <= 0 ? "none left" : `${packs} pack${packs === 1 ? "" : "s"} left`,
+        packs <= 0
+          ? "none left"
+          : `${packs} ${posStockUnitLabel(item, packs)} left`,
       );
     }
     return parts.length > 0 ? parts.join(" · ") : null;

@@ -26,6 +26,8 @@ import {
   posAvailablePackages,
   posPackageMaxQuantityHint,
   posPackageQuantityHint,
+  posPackQtyNoun,
+  posPluralPackNoun,
   posSearchItemDetailLine,
 } from "@/lib/cashier-item-display";
 import type { CashierPosUiCopy } from "@/lib/cashier-pos-copy";
@@ -176,6 +178,10 @@ export function CashierProductModal({
     () => (rowForStock ? posAvailablePackages(rowForStock, allowNegativeStock) : null),
     [rowForStock, allowNegativeStock],
   );
+  const packNoun = useMemo(
+    () => (rowForStock ? posPackQtyNoun(rowForStock) : null),
+    [rowForStock],
+  );
   const packageQtyHint = useMemo(
     () => (rowForStock ? posPackageQuantityHint(rowForStock) : null),
     [rowForStock],
@@ -270,7 +276,9 @@ export function CashierProductModal({
         <div className="space-y-3 px-4 pb-4 pt-3.5">
           <div className="grid grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] gap-3">
             <div className="min-w-0 space-y-1.5">
-              <p className={MODAL_SECTION_LABEL}>Qty</p>
+              <p className={MODAL_SECTION_LABEL}>
+                {packNoun ? `Qty · ${posPluralPackNoun(packNoun, 2)}` : "Qty"}
+              </p>
               <div className="flex items-center gap-1.5">
                 <Button
                   type="button"
@@ -327,6 +335,11 @@ export function CashierProductModal({
                 {currency ? (
                   <span className="ml-1 font-medium normal-case tracking-normal text-muted-foreground">
                     {currency}
+                  </span>
+                ) : null}
+                {packNoun ? (
+                  <span className="ml-1 font-medium normal-case tracking-normal text-muted-foreground">
+                    per {packNoun}
                   </span>
                 ) : null}
                 {!allowPriceEdit ? (

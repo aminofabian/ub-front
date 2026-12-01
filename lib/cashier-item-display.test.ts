@@ -9,6 +9,8 @@ import {
   mergePosItemStockFromDetail,
   posAvailablePackages,
   posCartLineSuffix,
+  posPackQtyNoun,
+  posStockUnitLabel,
   posPackageStockHeadline,
   posSearchItemDetailLine,
   stripPosCartSkuClutter,
@@ -307,5 +309,41 @@ describe("cashier labels", () => {
       primary: "BL CVD-12",
       option: null,
     });
+  });
+});
+
+describe("pack units on the till", () => {
+  const tray: ItemSummaryRecord = {
+    id: "t",
+    name: "Eggs",
+    sku: "EGG-T",
+    variantName: "Tray",
+    variantOfItemId: "eggs",
+    packageVariant: true,
+    packageUnitsPerSale: 30,
+    baseStockQty: 780,
+  };
+  const single: ItemSummaryRecord = {
+    id: "s",
+    name: "Eggs",
+    sku: "EGG-S",
+    variantName: "Single",
+    variantOfItemId: "eggs",
+    packageVariant: true,
+    packageUnitsPerSale: 1,
+    baseStockQty: 120,
+  };
+
+  it("labels a cart line with what one pack holds, never stock left", () => {
+    expect(posCartLineSuffix(tray)).toBe(" (30 pcs)");
+    expect(posCartLineSuffix({ ...tray, variantName: "Tray of 30" })).toBe("");
+    expect(posCartLineSuffix(single)).toBe("");
+  });
+
+  it("counts a one-unit Single in pieces, not packs", () => {
+    expect(posStockUnitLabel(tray, 26)).toBe("trays");
+    expect(posStockUnitLabel(single, 120)).toBe("pcs");
+    expect(posPackQtyNoun(tray)).toBe("tray");
+    expect(posPackQtyNoun(single)).toBeNull();
   });
 });

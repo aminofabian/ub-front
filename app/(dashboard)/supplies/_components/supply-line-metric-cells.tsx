@@ -150,6 +150,12 @@ function metricText(compact: boolean, touch: boolean): string {
   return "text-sm";
 }
 
+/** "Trays", "Cartons" — the column label while a line is counted in packs. */
+function packCountLabel(pack: SupplyPackMode | null | undefined): string {
+  const unit = pack?.packUnit?.trim() || "pack";
+  return `${unit.charAt(0).toUpperCase()}${unit.slice(1)}s`;
+}
+
 type SupplyQtyCellProps = CompactProps & {
   value: string;
   onChange?: (value: string) => void;
@@ -182,6 +188,12 @@ type SupplyQtyCellProps = CompactProps & {
   canSavePackOption?: boolean;
   /** Hide under-cell hints for a denser receiving grid. */
   quiet?: boolean;
+  /**
+   * Set when the line's product is itself a pack (tray, crate…), e.g. "1 tray = 30 pcs".
+   * Qty is then already counted in packs, so the "count as packs" toggle is hidden —
+   * packing a pack would multiply the stock twice.
+   */
+  packSkuHint?: string | null;
 };
 
 export function SupplyQtyCell({
@@ -207,6 +219,7 @@ export function SupplyQtyCell({
   onPackModalOpenChange,
   canSavePackOption = false,
   quiet = false,
+  packSkuHint = null,
 }: SupplyQtyCellProps) {
   const parsed = parsePositiveQty(value);
   const hasText = value.trim().length > 0;
@@ -219,7 +232,9 @@ export function SupplyQtyCell({
         : "active";
 
   const packSize =
-    packMode != null && packMode.unitsPerPack > 0 ? packMode.unitsPerPack : 0;
+    !packSkuHint && packMode != null && packMode.unitsPerPack > 0
+      ? packMode.unitsPerPack
+      : 0;
   const packed = packSize > 0;
   const [packSheetOpen, setPackSheetOpen] = useState(false);
 
@@ -248,7 +263,7 @@ export function SupplyQtyCell({
     >
       {label ? (
         <span className="text-[11px] font-semibold tracking-[-0.02em] text-muted-foreground">
-          {packed ? "Packs" : label}
+          {packed ? packCountLabel(packMode) : label}
         </span>
       ) : null}
       <div
@@ -284,7 +299,7 @@ export function SupplyQtyCell({
           }}
           disabled={disabled}
           inputMode="decimal"
-          placeholder={packed ? "Packs" : "Qty"}
+          placeholder={packed ? packCountLabel(packMode) : "Qty"}
           aria-label={packed ? "Packs received" : "Quantity received"}
           data-nsd-qty=""
         />
@@ -303,6 +318,18 @@ export function SupplyQtyCell({
             ×{formatSupplyQty(packSize)}
           </button>
         ) : null}
+        {packSkuHint ? (
+          <span
+            className={cn(
+              "inline-flex shrink-0 items-center justify-center rounded-sm text-muted-foreground",
+              touch ? "size-8" : compact ? "size-5" : "size-6",
+            )}
+            title={`${packSkuHint}. This product is already a pack — type how many you received.`}
+            aria-label={packSkuHint}
+          >
+            <Package className={touch ? "size-3.5" : "size-3"} aria-hidden />
+          </span>
+        ) : (
         <button
           type="button"
           className={cn(
@@ -325,12 +352,21 @@ export function SupplyQtyCell({
         >
           <Package className={touch ? "size-3.5" : "size-3"} aria-hidden />
         </button>
+        )}
       </div>
       {!quiet && !touch ? (
         <div className="flex min-h-[0.875rem] min-w-0 flex-wrap items-center gap-1 leading-none">
           {tone === "invalid" ? (
             <span className="text-[10px] font-medium text-amber-800 dark:text-amber-200">
               Need qty
+            </span>
+          ) : packed && parsed != null ? (
+            <span className="text-[10px] font-medium text-muted-foreground">
+              = {formatSupplyQty(parsed * packSize)} pcs
+            </span>
+          ) : packSkuHint ? (
+            <span className="text-[10px] font-medium text-muted-foreground">
+              {packSkuHint}
             </span>
           ) : stockAfter != null && parsed != null ? (
             <span className="text-[10px] font-medium text-primary">

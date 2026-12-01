@@ -99,6 +99,7 @@ import {
   type SupplyPackMode,
 } from "@/lib/supply-pack-math";
 import { SupplyPackQtyModal } from "@/app/(dashboard)/supplies/_components/supply-pack-qty-modal";
+import { isMultiUnitPackSku, packSkuContentsLabel } from "@/lib/pack-sell-sku";
 import {
   INDIVIDUAL_ITEM_LABEL,
   packagingLabel,
@@ -124,7 +125,35 @@ type SupplyCartLine = {
   packs?: ItemLinkPackOfferRecord[] | null;
   catalogPackSize?: number | null;
   catalogPackUnit?: string | null;
+  /**
+   * Set when the product is itself a pack (Tray, Crate…): qty is already in packs and
+   * the server expands it once, so no buying pack may be stacked on top.
+   */
+  packSkuHint?: string | null;
 };
+
+/** "Counted in trays" for a pack SKU link; null for loose products. */
+function linkPackSkuHint(link: SupplierItemLinkRecord | undefined): string | null {
+  if (!link || !isMultiUnitPackSku(link)) return null;
+  return packSkuContentsLabel(link) ?? "Already a pack";
+}
+
+/** Strip any pack mode from a pack-SKU line (old drafts may still carry one). */
+function withPackSkuGuard(
+  line: SupplyCartLine,
+  link: SupplierItemLinkRecord | undefined,
+): SupplyCartLine {
+  const hint = linkPackSkuHint(link) ?? line.packSkuHint ?? null;
+  if (!hint) return line;
+  return {
+    ...line,
+    packSkuHint: hint,
+    packMode: null,
+    packOptionId: null,
+    packs: null,
+    catalogPackSize: null,
+  };
+}
 
 type ManifestExtra = SupplyDraftExtraPersisted;
 
@@ -500,7 +529,7 @@ function linkToCartSeed(link: SupplierItemLinkRecord): SupplyCartLine {
     Number.isFinite(packSize) && packSize > 1 ? packSize : null;
   const catalogPackUnit =
     (link.packUnit?.trim() || firstPack?.packUnit?.trim() || null);
-  return {
+  const seed: SupplyCartLine = {
     itemId: link.itemId,
     name: link.itemName || link.sku || "Product",
     sku: link.sku || "",
@@ -515,6 +544,7 @@ function linkToCartSeed(link: SupplierItemLinkRecord): SupplyCartLine {
     catalogPackSize,
     catalogPackUnit,
   };
+  return withPackSkuGuard(seed, link);
 }
 
 function applyLinePackMode(
@@ -573,8 +603,11 @@ function enrichLinePacks(
   line: SupplyCartLine,
   links: SupplierItemLinkRecord[],
 ): SupplyCartLine {
-  if (line.packs && line.packs.length > 0) return line;
   const link = links.find((l) => l.itemId === line.itemId && l.active);
+  if ((link && isMultiUnitPackSku(link)) || line.packSkuHint) {
+    return withPackSkuGuard(line, link);
+  }
+  if (line.packs && line.packs.length > 0) return line;
   const packs = link?.packs && link.packs.length > 0 ? link.packs : null;
   if (!packs) return line;
   return { ...line, packs };
@@ -588,6 +621,7 @@ function selectSavedPackOption(
   if (packOptionId == null) {
     return applyLinePackMode(line, null);
   }
+  if (line.packSkuHint) return line;
   const option = line.packs?.find((p) => p.id === packOptionId);
   if (!option) return line;
   const unitsPerPack = Number(option.unitsPerPack);
@@ -1538,6 +1572,7 @@ function SupplyCartPanel({
                             </p>
                           ) : null}
                           <p className="mt-0.5 text-[10px] tabular-nums text-muted-foreground">
+                            {line.packSkuHint ? `${line.packSkuHint} · ` : ""}
                             Stock {formatStock(line.stock)}
                             {qty > 0
                               ? ` → +${packed ? stockQty : qty}`
@@ -1637,6 +1672,7 @@ function SupplyCartPanel({
                                 })
                               }
                             />
+                            {line.packSkuHint ? null : (
                             <button
                               type="button"
                               className={cn(
@@ -1656,6 +1692,7 @@ function SupplyCartPanel({
                             >
                               <Package className="size-3" aria-hidden />
                             </button>
+                            )}
                           </div>
                         </label>
                         <label className="min-w-0 space-y-0.5">

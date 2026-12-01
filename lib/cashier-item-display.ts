@@ -436,6 +436,35 @@ export function posPackageShortName(row: ItemSummaryRecord): string {
   return name.toLowerCase();
 }
 
+/**
+ * Unit noun for a stock count on this row: "tray"/"trays" for a multi-unit pack,
+ * "pc"/"pcs" for a one-unit Single (even when it is stored as a package variant —
+ * calling 120 singles "120 packs" is what made owners think singles were packs).
+ */
+export function posStockUnitLabel(row: ItemSummaryRecord, count: number): string {
+  const units = posPackageUnitsPerSale(row);
+  if (isPosPackageSellRow(row) && (units == null || units > 1)) {
+    return pluralPackageUnit(posPackageShortName(row), count);
+  }
+  return count === 1 ? "pc" : "pcs";
+}
+
+/**
+ * Pack noun for qty/price labels ("tray"), only for a pack holding several units.
+ * Null for singles and loose products, whose qty needs no unit spelled out.
+ */
+export function posPackQtyNoun(row: ItemSummaryRecord): string | null {
+  if (!isPosPackageSellRow(row)) return null;
+  const units = posPackageUnitsPerSale(row);
+  if (units == null || units <= 1) return null;
+  return posPackageShortName(row);
+}
+
+/** "tray" / "trays" for a count of a pack noun. */
+export function posPluralPackNoun(noun: string, count: number): string {
+  return pluralPackageUnit(noun, count);
+}
+
 function pluralPackageUnit(shortName: string, count: number): string {
   const unit = shortName.toLowerCase();
   if (count === 1) {
@@ -455,8 +484,8 @@ export function posPackageStockHeadline(
   row: ItemSummaryRecord,
   allowNegativeStock = false,
 ): string {
-  const unit = posPackageShortName(row);
   const units = posPackageUnitsPerSale(row);
+  const unit = units === 1 ? "pc" : posPackageShortName(row);
   if (units != null) {
     const base = toStockNumber(row.baseStockQty);
     const fromList = toStockNumber(row.stockQty);
@@ -483,9 +512,9 @@ export function posPackageStockHeadline(
     return `Last ${unit} left`;
   }
   if (avail <= 5) {
-    return `Only ${avail} ${pluralPackageUnit(unit, avail)} left`;
+    return `Only ${avail} ${posStockUnitLabel(row, avail)} left`;
   }
-  return `${avail} ${pluralPackageUnit(unit, avail)} ready`;
+  return `${avail} ${posStockUnitLabel(row, avail)} ready`;
 }
 
 function pluralPackageLabel(label: string, count: number): string {
@@ -598,16 +627,19 @@ export function posTopProductSubtitle(p: {
   return posAvailabilitySubtitle(stock, sku);
 }
 
-/** Extra text on cart line title: package availability only — never SKUs. */
+/**
+ * Extra text on a cart line title, which is also what the receipt prints: what one
+ * pack holds ("(30 pcs)"). Never stock — "Eggs · Tray · 26 trays" read like 26 were
+ * sold. Never SKUs. Empty when the name already states the size.
+ */
 export function posCartLineSuffix(item: ItemSummaryRecord): string {
-  if (isPosPackageSellRow(item)) {
-    const avail = posAvailablePackages(item);
-    if (avail != null) {
-      const unit = posPackageShortName(item);
-      return ` · ${avail} ${pluralPackageUnit(unit, avail)}`;
-    }
-  }
-  return "";
+  if (!isPosPackageSellRow(item)) return "";
+  const units = posPackageUnitsPerSale(item);
+  if (units == null || units <= 1) return "";
+  const n = String(units);
+  const named = `${item.variantName ?? ""} ${item.size ?? ""} ${item.name ?? ""}`;
+  if (new RegExp(`(^|\\D)${n}(\\D|$)`).test(named)) return "";
+  return ` (${n} pcs)`;
 }
 
 /** Strip legacy "(SKU…)" suffixes from cart labels saved before this change. */

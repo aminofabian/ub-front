@@ -67,6 +67,7 @@ import {
   syncSupplyPathBLines,
   type SyncableSupplyRow,
 } from "@/lib/supply-pathb-draft-sync";
+import { isMultiUnitPackSku, packSkuContentsLabel } from "@/lib/pack-sell-sku";
 import { cn } from "@/lib/utils";
 import { todayYmdLocal } from "@/lib/ymd-date";
 
@@ -369,7 +370,28 @@ function rowStock(row: SupplyDraftRow): number | null {
   return null;
 }
 
+/**
+ * True when the line's product is itself a multi-unit pack (Tray, Crate…). Its qty is already
+ * counted in packs and the server expands it to base units, so it must never get a
+ * second pack on top (2 trays × 30 → 60 → ×30 again = 1,800).
+ */
+function rowIsPackSku(row: SupplyDraftRow): boolean {
+  if (row.item) return isMultiUnitPackSku(row.item);
+  return row.link?.packageVariant === true;
+}
+
+/** "1 tray = 30 pcs" for pack-SKU lines; null otherwise. */
+function rowPackSkuHint(row: SupplyDraftRow): string | null {
+  if (!rowIsPackSku(row)) return null;
+  return (
+    packSkuContentsLabel(
+      row.item ?? { packageVariant: true, variantName: row.link?.variantName },
+    ) ?? "Already a pack"
+  );
+}
+
 function rowPack(row: SupplyDraftRow): SupplyPackMode | null {
+  if (rowIsPackSku(row)) return null;
   if (row.packMode && row.packMode.unitsPerPack > 0) return row.packMode;
   return null;
 }
@@ -443,6 +465,7 @@ function rowSavedPacks(row: SupplyDraftRow): ItemLinkPackOfferRecord[] | null {
 function rowCatalogPack(
   row: SupplyDraftRow,
 ): { size: number; unit: string } | null {
+  if (rowIsPackSku(row)) return null;
   const size = Number(row.link?.packSize ?? row.item?.packageUnitsPerSale);
   if (!Number.isFinite(size) || size <= 1) return null;
   const unit = row.link?.packUnit?.trim() || "pack";
@@ -2440,6 +2463,7 @@ export function NewSupplyDrawer({
                                     showSellExpiry
                                     showExpiryColumn={showExpiry}
                                     packMode={rowPack(row)}
+                                    packSkuHint={rowPackSkuHint(row)}
                                     onStockChange={(next) => {
                                       if (!iid) return;
                                       setRows((prev) =>
@@ -2797,6 +2821,7 @@ export function NewSupplyDrawer({
                                           quiet
                                           value={row.qtyStr}
                                           packDefaults={rowPackDefaults(row)}
+                                          packSkuHint={rowPackSkuHint(row)}
                                           initialPackPrice={
                                             pack ? row.unitStr : null
                                           }

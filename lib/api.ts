@@ -1963,6 +1963,8 @@ export type SupplierItemLinkRecord = {
   /** Variant option label (e.g. Medium, Pink). */
   variantName?: string | null;
   packageVariant?: boolean;
+  /** Base units in one of this SKU (30 for a tray). Optional: not every source sends it. */
+  packageUnitsPerSale?: number | string | null;
   /** Catalog department (item type) of the linked item. */
   itemTypeId?: string | null;
   /** Offered pack shapes for this link. */
