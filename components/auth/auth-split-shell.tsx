@@ -18,7 +18,7 @@ import motion from "./sign-in-motion.module.css";
 
 /** Shared input chrome for auth split + simple auth pages. */
 export const authInputClassName = cn(
-  "w-full min-h-12 rounded-[2px] border px-4 py-3 text-base outline-none sm:min-h-11 sm:text-[15px]",
+  "w-full min-h-12 rounded-[14px] border px-4 py-3 text-base outline-none sm:min-h-11 sm:text-[15px]",
   motion.field,
   "border-[var(--op-rule,rgba(18,26,22,0.12))] bg-[var(--op-surface,#FCFAF5)] text-[var(--op-ink,#121A16)] placeholder:text-[var(--op-faint,#626D66)]",
   "focus-visible:border-[var(--auth-primary)] focus-visible:ring-2 focus-visible:ring-[color-mix(in_srgb,var(--auth-primary)_18%,transparent)]",
@@ -28,7 +28,7 @@ export const authInputClassName = cn(
 /** Primary CTA — shared across staff/customer auth forms. */
 export const authPrimaryCtaClass = cn(
   motion.cta,
-  "inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-[2px]",
+  "inline-flex h-[52px] w-full items-center justify-center gap-2 rounded-full",
   "bg-[var(--auth-accent)] text-[var(--auth-accent-ink)] text-[15px] font-semibold tracking-[0.01em]",
   "shadow-[0_1px_2px_rgba(0,0,0,0.06),0_4px_12px_color-mix(in_srgb,var(--auth-primary)_18%,transparent)]",
   "transition-[transform,background-color,box-shadow] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)]",
@@ -162,42 +162,6 @@ type AuthSplitShellProps = {
   children: ReactNode;
 };
 
-/** Crop-mark frame around the brand mark — one identity, not two logos. */
-function AuthMarkFrame({ children }: { children: ReactNode }) {
-  return (
-    <span className="relative inline-flex size-12 shrink-0 items-center justify-center bg-white dark:bg-zinc-900">
-      <span
-        aria-hidden
-        className="pointer-events-none absolute inset-0 border border-black/15 dark:border-white/20"
-      />
-      {/* Registration corners */}
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -left-px -top-px h-2.5 w-2.5 border-l-2 border-t-2"
-        style={{ borderColor: "var(--auth-primary)" }}
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -right-px -top-px h-2.5 w-2.5 border-r-2 border-t-2"
-        style={{ borderColor: "var(--auth-primary)" }}
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -bottom-px -left-px h-2.5 w-2.5 border-b-2 border-l-2"
-        style={{ borderColor: "var(--auth-primary)" }}
-      />
-      <span
-        aria-hidden
-        className="pointer-events-none absolute -bottom-px -right-px h-2.5 w-2.5 border-b-2 border-r-2"
-        style={{ borderColor: "var(--auth-primary)" }}
-      />
-      <span className="relative z-[1] flex size-9 items-center justify-center overflow-hidden">
-        {children}
-      </span>
-    </span>
-  );
-}
-
 function AuthMasthead({
   brand,
   logoUrl,
@@ -226,67 +190,46 @@ function AuthMasthead({
   const showWordmarkAlone = !sealSrc && Boolean(logoUrl);
 
   return (
-    <header className={cn(motion.rise, "relative z-[1] mb-8 flex items-start gap-3.5 border-b border-black/[0.06] pb-7 dark:border-white/10")}>
-      {showWordmarkAlone ? (
-        <div className="min-w-0 flex-1">
-          {/* eslint-disable-next-line @next/next/no-img-element -- tenant CDN */}
-          <img
-            src={logoUrl!}
-            alt={brand}
-            className="max-h-11 w-auto max-w-[min(260px,68vw)] object-contain object-left"
-          />
-          <p className="mt-2 line-clamp-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-            {subtitle}
-          </p>
-        </div>
-      ) : (
-        <>
-          <AuthMarkFrame>
+    // The tenant flow's front, as on the phones: the shop's colour across the top with one soft light in its corner,
+    // the mark on an ivory tile, and the form card riding up into its curve.
+    <header
+      className={cn(
+        motion.rise,
+        "relative z-[1] overflow-hidden rounded-b-[28px] px-6 pb-14 pt-[max(1.5rem,env(safe-area-inset-top))] sm:rounded-[24px] sm:px-8 sm:pb-16 sm:pt-7",
+      )}
+      style={{ background: "var(--auth-primary)", color: "var(--auth-accent-ink)" }}
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute -right-28 -top-36 size-[300px] rounded-full bg-white/[0.09]"
+      />
+      <div className="relative flex items-center gap-3">
+        {showWordmarkAlone ? (
+          <span className="inline-flex h-11 max-w-[min(240px,62vw)] items-center rounded-[14px] bg-[#FCFAF5] px-3">
+            {/* eslint-disable-next-line @next/next/no-img-element -- tenant CDN */}
+            <img src={logoUrl!} alt={brand} className="max-h-7 w-auto object-contain object-left" />
+          </span>
+        ) : (
+          <span className="inline-flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[14px] bg-[#FCFAF5] p-1">
             {sealSrc ? (
               // eslint-disable-next-line @next/next/no-img-element -- tenant CDN
-              <img
-                src={sealSrc}
-                alt=""
-                className="size-full object-contain"
-              />
+              <img src={sealSrc} alt="" className="size-full object-contain" />
             ) : kioskFallback ? (
-              <KioskLogoMark size={36} variant="auth" plain className="!rounded-none" />
+              <KioskLogoMark size={34} variant="auth" plain className="!rounded-[10px]" />
             ) : (
-              <TenantMonogramMark
-                brand={brand}
-                primaryColor={primaryColor}
-                size="sm"
-              />
+              <TenantMonogramMark brand={brand} primaryColor={primaryColor} size="sm" />
             )}
-          </AuthMarkFrame>
-
-          <div className="min-w-0 flex-1 pt-0.5">
-            <p className="truncate font-heading text-[1.125rem] font-semibold leading-tight tracking-[-0.02em] text-foreground">
+          </span>
+        )}
+        {showWordmarkAlone ? null : (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[15px] font-semibold leading-tight tracking-[-0.01em]">
               {kioskFallback?.wordmark ?? displayName}
             </p>
-            <p className="mt-1 line-clamp-2 text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
-              {kioskFallback?.tagline ?? subtitle}
-            </p>
+            <p className="mt-0.5 truncate text-[12px] opacity-75">{kioskFallback?.tagline ?? subtitle}</p>
           </div>
-        </>
-      )}
-
-      <span
-        className="mt-0.5 hidden shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] sm:inline-flex"
-        style={{
-          borderColor: "color-mix(in srgb, var(--auth-primary) 32%, transparent)",
-          color: "var(--auth-primary)",
-          background:
-            "color-mix(in srgb, var(--auth-primary) 8%, transparent)",
-        }}
-      >
-        <span
-          className="size-1.5 rounded-full"
-          style={{ background: "var(--auth-primary)" }}
-          aria-hidden
-        />
-        Live
-      </span>
+        )}
+      </div>
     </header>
   );
 }
@@ -327,14 +270,14 @@ export function AuthSplitShell({ tenant, children }: AuthSplitShellProps) {
         className={cn(
           "relative z-10 my-auto grid w-full overflow-hidden",
           "min-h-[100dvh] rounded-none border-0 bg-transparent shadow-none",
-          "sm:min-h-[min(100dvh-3rem,720px)] sm:max-w-[980px] sm:rounded-[2px] sm:border sm:border-[var(--op-rule,rgba(18,26,22,0.12))] sm:bg-[var(--op-surface,#FCFAF5)] sm:shadow-[0_24px_48px_-24px_rgba(18,26,22,0.18)]",
+          "sm:min-h-[min(100dvh-3rem,720px)] sm:max-w-[980px] sm:rounded-[32px] sm:border sm:border-[var(--op-rule,rgba(18,26,22,0.12))] sm:bg-[var(--op-surface,#FCFAF5)] sm:shadow-[0_24px_48px_-24px_rgba(18,26,22,0.18)]",
           "dark:sm:border-white/12 dark:sm:bg-zinc-900",
           "lg:min-h-[620px] lg:grid-cols-[minmax(0,1fr)_minmax(0,0.92fr)]",
         )}
         style={style}
       >
         {/* Left — form rail */}
-        <div className="relative flex min-h-0 flex-col justify-start px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.25rem,env(safe-area-inset-top))] sm:justify-center sm:px-10 sm:py-12 lg:px-11">
+        <div className="relative flex min-h-0 flex-col justify-start pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:justify-center sm:p-4 lg:p-5">
           <AuthMasthead
             brand={brand}
             logoUrl={logoUrl}
@@ -351,11 +294,19 @@ export function AuthSplitShell({ tenant, children }: AuthSplitShellProps) {
             }
           />
 
-          <div className="relative z-[2]">{children}</div>
+          <div
+            className={cn(
+              motion.rise,
+              "relative z-[2] mx-3 -mt-8 rounded-[28px] border border-[rgba(18,26,22,0.08)] bg-white px-5 py-6 shadow-[0_10px_30px_-12px_rgba(18,26,22,0.16)] sm:mx-4 sm:px-7 sm:py-7 dark:border-white/10 dark:bg-zinc-900",
+            )}
+            style={{ "--i": 1 } as CSSProperties}
+          >
+            {children}
+          </div>
         </div>
 
         {/* Right — hero */}
-        <div className={cn(motion.hero, "relative hidden min-h-[320px] overflow-hidden lg:block")}>
+        <div className={cn(motion.hero, "relative hidden min-h-[320px] overflow-hidden lg:m-3 lg:ml-0 lg:block lg:rounded-[24px]")}>
           <Image
             src={HERO_SRC}
             alt=""

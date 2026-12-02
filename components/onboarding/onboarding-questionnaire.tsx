@@ -293,12 +293,12 @@ function QuestionnaireProgress({ step, food = false }: { step: number; food?: bo
   return (
     <div className="w-full">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="truncate text-[13px] font-medium text-[#121A16]">
+        <span className="truncate text-[13px] font-medium text-[#F4F1EA]">
           {stepLabel}
         </span>
         {/* Beside the slip (lg and up) the slip's own "lines written" is the count; two
             different totals side by side read as a mistake. */}
-        <span className={cn("shrink-0 font-mono text-[11px] tabular-nums text-[#556159]", !isFinal && "lg:hidden")}>
+        <span className={cn("shrink-0 font-mono text-[11px] tabular-nums text-[#F4F1EA]/70", !isFinal && "lg:hidden")}>
           {isFinal ? "Last step" : `${clamped} of ${answerSteps}`}
         </span>
       </div>
@@ -314,11 +314,11 @@ function QuestionnaireProgress({ step, food = false }: { step: number; food?: bo
         {Array.from({ length: answerSteps }, (_, i) => (
           <span
             key={i}
-            className="relative h-[3px] flex-1 overflow-hidden bg-[rgba(18,26,22,0.12)]"
+            className="relative h-[3px] flex-1 overflow-hidden rounded-full bg-[#F4F1EA]/20"
           >
             <span
               className={cn(
-                "absolute inset-0 origin-left bg-[#1D4B3B] transition-transform duration-500",
+                "absolute inset-0 origin-left rounded-full bg-[#F4F1EA] transition-transform duration-500",
                 EASE,
                 isFinal || i < clamped ? "scale-x-100" : "scale-x-0",
               )}
@@ -361,7 +361,7 @@ function StoreTypeButton({
         onClick();
       }}
       className={cn(
-        "relative flex min-h-11 items-center gap-2 rounded-[2px] border py-1.5 pl-2 pr-6 text-left sm:min-h-12 sm:gap-2.5 sm:py-2 sm:pl-2.5 sm:pr-7",
+        "relative flex min-h-11 items-center gap-2 rounded-[14px] border py-1.5 pl-2 pr-6 text-left sm:min-h-12 sm:gap-2.5 sm:py-2 sm:pl-2.5 sm:pr-7",
         "transition-[background-color,border-color,color,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F4F1EA]",
         "motion-safe:active:scale-[0.985]",
@@ -372,7 +372,7 @@ function StoreTypeButton({
     >
       <span
         className={cn(
-          "flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[2px] sm:size-8",
+          "flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[14px] sm:size-8",
           selected
             ? "bg-[#F4F1EA] text-[#1D4B3B]"
             : clay
@@ -486,7 +486,7 @@ function ShopLinePreview({
           <p className="text-center font-mono text-[10px] text-[#A9B8AE]">
             Tomorrow, 7:42
           </p>
-          <div className="rounded-xl bg-[#1A2620] px-3 py-2.5">
+          <div className="rounded-[14px] bg-[#1A2620] px-3 py-2.5">
             <div className="flex items-start gap-2">
               <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#B9D0C0] text-[#0D1713]">
                 <MessageCircle className="size-3.5" aria-hidden />
@@ -499,7 +499,7 @@ function ShopLinePreview({
               </div>
             </div>
           </div>
-          <div className="rounded-xl bg-[#1A2620] px-3 py-2.5">
+          <div className="rounded-[14px] bg-[#1A2620] px-3 py-2.5">
             <div className="flex items-start gap-2">
               <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#B9D0C0] text-[#0D1713]">
                 <Smartphone className="size-3.5" aria-hidden />
@@ -567,7 +567,7 @@ function StepHeading({
 }) {
   return (
     <div className="space-y-2.5">
-      <h1 className="text-balance font-serif text-[2rem] font-medium leading-[1.05] tracking-[-0.01em] text-[#121A16] sm:text-[2.6rem]">
+      <h1 className="text-balance text-[1.75rem] font-bold leading-[1.1] tracking-[-0.03em] text-[#121A16] sm:text-[2.25rem]">
         {title}
       </h1>
       <p className="max-w-[54ch] text-pretty text-[15px] leading-relaxed text-[#556159]">
@@ -1434,7 +1434,7 @@ export function OnboardingQuestionnaire({
   }, [step, selectedThemeId]);
 
   const primaryCtaClass = cn(
-    "group flex h-12 w-full items-center justify-center gap-2 rounded-[2px] px-6 text-[15px] font-semibold tracking-[-0.01em] touch-manipulation sm:w-auto sm:min-w-[13.5rem]",
+    "group flex h-12 w-full items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold tracking-[-0.01em] touch-manipulation sm:w-auto sm:min-w-[13.5rem]",
     "transition-[background-color,color,transform] duration-200 motion-safe:active:scale-[0.985]",
     EASE,
     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FCFAF5]",
@@ -1627,8 +1627,13 @@ export function OnboardingQuestionnaire({
         aria-hidden
       />
 
-      <header className="relative z-20 shrink-0 border-b border-[rgba(18,26,22,0.1)] bg-[#F4F1EA] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-8 sm:pb-4 sm:pt-5">
-        <div className={SETUP_GRID}>
+      {/* The tenant flow's front: the forest band with one soft light in its corner, curving into the page. */}
+      <header className="relative z-20 shrink-0 overflow-hidden rounded-b-[28px] bg-[#1D4B3B] px-4 pb-5 pt-[max(0.75rem,env(safe-area-inset-top))] text-[#F4F1EA] shadow-[0_12px_32px_-12px_rgba(29,75,59,0.45)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-2 motion-safe:duration-500 sm:px-8 sm:pb-6 sm:pt-5">
+        <span
+          className="pointer-events-none absolute -right-28 -top-36 size-[300px] rounded-full bg-[#F4F1EA]/[0.08]"
+          aria-hidden
+        />
+        <div className={cn(SETUP_GRID, "relative")}>
           <div className={cn("w-full space-y-3", columnWidth)}>
             <div className="flex items-center gap-2">
               {step > 1 && step < QUESTIONNAIRE_STEP_COUNT ? (
@@ -1637,8 +1642,8 @@ export function OnboardingQuestionnaire({
                   onClick={onBack}
                   disabled={submitting}
                   className={cn(
-                    "inline-flex size-11 shrink-0 items-center justify-center rounded-[2px] border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] text-[#121A16] transition-transform motion-safe:active:scale-95 disabled:opacity-50 sm:hidden",
-                    FOCUS_RING,
+                    "inline-flex size-11 shrink-0 items-center justify-center rounded-full border border-[#F4F1EA]/25 bg-[#F4F1EA]/10 text-[#F4F1EA] transition-transform motion-safe:active:scale-95 disabled:opacity-50 sm:hidden",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4F1EA]/70",
                   )}
                   aria-label="Back"
                 >
@@ -1648,10 +1653,14 @@ export function OnboardingQuestionnaire({
                 <span className="size-11 shrink-0 sm:hidden" aria-hidden />
               )}
               <div className="flex min-w-0 flex-1 items-center justify-center gap-3 sm:justify-between">
-                <KioskLogoMark size={32} variant="auth" className="sm:hidden" />
-                <KioskLogoMark size={36} variant="auth" className="hidden sm:block" />
+                <span className="inline-flex items-center gap-3">
+                  <span className="inline-flex size-10 items-center justify-center overflow-hidden rounded-[14px] bg-[#F4F1EA] p-1">
+                    <KioskLogoMark size={30} plain className="rounded-[10px]" />
+                  </span>
+                  <span className="hidden text-[14px] font-medium text-[#F4F1EA] sm:inline">Set up your shop</span>
+                </span>
                 {countryCode || currency ? (
-                  <p className="hidden font-mono text-[11px] text-[#556159] sm:block lg:hidden">
+                  <p className="hidden font-mono text-[11px] text-[#F4F1EA]/70 sm:block lg:hidden">
                     {[countryCode?.toUpperCase(), currency?.toUpperCase()]
                       .filter(Boolean)
                       .join(" · ")}
@@ -1668,7 +1677,10 @@ export function OnboardingQuestionnaire({
                   type="button"
                   onClick={handleSkip}
                   disabled={submitting}
-                  className={cn(QUIET_BUTTON, "shrink-0 justify-center px-2 sm:hidden")}
+                  className={cn(
+                    "inline-flex min-h-9 shrink-0 items-center justify-center rounded-full border border-[#F4F1EA]/25 bg-[#F4F1EA]/10 px-3.5 text-[13px] font-medium text-[#F4F1EA] transition-colors hover:bg-[#F4F1EA]/20 disabled:opacity-50 sm:hidden",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4F1EA]/70",
+                  )}
                 >
                   {leavesSetUp ? "Finish" : "Skip"}
                 </button>
@@ -1681,17 +1693,17 @@ export function OnboardingQuestionnaire({
 
       <main
         ref={scrollRef}
-        className="relative z-10 min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-4 py-6 sm:px-8 sm:py-10 lg:py-12"
+        className="relative z-10 -mt-7 min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2.5 pb-6 pt-11 sm:px-8 sm:pb-10 sm:pt-14 lg:pb-12"
       >
         <div className={SETUP_GRID}>
           <div className={cn("w-full", columnWidth)}>
           <div
             key={step}
             className={cn(
-              "space-y-6 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300 sm:space-y-7",
+              "space-y-6 rounded-[28px] border border-[rgba(18,26,22,0.08)] bg-[#FFFEFB] px-4 py-5 shadow-[0_10px_30px_-12px_rgba(18,26,22,0.14)] motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-300 sm:space-y-7 sm:p-8",
               stepDirection === "back"
                 ? "motion-safe:slide-in-from-left-2"
-                : "motion-safe:slide-in-from-right-2",
+                : "motion-safe:slide-in-from-bottom-3",
             )}
           >
             {step === 2 ? (
@@ -1730,7 +1742,7 @@ export function OnboardingQuestionnaire({
                           selected ? KEY_ON : KEY_OFF,
                         )}
                       >
-                        <span className="font-serif text-[1.75rem] font-medium tabular-nums leading-none sm:text-[2.25rem]">
+                        <span className="text-[1.6rem] font-bold tabular-nums leading-none tracking-[-0.03em] sm:text-[2rem]">
                           {countLabel}
                         </span>
                         <span
@@ -1829,9 +1841,8 @@ export function OnboardingQuestionnaire({
                   title="What kind of business is this?"
                   description={
                     <>
-                      Pick yours and every question after this one is asked
-                      for it. Select all that apply — a mini mart can also
-                      include a butchery.
+                      Pick all that apply. The next questions follow from
+                      what you choose.
                     </>
                   }
                 />
@@ -1951,7 +1962,7 @@ export function OnboardingQuestionnaire({
                             );
                           }}
                           className={cn(
-                            "flex size-12 shrink-0 items-center justify-center rounded-[2px] border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] text-[#556159] transition-colors hover:border-[#8F3F2F] hover:text-[#8F3F2F]",
+                            "flex size-12 shrink-0 items-center justify-center rounded-[14px] border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] text-[#556159] transition-colors hover:border-[#8F3F2F] hover:text-[#8F3F2F]",
                             FOCUS_RING,
                           )}
                           aria-label={`Remove station ${index + 1}`}
@@ -2006,7 +2017,7 @@ export function OnboardingQuestionnaire({
                         });
                       }}
                       className={cn(
-                        "rounded-[2px] border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] px-2.5 py-1 text-[13px] text-[#2A332E] transition-colors hover:border-[#1D4B3B]",
+                        "rounded-[14px] border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] px-2.5 py-1 text-[13px] text-[#2A332E] transition-colors hover:border-[#1D4B3B]",
                         FOCUS_RING,
                       )}
                     >
@@ -2161,7 +2172,7 @@ export function OnboardingQuestionnaire({
                                 type="button"
                                 onClick={() => removeFoodMenuItem(index)}
                                 className={cn(
-                                  "flex size-12 shrink-0 items-center justify-center rounded-[2px] border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] text-[#556159] transition-colors hover:border-[#8F3F2F] hover:text-[#8F3F2F]",
+                                  "flex size-12 shrink-0 items-center justify-center rounded-[14px] border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] text-[#556159] transition-colors hover:border-[#8F3F2F] hover:text-[#8F3F2F]",
                                   FOCUS_RING,
                                 )}
                                 aria-label={`Remove dish ${index + 1}`}
@@ -2428,7 +2439,7 @@ export function OnboardingQuestionnaire({
                           }
                         }}
                         className={cn(
-                          "w-[42vw] max-w-[11.5rem] shrink-0 snap-center overflow-hidden rounded-[2px] border bg-[#FCFAF5] text-left sm:w-auto sm:max-w-none",
+                          "w-[42vw] max-w-[11.5rem] shrink-0 snap-center overflow-hidden rounded-[14px] border bg-[#FCFAF5] text-left sm:w-auto sm:max-w-none",
                           "transition-[border-color,box-shadow,transform] duration-200 motion-safe:active:scale-[0.985]",
                           EASE,
                           FOCUS_RING,
@@ -2921,18 +2932,18 @@ export function OnboardingQuestionnaire({
                       onOpenCatalogDrawer?.();
                     }}
                     className={cn(
-                      "group block w-full overflow-hidden rounded-[2px] border border-[rgba(18,26,22,0.16)] bg-[#FCFAF5] text-left touch-manipulation",
+                      "group block w-full overflow-hidden rounded-[14px] border border-[rgba(18,26,22,0.16)] bg-[#FCFAF5] text-left touch-manipulation",
                       "transition-[border-color,transform] duration-200 hover:border-[#1D4B3B] motion-safe:active:scale-[0.99]",
                       EASE,
                       FOCUS_RING,
                     )}
                   >
                     <div className="flex items-start gap-3.5 px-4 pb-4 pt-4 sm:px-5">
-                      <span className="flex size-11 shrink-0 items-center justify-center rounded-[2px] bg-[#1D4B3B] text-[#F4F1EA]">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-[#1D4B3B] text-[#F4F1EA]">
                         <Package className="size-5" strokeWidth={1.75} aria-hidden />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-serif text-[1.45rem] font-medium leading-[1.1] text-[#121A16]">
+                        <p className="text-[1.3rem] font-bold leading-[1.15] tracking-[-0.02em] text-[#121A16]">
                           {suggestedPack.name}
                         </p>
                         <p className="mt-1 text-[13px] text-[#556159]">
@@ -2954,7 +2965,7 @@ export function OnboardingQuestionnaire({
                           {suggestedPack.sampleNames.slice(0, 4).map((name) => (
                             <span
                               key={name}
-                              className="max-w-full truncate rounded-[2px] bg-[#EFEBE2] px-2 py-1 text-[12px] text-[#2A332E]"
+                              className="max-w-full truncate rounded-[14px] bg-[#EFEBE2] px-2 py-1 text-[12px] text-[#2A332E]"
                             >
                               {name}
                             </span>

@@ -2,9 +2,10 @@
 
 import { Loader2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { APP_ROUTES } from "@/lib/config";
+import { takeOwnerClaimFromLocation } from "@/lib/pending-onboard-draft";
 
 /**
  * Apex-only Google OAuth starter. Tenant hosts and custom domains bounce here
@@ -13,9 +14,15 @@ import { APP_ROUTES } from "@/lib/config";
 function GoogleOAuthRelayInner() {
   const searchParams = useSearchParams();
   const [error, setError] = useState("");
+  /** Owner claim from `#claim=` (ADR 0069), read once: reading strips it from the URL. */
+  const ownerClaimRef = useRef<string | null | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
+    if (ownerClaimRef.current === undefined) {
+      ownerClaimRef.current = takeOwnerClaimFromLocation();
+    }
+    const ownerClaimToken = ownerClaimRef.current;
 
     void (async () => {
       const intentRaw = (searchParams.get("intent") || "sign_in").trim().toLowerCase();
@@ -37,6 +44,7 @@ function GoogleOAuthRelayInner() {
             next: next.startsWith("/") && !next.startsWith("//") ? next : "/",
             ...(businessId ? { businessId } : {}),
             ...(returnHost ? { returnHost } : {}),
+            ...(ownerClaimToken ? { ownerClaimToken } : {}),
           }),
         });
         const payload = (await res.json().catch(() => null)) as {

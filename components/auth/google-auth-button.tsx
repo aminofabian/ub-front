@@ -12,6 +12,7 @@ import {
   PLATFORM_DOMAIN,
   platformApexHostname,
 } from "@/lib/config";
+import { withOwnerClaimFragment } from "@/lib/pending-onboard-draft";
 import { cn } from "@/lib/utils";
 
 type GoogleAuthIntent = "sign_in" | "sign_up";
@@ -20,6 +21,11 @@ type GoogleAuthButtonProps = {
   intent: GoogleAuthIntent;
   next?: string;
   businessId?: string | null;
+  /**
+   * One-time owner claim from onboard. Needed for `sign_up` at a shop that has no
+   * account yet (ADR 0069); ignored otherwise.
+   */
+  ownerClaimToken?: string | null;
   /**
    * Tenant `authConfig.ssoProviders`. Empty / omitted inherits platform (show when
    * platform Google is ready). A non-empty list must include `"google"`.
@@ -166,6 +172,7 @@ export function GoogleAuthButton({
   intent,
   next,
   businessId,
+  ownerClaimToken,
   ssoProviders,
   requireTenantSso = false,
   returnHost,
@@ -201,13 +208,17 @@ export function GoogleAuthButton({
         typeof window !== "undefined" &&
         !canStartGoogleOAuthHere(window.location.hostname)
       ) {
+        // The claim rides in the fragment, so it is not logged by the apex host.
         window.location.assign(
-          googleOAuthRelayHref({
-            intent,
-            next: safeNext,
-            businessId,
-            returnHost: host,
-          }),
+          withOwnerClaimFragment(
+            googleOAuthRelayHref({
+              intent,
+              next: safeNext,
+              businessId,
+              returnHost: host,
+            }),
+            ownerClaimToken,
+          ),
         );
         return;
       }
@@ -224,6 +235,9 @@ export function GoogleAuthButton({
           next: safeNext,
           ...(businessId ? { businessId } : {}),
           ...(host ? { returnHost: host } : {}),
+          ...(ownerClaimToken?.trim()
+            ? { ownerClaimToken: ownerClaimToken.trim() }
+            : {}),
         }),
       });
       const payload = (await res.json().catch(() => null)) as

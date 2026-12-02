@@ -13,7 +13,15 @@ export type PendingOnboardDraft = {
   name: string;
   countryCode: string;
   createdAt: string;
+  /**
+   * One-time owner claim from onboard (ADR 0069). The shop's first registration
+   * must send it. Lives only as long as the draft.
+   */
+  ownerClaimToken?: string;
 };
+
+/** Fragment key that carries the owner claim to the shop's own host (never sent to servers). */
+const CLAIM_FRAGMENT_KEY = "claim";
 
 function isDraft(value: unknown): value is PendingOnboardDraft {
   if (!value || typeof value !== "object") {
@@ -27,7 +35,8 @@ function isDraft(value: unknown): value is PendingOnboardDraft {
     row.slug.trim().length > 0 &&
     typeof row.name === "string" &&
     typeof row.countryCode === "string" &&
-    typeof row.createdAt === "string"
+    typeof row.createdAt === "string" &&
+    (row.ownerClaimToken === undefined || typeof row.ownerClaimToken === "string")
   );
 }
 
@@ -44,6 +53,10 @@ export function savePendingOnboardDraft(
     countryCode: draft.countryCode.trim().toUpperCase() || "KE",
     createdAt: draft.createdAt ?? new Date().toISOString(),
   };
+  const claim = draft.ownerClaimToken?.trim();
+  if (claim) {
+    next.ownerClaimToken = claim;
+  }
   if (!next.tenantId || !next.slug) {
     return;
   }
@@ -91,4 +104,66 @@ export function clearPendingOnboardDraft(): void {
   } catch {
     /* ignore */
   }
+}
+
+/** The saved owner claim, only when the draft is for this shop. */
+export function ownerClaimTokenFor(
+  tenantId: string | null | undefined,
+): string | undefined {
+  const id = tenantId?.trim();
+  if (!id) {
+    return undefined;
+  }
+  const draft = readPendingOnboardDraft();
+  return draft && draft.tenantId === id ? draft.ownerClaimToken : undefined;
+}
+
+/**
+ * Adds the owner claim to a URL's fragment so it reaches the shop's own host
+ * (different origin, so localStorage does not carry it). Fragments are not sent
+ * in requests or Referer headers.
+ */
+export function withOwnerClaimFragment(
+  url: string,
+  token: string | null | undefined,
+): string {
+  const claim = token?.trim();
+  if (!claim) {
+    return url;
+  }
+  const base = url.split("#")[0];
+  return `${base}#${CLAIM_FRAGMENT_KEY}=${encodeURIComponent(claim)}`;
+}
+
+/**
+ * Reads an owner claim from `#claim=…` and removes it from the address bar and
+ * history. Returns null when there is none.
+ */
+export function takeOwnerClaimFromLocation(): string | null {
+  if (typeof window === "undefined") {
+    return null;
+  }
+  const hash = window.location.hash.replace(/^#/, "");
+  if (!hash) {
+    return null;
+  }
+  let claim: string | null = null;
+  try {
+    claim = new URLSearchParams(hash).get(CLAIM_FRAGMENT_KEY)?.trim() || null;
+  } catch {
+    claim = null;
+  }
+  if (!claim) {
+    return null;
+  }
+  try {
+    window.history.replaceState(
+      window.history.state,
+      "",
+      window.location.pathname + window.location.search,
+    );
+  } catch {
+    /* ignore */
+  }
+  return claim;
 }

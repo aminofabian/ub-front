@@ -107,7 +107,9 @@ function WholesaleShop({ suggestedAddress }: { suggestedAddress: string }) {
           /* ignore */
         }
       }
-      const registered = await registerAccount(ownerName.trim(), email.trim(), password);
+      const registered = await registerAccount(ownerName.trim(), email.trim(), password, {
+        ownerClaimToken: opened.ownerClaimToken,
+      });
       setPassword("");
       // Bring the price list across so the shop does not start empty.
       const copyLine = await importSupplierPortalShopProducts()

@@ -2,14 +2,15 @@ import { cn } from "@/lib/utils";
 
 /**
  * Setup lives in the Kiosk world (see DESIGN.md): ivory paper, ink, one forest
- * line, 2px edges, hairline rules. These strings are the whole vocabulary — a
+ * line, hairline rules. Its shapes follow the tenant flow on the phones (rounded
+ * fields and keys, a capsule action) so a new owner meets one product, not two. These strings are the whole vocabulary — a
  * step should not need a colour that is not here.
  */
 export const EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
 export const FOCUS_RING =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#F4F1EA]";
 export const FIELD_SHELL =
-  "rounded-[2px] border border-[rgba(18,26,22,0.18)] bg-[#FCFAF5] transition-[border-color,box-shadow] duration-200";
+  "rounded-[14px] border border-[rgba(18,26,22,0.18)] bg-[#FCFAF5] transition-[border-color,box-shadow] duration-200";
 export const FIELD_CLASS = cn(
   FIELD_SHELL,
   "h-12 w-full px-4 text-base text-[#121A16] outline-none placeholder:text-[#626D66] focus:border-[#1D4B3B] focus:ring-2 focus:ring-[#1D4B3B]/15 sm:text-[15px]",
@@ -22,7 +23,7 @@ export const QUIET_BUTTON = cn(
 );
 /** A paper key: resting on the counter, pressed in forest once chosen. */
 export const KEY_BASE = cn(
-  "rounded-[2px] border text-left touch-manipulation motion-safe:active:scale-[0.985]",
+  "rounded-[18px] border text-left touch-manipulation motion-safe:active:scale-[0.985]",
   "transition-[background-color,border-color,color,transform] duration-200",
   EASE,
   FOCUS_RING,

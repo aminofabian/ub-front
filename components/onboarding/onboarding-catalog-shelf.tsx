@@ -44,7 +44,7 @@ function ParentButton({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        "flex min-h-11 w-full shrink-0 items-center rounded-[2px] px-3 py-2 text-left text-[13px] leading-snug touch-manipulation",
+        "flex min-h-11 w-full shrink-0 items-center rounded-[14px] px-3 py-2 text-left text-[13px] leading-snug touch-manipulation",
         "transition-[background-color,color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B] focus-visible:ring-offset-1 focus-visible:ring-offset-[#EFEBE2]",
         active
@@ -88,7 +88,7 @@ function ProductTile({
       }}
       style={{ animationDelay: `${Math.min(index, 24) * 18}ms` }}
       className={cn(
-        "group relative flex h-full flex-col overflow-hidden rounded-[2px] border text-left sm:rounded-none",
+        "group relative flex h-full flex-col overflow-hidden rounded-[14px] border text-left sm:rounded-none",
         "transition-[border-color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
         "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1",
         "focus-visible:z-[2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B]",
@@ -100,7 +100,7 @@ function ProductTile({
       )}
     >
       {selected ? (
-        <span className="absolute right-1.5 top-1.5 z-[2] flex size-5 items-center justify-center rounded-[2px] bg-[#1D4B3B] text-[#F4F1EA]">
+        <span className="absolute right-1.5 top-1.5 z-[2] flex size-5 items-center justify-center rounded-[14px] bg-[#1D4B3B] text-[#F4F1EA]">
           <Check className="size-3" strokeWidth={3} aria-hidden />
         </span>
       ) : null}
@@ -320,7 +320,7 @@ export function OnboardingCatalogShelf({
                     type="button"
                     onClick={() => onRemoveSelected(product.id)}
                     disabled={importing}
-                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-[2px] text-[#626D66] transition-colors hover:text-[#121A16] active:bg-[#EFEBE2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B] disabled:opacity-40"
+                    className="inline-flex size-11 shrink-0 items-center justify-center rounded-[14px] text-[#626D66] transition-colors hover:text-[#121A16] active:bg-[#EFEBE2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B] disabled:opacity-40"
                     aria-label={`Remove ${product.name}`}
                   >
                     <X className="size-4" aria-hidden />
@@ -369,7 +369,7 @@ export function OnboardingCatalogShelf({
             onImport();
           }}
           className={cn(
-            "relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-[2px] text-[15px] font-semibold tracking-[-0.01em]",
+            "relative flex h-12 w-full items-center justify-center gap-2 overflow-hidden rounded-[14px] text-[15px] font-semibold tracking-[-0.01em]",
             "transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)]",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FCFAF5]",
             "motion-safe:active:scale-[0.97]",
@@ -414,7 +414,7 @@ export function OnboardingCatalogShelf({
 
   const chipClass = (active: boolean) =>
     cn(
-      "shrink-0 rounded-[2px] border px-3.5 py-2.5 text-[13px] font-medium touch-manipulation transition-colors duration-200 motion-safe:active:scale-[0.97]",
+      "shrink-0 rounded-[14px] border px-3.5 py-2.5 text-[13px] font-medium touch-manipulation transition-colors duration-200 motion-safe:active:scale-[0.97]",
       active
         ? "border-[#1D4B3B] bg-[#1D4B3B] text-[#F4F1EA]"
         : "border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] text-[#2A332E]",
@@ -428,7 +428,7 @@ export function OnboardingCatalogShelf({
             type="button"
             onClick={onClose}
             disabled={importing}
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-[2px] border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] text-[#121A16] motion-safe:active:scale-95 disabled:opacity-50 lg:hidden"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-[14px] border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] text-[#121A16] motion-safe:active:scale-95 disabled:opacity-50 lg:hidden"
             aria-label="Close catalogue"
           >
             <ChevronLeft className="size-5" aria-hidden />
@@ -456,7 +456,7 @@ export function OnboardingCatalogShelf({
               type="button"
               onClick={onClose}
               disabled={importing}
-              className="hidden h-10 rounded-[2px] border border-[rgba(18,26,22,0.16)] bg-[#FCFAF5] px-4 text-[13px] font-semibold text-[#121A16] transition-colors hover:border-[rgba(18,26,22,0.4)] disabled:opacity-50 lg:inline-flex lg:items-center"
+              className="hidden h-10 rounded-[14px] border border-[rgba(18,26,22,0.16)] bg-[#FCFAF5] px-4 text-[13px] font-semibold text-[#121A16] transition-colors hover:border-[rgba(18,26,22,0.4)] disabled:opacity-50 lg:inline-flex lg:items-center"
             >
               Close
             </button>
@@ -546,7 +546,7 @@ export function OnboardingCatalogShelf({
                 value={search}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search products or type a barcode…"
-                className="h-12 w-full rounded-[2px] border border-[rgba(18,26,22,0.18)] bg-[#FCFAF5] pl-10 pr-3 text-base text-[#121A16] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#626D66] focus:border-[#1D4B3B] focus:ring-2 focus:ring-[#1D4B3B]/15 sm:h-11 sm:text-sm"
+                className="h-12 w-full rounded-[14px] border border-[rgba(18,26,22,0.18)] bg-[#FCFAF5] pl-10 pr-3 text-base text-[#121A16] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#626D66] focus:border-[#1D4B3B] focus:ring-2 focus:ring-[#1D4B3B]/15 sm:h-11 sm:text-sm"
                 enterKeyHint="search"
                 autoCapitalize="off"
                 autoCorrect="off"
@@ -633,7 +633,7 @@ export function OnboardingCatalogShelf({
             onMobileManifestOpenChange(true);
           }}
           className={cn(
-            "relative flex h-12 w-full items-center justify-between overflow-hidden rounded-[2px] px-4 text-[15px] font-semibold",
+            "relative flex h-12 w-full items-center justify-between overflow-hidden rounded-[14px] px-4 text-[15px] font-semibold",
             "transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] touch-manipulation",
             "motion-safe:active:scale-[0.97]",
             importing
@@ -683,7 +683,7 @@ export function OnboardingCatalogShelf({
               <button
                 type="button"
                 onClick={() => onMobileManifestOpenChange(false)}
-                className="inline-flex size-11 items-center justify-center rounded-[2px] border border-[rgba(18,26,22,0.14)] text-[#121A16] motion-safe:active:scale-95"
+                className="inline-flex size-11 items-center justify-center rounded-[14px] border border-[rgba(18,26,22,0.14)] text-[#121A16] motion-safe:active:scale-95"
                 aria-label="Back to shelf"
               >
                 <ChevronLeft className="size-5" aria-hidden />

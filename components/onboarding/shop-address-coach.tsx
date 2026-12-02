@@ -57,7 +57,7 @@ export function ShopAddressCoach({
               type="button"
               onClick={() => onPick(handle)}
               className={cn(
-                "min-h-10 rounded-[2px] border px-3 font-mono text-[13px] transition-colors",
+                "min-h-10 rounded-[14px] border px-3 font-mono text-[13px] transition-colors",
                 chipClassName,
               )}
             >

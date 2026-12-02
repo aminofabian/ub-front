@@ -1022,6 +1022,11 @@ export type SupplierPortalShop = {
   slug: string | null;
   name: string | null;
   host: string | null;
+  /**
+   * Only from opening, while the shop has no account yet: send it with the owner's
+   * `registerAccount` (ADR 0069).
+   */
+  ownerClaimToken?: string | null;
 };
 
 export async function fetchSupplierPortalShop(): Promise<SupplierPortalShop> {

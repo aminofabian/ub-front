@@ -8010,12 +8010,13 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
     font-family: var(--font-manrope), "Avenir Next", system-ui, sans-serif;
 }
 
+/* Auth titles follow the tenant flow on the phones: the body sans, bold and tight. */
 .auth-shell h1,
 .auth-shell h2,
 .auth-shell .font-heading {
-    font-family: var(--font-cormorant), Georgia, "Times New Roman", serif;
-    font-weight: 400;
-    letter-spacing: -0.02em;
+    font-family: var(--font-manrope), "Avenir Next", system-ui, sans-serif;
+    font-weight: 700;
+    letter-spacing: -0.03em;
 }
 
 .auth-shell input,
@@ -8030,11 +8031,6 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
 .auth-shell .kiosk-logo-host,
 .sa-console .kiosk-logo-host {
     filter: saturate(0.58) contrast(1.03);
-}
-
-.auth-shell .rounded-xl,
-.auth-shell .rounded-2xl {
-    border-radius: 2px;
 }
 
 /* Super-admin console — gray canvas, white frame, Plus Jakarta Sans. */

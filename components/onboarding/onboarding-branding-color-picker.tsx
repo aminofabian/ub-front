@@ -28,7 +28,7 @@ const HEX_REGEX = /^#[0-9A-Fa-f]{6}$/;
 const ONBOARDING_DIALOG_Z = "z-[650]";
 
 export const onboardingBrandingTileClass = cn(
-  "group flex min-h-[5.75rem] w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 px-2 py-3.5 text-center shadow-sm transition sm:rounded-xl",
+  "group flex min-h-[5.75rem] w-full flex-col items-center justify-center gap-1.5 rounded-[18px] border-2 px-2 py-3.5 text-center shadow-sm transition sm:rounded-[14px]",
   "border-[#1D4B3B]/35 bg-gradient-to-b from-[#EFEBE2] to-white",
   "hover:border-[#1D4B3B] hover:from-[#E3EBE5] hover:to-[#EFEBE2] hover:shadow-md",
   "active:scale-[0.98]",
@@ -83,12 +83,12 @@ function ColorFieldWithHint({
           type="color"
           value={valid ? value : "#000000"}
           onChange={(e) => onChange(e.target.value.toUpperCase())}
-          className="h-11 w-14 cursor-pointer rounded-xl border border-[#DDD8CC] bg-white shadow-sm"
+          className="h-11 w-14 cursor-pointer rounded-[14px] border border-[#DDD8CC] bg-white shadow-sm"
           title={hint}
         />
         <input
           aria-label={`${label} hex value`}
-          className="h-11 w-32 max-w-full rounded-xl border border-[#DDD8CC] bg-white px-3 font-mono text-sm uppercase text-[#121A16] outline-none focus:border-[#1D4B3B] focus:ring-2 focus:ring-[#1D4B3B]/20"
+          className="h-11 w-32 max-w-full rounded-[14px] border border-[#DDD8CC] bg-white px-3 font-mono text-sm uppercase text-[#121A16] outline-none focus:border-[#1D4B3B] focus:ring-2 focus:ring-[#1D4B3B]/20"
           value={value}
           maxLength={7}
           onChange={(e) => onChange(e.target.value)}
@@ -116,7 +116,7 @@ function PresetCard({
       type="button"
       onClick={onSelect}
       className={cn(
-        "flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-2.5 text-left transition",
+        "flex min-h-12 items-center gap-2 rounded-[14px] border px-2.5 py-2.5 text-left transition",
         selected
           ? "border-[#1D4B3B] bg-[#EFEBE2] ring-1 ring-[#1D4B3B]/30"
           : "border-[#DDD8CC] hover:border-[#C9C3B5] hover:bg-[#FCFAF5]",
@@ -211,7 +211,7 @@ export function OnboardingBrandingColorPicker({
         onClick={() => setOpen(true)}
         className={onboardingBrandingTileClass}
       >
-        <span className="flex size-10 items-center justify-center rounded-xl bg-[#1D4B3B]/15 text-[#1D4B3B] transition group-hover:bg-[#1D4B3B]/25">
+        <span className="flex size-10 items-center justify-center rounded-[14px] bg-[#1D4B3B]/15 text-[#1D4B3B] transition group-hover:bg-[#1D4B3B]/25">
           <Palette className="size-5" aria-hidden />
         </span>
         <span className="text-sm font-semibold text-[#121A16]">Pick colours</span>
@@ -236,7 +236,7 @@ export function OnboardingBrandingColorPicker({
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "flex w-full flex-col gap-3 rounded-2xl border border-[#DDD8CC] bg-white px-3 py-3 text-left transition sm:flex-row sm:items-center sm:rounded-xl",
+          "flex w-full flex-col gap-3 rounded-[18px] border border-[#DDD8CC] bg-white px-3 py-3 text-left transition sm:flex-row sm:items-center sm:rounded-[14px]",
           "hover:border-[#1D4B3B]/40 hover:bg-[#FCFAF5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B]/30",
         )}
       >
@@ -323,7 +323,7 @@ export function OnboardingBrandingColorPicker({
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-dashed border-[#C9C3B5] bg-[#FCFAF5] p-4">
+              <div className="rounded-[18px] border border-dashed border-[#C9C3B5] bg-[#FCFAF5] p-4">
                 <p className="mb-3 text-xs font-medium text-[#556159]">
                   Or use custom colours
                 </p>
@@ -356,7 +356,7 @@ export function OnboardingBrandingColorPicker({
             <DialogFooter className="border-t border-[#EFEBE2] px-5 py-4 sm:justify-stretch">
               <Button
                 type="button"
-                className="h-11 w-full rounded-xl bg-[#1D4B3B] text-white hover:bg-[#163B2E]"
+                className="h-11 w-full rounded-[14px] bg-[#1D4B3B] text-white hover:bg-[#163B2E]"
                 disabled={!contrastOk}
                 onClick={() => setOpen(false)}
               >

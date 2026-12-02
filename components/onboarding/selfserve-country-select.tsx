@@ -121,7 +121,7 @@ export function SelfServeCountrySelect({
                 setQuery("");
               }}
             />
-            <div className="fixed inset-x-0 bottom-0 z-50 overflow-hidden rounded-t-2xl border border-[#E5E7EB] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_48px_-20px_rgba(20,20,18,0.45)] sm:absolute sm:inset-auto sm:bottom-auto sm:z-30 sm:mt-2 sm:rounded-xl sm:border-[rgba(20,20,18,0.14)] sm:pb-0 sm:shadow-[0_16px_40px_-20px_rgba(20,20,18,0.45)]">
+            <div className="fixed inset-x-0 bottom-0 z-50 overflow-hidden rounded-t-2xl border border-[#E5E7EB] bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-16px_48px_-20px_rgba(20,20,18,0.45)] sm:absolute sm:inset-auto sm:bottom-auto sm:z-30 sm:mt-2 sm:rounded-[14px] sm:border-[rgba(20,20,18,0.14)] sm:pb-0 sm:shadow-[0_16px_40px_-20px_rgba(20,20,18,0.45)]">
               <div className="mx-auto mb-1 mt-2 h-1 w-10 rounded-full bg-[#D1D5DB] sm:hidden" aria-hidden />
               {countries.length > 8 ? (
                 <input

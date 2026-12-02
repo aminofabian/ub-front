@@ -34,7 +34,7 @@ export function OnboardingBrandingPreview({
       {showHeading ? (
         <p className="text-xs font-medium text-[#556159]">Preview</p>
       ) : null}
-      <div className="overflow-hidden rounded-xl border border-[#DDD8CC] bg-white shadow-sm ring-1 ring-black/[0.04]">
+      <div className="overflow-hidden rounded-[14px] border border-[#DDD8CC] bg-white shadow-sm ring-1 ring-black/[0.04]">
         <div
           className="relative px-4 py-4"
           style={{
@@ -48,7 +48,7 @@ export function OnboardingBrandingPreview({
           <div className="relative flex min-w-0 items-center gap-3">
             {logoPreviewUrl ? (
               <>
-                <span className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
+                <span className="relative flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-white/15 ring-1 ring-white/25 backdrop-blur-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={logoPreviewUrl}
@@ -89,7 +89,7 @@ export function OnboardingBrandingPreview({
             <p className="text-[10px] font-medium uppercase tracking-wide text-[#626D66]">
               Receipt
             </p>
-            <div className="mt-1.5 rounded-lg border border-[#DDD8CC] bg-white px-3 py-2.5 text-center shadow-sm">
+            <div className="mt-1.5 rounded-[10px] border border-[#DDD8CC] bg-white px-3 py-2.5 text-center shadow-sm">
               <p className="text-sm font-semibold" style={{ color: primary }}>
                 {brand}
               </p>
@@ -106,7 +106,7 @@ export function OnboardingBrandingPreview({
             <button
               type="button"
               tabIndex={-1}
-              className="mt-1.5 h-9 w-full rounded-lg text-sm font-semibold shadow-sm"
+              className="mt-1.5 h-9 w-full rounded-[10px] text-sm font-semibold shadow-sm"
               style={{ backgroundColor: accent, color: onAccent }}
             >
               View catalog

@@ -6765,6 +6765,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description Creates a self-serve shop. The response carries a one-time ownerClaimToken that the shop's first registration must send (ADR 0069). Rate-limited per IP. */
         post: operations["onboard"];
         delete?: never;
         options?: never;
@@ -11682,6 +11683,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** @description A 6-digit code stops working after app.auth.email-verification-otp-max-attempts wrong tries (default 5); the answer stays 401. Rate-limited per IP (ADR 0069). */
         post: operations["verifyEmail"];
         delete?: never;
         options?: never;
@@ -26637,6 +26639,21 @@ export interface components {
             countryCode?: string;
             slug?: string;
         };
+        /** @description PublicHostResolveResponse fields plus a one-time owner claim (ADR 0069). */
+        OnboardBusinessResponse: components["schemas"]["PublicHostResolveResponse"] & {
+            /** @description Shown once. Send as ownerClaimToken on the shop's first /auth/register or Google sign-up start. Expires after app.tenancy.owner-claim-ttl-hours (default 24). */
+            ownerClaimToken: string;
+        };
+        /** @description Payload for POST /api/v1/auth/register. (The schema named RegisterRequest is the desktop install register payload; springdoc merged the two names.) */
+        AuthRegisterRequest: {
+            /** Format: email */
+            email: string;
+            name: string;
+            password: string;
+            staffInviteToken?: string;
+            /** @description One-time token from /public/host/onboard (or the supplier portal's shop open). Required when this is the shop's first registration; ignored otherwise (ADR 0069). */
+            ownerClaimToken?: string;
+        };
         MetaPixelPublicConfig: {
             enabled?: boolean;
             pixelId?: string;
@@ -29986,6 +30003,8 @@ export interface components {
             next?: string;
             businessId?: string;
             returnHost?: string;
+            /** @description One-time token from /public/host/onboard. Required for sign_up at a shop with no users yet (ADR 0069). */
+            ownerClaimToken?: string;
         };
         GoogleOAuthStartResponse: {
             authorizeUrl?: string;
@@ -32811,8 +32830,12 @@ export interface components {
             actualCountedCash?: number;
             expectedCash?: number;
             variance?: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description Sales rung up in this shift that were not voided, fully refunded ones included.
+             */
             transactionCount?: number;
+            /** @description What those sales came to, less refunds on them; tips left out. A refund counts against the shift that made the sale. */
             totalSales?: number;
             registerName?: string;
             shiftNumber?: string;
@@ -32878,6 +32901,13 @@ export interface components {
             expenses?: components["schemas"]["ShiftExpenseResponse"][];
             auditLog?: components["schemas"]["ShiftAuditEntryResponse"][];
             cashTakenOut?: number;
+            /**
+             * Format: int32
+             * @description Sales rung up in this shift that were not voided, fully refunded ones included.
+             */
+            transactionCount?: number;
+            /** @description What those sales came to, less refunds on them; tips left out. A refund counts against the shift that made the sale. */
+            totalSales?: number;
         };
         ShiftExpenseResponse: {
             id?: string;
@@ -49422,14 +49452,21 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
-            200: {
+            /** @description Created */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PublicHostResolveResponse"];
+                    "*/*": components["schemas"]["OnboardBusinessResponse"];
                 };
+            };
+            /** @description Too many attempts from this network (per IP) or for this email (ADR 0069). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -58023,6 +58060,13 @@ export interface operations {
                     "*/*": components["schemas"]["LoginResponse"];
                 };
             };
+            /** @description Too many attempts from this network (per IP) or for this email (ADR 0069). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     unlockPin: {
@@ -58071,6 +58115,13 @@ export interface operations {
                     "*/*": Record<string, never>;
                 };
             };
+            /** @description Too many attempts from this network (per IP) or for this email (ADR 0069). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     register_3: {
@@ -58082,7 +58133,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RegisterRequest"];
+                "application/json": components["schemas"]["AuthRegisterRequest"];
             };
         };
         responses: {
@@ -58094,6 +58145,20 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["RegisterResponse"];
                 };
+            };
+            /** @description First registration at a shop without a usable ownerClaimToken, or an invalid staff invite (ADR 0069). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many attempts from this network (per IP) or for this email (ADR 0069). */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

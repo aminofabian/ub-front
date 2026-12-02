@@ -3,7 +3,7 @@
 import { Eye, EyeOff, Store } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 
 import { AuthAlert } from "@/components/auth/auth-alert";
 import {
@@ -49,8 +49,11 @@ import {
 } from "@/lib/post-registration-auth";
 import {
   clearPendingOnboardDraft,
+  ownerClaimTokenFor,
   readPendingOnboardDraft,
   savePendingOnboardDraft,
+  takeOwnerClaimFromLocation,
+  withOwnerClaimFragment,
   type PendingOnboardDraft,
 } from "@/lib/pending-onboard-draft";
 import { isAccountExistsError } from "@/lib/problem";
@@ -85,6 +88,38 @@ function SignupPageContent() {
   );
   const { countries } = useSelfServeCountries();
   const router = useRouter();
+  /**
+   * One-time owner claim for a shop this browser just created (ADR 0069). The
+   * first registration needs it. Arrives from onboard, the saved draft, or a
+   * `#claim=` fragment when the apex hands over to the shop's own host.
+   */
+  const [ownerClaimToken, setOwnerClaimToken] = useState<string | undefined>(
+    undefined,
+  );
+  const claimFromLinkRef = useRef<string | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (claimFromLinkRef.current === undefined) {
+      // Read once: reading strips the fragment from the address bar.
+      claimFromLinkRef.current = takeOwnerClaimFromLocation();
+    }
+    const fromLink = claimFromLinkRef.current;
+    if (fromLink && tenant?.tenantId && tenant.slug) {
+      savePendingOnboardDraft({
+        tenantId: tenant.tenantId,
+        slug: tenant.slug,
+        name: tenant.tenantName ?? "",
+        countryCode: tenant.countryCode ?? DEFAULT_SELFSERVE_COUNTRY_CODE,
+        ownerClaimToken: fromLink,
+      });
+      setOwnerClaimToken(fromLink);
+      return;
+    }
+    const draftClaim = ownerClaimTokenFor(
+      tenant?.tenantId ?? readPendingOnboardDraft()?.tenantId,
+    );
+    setOwnerClaimToken(draftClaim ?? fromLink ?? undefined);
+  }, [tenant]);
 
   useEffect(() => {
     if (tenant) {
@@ -149,7 +184,9 @@ function SignupPageContent() {
         return;
       }
       persistTenantId(id);
-      const result = await registerAccount(name.trim(), email.trim(), password);
+      const result = await registerAccount(name.trim(), email.trim(), password, {
+        ownerClaimToken: ownerClaimTokenFor(id) ?? ownerClaimToken,
+      });
       markOnboardingQuestionnairePending();
       const flow = await handleRegistrationResult({
         result,
@@ -262,7 +299,9 @@ function SignupPageContent() {
         slug: result.slug,
         name: businessName.trim(),
         countryCode,
+        ownerClaimToken: result.ownerClaimToken ?? undefined,
       });
+      setOwnerClaimToken(result.ownerClaimToken ?? undefined);
       prepareOnboardingForGoogleSignup();
 
       // If the signup form fields are filled, proceed to register and redirect.
@@ -278,6 +317,7 @@ function SignupPageContent() {
           name.trim(),
           email.trim(),
           password,
+          { ownerClaimToken: result.ownerClaimToken },
         );
         markOnboardingQuestionnairePending();
         const flow = await handleRegistrationResult({
@@ -318,7 +358,13 @@ function SignupPageContent() {
           const qsEmail = searchParams.get("email")?.trim();
           if (qsEmail) signupParams.set("email", qsEmail);
           const qs = signupParams.toString();
-          window.location.assign(`${shopUrl}/signup${qs ? `?${qs}` : ""}`);
+          // The shop's host is another origin: carry the owner claim in the fragment.
+          window.location.assign(
+            withOwnerClaimFragment(
+              `${shopUrl}/signup${qs ? `?${qs}` : ""}`,
+              result.ownerClaimToken,
+            ),
+          );
           return;
         }
         // Fallback: stay on page (localhost without suffix configured)
@@ -330,6 +376,7 @@ function SignupPageContent() {
           name: businessName.trim() || result.slug,
           countryCode,
           createdAt: new Date().toISOString(),
+          ownerClaimToken: result.ownerClaimToken ?? undefined,
         });
         const qsEmail2 = searchParams.get("email")?.trim();
         if (qsEmail2) {
@@ -350,17 +397,15 @@ function SignupPageContent() {
   return (
     <AuthSplitShell tenant={tenant}>
       <AuthPageHeader
-        title="Create your account"
+        title={showOnboarding ? "Create your shop" : "Create your account"}
         description={
-          resumedDraft
-            ? `Continue setting up ${resumedDraft.name || resumedDraft.slug}. Confirm your email, then we’ll take you to your dashboard.`
-            : "Browse the storefront, save carts, and check out pickups with your profile."
+          showOnboarding
+            ? "Name it and pick its web address. You'll be the owner."
+            : resumedDraft
+              ? `Continue setting up ${resumedDraft.name || resumedDraft.slug}. Confirm your email, then we’ll take you to your dashboard.`
+              : "Save carts and check out with your profile."
         }
       />
-      <p className="mt-1 text-sm text-muted-foreground">
-        Confirm your email when asked — we&apos;ll take you straight to your account.
-        No need to sign in again.
-      </p>
 
       {resumedDraft && !tenant ? (
         <div className="mt-4 rounded-2xl border border-[color-mix(in_srgb,var(--auth-accent)_28%,transparent)] bg-[color-mix(in_srgb,var(--auth-accent)_6%,white)] p-4 text-sm dark:bg-[color-mix(in_srgb,var(--auth-accent)_10%,#18181b)]">
@@ -412,7 +457,7 @@ function SignupPageContent() {
                   Don&apos;t have a business yet?
                 </p>
                 <p className="text-[13px] text-muted-foreground">
-                  Create your shop now and get a free subdomain to start selling.
+                  Get your own web address and start selling.
                 </p>
               </div>
             </div>
@@ -432,16 +477,8 @@ function SignupPageContent() {
 
       {showOnboarding ? (
         <>
-          <div className="mt-6 rounded-2xl border border-[color-mix(in_srgb,var(--auth-accent)_28%,transparent)] bg-[color-mix(in_srgb,var(--auth-accent)_6%,white)] p-5 backdrop-blur-md dark:bg-[color-mix(in_srgb,var(--auth-accent)_10%,#18181b)]">
-            <h3 className="mb-1 text-sm font-bold text-foreground">
-              Name your business
-            </h3>
-            <p className="mb-4 text-xs text-muted-foreground">
-              The name goes on receipts. The address is what customers type,
-              so keep that one short. You become the{" "}
-              <span className="font-semibold text-foreground">owner</span>.
-            </p>
-            <form className="space-y-3" onSubmit={onOnboardSubmit}>
+          <div className="mt-8 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-300">
+            <form className="space-y-4" onSubmit={onOnboardSubmit}>
               <div>
                 <label
                   className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-muted-foreground"
@@ -518,6 +555,7 @@ function SignupPageContent() {
                   getSessionTenantId()
                 }
                 next={APP_ROUTES.business}
+                ownerClaimToken={ownerClaimToken ?? resumedDraft?.ownerClaimToken}
                 requireTenantSso
                 ssoProviders={tenant?.authConfig?.ssoProviders}
                 withDivider

@@ -61,7 +61,7 @@ export function FoodDishPicture({
             : `Add a picture for ${dishLabel} (optional)`
         }
         className={cn(
-          "grid size-12 place-items-center overflow-hidden rounded-[2px] border bg-[#FCFAF5] text-[#556159]",
+          "grid size-12 place-items-center overflow-hidden rounded-[14px] border bg-[#FCFAF5] text-[#556159]",
           "transition-colors duration-200 hover:border-[#1D4B3B] hover:text-[#1D4B3B]",
           file
             ? "border-[rgba(18,26,22,0.18)]"
@@ -86,7 +86,7 @@ export function FoodDishPicture({
           }}
           aria-label={`Remove the picture for ${dishLabel}`}
           className={cn(
-            "absolute -right-1.5 -top-1.5 flex size-6 items-center justify-center rounded-[2px]",
+            "absolute -right-1.5 -top-1.5 flex size-6 items-center justify-center rounded-[14px]",
             "border border-[rgba(18,26,22,0.18)] bg-[#FCFAF5] text-[#556159]",
             "hover:border-[#8F3F2F] hover:text-[#8F3F2F]",
             FOCUS_RING,

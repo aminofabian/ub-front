@@ -28,6 +28,7 @@ import {
 import {
   clearPendingOnboardDraft,
   readPendingOnboardDraft,
+  ownerClaimTokenFor,
   savePendingOnboardDraft,
 } from "@/lib/pending-onboard-draft";
 import { shopAddressToSubmit, suggestShopHandle } from "@/lib/shop-lookup";
@@ -187,6 +188,8 @@ export function LandingSignupModal({
         slug: result.slug,
         name: businessName.trim() || result.tenantName || result.slug,
         countryCode: result.countryCode || countryCode,
+        // Needed by the shop's first registration (ADR 0069).
+        ownerClaimToken: result.ownerClaimToken ?? undefined,
       });
 
       const createdShopUrl = slugDerivedShopUrl(result.slug);
@@ -218,7 +221,9 @@ export function LandingSignupModal({
     setAccountExists(false);
 
     try {
-      const result = await registerAccount(name.trim(), email.trim(), password);
+      const result = await registerAccount(name.trim(), email.trim(), password, {
+        ownerClaimToken: ownerClaimTokenFor(getSessionTenantId()),
+      });
       markOnboardingQuestionnairePending();
       clearPendingOnboardDraft();
 
@@ -520,6 +525,7 @@ export function LandingSignupModal({
                   <GoogleAuthButton
                     intent="sign_up"
                     businessId={getSessionTenantId()}
+                    ownerClaimToken={ownerClaimTokenFor(getSessionTenantId())}
                     next={APP_ROUTES.business}
                     label="Continue with Google"
                     withDivider

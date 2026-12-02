@@ -53,7 +53,7 @@ export function OnboardingBrandingPreviewModal({
         onClick={() => setOpen(true)}
         className={onboardingBrandingTileClass}
       >
-        <span className="flex size-10 items-center justify-center rounded-xl bg-[#1D4B3B]/15 text-[#1D4B3B] transition group-hover:bg-[#1D4B3B]/25">
+        <span className="flex size-10 items-center justify-center rounded-[14px] bg-[#1D4B3B]/15 text-[#1D4B3B] transition group-hover:bg-[#1D4B3B]/25">
           <Eye className="size-5" aria-hidden />
         </span>
         <span className="text-sm font-semibold text-[#121A16]">Preview site</span>
@@ -66,7 +66,7 @@ export function OnboardingBrandingPreviewModal({
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "flex w-full items-center gap-3 rounded-2xl border border-[#DDD8CC] bg-white px-3 py-3 text-left transition sm:rounded-xl",
+          "flex w-full items-center gap-3 rounded-[18px] border border-[#DDD8CC] bg-white px-3 py-3 text-left transition sm:rounded-[14px]",
           "hover:border-[#1D4B3B]/40 hover:bg-[#FCFAF5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B]/30",
         )}
       >
@@ -121,7 +121,7 @@ export function OnboardingBrandingPreviewModal({
           <DialogFooter className="border-t border-[#EFEBE2] px-5 py-4 sm:justify-stretch">
             <Button
               type="button"
-              className="h-11 w-full rounded-xl bg-[#1D4B3B] text-white hover:bg-[#163B2E]"
+              className="h-11 w-full rounded-[14px] bg-[#1D4B3B] text-white hover:bg-[#163B2E]"
               onClick={() => setOpen(false)}
             >
               Done

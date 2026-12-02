@@ -190,7 +190,7 @@ function WelcomeActions({
   food?: FoodWelcome | null;
 }) {
   if (food) {
-    const outline = "h-12 w-full gap-1.5 rounded-[2px] shadow-none sm:h-10";
+    const outline = "h-12 w-full gap-1.5 rounded-[14px] shadow-none sm:h-10";
     return (
       <div className="flex w-full flex-col gap-2">
         <Button
@@ -198,7 +198,7 @@ function WelcomeActions({
           size="sm"
           disabled={busy}
           onClick={food.onFirstOrder}
-          className="h-12 w-full gap-1.5 rounded-[2px] bg-[#1D4B3B] text-[#F4F1EA] shadow-none hover:bg-[#163B2E] sm:h-10"
+          className="h-12 w-full gap-1.5 rounded-[14px] bg-[#1D4B3B] text-[#F4F1EA] shadow-none hover:bg-[#163B2E] sm:h-10"
         >
           <UtensilsCrossed className="size-3.5" aria-hidden />
           Take your first order
@@ -220,7 +220,7 @@ function WelcomeActions({
           variant="ghost"
           disabled={busy}
           onClick={onDismiss}
-          className="h-11 w-full rounded-[2px] text-muted-foreground shadow-none hover:text-foreground sm:h-10"
+          className="h-11 w-full rounded-[14px] text-muted-foreground shadow-none hover:text-foreground sm:h-10"
         >
           Not now
         </Button>
@@ -234,7 +234,7 @@ function WelcomeActions({
         size="sm"
         disabled={busy}
         onClick={onAddProduct}
-        className="h-12 w-full gap-1.5 rounded-[2px] bg-[#1D4B3B] text-[#F4F1EA] shadow-none hover:bg-[#163B2E] sm:h-10"
+        className="h-12 w-full gap-1.5 rounded-[14px] bg-[#1D4B3B] text-[#F4F1EA] shadow-none hover:bg-[#163B2E] sm:h-10"
       >
         <PackagePlus className="size-3.5" aria-hidden />
         Add your first product
@@ -252,7 +252,7 @@ function WelcomeActions({
               disabled={busy}
               onClick={onAddSupplier}
               className={cn(
-                "h-12 w-full gap-1.5 rounded-[2px] shadow-none sm:h-10",
+                "h-12 w-full gap-1.5 rounded-[14px] shadow-none sm:h-10",
                 !onOpenTill && "col-span-2",
               )}
             >
@@ -268,7 +268,7 @@ function WelcomeActions({
               disabled={busy}
               onClick={onOpenTill}
               className={cn(
-                "h-12 w-full gap-1.5 rounded-[2px] shadow-none sm:h-10",
+                "h-12 w-full gap-1.5 rounded-[14px] shadow-none sm:h-10",
                 !onAddSupplier && "col-span-2",
               )}
             >
@@ -285,7 +285,7 @@ function WelcomeActions({
           variant="outline"
           disabled={busy}
           onClick={onReadGuide}
-          className="h-11 w-full gap-1.5 rounded-[2px] shadow-none sm:h-10"
+          className="h-11 w-full gap-1.5 rounded-[14px] shadow-none sm:h-10"
         >
           <BookOpen className="size-3.5" aria-hidden />
           Read the guide
@@ -296,7 +296,7 @@ function WelcomeActions({
           variant="ghost"
           disabled={busy}
           onClick={onDismiss}
-          className="h-11 w-full rounded-[2px] text-muted-foreground shadow-none hover:text-foreground sm:h-10"
+          className="h-11 w-full rounded-[14px] text-muted-foreground shadow-none hover:text-foreground sm:h-10"
         >
           Not now
         </Button>

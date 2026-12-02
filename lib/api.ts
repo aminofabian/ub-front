@@ -562,6 +562,11 @@ export async function onboardBusiness(
   tenantName: string;
   slug: string;
   countryCode: string | null;
+  /**
+   * One-time proof that this browser created the shop (ADR 0069). The shop's first
+   * registration (password or Google) must send it; keep it until then.
+   */
+  ownerClaimToken: string | null;
 } | null> {
   const h = host.trim();
   const n = name.trim();
@@ -598,6 +603,7 @@ export async function onboardBusiness(
       tenantName?: unknown;
       slug?: unknown;
       countryCode?: unknown;
+      ownerClaimToken?: unknown;
     };
     const tenantId =
       typeof payload.tenantId === "string" ? payload.tenantId.trim() : "";
@@ -612,6 +618,11 @@ export async function onboardBusiness(
       countryCode:
         typeof payload.countryCode === "string"
           ? payload.countryCode.trim().toUpperCase()
+          : null,
+      ownerClaimToken:
+        typeof payload.ownerClaimToken === "string" &&
+        payload.ownerClaimToken.trim().length > 0
+          ? payload.ownerClaimToken.trim()
           : null,
     };
   } catch (error) {
@@ -3242,12 +3253,17 @@ export async function registerAccount(
   name: string,
   email: string,
   password: string,
-  opts?: { staffInviteToken?: string },
+  opts?: { staffInviteToken?: string; ownerClaimToken?: string | null },
 ): Promise<RegisterResponse> {
   const body: Record<string, unknown> = { name, email, password };
   const token = opts?.staffInviteToken?.trim();
   if (token) {
     body.staffInviteToken = token;
+  }
+  // Required by the API for the first account at a new shop (ADR 0069); ignored after.
+  const ownerClaim = opts?.ownerClaimToken?.trim();
+  if (ownerClaim) {
+    body.ownerClaimToken = ownerClaim;
   }
   return request<RegisterResponse>(API_ROUTES.register, {
     method: "POST",
