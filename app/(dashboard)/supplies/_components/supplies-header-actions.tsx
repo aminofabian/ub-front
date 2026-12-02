@@ -82,7 +82,7 @@ export function SuppliesHeaderActions({
             className={cn(chip, "hidden sm:inline-flex")}
           >
             <Truck className="size-3" aria-hidden />
-            Vendors
+            Suppliers
           </Link>
         </>
       ) : null}
@@ -134,7 +134,7 @@ export function SuppliesHeaderActions({
           onClick={onNewSupply}
         >
           <PackagePlus className="size-3" aria-hidden />
-          Walk-in supply
+          Delivery with no order
         </Button>
       ) : null}
     </>

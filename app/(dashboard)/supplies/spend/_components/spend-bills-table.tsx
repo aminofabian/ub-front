@@ -21,7 +21,7 @@ function isUnpaid(row: PathBSupplyListRowRecord): boolean {
 }
 
 function sourceLabel(source: string | null | undefined): string {
-  return source === "path_b" ? "Walk-in" : "Order";
+  return source === "path_b" ? "No order" : "Purchase order";
 }
 
 export function SpendBillsTable({

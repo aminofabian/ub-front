@@ -55,6 +55,7 @@ import {
   filterLinksByItemTypes,
 } from "@/lib/clerk-supplier-scope";
 import { canLinkSupplierProducts, canWriteSuppliers } from "@/lib/supplier-access";
+import { QuickAddSupplierDialog } from "@/components/procurement/quick-add-supplier-dialog";
 import { displaySupplierName } from "@/lib/supplier-display";
 import { APP_ROUTES } from "@/lib/config";
 import {
@@ -66,6 +67,7 @@ import {
   postPathAPurchaseOrder,
   postPathAPurchaseOrderLine,
   postPathAPurchaseOrderNotify,
+  postPathAPurchaseOrderCancel,
   postPathAPurchaseOrderSend,
   postPathAPurchaseOrderSendToSupplier,
   dispatchTillPrint,
@@ -400,6 +402,8 @@ export function TenantOrderWorkspace({
   initialSupplierId = null,
   initialMarketplaceSupplierId = null,
   initialRoundTo10 = false,
+  initialEditPoId = null,
+  initialReorderPoId = null,
   embedded = false,
   onOpenConfirm,
 }: {
@@ -408,6 +412,10 @@ export function TenantOrderWorkspace({
   initialSupplierId?: string | null;
   initialMarketplaceSupplierId?: string | null;
   initialRoundTo10?: boolean;
+  /** Draft purchase order to keep editing; the old draft is cancelled once the new one saves. */
+  initialEditPoId?: string | null;
+  /** Past purchase order to copy into a new one. */
+  initialReorderPoId?: string | null;
   /** Fill parent (e.g. till / grocery drawer) instead of page viewport height. */
   embedded?: boolean;
   /** When set, Confirm opens this callback instead of navigating to receive. */
@@ -481,11 +489,29 @@ export function TenantOrderWorkspace({
     amount: number;
     poNumber: string | null;
   } | null>(null);
-  const [pendingDeposit, setPendingDeposit] = useState<{
+  /** The order just saved: drives the "what happens next" panel on the slip. */
+  const [placedOrder, setPlacedOrder] = useState<{
+    poId: string;
     poNumber: string;
     supplierId: string;
+    supplierName: string;
     total: number;
+    draft: boolean;
   } | null>(null);
+  /**
+   * Draft being edited here. Set only once the order is confirmed to still be a
+   * draft and every line loaded; its replacement then cancels it on save.
+   */
+  const [editingDraft, setEditingDraft] = useState<{
+    poId: string;
+    poNumber: string;
+    supplierId: string;
+  } | null>(null);
+  /** Supplier whose catalogue is in `links` (null until the first load finishes). */
+  const [linksSupplierId, setLinksSupplierId] = useState<string | null>(null);
+  /** Bumped when an order is queued for the cart so the apply effect re-runs. */
+  const [pendingPoTick, setPendingPoTick] = useState(0);
+  const [quickSupplierOpen, setQuickSupplierOpen] = useState(false);
   const [supplierQuery, setSupplierQuery] = useState("");
   const [hydrated, setHydrated] = useState(false);
   const [parentFilterId, setParentFilterId] = useState<string | null>(null);
@@ -513,6 +539,7 @@ export function TenantOrderWorkspace({
   const supplierIdRef = useRef<string | null>(null);
   const ticketAppliedRef = useRef(false);
   const pendingTicketRef = useRef(parseOrderTicket(initialTicket));
+  const pendingIsDraftEditRef = useRef(false);
   const pendingReorderPoRef = useRef<PathAPurchaseOrderDetailRecord | null>(
     null,
   );
@@ -705,8 +732,10 @@ export function TenantOrderWorkspace({
           supplierItemTypeIds,
         ),
       );
+      setLinksSupplierId(supplierId);
     } catch (error) {
       setLinks([]);
+      setLinksSupplierId(supplierId);
       toast.error(
         error instanceof Error ? error.message : "Failed to load products",
       );
@@ -815,18 +844,25 @@ export function TenantOrderWorkspace({
     }
   }, [loadingLinks, links]);
 
-  // Apply a reordered PO once the supplier catalogue is ready.
+  // Apply a queued order (reorder, copy or draft edit) once *that* supplier's
+  // catalogue has loaded. Waits instead of matching against another supplier's links.
   useEffect(() => {
     const pending = pendingReorderPoRef.current;
     if (!pending || loadingLinks) return;
     if (pending.supplierId !== supplierId) return;
+    if (linksSupplierId !== pending.supplierId) return;
 
-    const result = applyPoDetailToCart(pending, links);
+    const { po, editDraft } = { po: pending, editDraft: pendingIsDraftEditRef.current };
     pendingReorderPoRef.current = null;
+    pendingIsDraftEditRef.current = false;
+
+    const result = applyPoDetailToCart(po, links);
 
     if (result.matched === 0) {
       toast.error(
-        "Could not match that order to this supplier’s current catalog",
+        editDraft
+          ? `Could not load ${po.poNumber}: none of its items are in this supplier’s catalogue now. The draft is unchanged.`
+          : "Could not match that order to this supplier’s current catalog",
       );
       return;
     }
@@ -837,16 +873,29 @@ export function TenantOrderWorkspace({
     setPriceByItemId(result.prices);
     setTotalOverrideByItemId({});
     setMobileOrderOpen(true);
-    if (result.missed > 0) {
+
+    if (editDraft && result.missed === 0) {
+      setEditingDraft({
+        poId: po.id,
+        poNumber: po.poNumber,
+        supplierId: po.supplierId,
+      });
+      toast.success(`Editing draft ${po.poNumber}`);
+    } else if (editDraft) {
+      // Some lines could not load: saving must not silently drop them by cancelling the original.
+      toast.message(
+        `${result.missed} item${result.missed === 1 ? "" : "s"} on ${po.poNumber} ${result.missed === 1 ? "is" : "are"} no longer in this supplier’s catalogue. Saving creates a new order and keeps ${po.poNumber}; cancel it yourself if you do not need it.`,
+      );
+    } else if (result.missed > 0) {
       toast.message(
         `Loaded ${result.matched} line${result.matched === 1 ? "" : "s"} · ${result.missed} unavailable now`,
       );
     } else {
       toast.success(
-        `Loaded ${pending.poNumber} · ${result.matched} line${result.matched === 1 ? "" : "s"}`,
+        `Loaded ${po.poNumber} · ${result.matched} line${result.matched === 1 ? "" : "s"}`,
       );
     }
-  }, [loadingLinks, links, supplierId]);
+  }, [loadingLinks, links, linksSupplierId, supplierId, pendingPoTick]);
 
   useEffect(() => {
     setParentFilterId(null);
@@ -883,41 +932,28 @@ export function TenantOrderWorkspace({
     setSupplierId(nextId);
   };
 
+  /** Queue a past order for the cart; the apply effect loads it once its supplier's catalogue is in. */
   const reorderFromPo = useCallback(
-    async (poId: string) => {
+    async (poId: string, opts?: { editDraft?: boolean }) => {
       const po = await fetchPathAPurchaseOrder(poId);
-      if (po.supplierId !== supplierId) {
-        pendingReorderPoRef.current = po;
-        selectSupplier(po.supplierId);
-        return;
-      }
-      if (loadingLinks) {
-        pendingReorderPoRef.current = po;
-        return;
-      }
-      const result = applyPoDetailToCart(po, links);
-      if (result.matched === 0) {
-        throw new Error(
-          "Could not match that order to this supplier’s catalog",
-        );
-      }
-      setCart(result.cart);
-      setLineOrder(cartItemIds(result.cart));
-      setPackByItemId(result.packs);
-      setPriceByItemId(result.prices);
-      setTotalOverrideByItemId({});
-      setMobileOrderOpen(true);
-      if (result.missed > 0) {
+      const editDraft = Boolean(opts?.editDraft) && po.status === "draft";
+      if (opts?.editDraft && !editDraft) {
         toast.message(
-          `Loaded ${result.matched} line${result.matched === 1 ? "" : "s"} · ${result.missed} unavailable now`,
-        );
-      } else {
-        toast.success(
-          `Loaded ${po.poNumber} · ${result.matched} line${result.matched === 1 ? "" : "s"}`,
+          `${po.poNumber} has already been sent, so it opens as a new order. The original is not changed.`,
         );
       }
+      pendingReorderPoRef.current = po;
+      pendingIsDraftEditRef.current = editDraft;
+      setEditingDraft(null);
+      if (po.supplierId !== supplierId) {
+        selectSupplier(po.supplierId);
+      }
+      setPendingPoTick((tick) => tick + 1);
     },
-    [supplierId, loadingLinks, links, cart, packByItemId, priceByItemId],
+    // selectSupplier is a plain function recreated each render; it reads refs and the
+    // cart maps listed here, so those are the real inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [supplierId, cart, packByItemId, priceByItemId],
   );
 
   const activeSupplier = suppliers.find((s) => s.id === supplierId) ?? null;
@@ -946,6 +982,21 @@ export function TenantOrderWorkspace({
       /* keep existing list */
     }
   }, [supplierItemTypeIds]);
+  // `/order/new?edit=` (draft) or `?reorder=` (copy): load that order once suppliers are in.
+  const initialPoLoadedRef = useRef(false);
+  useEffect(() => {
+    const poId = (initialEditPoId || initialReorderPoId)?.trim();
+    if (!poId || initialPoLoadedRef.current || suppliers.length === 0) return;
+    initialPoLoadedRef.current = true;
+    void reorderFromPo(poId, {
+      editDraft: Boolean(initialEditPoId?.trim()),
+    }).catch((error: unknown) => {
+      toast.error(
+        error instanceof Error ? error.message : "Could not load that order",
+      );
+    });
+  }, [initialEditPoId, initialReorderPoId, suppliers.length, reorderFromPo]);
+
   const linkedItemIds = useMemo(
     () => new Set(links.map((link) => link.itemId)),
     [links],
@@ -1110,7 +1161,7 @@ export function TenantOrderWorkspace({
       poNumber: opts?.poNumber ?? null,
     });
     setDepositOpen(true);
-    if (opts?.afterPlace) setPendingDeposit(null);
+    if (opts?.afterPlace) setPlacedOrder(null);
   };
 
   const supplierPhone = useMemo(() => {
@@ -1198,7 +1249,10 @@ export function TenantOrderWorkspace({
     );
   };
 
-  const savePurchaseOrder = async (): Promise<{
+  const savePurchaseOrder = async (opts?: {
+    /** Keep it as a draft: nothing goes to the supplier yet. */
+    draft?: boolean;
+  }): Promise<{
     id: string;
     poNumber: string;
   } | null> => {
@@ -1269,18 +1323,52 @@ export function TenantOrderWorkspace({
       // Send the packaging too, so receiving shows "2 cartons × 24", not a bare 48.
       await postPathAPurchaseOrderLine(po.id, line);
     }
-    try {
-      if (activeSupplier?.marketplaceSupplierId?.trim()) {
-        await postPathAPurchaseOrderSendToSupplier(po.id, { toast: false });
+
+    // Editing a draft: the new order now holds every line, so retire the old draft
+    // before sending (a failed send then leaves one draft, not two). Only cancel it if
+    // it is the same supplier's and still a draft — it may have been sent or received since.
+    const replaced = editingDraft;
+    if (replaced && replaced.poId !== po.id) {
+      setEditingDraft(null);
+      if (replaced.supplierId !== supplierId) {
+        toast.message(
+          `${replaced.poNumber} was for another supplier, so it was kept. Cancel it under Purchase orders if you no longer need it.`,
+        );
       } else {
-        await postPathAPurchaseOrderSend(po.id);
+        try {
+          const current = await fetchPathAPurchaseOrder(replaced.poId);
+          if (current.status === "draft") {
+            await postPathAPurchaseOrderCancel(replaced.poId);
+          } else {
+            toast.message(
+              `${replaced.poNumber} was already sent, so it was not changed. Check Purchase orders for a duplicate.`,
+            );
+          }
+        } catch {
+          toast.message(
+            `The earlier draft ${replaced.poNumber} could not be cancelled. Cancel it under Purchase orders.`,
+          );
+        }
       }
-    } catch (error) {
-      // Do not fall back to plain /send when the supplier is portal-linked —
-      // that would hide the PO from their inbox (no sentToSupplierAt).
-      throw error instanceof Error
-        ? error
-        : new Error("Could not send order to supplier");
+    }
+    if (!opts?.draft) {
+      try {
+        if (activeSupplier?.marketplaceSupplierId?.trim()) {
+          await postPathAPurchaseOrderSendToSupplier(po.id, { toast: false });
+        } else {
+          await postPathAPurchaseOrderSend(po.id);
+        }
+      } catch (error) {
+        // Do not fall back to plain /send when the supplier is portal-linked —
+        // that would hide the PO from their inbox (no sentToSupplierAt).
+        // The order itself is saved as a draft; say so instead of implying nothing happened.
+        clearCart();
+        const reason =
+          error instanceof Error ? error.message : "the supplier could not be reached";
+        throw new Error(
+          `${po.poNumber} was saved as a draft but not sent (${reason}). Open it under Purchase orders to send it.`,
+        );
+      }
     }
 
     clearCart();
@@ -1455,7 +1543,11 @@ export function TenantOrderWorkspace({
     }
   };
 
-  const placeOrder = async (alsoWhatsApp = false) => {
+  const placeOrder = async (
+    alsoWhatsApp = false,
+    mode: "send" | "draft" = "send",
+  ) => {
+    const asDraft = mode === "draft";
     setPlacing(true);
     if (alsoWhatsApp) setWhatsapping(true);
     const printTo = printCashierIds[0]?.trim() || "";
@@ -1463,7 +1555,8 @@ export function TenantOrderWorkspace({
     try {
       const placedTotal = effectiveTotal;
       const placedSupplierId = supplierId;
-      const saved = await savePurchaseOrder();
+      const placedSupplierName = activeSupplier?.name || "the supplier";
+      const saved = await savePurchaseOrder({ draft: asDraft });
       if (!saved) return;
       const poNumber = saved.poNumber;
       if (printTo && slipLines.length > 0) {
@@ -1491,24 +1584,32 @@ export function TenantOrderWorkspace({
           );
         }
       }
-      if (alsoWhatsApp) {
+      if (asDraft) {
+        toast.success(
+          `Draft ${poNumber} saved. Nothing was sent to ${placedSupplierName}.`,
+        );
+      } else if (alsoWhatsApp) {
         await openWhatsAppOrder({ savedPoNumber: poNumber });
       } else if (activeSupplier?.marketplaceSupplierId?.trim()) {
         toast.success(
           `Order ${poNumber} sent to ${activeSupplier.name}. They’ll see it in their portal.`,
         );
       } else {
-        toast.success(`Order ${poNumber} placed — confirm when goods arrive`);
+        toast.success(`Order ${poNumber} sent to ${placedSupplierName}.`);
       }
-      void sendOrderNotifications(saved.id, poNumber, alsoWhatsApp);
-      if (!(canDeposit && placedSupplierId)) setMobileOrderOpen(false);
+      if (!asDraft) void sendOrderNotifications(saved.id, poNumber, alsoWhatsApp);
       setSlipMoreOpen(false);
-      if (canDeposit && placedSupplierId) {
-        setPendingDeposit({
+      if (placedSupplierId) {
+        setPlacedOrder({
+          poId: saved.id,
           poNumber,
           supplierId: placedSupplierId,
+          supplierName: placedSupplierName,
           total: placedTotal,
+          draft: asDraft,
         });
+      } else {
+        setMobileOrderOpen(false);
       }
     } catch (error) {
       toast.error(
@@ -2165,70 +2266,93 @@ export function TenantOrderWorkspace({
 
   const placeFooter = (
     <div className="max-h-[calc(100%-19rem)] min-w-0 shrink-0 overflow-x-hidden overflow-y-auto overscroll-contain border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] [scrollbar-width:thin] sm:px-4 sm:py-4">
-      {pendingDeposit ? (
-        <div className="rounded-none border border-[var(--pos-primary,#0f766e)] bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_6%,white)] p-3.5">
+      {placedOrder ? (
+        <div
+          role="status"
+          className="rounded-none border border-[var(--pos-primary,#0f766e)] bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_6%,white)] p-3.5"
+        >
           <p className="flex items-center gap-2 font-heading text-[18px] font-semibold tracking-[-0.03em] text-[var(--order-ink,#15231f)] xl:text-[14px] xl:tracking-[-0.02em]">
             <span className="order-phone-pop flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--pos-primary,#0f766e)] text-white xl:hidden">
               <Check className="size-4" strokeWidth={2.5} aria-hidden />
             </span>
-            Order {pendingDeposit.poNumber} saved
+            {placedOrder.draft
+              ? `Draft ${placedOrder.poNumber} saved`
+              : `Order ${placedOrder.poNumber} sent`}
           </p>
-          <p className="mt-1 text-[11px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
-            Record an advance payment / deposit now if you already paid the
-            supplier. Stock still waits until delivery is unpacked.
+          <p className="mt-1 text-[12px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)]">
+            {placedOrder.draft
+              ? `Nothing has gone to ${placedOrder.supplierName} yet. Open it under Purchase orders when you are ready to send it.`
+              : `Your stock has not changed yet. When ${placedOrder.supplierName} delivers, open Receive delivery and count what arrived. Stock goes up then.`}
           </p>
-          <button
-            type="button"
-            onClick={() =>
-              openDeposit({
-                amount: pendingDeposit.total,
-                poNumber: pendingDeposit.poNumber,
-                afterPlace: true,
-              })
-            }
-            className="mt-3 inline-flex h-11 w-full items-center justify-center gap-2 rounded-none bg-[var(--pos-primary,#0f766e)] text-[13px] font-semibold text-white transition hover:bg-[#0d6b63]"
-          >
-            <Wallet className="size-4" aria-hidden />
-            Advance payment / deposit
-          </button>
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11px]">
-            <button
-              type="button"
-              onClick={() =>
-                openDeposit({
-                  amount: Math.round(pendingDeposit.total * 0.5 * 100) / 100,
-                  poNumber: pendingDeposit.poNumber,
-                  afterPlace: true,
-                })
-              }
-              className="font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)] transition-colors hover:text-[var(--order-ink,#15231f)]"
-            >
-              Half · {formatMoney(pendingDeposit.total * 0.5, currency)}
-            </button>
-            <span
-              className="text-[color-mix(in_srgb,var(--order-ink,#15231f)_18%,transparent)]"
-              aria-hidden
-            >
-              ·
-            </span>
+          {!embedded ? (
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <Link
+                href={`${APP_ROUTES.order}?po=${encodeURIComponent(placedOrder.poId)}`}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-none border border-[var(--pos-primary,#0f766e)] bg-white px-2 text-[13px] font-semibold text-[var(--pos-primary,#0f766e)]"
+              >
+                <ClipboardList className="size-4" aria-hidden />
+                View order
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  setPlacedOrder(null);
+                  setMobileOrderOpen(false);
+                }}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-none bg-[var(--pos-primary,#0f766e)] px-2 text-[13px] font-semibold text-white"
+              >
+                <Plus className="size-4" aria-hidden />
+                New order
+              </button>
+            </div>
+          ) : (
             <button
               type="button"
               onClick={() => {
-                setPendingDeposit(null);
+                setPlacedOrder(null);
                 setMobileOrderOpen(false);
               }}
-              className="font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)] transition-colors hover:text-[var(--order-ink,#15231f)] max-xl:inline-flex max-xl:min-h-10 max-xl:items-center"
+              className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-none bg-[var(--pos-primary,#0f766e)] text-[13px] font-semibold text-white"
             >
-              Skip for now
+              Done
             </button>
-          </div>
-          <Link
-            href={APP_ROUTES.orderReceive}
-            className="mt-2 flex min-h-11 items-center justify-center gap-1.5 text-[13px] font-semibold text-[var(--pos-primary,#0f766e)] xl:hidden"
-          >
-            <ClipboardList className="size-4" aria-hidden />
-            Track it in Receive
-          </Link>
+          )}
+          {canDeposit && !placedOrder.draft ? (
+            <div className="mt-3 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] pt-2.5">
+              <p className="text-[11px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
+                Already paid {placedOrder.supplierName} something up front?
+              </p>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]">
+                <button
+                  type="button"
+                  onClick={() =>
+                    openDeposit({
+                      amount: placedOrder.total,
+                      poNumber: placedOrder.poNumber,
+                      afterPlace: true,
+                    })
+                  }
+                  className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-[var(--pos-primary,#0f766e)]"
+                >
+                  <Wallet className="size-4" aria-hidden />
+                  Record a deposit
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    openDeposit({
+                      amount: Math.round(placedOrder.total * 0.5 * 100) / 100,
+                      poNumber: placedOrder.poNumber,
+                      afterPlace: true,
+                    })
+                  }
+                  className="inline-flex min-h-9 items-center font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)] hover:text-[var(--order-ink,#15231f)]"
+                >
+                  Half · {formatMoney(placedOrder.total * 0.5, currency)}
+                </button>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : (
         <div className="rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white p-3.5">
@@ -2412,7 +2536,7 @@ export function TenantOrderWorkspace({
             ) : (
               <MessageCircle className="size-4" aria-hidden />
             )}
-            WhatsApp
+            Send + WhatsApp
           </button>
           <button
             type="button"
@@ -2423,16 +2547,28 @@ export function TenantOrderWorkspace({
             {placing ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden />
-                Placing…
+                Saving…
               </>
             ) : (
               <>
                 <Check className="size-4" aria-hidden />
-                Place order
+                Send order
               </>
             )}
           </button>
           </div>
+          <button
+            type="button"
+            disabled={placing || whatsapping || cartLines.length === 0}
+            onClick={() => void placeOrder(false, "draft")}
+            className="mt-2 flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-white text-[13px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_78%,transparent)] transition-colors hover:text-[var(--order-ink,#15231f)] disabled:opacity-40 xl:min-h-9 xl:rounded-none xl:text-[12px]"
+          >
+            {editingDraft ? "Save changes as draft" : "Save as draft"}
+          </button>
+          <p className="mt-2 text-center text-[11px] leading-snug text-[color-mix(in_srgb,var(--order-ink,#15231f)_55%,transparent)]">
+            Sending creates a purchase order. Stock goes up only when you
+            receive the delivery.
+          </p>
           <button
             type="button"
             aria-expanded={slipMoreOpen}
@@ -2452,7 +2588,7 @@ export function TenantOrderWorkspace({
         </div>
       )}
 
-      {!pendingDeposit ? (
+      {!placedOrder ? (
         <div className={cn(!slipMoreOpen && "hidden")}>
       <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[11px] lg:gap-x-3 lg:gap-y-1">
         <button
@@ -2461,7 +2597,7 @@ export function TenantOrderWorkspace({
           onClick={() => void placeOrder(true)}
           className="max-xl:hidden inline-flex h-10 items-center justify-center gap-1.5 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[12px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_70%,transparent)] transition-colors hover:text-[var(--order-ink,#15231f)] disabled:opacity-40 lg:h-auto lg:border-0 lg:bg-transparent lg:px-0 lg:text-[11px] lg:text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]"
         >
-          Save & WhatsApp
+          Send + WhatsApp
         </button>
         <span
           className="hidden text-[color-mix(in_srgb,var(--order-ink,#15231f)_18%,transparent)] xl:inline"
@@ -2473,9 +2609,10 @@ export function TenantOrderWorkspace({
           type="button"
           disabled={whatsapping || cartLines.length === 0}
           onClick={() => void whatsappOnly()}
+          title="Opens WhatsApp with the list. No purchase order is saved."
           className="inline-flex h-10 items-center justify-center gap-1.5 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[12px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_70%,transparent)] transition-colors hover:text-[var(--order-ink,#15231f)] disabled:opacity-40 lg:h-auto lg:border-0 lg:bg-transparent lg:px-0 lg:text-[11px] lg:text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]"
         >
-          WhatsApp
+          WhatsApp only (not saved)
         </button>
         <span
           className="hidden text-[color-mix(in_srgb,var(--order-ink,#15231f)_18%,transparent)] lg:inline"
@@ -2489,7 +2626,7 @@ export function TenantOrderWorkspace({
           onClick={() => void copyOrderTicket()}
           className="inline-flex h-10 items-center justify-center gap-1.5 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[12px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_70%,transparent)] transition-colors hover:text-[var(--order-ink,#15231f)] disabled:opacity-40 lg:h-auto lg:border-0 lg:bg-transparent lg:px-0 lg:text-[11px] lg:text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]"
         >
-          Copy ticket
+          Copy order link
         </button>
       </div>
 
@@ -2499,7 +2636,7 @@ export function TenantOrderWorkspace({
           onClick={() => setImportOpen((v) => !v)}
           className="font-medium underline decoration-[color-mix(in_srgb,var(--order-ink,#15231f)_20%,transparent)] underline-offset-2 transition-colors hover:text-[var(--order-ink,#15231f)]"
         >
-          {importOpen ? "Hide import" : "Import ticket"}
+          {importOpen ? "Hide import" : "Paste an order link"}
         </button>
         {supplierPhone ? (
           <span className="truncate font-mono tabular-nums">
@@ -2644,14 +2781,15 @@ export function TenantOrderWorkspace({
               Suppliers
             </p>
             {canAddSupplier ? (
-              <Link
-                href={`${APP_ROUTES.suppliers}?new=1`}
+              <button
+                type="button"
+                onClick={() => setQuickSupplierOpen(true)}
                 title="Add a supplier"
                 className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.10))] bg-[var(--op-surface,#FCFAF5)] px-2 text-[11px] font-semibold text-[var(--pos-primary,#1D4B3B)] transition-colors hover:bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_7%,var(--op-surface,#FCFAF5))] active:scale-[0.98]"
               >
                 <Plus className="size-3.5" aria-hidden />
                 Add
-              </Link>
+              </button>
             ) : null}
           </div>
           <div
@@ -2674,6 +2812,34 @@ export function TenantOrderWorkspace({
               <p className="flex items-center justify-center gap-2 px-2 py-10 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_50%,transparent)]">
                 <Loader2 className="size-4 animate-spin" />
                 Loading suppliers…
+              </p>
+            ) : suppliers.length === 0 ? (
+              <div className="px-2 py-6 text-center">
+                <p className="text-[13px] font-semibold text-[var(--order-ink,#15231f)]">
+                  No suppliers yet
+                </p>
+                <p className="mt-1 text-[12px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
+                  Add who you buy from first. Then you can pick their products
+                  and send them an order.
+                </p>
+                {canAddSupplier ? (
+                  <button
+                    type="button"
+                    onClick={() => setQuickSupplierOpen(true)}
+                    className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-[2px] bg-[var(--pos-primary,#1D4B3B)] px-3 text-[12px] font-semibold text-white"
+                  >
+                    <Plus className="size-3.5" aria-hidden />
+                    Add your first supplier
+                  </button>
+                ) : (
+                  <p className="mt-2 text-[11px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_50%,transparent)]">
+                    Ask an admin to add suppliers.
+                  </p>
+                )}
+              </div>
+            ) : filteredSuppliers.length === 0 ? (
+              <p className="px-2 py-6 text-center text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_55%,transparent)]">
+                No supplier matches “{supplierQuery.trim()}”.
               </p>
             ) : (
               <ul className="space-y-1">
@@ -3189,14 +3355,17 @@ export function TenantOrderWorkspace({
                 </button>
               ) : null}
               {canAddSupplier ? (
-                <Link
-                  href={`${APP_ROUTES.suppliers}?new=1`}
-                  onClick={() => setToolsOpen(false)}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setToolsOpen(false);
+                    setQuickSupplierOpen(true);
+                  }}
                   className="flex min-h-12 items-center gap-3 rounded-2xl bg-[#f4f7f6] px-3.5 text-[15px] font-semibold text-[#15231f] active:scale-[0.99]"
                 >
                   <Truck className="size-4 text-[#0f766e]" aria-hidden />
                   Add supplier
-                </Link>
+                </button>
               ) : null}
               <button
                 type="button"
@@ -3309,14 +3478,17 @@ export function TenantOrderWorkspace({
             </div>
             {canAddSupplier ? (
               <div className="shrink-0 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] p-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
-                <Link
-                  href={`${APP_ROUTES.suppliers}?new=1`}
-                  onClick={() => setSupplierPickerOpen(false)}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSupplierPickerOpen(false);
+                    setQuickSupplierOpen(true);
+                  }}
                   className="flex min-h-12 items-center justify-center gap-2 rounded-2xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3.5 text-[14px] font-semibold text-[#0f766e] active:scale-[0.99]"
                 >
                   <Plus className="size-4" aria-hidden />
                   Add supplier
-                </Link>
+                </button>
               </div>
             ) : null}
           </div>
@@ -3526,6 +3698,15 @@ export function TenantOrderWorkspace({
         onReorder={async (poId) => reorderFromPo(poId)}
       />
 
+      <QuickAddSupplierDialog
+        open={quickSupplierOpen}
+        onOpenChange={setQuickSupplierOpen}
+        onCreated={(created) => {
+          // Reload so the new supplier is in the list, then open their shelf.
+          void refreshSuppliers().then(() => selectSupplier(created.id));
+        }}
+      />
+
       {canDeposit ? (
         <AdvanceDepositDrawer
           open={depositOpen}
@@ -3534,7 +3715,7 @@ export function TenantOrderWorkspace({
             if (!open) setDepositSeed(null);
           }}
           onDeposited={() => {
-            setPendingDeposit(null);
+            setPlacedOrder(null);
             void refreshSuppliers();
           }}
           currency={currency}

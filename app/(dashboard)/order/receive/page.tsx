@@ -1,13 +1,18 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
 import { OrderReceivePageClient } from "./order-receive-page-client";
 
 export const metadata: Metadata = {
-  title: "Receive · Buying · Kiosk",
+  title: "Receive a delivery · Buying · Kiosk",
   description:
-    "Goods in: unpack against an open order, or post a walk-in supply with no purchase order.",
+    "Count goods that arrived, against a purchase order or with no order. Stock goes up here.",
 };
 
 export default function OrderReceivePage() {
-  return <OrderReceivePageClient />;
+  return (
+    <Suspense fallback={null}>
+      <OrderReceivePageClient />
+    </Suspense>
+  );
 }

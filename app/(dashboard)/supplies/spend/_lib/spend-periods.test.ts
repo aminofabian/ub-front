@@ -302,8 +302,8 @@ describe("rankSources", () => {
       window,
     );
     expect(ranked).toEqual([
-      { id: "path_a", label: "Against an order", value: 100, count: 1 },
-      { id: "path_b", label: "Walk-in supply", value: 250, count: 1 },
+      { id: "path_a", label: "From a purchase order", value: 100, count: 1 },
+      { id: "path_b", label: "Delivery with no order", value: 250, count: 1 },
     ]);
   });
 });

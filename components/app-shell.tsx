@@ -413,25 +413,25 @@ const NAV_SECTIONS: readonly NavSection[] = [
     id: "procurement",
     title: "Buying",
     shortLabel: "Buying",
-    blurb: "Order → receive → records",
+    blurb: "Suppliers → orders → receive → bills",
     icon: Truck,
     entryHref: APP_ROUTES.order,
     items: [
       {
         href: APP_ROUTES.order,
-        label: "Order",
+        label: "Purchase orders",
         group: "Buying",
         flow: true,
       },
       {
         href: APP_ROUTES.orderReceive,
-        label: "Receive",
+        label: "Receive delivery",
         group: "Buying",
         flow: true,
       },
       {
         href: APP_ROUTES.purchasingAddSupplies,
-        label: "Supply records",
+        label: "Deliveries & bills",
         group: "Buying",
         flow: true,
       },
@@ -515,7 +515,7 @@ const NAV_SECTIONS: readonly NavSection[] = [
       },
       {
         href: APP_ROUTES.inventorySupplyBatches,
-        label: "Deliveries",
+        label: "Stock batches",
         group: "In the shop",
       },
       {
@@ -1192,7 +1192,7 @@ function itemIsActive(
     return path === APP_ROUTES.butcher;
   }
   if (hrefPath === APP_ROUTES.order) {
-    return path === hrefPath;
+    return path === hrefPath || path === APP_ROUTES.orderNew;
   }
   if (hrefPath === APP_ROUTES.shifts) {
     return path === hrefPath;
@@ -1274,7 +1274,7 @@ const STOCK_MANAGER_BOTTOM_TABS: readonly BottomTab[] = [
   },
   {
     id: "order",
-    label: "Order",
+    label: "Orders",
     icon: ShoppingCart,
     href: APP_ROUTES.order,
     matchSectionIds: ["procurement"],
@@ -1782,16 +1782,16 @@ export function AppShell({ children }: AppShellProps) {
       },
       {
         id: "order",
-        label: "Order",
-        hint: "Buy from suppliers",
+        label: "New purchase order",
+        hint: "Ask a supplier for goods",
         icon: ShoppingCart,
         workspace: "order",
         href: APP_ROUTES.order,
       },
       {
         id: "receive",
-        label: "Receive",
-        hint: "Goods in",
+        label: "Receive delivery",
+        hint: "Count what arrived",
         icon: PackageCheck,
         workspace: "receive",
         href: APP_ROUTES.orderReceive,

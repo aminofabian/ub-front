@@ -536,10 +536,10 @@ export function SupplyBatchListPage() {
                   className="truncate text-[15px] font-semibold tracking-[-0.02em] text-foreground"
                   style={{ fontFamily: "var(--font-heading)" }}
                 >
-                  Deliveries
+                  Stock batches
                 </h1>
                 <p className="hidden truncate text-[10px] text-muted-foreground sm:block">
-                  Cost layers · sold % · write-offs
+                  Each batch of stock, what it cost and how much has sold
                 </p>
               </div>
             </div>
@@ -864,7 +864,7 @@ export function SupplyBatchListPage() {
                 >
                   {hasFilters
                     ? "No supply batches match your filters."
-                    : "No supply batches found. Create your first supply batch from the Purchasing → Supplies page."}
+                    : "No stock batches yet. A batch is created each time you receive a delivery under Buying → Receive delivery."}
                 </td>
               </tr>
             ) : (
@@ -1065,7 +1065,7 @@ export function SupplyBatchListPage() {
             <div className="py-8 text-center text-sm text-muted-foreground">
               {hasFilters
                 ? "No supply batches match your filters."
-                : "No supply batches found. Create your first supply batch from the Purchasing → Supplies page."}
+                : "No stock batches yet. A batch is created each time you receive a delivery under Buying → Receive delivery."}
             </div>
           ) : (
             filtered.map((b) => {

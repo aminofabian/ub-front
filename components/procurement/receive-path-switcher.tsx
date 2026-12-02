@@ -35,7 +35,7 @@ export function ReceivePathSwitcher({
     >
       <Link
         href={APP_ROUTES.orderReceive}
-        title="China PO, marketplace, or any open order — mark arrived, then unpack into stock."
+        title="Goods you ordered: pick the purchase order and count what arrived."
         className={cn(
           "inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold tracking-[-0.01em] transition-colors sm:px-3",
           active === "against-order"
@@ -44,12 +44,12 @@ export function ReceivePathSwitcher({
         )}
       >
         <ClipboardList className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">Against order</span>
+        <span className="truncate">From a purchase order</span>
       </Link>
       <button
         type="button"
         onClick={onWalkIn}
-        title="Direct supply — supplier shows up, you count, stock rises when you post."
+        title="Goods arrived without a purchase order: record them straight into stock."
         className={cn(
           "inline-flex h-8 min-w-0 items-center justify-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold tracking-[-0.01em] transition-colors sm:px-3",
           active === "walk-in"
@@ -58,7 +58,7 @@ export function ReceivePathSwitcher({
         )}
       >
         <PackagePlus className="size-3.5 shrink-0" aria-hidden />
-        <span className="truncate">Walk-in</span>
+        <span className="truncate">Delivery with no order</span>
       </button>
     </div>
   );

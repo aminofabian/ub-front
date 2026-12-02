@@ -27,8 +27,8 @@ export function SuppliesPageLayout({
   headerActions,
   branchScope,
   meta,
-  title = "Records",
-  subtitle = "Deliveries · bills · deposits",
+  title = "Deliveries & bills",
+  subtitle = "Every delivery you received, and what you still owe suppliers",
   icon: Icon = Package,
   className,
 }: {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { ClipboardList, Loader2, Plus, RefreshCw, Trash2 } from "lucide-react";
 
 import {
@@ -19,6 +20,7 @@ import {
   type BranchRecord,
   type OrderPadItemRecord,
 } from "@/lib/api";
+import { APP_ROUTES } from "@/lib/config";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -31,8 +33,8 @@ import {
 type FilterKey = "pending" | "ordered" | "all";
 
 const FILTERS: { id: FilterKey; label: string }[] = [
-  { id: "pending", label: "Pending" },
-  { id: "ordered", label: "Ordered" },
+  { id: "pending", label: "To order" },
+  { id: "ordered", label: "Ticked off" },
   { id: "all", label: "All" },
 ];
 
@@ -189,7 +191,7 @@ export default function OrderPadPage() {
             <ClipboardList className="size-3.5" aria-hidden />
           </span>
           <h1 className="min-w-0 flex-1 truncate font-heading text-[15px] font-semibold tracking-[-0.02em] text-[var(--order-ink,#15231f)]">
-            Order pad
+            Shopping list
           </h1>
           <Button
             type="button"
@@ -217,6 +219,17 @@ export default function OrderPadPage() {
             </Button>
           ) : null}
         </header>
+        <p className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)] px-2.5 py-1.5 text-[11px] leading-snug text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)]">
+          A note of what is running low. Nothing is sent to a supplier from
+          here. When you are ready, create a{" "}
+          <Link
+            href={APP_ROUTES.orderNew}
+            className="font-semibold text-[var(--pos-primary,#0f766e)] underline underline-offset-2"
+          >
+            purchase order
+          </Link>{" "}
+          and tick items off.
+        </p>
 
         {/* Filters */}
         <div
@@ -354,8 +367,8 @@ export default function OrderPadPage() {
                         }
                         aria-label={
                           row.ordered
-                            ? `Mark ${row.itemName} as not ordered`
-                            : `Mark ${row.itemName} as ordered`
+                            ? `Untick ${row.itemName}`
+                            : `Tick off ${row.itemName}`
                         }
                       />
                     </label>

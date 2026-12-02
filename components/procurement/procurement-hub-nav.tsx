@@ -26,88 +26,94 @@ export const PROCUREMENT_VARS = {
 type HubStep = {
   href: string;
   label: string;
+  /** Phone label when the full one will not fit a quarter of the screen. */
+  short?: string;
   beat: string;
   hint: string;
   icon: LucideIcon;
   match: (pathname: string) => boolean;
 };
 
+const isPurchaseOrdersPath = (p: string) =>
+  p === APP_ROUTES.order ||
+  p.startsWith(`${APP_ROUTES.order}?`) ||
+  p.startsWith(APP_ROUTES.orderNew);
+
+const isDeliveriesPath = (p: string) =>
+  p === APP_ROUTES.purchasingAddSupplies ||
+  p.startsWith(`${APP_ROUTES.purchasingAddSupplies}?`) ||
+  p.startsWith(`${APP_ROUTES.purchasingAddSupplies}/`);
+
 /**
- * One buying journey:
- * Order (promise) → Receive (goods in) → Records (ledger + money) → Suppliers.
- * Advance deposit sits on Order (after save) and Records — not a rival tab.
+ * One buying journey, in the order a shop actually does it:
+ * Suppliers (who) → Purchase orders (what you asked for, no stock moves)
+ * → Receive (goods that arrived, stock rises) → Deliveries & bills (history and money).
  */
 const HUB_STEPS: HubStep[] = [
   {
-    href: APP_ROUTES.order,
-    label: "Order",
-    beat: "Promise",
-    hint: "Build & send the purchase order",
-    icon: ShoppingCart,
-    match: (p) =>
-      p === APP_ROUTES.order || p.startsWith(`${APP_ROUTES.order}?`),
-  },
-  {
-    href: APP_ROUTES.orderReceive,
-    label: "Receive",
-    beat: "Goods in",
-    hint: "Against an order, or walk-in with no PO",
-    icon: ClipboardCheck,
-    match: (p) => p.startsWith(APP_ROUTES.orderReceive),
-  },
-  {
-    href: `${APP_ROUTES.purchasingAddSupplies}?filter=today`,
-    label: "Records",
-    beat: "Ledger",
-    hint: "Deliveries, unpaid bills, advance deposit",
-    icon: Package,
-    match: (p) =>
-      p === APP_ROUTES.purchasingAddSupplies ||
-      p.startsWith(`${APP_ROUTES.purchasingAddSupplies}?`) ||
-      p.startsWith(`${APP_ROUTES.purchasingAddSupplies}/`) ||
-      p.startsWith(APP_ROUTES.purchasingApAging),
-  },
-  {
     href: APP_ROUTES.suppliers,
     label: "Suppliers",
-    beat: "People",
-    hint: "Directory, inherit from marketplace & wallets",
+    beat: "Who you buy from",
+    hint: "Add the people and companies you buy from",
     icon: Truck,
     match: (p) =>
       p.startsWith(APP_ROUTES.suppliers) ||
       p.startsWith(APP_ROUTES.findSuppliers),
   },
-];
-
-/** Stock floor: Order → Receive → Walk-in. Thumb-first, no ledger noise. */
-const STOCK_FLOOR_STEPS: HubStep[] = [
   {
     href: APP_ROUTES.order,
-    label: "Order",
-    beat: "Build PO",
-    hint: "Pick supplier products and send",
+    label: "Purchase orders",
+    short: "Orders",
+    beat: "What you asked for",
+    hint: "Ask a supplier for goods. Stock does not change yet.",
     icon: ShoppingCart,
-    match: (p) =>
-      p === APP_ROUTES.order || p.startsWith(`${APP_ROUTES.order}?`),
+    match: isPurchaseOrdersPath,
   },
   {
     href: APP_ROUTES.orderReceive,
     label: "Receive",
-    beat: "Unpack",
-    hint: "Confirm arrival and put into stock",
+    beat: "What arrived",
+    hint: "Count goods that arrived. This is when stock goes up.",
+    icon: ClipboardCheck,
+    match: (p) => p.startsWith(APP_ROUTES.orderReceive),
+  },
+  {
+    href: `${APP_ROUTES.purchasingAddSupplies}?filter=today`,
+    label: "Deliveries & bills",
+    short: "Deliveries",
+    beat: "History and money",
+    hint: "Every delivery received, and what you still owe",
+    icon: Package,
+    match: (p) => isDeliveriesPath(p) || p.startsWith(APP_ROUTES.purchasingApAging),
+  },
+];
+
+/** Stock floor: orders → receive → a delivery with no order. Thumb-first, no money. */
+const STOCK_FLOOR_STEPS: HubStep[] = [
+  {
+    href: APP_ROUTES.order,
+    label: "Orders",
+    beat: "Asked for",
+    hint: "Purchase orders sent to suppliers",
+    icon: ShoppingCart,
+    match: isPurchaseOrdersPath,
+  },
+  {
+    href: APP_ROUTES.orderReceive,
+    label: "Receive",
+    beat: "Stock goes up",
+    hint: "Count what arrived and put it into stock",
     icon: ClipboardCheck,
     match: (p) => p.startsWith(APP_ROUTES.orderReceive),
   },
   {
     href: APP_ROUTES.purchasingAddSupplies,
-    label: "Walk-in",
-    beat: "No PO",
-    hint: "Goods arrived without an order",
+    label: "No-order delivery",
+    short: "No order",
+    beat: "No order",
+    hint: "Goods arrived without a purchase order",
     icon: PackagePlus,
-    match: (p) =>
-      p === APP_ROUTES.purchasingAddSupplies ||
-      p.startsWith(`${APP_ROUTES.purchasingAddSupplies}?`) ||
-      p.startsWith(`${APP_ROUTES.purchasingAddSupplies}/`),
+    match: isDeliveriesPath,
   },
 ];
 
@@ -145,7 +151,7 @@ export function ProcurementHubNav({
             <p className="text-[10px] font-medium text-[color-mix(in_srgb,var(--order-ink,#15231f)_48%,transparent)]">
               {activeIndex >= 0
                 ? `${steps[activeIndex]?.label} · ${activeIndex + 1}/${steps.length}`
-                : "Order → receive → walk-in"}
+                : "Order → receive"}
             </p>
           )}
         </div>
@@ -205,7 +211,7 @@ export function ProcurementHubNav({
                       active ? "text-white" : "text-[var(--order-ink,#15231f)]",
                     )}
                   >
-                    {step.label}
+                    {step.short ?? step.label}
                   </span>
                   <span
                     className={cn(
@@ -253,7 +259,7 @@ export function ProcurementHubNav({
                 >
                   <Icon className="size-4 shrink-0" strokeWidth={2} aria-hidden />
                   <span className="max-w-full truncate text-[11px] font-semibold tracking-[-0.01em]">
-                    {step.label}
+                    {step.short ?? step.label}
                   </span>
                 </Link>
               </li>
@@ -307,6 +313,9 @@ export function ProcurementHubNav({
                   )}
                 >
                   {step.label}
+                </span>
+                <span className="hidden truncate text-[11px] text-[var(--op-muted,#556159)] opacity-80 xl:inline">
+                  {step.beat}
                 </span>
               </Link>
             </li>

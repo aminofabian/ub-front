@@ -99,8 +99,8 @@ export const STOCK_HUB_ACTIONS: readonly StockHubAction[] = [
   {
     id: "place-order",
     href: APP_ROUTES.order,
-    label: "Place order",
-    hint: "Build a PO, send it, then receive when it arrives",
+    label: "Purchase orders",
+    hint: "Ask suppliers for goods, then receive them when they arrive",
     icon: ShoppingCart,
     rank: "pair",
   },

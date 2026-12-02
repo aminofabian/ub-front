@@ -353,7 +353,7 @@ export function InheritSupplierDialog({
                   onClick={() => {
                     onOpenChange(false);
                     router.push(
-                      `${APP_ROUTES.order}?msid=${encodeURIComponent(result.marketplaceSupplierId)}`,
+                      `${APP_ROUTES.orderNew}?msid=${encodeURIComponent(result.marketplaceSupplierId)}`,
                     );
                   }}
                 >

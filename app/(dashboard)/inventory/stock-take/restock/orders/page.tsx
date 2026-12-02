@@ -120,7 +120,7 @@ export default function StockTakeRestockOrdersPage() {
         icon={Truck}
         eyebrow="Stock Take"
         title="Restock orders"
-        description="Supplier order drafts generated from approved daily audit restock suggestions."
+        description="Shopping lists drafted from your restock review. Turn one into a purchase order to send it. Stock only goes up when you receive the delivery."
       />
 
       {error ? <DashboardFeedback kind="error" text={error} /> : null}
@@ -160,9 +160,12 @@ export default function StockTakeRestockOrdersPage() {
                     </p>
                   ) : null}
                   {order.purchaseOrderId ? (
-                    <p className="text-xs text-muted-foreground">
-                      Path A PO linked · {order.purchaseOrderId}
-                    </p>
+                    <Link
+                      href={`${APP_ROUTES.order}?po=${encodeURIComponent(order.purchaseOrderId)}`}
+                      className="text-xs font-medium text-[var(--pos-primary,#0f766e)] underline underline-offset-2"
+                    >
+                      Open the purchase order
+                    </Link>
                   ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -190,7 +193,7 @@ export default function StockTakeRestockOrdersPage() {
                       }
                     >
                       <FileText className="mr-1 h-4 w-4" />
-                      Convert to PO
+                      Create purchase order
                     </Button>
                   ) : null}
                   {order.status === "order_drafted" && order.purchaseOrderId ? (
@@ -204,16 +207,26 @@ export default function StockTakeRestockOrdersPage() {
                       Mark ordered
                     </Button>
                   ) : null}
+                  {order.status === "ordered" && order.purchaseOrderId ? (
+                    <Button size="sm" asChild>
+                      <Link
+                        href={`${APP_ROUTES.orderReceive}?po=${encodeURIComponent(order.purchaseOrderId)}`}
+                      >
+                        Receive delivery
+                      </Link>
+                    </Button>
+                  ) : null}
                   {order.status === "ordered" ? (
                     <Button
                       size="sm"
                       variant="outline"
                       disabled={actionId === order.orderNumber}
+                      title="Closes this list only. It does not add stock; receive the delivery for that."
                       onClick={() =>
                         void runAction(order.orderNumber, "received")
                       }
                     >
-                      Mark received
+                      Mark list done (no stock change)
                     </Button>
                   ) : null}
                 </div>

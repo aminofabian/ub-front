@@ -304,7 +304,7 @@ export default function StockTakeRestockReviewPage() {
           {actionId === "generate" ? (
             <Loader2 className="mr-2 h-4 w-4 animate-spin" />
           ) : null}
-          Generate supplier orders
+          Make supplier lists
         </Button>
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -316,7 +316,7 @@ export default function StockTakeRestockReviewPage() {
             }}
             disabled={status !== "approved"}
           />
-          Also create Path A purchase orders
+          Also create purchase orders
         </label>
         {createPurchaseOrders ? (
           <label className="flex items-center gap-2 text-sm">
@@ -326,7 +326,7 @@ export default function StockTakeRestockReviewPage() {
               onChange={(e) => setSendPurchaseOrders(e.target.checked)}
               disabled={status !== "approved"}
             />
-            Send POs immediately
+            Send them to suppliers now
           </label>
         ) : null}
       </div>

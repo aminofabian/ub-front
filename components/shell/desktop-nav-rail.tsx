@@ -221,9 +221,9 @@ const RAIL_SHORT_LABEL_BY_HREF: Partial<Record<string, string>> = {
   [APP_ROUTES.inventorySupplyBatches]: "Batches",
   [APP_ROUTES.inventoryValuation]: "Value",
   [APP_ROUTES.inventoryTransfers]: "Moves",
-  [APP_ROUTES.purchasingAddSupplies]: "Delivery",
-  [APP_ROUTES.order]: "Order",
-  [APP_ROUTES.orderReceive]: "Confirm",
+  [APP_ROUTES.purchasingAddSupplies]: "Bills",
+  [APP_ROUTES.order]: "Orders",
+  [APP_ROUTES.orderReceive]: "Receive",
   [APP_ROUTES.purchasingApAging]: "Unpaid",
   [APP_ROUTES.purchasingRecordPayment]: "Pay",
   [APP_ROUTES.purchasingIntelligence]: "Compare",
@@ -257,9 +257,13 @@ function itemIsActive(pathname: string, href: string): boolean {
   if (href === APP_ROUTES.butcher) {
     return path === APP_ROUTES.butcher;
   }
-  // `/order/receive` must not light up "New order" (`/order`).
+  // `/order/receive` must not light up "Orders" (`/order`); `/order/new` should.
   if (href === APP_ROUTES.order) {
-    return path === APP_ROUTES.order || path.startsWith(`${APP_ROUTES.order}?`);
+    return (
+      path === APP_ROUTES.order ||
+      path.startsWith(`${APP_ROUTES.order}?`) ||
+      path === APP_ROUTES.orderNew
+    );
   }
   if (href === APP_ROUTES.shifts) {
     return path === href;

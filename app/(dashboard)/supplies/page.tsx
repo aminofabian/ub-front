@@ -464,9 +464,9 @@ export default function SuppliesPage() {
                   query.trim()
                     ? "Try another vendor or invoice number."
                     : billFilter === "all" && canOpenNewSupply
-                      ? "Start with Receive → Walk-in, or Against an order."
+                      ? "A delivery appears here once you receive it, against a purchase order or with no order. Each one becomes a bill you can pay."
                       : billFilter === "all"
-                        ? "Deliveries appear here after you Receive goods."
+                        ? "Deliveries appear here after goods are received."
                         : "Try a different date range or status filter."
                 }
                 action={
@@ -498,7 +498,7 @@ export default function SuppliesPage() {
                       onClick={() => setNewOpen(true)}
                     >
                       <Package className="size-3" aria-hidden />
-                      Walk-in supply
+                      Delivery with no order
                     </Button>
                   ) : undefined
                 }
@@ -578,7 +578,7 @@ export default function SuppliesPage() {
         <button
           type="button"
           onClick={() => setNewOpen(true)}
-          aria-label="Walk-in supply"
+          aria-label="Delivery with no order"
           className={cn(
             "fixed z-40 flex items-center gap-2 rounded-none bg-[var(--pos-primary,#0f766e)] px-4 py-3 text-sm font-semibold text-white",
             "right-4 bottom-[calc(var(--shell-bottom-inset)+1rem)]",

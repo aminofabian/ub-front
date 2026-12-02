@@ -79,11 +79,11 @@ export function OrderReceiveStatsStrip({
           </p>
         </div>
         <Link
-          href={APP_ROUTES.order}
+          href={APP_ROUTES.orderNew}
           className="inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl bg-white px-4 text-[13px] font-semibold text-[#0f766e] ring-1 ring-black/[0.05] transition-colors hover:bg-[#f2f7f5]"
         >
           <ShoppingCart className="size-4" aria-hidden />
-          Order
+          New order
         </Link>
       </section>
       </>
@@ -153,7 +153,7 @@ export function OrderReceiveStatsStrip({
         </div>
         {!loading && basketActive ? (
           <Link
-            href={APP_ROUTES.order}
+            href={APP_ROUTES.orderNew}
             className="inline-flex h-10 shrink-0 items-center gap-1.5 self-center rounded-xl bg-[#e6f4f0] px-3.5 text-[13px] font-semibold text-[#0f766e] transition-colors hover:bg-[#d9ede7]"
           >
             <ShoppingCart className="size-4" aria-hidden />

@@ -466,8 +466,8 @@ export function rankSources(
   window: SpendWindow,
 ): SpendSourceItem[] {
   const labels: Record<string, string> = {
-    path_a: "Against an order",
-    path_b: "Walk-in supply",
+    path_a: "From a purchase order",
+    path_b: "Delivery with no order",
   };
   const map = new Map<string, SpendSourceItem>();
   for (const row of rows) {
@@ -523,7 +523,7 @@ export function downloadSpendCsv(
     isoDate(supplyRowDate(row)),
     row.invoiceNumber,
     row.supplierName,
-    row.source === "path_a" ? "Order" : "Walk-in",
+    row.source === "path_a" ? "Purchase order" : "No order",
     row.paymentStatus,
     supplyN(row.grandTotal).toFixed(2),
     supplyN(row.amountPaid).toFixed(2),

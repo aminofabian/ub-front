@@ -1934,11 +1934,11 @@ export const MERCHANT_ARTICLES: HelpArticle[] = [
       {
         type: "steps",
         items: [
-          "Open Order and pick the supplier — their linked products load as tiles with cost and low-stock badges.",
+          "Open Buying → Purchase orders and tap New purchase order, then pick the supplier — their linked products load as tiles with cost and low-stock badges. No supplier yet? Tap Add on the supplier list; a name is enough.",
           "Tap products to add them; use +/− to set quantities. Search and family chips keep big catalogues fast.",
           "Review the slip on the right. Round to 10 nudges the total to the nearest 10 shillings for cash suppliers.",
-          "Choose how to send: Save & WhatsApp opens their number with the order list; Save only stores the PO; Ticket copies a shareable order link.",
-          "Saving creates a PO number. Marketplace-connected vendors also see the order in their portal inbox.",
+          "Choose how to send: Send order sends it; Send + WhatsApp also opens their number with the list; Save as draft keeps it without sending, so you can finish it later.",
+          "Every order gets a PO number and shows under Purchase orders with its status: Draft, Waiting for delivery, Partly received, Received or Cancelled. Marketplace-connected vendors also see it in their portal inbox.",
         ],
       },
       {
@@ -1959,10 +1959,10 @@ export const MERCHANT_ARTICLES: HelpArticle[] = [
       {
         type: "steps",
         items: [
-          "Ordered in advance? Open the order, tap Confirm, and pick the open PO.",
-          "Check the boxes and set the quantity that actually arrived — partial deliveries are fine, stock rises for exactly what you received.",
-          "Tap Confirm selected → supply. Kiosk posts a goods receipt, creates the supplier bill, and raises stock in one go.",
-          "No order? Walk-in deliveries go through Supplies → New supply: pick supplier, branch, and date, add lines with quantity and unit cost, then Post.",
+          "Ordered in advance? Open Receive delivery (or tap Receive delivery on the order) and pick the purchase order.",
+          "Set the quantity that actually arrived and, if the supplier charged a different price, the price charged. Short deliveries are fine — the rest stays on the order as still to come.",
+          "Tap Add to stock. Kiosk posts a goods receipt, creates the supplier bill under Deliveries & bills, and raises stock in one go.",
+          "No order? On Receive delivery choose Delivery with no order: pick supplier, branch and date, add lines with quantity and unit cost, then Post.",
         ],
       },
       {
@@ -2075,7 +2075,7 @@ export const MERCHANT_ARTICLES: HelpArticle[] = [
           {
             question: "Do I have to order before I can record a delivery?",
             answer:
-              "No. Walk-in deliveries go straight through Supplies → New supply. Ordering first is useful for the PO, the WhatsApp hand-off, and the portal flow, but never required.",
+              "No. Deliveries with no order go straight through Receive delivery → Delivery with no order. Ordering first is useful for the PO, the WhatsApp hand-off, and the portal flow, but never required.",
           },
           {
             question: "How do I actually pay suppliers?",
@@ -2304,7 +2304,7 @@ export const MERCHANT_ARTICLES: HelpArticle[] = [
           {
             question: "Can I skip ordering and just record a supply?",
             answer:
-              "Yes. Walk-in deliveries go straight through Supplies → New supply. Ordering first is useful when you want the PO, WhatsApp hand-off, or portal flow, but it is never required.",
+              "Yes. Deliveries with no order go straight through Receive delivery → Delivery with no order. Ordering first is useful when you want the PO, WhatsApp hand-off, or portal flow, but it is never required.",
           },
           {
             question: "Why is my supplier’s shelf empty when I order?",

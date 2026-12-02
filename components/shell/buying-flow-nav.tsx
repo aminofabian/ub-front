@@ -32,17 +32,17 @@ const STEP_META: Partial<
   [APP_ROUTES.order]: {
     icon: FilePlus,
     verb: "Order",
-    hint: "Build the purchase order",
+    hint: "Ask a supplier for goods",
   },
   [APP_ROUTES.orderReceive]: {
     icon: ClipboardCheck,
     verb: "Receive",
-    hint: "Against order or walk-in",
+    hint: "Count what arrived; stock goes up",
   },
   [APP_ROUTES.purchasingAddSupplies]: {
     icon: Package,
-    verb: "Records",
-    hint: "Deliveries, bills, deposits",
+    verb: "Bills",
+    hint: "Deliveries received and what you owe",
   },
 };
 

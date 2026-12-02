@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import Link from "next/link";
 import { PackageX, RefreshCw } from "lucide-react";
 
 import { DashboardQuickLinks } from "@/components/dashboard-page-ui";
@@ -56,6 +57,17 @@ export function RestockPageHeader({
         </Button>
       </div>
       <ActiveScopeSubtitle className="text-[11px] tracking-[-0.02em]" />
+      <p className="w-full text-[11px] leading-snug text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)]">
+        Saving a number here corrects the count only: no supplier, no bill.
+        For goods a supplier delivered, use{" "}
+        <Link
+          href={APP_ROUTES.orderReceive}
+          className="font-semibold text-[var(--pos-primary,#0f766e)] underline underline-offset-2"
+        >
+          Receive delivery
+        </Link>{" "}
+        so the cost and the bill are recorded.
+      </p>
 
       {canShowQuickLinks && quickLinks.length > 0 ? (
         <DashboardQuickLinks compact links={quickLinks} />

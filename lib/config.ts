@@ -149,8 +149,10 @@ export const APP_ROUTES = {
   marketplace: "/marketplace",
   /** Tenant-shelled marketplace — discover & inherit suppliers into the shop. */
   findSuppliers: "/find-suppliers",
-  /** Protected tenant order marketplace (stock-aware → PO → confirm as supply). */
+  /** Purchase orders: list, status and outstanding quantities (`?po=` opens one). */
   order: "/order",
+  /** Build a new purchase order on the supplier's product shelf. */
+  orderNew: "/order/new",
   orderReceive: "/order/receive",
   marketplaceSupplier: (slug: string) =>
     `/marketplace/s/${encodeURIComponent(slug)}`,

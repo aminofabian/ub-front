@@ -201,7 +201,7 @@ export function ReceiveUnpackSheet({
             className="inline-flex h-12 flex-[1.4] items-center justify-center gap-2 rounded-xl bg-[#0f766e] text-[14px] font-semibold text-white disabled:opacity-50"
           >
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-            Put away
+            Add to stock
           </button>
         </div>
       </div>

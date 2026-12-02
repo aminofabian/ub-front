@@ -2085,13 +2085,14 @@ export function NewSupplyDrawer({
         open={open}
         onboardingTarget={ONBOARDING_TARGETS.suppliesDrawer}
         onOpenChange={handleDrawerOpenChange}
-        title="New supply"
+        title="Delivery with no order"
+        description="Goods arrived without a purchase order. Record what came and what it cost; stock goes up when you post."
         width="full"
         appearance="sharp"
         headerDensity="compact"
         bodyLayout="fill"
         icon={<PackagePlus className="size-3.5 text-primary" aria-hidden />}
-        contextLabel="Purchasing"
+        contextLabel="Receive"
         banner={
           error ? <FormDrawerMessageBanner text={error} sharp /> : undefined
         }

@@ -2,7 +2,6 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Check,
@@ -22,6 +21,7 @@ import {
 import { toast } from "sonner";
 
 import { showConfirmModal } from "@/components/confirm-modal";
+import { ReceiveSummaryDialog } from "./receive-summary-dialog";
 
 import {
   buildMarketplaceOrderPdf,
@@ -289,6 +289,7 @@ export function OrderReceivePanel({
   embedded = false,
   onConfirmed,
   floorMode = false,
+  initialPurchaseOrderId = null,
 }: {
   /** Fill parent height without the page chrome (cashier full-screen drawer). */
   embedded?: boolean;
@@ -296,8 +297,9 @@ export function OrderReceivePanel({
   onConfirmed?: () => void;
   /** Stock floor — phone uses full-screen PO list → unpack. */
   floorMode?: boolean;
+  /** Open this purchase order straight away (`/order/receive?po=`). */
+  initialPurchaseOrderId?: string | null;
 } = {}) {
-  const router = useRouter();
   const { branchId, business, me, branches } = useDashboard();
   const isStockFloor =
     floorMode || me?.role?.key?.trim().toLowerCase() === "stock_manager";
@@ -309,7 +311,20 @@ export function OrderReceivePanel({
   const [orders, setOrders] = useState<PathAPurchaseOrderListRowRecord[]>([]);
   const [suppliers, setSuppliers] = useState<SupplierRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(
+    initialPurchaseOrderId?.trim() || null,
+  );
+  /** What the last confirm did, shown instead of jumping to another page. */
+  const [receiptSummary, setReceiptSummary] = useState<{
+    poId: string;
+    poNumber: string;
+    supplierName: string;
+    unitsNow: number;
+    lineCount: number;
+    outstanding: number;
+    billTotal: number;
+    billNumber: string;
+  } | null>(null);
   const [detail, setDetail] = useState<PathAPurchaseOrderDetailRecord | null>(
     null,
   );
@@ -1081,20 +1096,21 @@ export function OrderReceivePanel({
     const orderId = detail.id;
     showConfirmModal({
       id: `delete-po-${orderId}`,
-      title: `Delete order ${poNumber}?`,
-      description: "This cancels the purchase order.",
-      confirmLabel: "Delete",
+      title: `Cancel order ${poNumber}?`,
+      description:
+        "You will not be able to receive goods on this order any more. Stock already received stays in stock.",
+      confirmLabel: "Cancel order",
       onConfirm: async () => {
         setDeletingOrder(true);
         try {
           await postPathAPurchaseOrderCancel(orderId);
-          toast.success("Order deleted");
+          toast.success(`${poNumber} cancelled`);
           setDetail(null);
           setSelectedId(null);
           await refreshOrders();
         } catch (error) {
           toast.error(
-            error instanceof Error ? error.message : "Could not delete order",
+            error instanceof Error ? error.message : "Could not cancel the order",
           );
         } finally {
           setDeletingOrder(false);
@@ -1438,19 +1454,58 @@ export function OrderReceivePanel({
         }
       }
 
+      // Still to come, line by line: extra units on one line never cover a shortfall on another.
+      const nowByLine = new Map<string, number>();
+      for (const line of lines) {
+        nowByLine.set(
+          line.purchaseOrderLineId,
+          (nowByLine.get(line.purchaseOrderLineId) ?? 0) + line.qtyReceived,
+        );
+      }
+      const outstanding = roundQty(
+        po.lines.reduce(
+          (sum, line) =>
+            sum +
+            Math.max(
+              0,
+              toNum(line.qtyOrdered) -
+                toNum(line.qtyReceived) -
+                (nowByLine.get(line.id) ?? 0),
+            ),
+          0,
+        ),
+      );
+      const unitsNow = lines.reduce((sum, line) => sum + line.qtyReceived, 0);
+      const summarySupplier = suppliers.find(
+        (supplier) => supplier.id === po.supplierId,
+      );
+
       toast.success(
-        embedded || isStockFloor
-          ? "Unpacked — stock updated"
-          : "Unpacked into stock — opening Records",
+        outstanding > 0
+          ? `Stock updated. ${qtyInputText(outstanding)} still to come on ${po.poNumber}.`
+          : `Stock updated. ${po.poNumber} is fully received.`,
       );
       await refreshOrders();
       if (embedded) {
         onConfirmed?.();
-      } else if (isStockFloor) {
+      } else {
         setSelectedId(null);
         setDetail(null);
-      } else {
-        router.push(`${APP_ROUTES.purchasingAddSupplies}?filter=all`);
+        setReceiptSummary({
+          poId: po.id,
+          poNumber: po.poNumber,
+          supplierName: summarySupplier
+            ? displaySupplierName({
+                name: summarySupplier.name,
+                code: summarySupplier.code,
+              })
+            : "the supplier",
+          unitsNow: roundQty(unitsNow),
+          lineCount: lines.length,
+          outstanding,
+          billTotal: invoiceLines.reduce((sum, line) => sum + line.lineTotal, 0),
+          billNumber: invoiceNumber,
+        });
       }
       return true;
     } catch (error) {
@@ -1658,7 +1713,7 @@ export function OrderReceivePanel({
         <div className="flex items-center justify-between gap-2 border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-3 py-2.5 sm:py-1.5">
           <div>
             <p className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--order-ink,#15231f)] sm:text-[12px]">
-              Open orders
+              Orders waiting for delivery
             </p>
             <p className="hidden text-[11px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)] lg:block">
               {isStockFloor
@@ -1666,8 +1721,8 @@ export function OrderReceivePanel({
                   ? "Tap a PO · arrive · unpack"
                   : "Tap a PO · set qty · add to stock"
                 : twoStepDelivery
-                  ? "Arrive first, then unpack into stock"
-                  : "Confirm quantities into stock"}
+                  ? "Mark it arrived, then count it into stock"
+                  : "Pick the order, then count what arrived"}
             </p>
           </div>
           <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-[#e6f4f0] px-2 font-heading text-[13px] font-semibold tabular-nums text-[#0f766e] sm:h-7 sm:min-w-7 sm:text-[12px]">
@@ -1690,13 +1745,18 @@ export function OrderReceivePanel({
                     'var(--font-cormorant), Georgia, "Times New Roman", serif',
                 }}
               >
-                No open orders yet.
+                Nothing waiting for delivery.
+              </p>
+              <p className="mx-auto mt-2 max-w-[28ch] text-[12px] leading-relaxed text-[var(--op-muted)]">
+                Orders you send to suppliers show up here until they arrive.
+                Goods came without an order? Use{" "}
+                <strong>Delivery with no order</strong>.
               </p>
               <Link
-                href={APP_ROUTES.order}
+                href={APP_ROUTES.orderNew}
                 className="mt-4 inline-flex h-9 items-center rounded-[2px] bg-[var(--op-accent)] px-4 text-[12px] font-semibold text-[var(--op-surface)] transition hover:bg-[color-mix(in_srgb,var(--op-accent)_84%,black)]"
               >
-                Place an order
+                New purchase order
               </Link>
             </div>
           ) : (
@@ -1710,7 +1770,15 @@ export function OrderReceivePanel({
                     })
                   : "Supplier";
                 const active = selectedId === o.id;
-                const phase = deliveryPhaseLabel(o.deliveryStatus);
+                // Drafts are listed so they can be received, but they have not gone to the supplier.
+                const phase =
+                  o.status === "draft"
+                    ? {
+                        label: "Draft · not sent",
+                        className:
+                          "border-amber-700/35 bg-amber-50 text-amber-800",
+                      }
+                    : deliveryPhaseLabel(o.deliveryStatus);
                 return (
                   <li key={o.id}>
                     <button
@@ -1784,7 +1852,7 @@ export function OrderReceivePanel({
             </button>
             <div className="min-w-0">
               <h2 className="truncate font-heading text-[18px] font-semibold tracking-[-0.03em] text-[var(--order-ink,#15231f)] lg:text-[15px]">
-                {detail ? supplierName : "Delivery & unpack"}
+                {detail ? supplierName : "Receive a delivery"}
               </h2>
               {detail ? (
                 <p className="mt-0.5 truncate text-[13px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)] lg:text-[11px]">
@@ -1795,8 +1863,8 @@ export function OrderReceivePanel({
               ) : (
                 <p className="mt-0.5 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
                   {twoStepDelivery
-                    ? "Mark arrival when crates land, then unpack quantities into stock."
-                    : "Pick an order from the list to review lines."}
+                    ? "Mark the order arrived when goods land, then count them into stock."
+                    : "Pick the order this delivery is for, then count what arrived."}
                 </p>
               )}
             </div>
@@ -1819,14 +1887,14 @@ export function OrderReceivePanel({
                   ) : (
                     <Trash2 className="size-3.5" />
                   )}
-                  Delete order
+                  Cancel order
                 </button>
               ) : null}
               <Link
                 href={APP_ROUTES.order}
                 className="inline-flex h-8 shrink-0 items-center rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[11px] font-semibold text-[var(--pos-primary,#0f766e)] transition hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_6%,transparent)]"
               >
-                New order
+                All purchase orders
               </Link>
             </div>
           ) : detail ? (
@@ -1842,7 +1910,7 @@ export function OrderReceivePanel({
                 ) : (
                   <Trash2 className="size-3.5" />
                 )}
-                Delete
+                Cancel order
               </button>
             </div>
           ) : null}
@@ -1872,11 +1940,12 @@ export function OrderReceivePanel({
                     'var(--font-cormorant), Georgia, "Times New Roman", serif',
                 }}
               >
-                Select an order.
+                Which order is this delivery for?
               </p>
-              <p className="max-w-[30ch] text-[13px] leading-[1.7] text-[var(--op-muted)]">
-                Pick an open purchase order to adjust prices, quantities, and
-                confirm the delivery.
+              <p className="max-w-[36ch] text-[13px] leading-[1.7] text-[var(--op-muted)]">
+                Pick it from the list, then count what actually arrived. Short
+                deliveries are fine: the rest stays on the order until it
+                comes. Stock goes up when you add it to stock.
               </p>
             </div>
           ) : displayLines.length === 0 ? (
@@ -1894,9 +1963,9 @@ export function OrderReceivePanel({
             <>
               <div className="sticky top-0 z-[2] hidden grid-cols-[minmax(0,1fr)_5.5rem_6rem_6.5rem_5.5rem_2rem] gap-3 border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-4 py-1.5 text-[11px] font-semibold tracking-[-0.02em] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)] lg:grid">
                 <span>Item</span>
-                <span className="text-center">Unit price</span>
-                <span className="text-center">Order qty</span>
-                <span className="text-center">Receive qty</span>
+                <span className="text-center" title="What the supplier charged per unit. Change it if it differs from the order.">Price charged</span>
+                <span className="text-center">Ordered</span>
+                <span className="text-center">Arrived now</span>
                 <span className="text-right">Line total</span>
                 <span className="sr-only">Remove</span>
               </div>
@@ -2397,7 +2466,7 @@ export function OrderReceivePanel({
                 className="inline-flex h-8 w-full items-center justify-center gap-2 rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white text-[12px] font-semibold text-[var(--order-ink,#15231f)] transition hover:border-[var(--pos-primary,#0f766e)] hover:text-[var(--pos-primary,#0f766e)] sm:w-auto sm:px-4"
               >
                 <Plus className="size-3.5" />
-                {addItemOpen ? "Hide catalog" : "Add item from catalog"}
+                {addItemOpen ? "Hide catalog" : "Add an item that was not ordered"}
               </button>
               {addItemOpen ? (
                 <div className="mt-3 space-y-2">
@@ -2485,7 +2554,7 @@ export function OrderReceivePanel({
                   className="inline-flex h-8 items-center rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[11px] font-semibold transition hover:text-[var(--pos-primary,#0f766e)] disabled:opacity-40"
                   onClick={() => void markAllAsOrdered()}
                 >
-                  All as ordered
+                  Everything arrived
                 </button>
                 <button
                   type="button"
@@ -2573,7 +2642,7 @@ export function OrderReceivePanel({
                               ) : (
                                 <>
                                   <PackageCheck className="size-4" />
-                                  All as ordered
+                                  Everything arrived
                                 </>
                               )}
                             </button>
@@ -2587,12 +2656,12 @@ export function OrderReceivePanel({
                             {confirming ? (
                               <>
                                 <Loader2 className="size-4 animate-spin" />
-                                Putting away…
+                                Adding to stock…
                               </>
                             ) : (
                               <>
                                 <Check className="size-4" />
-                                Put away
+                                Add to stock
                               </>
                             )}
                           </button>
@@ -2611,7 +2680,7 @@ export function OrderReceivePanel({
                             onClick={() => openUnpack(true)}
                             className="w-full text-center text-[11px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_55%,transparent)] underline-offset-2 transition hover:text-[var(--order-ink,#15231f)] hover:underline disabled:opacity-40"
                           >
-                            Put away without marking arrived
+                            Add to stock now (skip the arrival step)
                           </button>
                         ) : null}
                         <p className="text-center text-[10px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
@@ -2620,7 +2689,7 @@ export function OrderReceivePanel({
                             : orderDirty
                               ? "Saving…"
                               : detail
-                                ? "Stock rises only on unpack"
+                                ? "Stock goes up only when you add to stock"
                                 : "\u00a0"}
                         </p>
                       </>
@@ -2634,7 +2703,7 @@ export function OrderReceivePanel({
                             className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[var(--pos-primary,#0f766e)] bg-white text-[14px] font-semibold text-[var(--pos-primary,#0f766e)] disabled:opacity-50 lg:h-10 lg:text-[13px]"
                           >
                             <PackageCheck className="size-4" />
-                            All as ordered
+                            Everything arrived
                           </button>
                           <button
                             type="button"
@@ -2645,12 +2714,12 @@ export function OrderReceivePanel({
                             {confirming ? (
                               <>
                                 <Loader2 className="size-4 animate-spin" />
-                                Putting away…
+                                Adding to stock…
                               </>
                             ) : (
                               <>
                                 <Check className="size-4" />
-                                Put away
+                                Add to stock
                               </>
                             )}
                           </button>
@@ -2661,7 +2730,7 @@ export function OrderReceivePanel({
                             : orderDirty
                               ? "Saving…"
                               : detail
-                                ? "Edits saved to this order"
+                                ? "Stock goes up only when you add to stock"
                                 : "\u00a0"}
                         </p>
                       </>
@@ -2678,7 +2747,7 @@ export function OrderReceivePanel({
                     className="inline-flex h-10 items-center rounded-full px-3 text-[13px] font-semibold text-[#0f766e] disabled:opacity-40"
                     onClick={() => void markAllAsOrdered()}
                   >
-                    All as ordered
+                    Everything arrived
                   </button>
                   <button
                     type="button"
@@ -2699,7 +2768,7 @@ export function OrderReceivePanel({
                     onClick={() => void removeOrder()}
                     className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-red-700 disabled:opacity-40 lg:hidden"
                   >
-                    {deletingOrder ? "Deleting…" : "Delete order"}
+                    {deletingOrder ? "Cancelling…" : "Cancel order"}
                   </button>
                 ) : null}
               </div>
@@ -2771,6 +2840,12 @@ export function OrderReceivePanel({
           }}
         />
       ) : null}
+      <ReceiveSummaryDialog
+        summary={receiptSummary}
+        currency={business?.currency?.trim().toUpperCase() || ORDER_CURRENCY}
+        showBill={!isStockFloor}
+        onClose={() => setReceiptSummary(null)}
+      />
     </div>
   );
 }

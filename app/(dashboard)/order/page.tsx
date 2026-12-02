@@ -2,24 +2,19 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { OrderPageLayout } from "./_components/order-page-layout";
-import { OrderPageShell } from "./_components/order-page-shell";
-import { OrderStatsStrip } from "./_components/order-stats-strip";
+import { PurchaseOrdersPageClient } from "./_components/purchase-orders-page-client";
 
 export const metadata: Metadata = {
-  title: "Order · Procurement · Kiosk",
+  title: "Purchase orders · Buying · Kiosk",
   description:
-    "Stock-aware ordering from your suppliers. Place purchase orders and confirm them as supplies when goods arrive.",
+    "What you have asked suppliers to send, and what is still to come. Stock goes up when you receive the delivery.",
 };
 
-export default function TenantOrderPage() {
+export default function PurchaseOrdersPage() {
   return (
     <Suspense fallback={null}>
-      <OrderPageLayout
-        mobileScroll
-        hideHubOnPhone
-        hubEnd={<OrderStatsStrip />}
-      >
-        <OrderPageShell />
+      <OrderPageLayout mobileScroll>
+        <PurchaseOrdersPageClient />
       </OrderPageLayout>
     </Suspense>
   );

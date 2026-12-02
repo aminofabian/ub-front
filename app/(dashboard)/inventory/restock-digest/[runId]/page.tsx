@@ -31,6 +31,7 @@ import {
   type RestockCreatedPoRecord,
   type RestockRunRecord,
 } from "@/lib/api";
+import { APP_ROUTES } from "@/lib/config";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { cn } from "@/lib/utils";
 
@@ -548,7 +549,7 @@ export default function RestockDigestReviewPage() {
             {createdPos.map((po) => (
               <Link
                 key={po.purchaseOrderId}
-                href={`/order?sid=${encodeURIComponent(po.supplierId)}`}
+                href={`${APP_ROUTES.order}?po=${encodeURIComponent(po.purchaseOrderId)}`}
                 className="flex items-center gap-1 text-xs text-emerald-800 underline underline-offset-2 dark:text-emerald-200"
               >
                 <ShoppingCart className="size-3 shrink-0" aria-hidden />
