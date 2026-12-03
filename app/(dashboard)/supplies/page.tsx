@@ -37,7 +37,7 @@ import {
   parseSupplyBillFilter,
   summarizeSupplyRows,
   SUPPLY_BILL_FILTERS,
-  supplyBillFilterLabel,
+  supplyBillEmptyTitle,
   type SupplyBillFilterId,
 } from "./_components/supplies-bill-filters";
 import { SuppliesHeaderActions } from "./_components/supplies-header-actions";
@@ -122,7 +122,8 @@ export default function SuppliesPage() {
   const [rows, setRows] = useState<PathBSupplyListRowRecord[]>([]);
   const [listLoading, setListLoading] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
+  // ?q= pre-fills the search, e.g. "View the bill" from a purchase order.
+  const [query, setQuery] = useState(() => searchParams.get("q")?.trim() ?? "");
 
   const [newOpen, setNewOpen] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState(false);
@@ -234,9 +235,11 @@ export default function SuppliesPage() {
     const unpaid = searchParams.get("unpaid");
     if (filter != null || unpaid === "1") return;
     const params = new URLSearchParams(searchParams.toString());
-    params.set("filter", "today");
+    // Open on every delivery, newest first: a shop that received nothing today
+    // should still see its recent deliveries, not an empty page.
+    params.set("filter", "all");
     const q = params.toString();
-    router.replace(q ? `${pathname}?${q}` : `${pathname}?filter=today`, {
+    router.replace(q ? `${pathname}?${q}` : `${pathname}?filter=all`, {
       scroll: false,
     });
   }, [pathname, router, searchParams]);
@@ -381,6 +384,33 @@ export default function SuppliesPage() {
       >
         {listError ? <DashboardFeedback kind="error" text={listError} /> : null}
 
+        {!isUnpaid && summary.unpaidCount > 0 ? (
+          <div
+            role="status"
+            className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 rounded-[2px] border border-[color-mix(in_srgb,#9a2e16_28%,transparent)] bg-[color-mix(in_srgb,#9a2e16_5%,white)] px-3 py-2.5 sm:px-4"
+          >
+            <p className="min-w-0 flex-1 text-[13px] text-[var(--op-ink)]">
+              You owe suppliers{" "}
+              <span className="font-semibold tabular-nums text-[#9a2e16]">
+                {formatSupplyMoney(summary.openBalance, currency)}
+              </span>{" "}
+              across{" "}
+              <span className="font-semibold tabular-nums">
+                {summary.unpaidCount}
+              </span>{" "}
+              unpaid {summary.unpaidCount === 1 ? "bill" : "bills"}.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              className="h-9 shrink-0 rounded-[2px] px-3 text-[12px] font-semibold"
+              onClick={() => setBillFilter("unpaid")}
+            >
+              {canPay ? "See and pay unpaid bills" : "See unpaid bills"}
+            </Button>
+          </div>
+        ) : null}
+
         {isUnpaid ? (
           <section className={cn(SUPPLIES_THEATRE, "flex min-h-0 flex-1 flex-col")}>
             {listLoading && rows.length === 0 ? (
@@ -456,9 +486,7 @@ export default function SuppliesPage() {
                 title={
                   query.trim()
                     ? "No matching receipts"
-                    : billFilter === "all"
-                      ? "No deliveries yet"
-                      : `No ${supplyBillFilterLabel(billFilter).toLowerCase()} receipts`
+                    : supplyBillEmptyTitle(billFilter)
                 }
                 description={
                   query.trim()

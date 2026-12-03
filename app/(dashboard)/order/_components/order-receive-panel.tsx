@@ -17,6 +17,7 @@ import {
   Search,
   Trash2,
   ArrowLeft,
+  PackagePlus,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -290,6 +291,7 @@ export function OrderReceivePanel({
   onConfirmed,
   floorMode = false,
   initialPurchaseOrderId = null,
+  onNoOrderDelivery,
 }: {
   /** Fill parent height without the page chrome (cashier full-screen drawer). */
   embedded?: boolean;
@@ -299,6 +301,8 @@ export function OrderReceivePanel({
   floorMode?: boolean;
   /** Open this purchase order straight away (`/order/receive?po=`). */
   initialPurchaseOrderId?: string | null;
+  /** Opens the delivery-with-no-order drawer (shown when the queue is empty). */
+  onNoOrderDelivery?: () => void;
 } = {}) {
   const { branchId, business, me, branches } = useDashboard();
   const isStockFloor =
@@ -1736,28 +1740,52 @@ export function OrderReceivePanel({
               Loading orders…
             </p>
           ) : orders.length === 0 ? (
-            <div className="mx-1 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-4 py-12 text-center">
-              <Package className="mx-auto size-7 text-[var(--op-faint)]" />
+            <div className="mx-1 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-4 py-8 sm:py-10">
               <p
-                className="mt-4 text-[1.55rem] font-normal leading-[1.08] tracking-[-0.02em] text-[var(--op-ink)]"
+                className="text-center text-[1.55rem] font-normal leading-[1.08] tracking-[-0.02em] text-[var(--op-ink)]"
                 style={{
                   fontFamily:
                     'var(--font-cormorant), Georgia, "Times New Roman", serif',
                 }}
               >
-                Nothing waiting for delivery.
+                What arrived?
               </p>
-              <p className="mx-auto mt-2 max-w-[28ch] text-[12px] leading-relaxed text-[var(--op-muted)]">
-                Orders you send to suppliers show up here until they arrive.
-                Goods came without an order? Use{" "}
-                <strong>Delivery with no order</strong>.
+              <p className="mx-auto mt-2 max-w-[44ch] text-center text-[12px] leading-relaxed text-[var(--op-muted)]">
+                {onNoOrderDelivery
+                  ? "No purchase orders are waiting to be received here. If goods came without an order, record them and they go straight into stock."
+                  : "No purchase orders are waiting. Orders you send to suppliers show up here until they arrive."}
               </p>
-              <Link
-                href={APP_ROUTES.orderNew}
-                className="mt-4 inline-flex h-9 items-center rounded-[2px] bg-[var(--op-accent)] px-4 text-[12px] font-semibold text-[var(--op-surface)] transition hover:bg-[color-mix(in_srgb,var(--op-accent)_84%,black)]"
-              >
-                New purchase order
-              </Link>
+              <div className="mx-auto mt-5 grid max-w-xl gap-2 sm:grid-cols-2">
+                {onNoOrderDelivery ? (
+                  <button
+                    type="button"
+                    onClick={onNoOrderDelivery}
+                    className="flex min-h-24 flex-col items-start gap-1 rounded-[2px] border-2 border-[var(--op-accent)] bg-white p-4 text-left transition hover:bg-[color-mix(in_srgb,var(--op-accent)_6%,white)]"
+                  >
+                    <PackagePlus className="size-5 text-[var(--op-accent)]" aria-hidden />
+                    <span className="text-[14px] font-semibold text-[var(--op-ink)]">
+                      Record a delivery
+                    </span>
+                    <span className="text-[12px] leading-snug text-[var(--op-muted)]">
+                      Goods came without an order. Pick the supplier and count
+                      what arrived.
+                    </span>
+                  </button>
+                ) : null}
+                <Link
+                  href={APP_ROUTES.orderNew}
+                  className="flex min-h-24 flex-col items-start gap-1 rounded-[2px] border border-[var(--op-rule)] bg-white p-4 text-left transition hover:bg-[var(--op-surface)]"
+                >
+                  <Package className="size-5 text-[var(--op-faint)]" aria-hidden />
+                  <span className="text-[14px] font-semibold text-[var(--op-ink)]">
+                    Order ahead instead
+                  </span>
+                  <span className="text-[12px] leading-snug text-[var(--op-muted)]">
+                    Send a supplier a purchase order. It waits here until the
+                    goods arrive.
+                  </span>
+                </Link>
+              </div>
             </div>
           ) : (
             <ul className="space-y-1.5">
@@ -1823,6 +1851,23 @@ export function OrderReceivePanel({
                   </li>
                 );
               })}
+              {onNoOrderDelivery ? (
+                <li>
+                  <button
+                    type="button"
+                    onClick={onNoOrderDelivery}
+                    className="flex w-full items-center gap-2 rounded-[2px] border border-dashed border-[var(--op-rule)] px-3 py-3 text-left text-[12px] text-[var(--op-muted)] transition hover:border-[var(--op-accent)] hover:text-[var(--op-ink)]"
+                  >
+                    <PackagePlus className="size-4 shrink-0" aria-hidden />
+                    <span>
+                      Not on this list?{" "}
+                      <strong className="font-semibold text-[var(--op-ink)]">
+                        Record a delivery with no order
+                      </strong>
+                    </span>
+                  </button>
+                </li>
+              ) : null}
             </ul>
           )}
         </div>

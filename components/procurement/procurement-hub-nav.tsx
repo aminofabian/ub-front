@@ -78,7 +78,7 @@ const HUB_STEPS: HubStep[] = [
     match: (p) => p.startsWith(APP_ROUTES.orderReceive),
   },
   {
-    href: `${APP_ROUTES.purchasingAddSupplies}?filter=today`,
+    href: APP_ROUTES.purchasingAddSupplies,
     label: "Deliveries & bills",
     short: "Deliveries",
     beat: "History and money",

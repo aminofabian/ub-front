@@ -8,7 +8,10 @@ import { ClipboardCheck } from "lucide-react";
 import { useDashboard } from "@/components/dashboard-provider";
 import { APP_ROUTES } from "@/lib/config";
 import { cn } from "@/lib/utils";
-import { useOrderPipelineStats } from "@/app/(dashboard)/order/_hooks/use-order-pipeline-stats";
+import {
+  toOrderStatNum,
+  useOrderPipelineStats,
+} from "@/app/(dashboard)/order/_hooks/use-order-pipeline-stats";
 
 const ORDER_PHONE_AWAITING_SLOT_ID = "order-phone-awaiting";
 
@@ -30,11 +33,16 @@ export function OrderStatsStrip() {
   const { me } = useDashboard();
   const isStockFloor =
     me?.role?.key?.trim().toLowerCase() === "stock_manager";
-  const { loading, localStats, sentStats, savedStats } =
+  const { loading, localStats, sentStats, savedStats, sent } =
     useOrderPipelineStats();
+  // "Sent" orders whose goods all arrived still carry status sent; only count
+  // the ones with something left to receive.
+  const waitingCount = sent.filter(
+    (row) => toOrderStatNum(row.totalOrdered) - toOrderStatNum(row.totalReceived) > 0,
+  ).length;
 
   const buildingActive = localStats.units > 0;
-  const sentActive = sentStats.count > 0;
+  const sentActive = waitingCount > 0;
   const confirmActive = sentStats.awaitingUnits > 0;
   const dash = "—";
 
@@ -86,19 +94,21 @@ export function OrderStatsStrip() {
           {loading ? dash : localStats.units}
         </span>
         <span className="font-normal text-[var(--op-muted,#556159)]">
-          basket
+          in this order
         </span>
       </span>
       {sentActive ? (
         <Link
           href={APP_ROUTES.orderReceive}
           className="inline-flex items-baseline gap-1 rounded-[2px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#1D4B3B)]"
-          title={`${sentStats.awaitingUnits} units out`}
+          title={`${sentStats.awaitingUnits} units still to arrive`}
         >
           <span className="font-semibold text-[var(--pos-primary,#1D4B3B)]">
-            {sentStats.count}
+            {waitingCount}
           </span>
-          <span className="font-normal text-[var(--op-muted,#556159)]">out</span>
+          <span className="font-normal text-[var(--op-muted,#556159)]">
+            {waitingCount === 1 ? "order waiting" : "orders waiting"}
+          </span>
         </Link>
       ) : null}
       {confirmActive ? (
@@ -108,7 +118,7 @@ export function OrderStatsStrip() {
           title="Units still to receive"
         >
           <ClipboardCheck className="size-3" aria-hidden />
-          {sentStats.awaitingUnits} due
+          {sentStats.awaitingUnits} units to receive
         </Link>
       ) : !isStockFloor && savedStats.count > 0 ? (
         <span

@@ -43,7 +43,8 @@ import { useScopeChangeGuard } from "@/hooks/use-scope-change-guard";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { POS_CASHIER_CAPABILITY_FLAGS } from "@/lib/pos-cashier-capabilities";
 import { canAdminEditOnHandStock } from "@/lib/set-on-hand-stock";
-import { canLinkSupplierProducts } from "@/lib/supplier-access";
+import { canLinkSupplierProducts, canWriteSuppliers } from "@/lib/supplier-access";
+import { QuickAddSupplierDialog } from "@/components/procurement/quick-add-supplier-dialog";
 import { displaySupplierName } from "@/lib/supplier-display";
 import { getSessionTenantId } from "@/lib/auth";
 import {
@@ -573,6 +574,9 @@ type NewSupplyDrawerProps = {
   onPosted: () => void;
   /** Pre-select a vendor when opening from the suppliers page. */
   initialSupplier?: SupplierRecord | null;
+  /** Override the drawer heading, e.g. "Add supplies" from the business hub. */
+  title?: string;
+  description?: string;
 };
 
 export function NewSupplyDrawer({
@@ -580,6 +584,8 @@ export function NewSupplyDrawer({
   onOpenChange,
   onPosted,
   initialSupplier = null,
+  title = "Delivery with no order",
+  description = "Goods arrived without a purchase order. Record what came and what it cost. Stock goes up when you tap Add to stock.",
 }: NewSupplyDrawerProps) {
   const {
     branches,
@@ -601,6 +607,12 @@ export function NewSupplyDrawer({
     Permission.PricingSellPriceSet,
   );
   const canLinkProducts = canLinkSupplierProducts(me, business);
+  const canAddSupplier = canWriteSuppliers(me, business);
+  /** Name typed into the supplier search when "Add as new supplier" was tapped; null = closed. */
+  const [quickSupplierName, setQuickSupplierName] = useState<string | null>(null);
+  // Ref, like the other child-modal guards: the drawer is non-modal, so focus
+  // moving into this dialog must not read as "close the drawer".
+  const quickSupplierOpenRef = useRef(false);
   const canCreateProduct =
     hasPermission(me?.permissions, Permission.CatalogItemsWrite) ||
     featureFlags[POS_CASHIER_CAPABILITY_FLAGS.createProduct] === true;
@@ -702,6 +714,7 @@ export function NewSupplyDrawer({
         (addLineOpenRef.current ||
           packModalOpenRef.current ||
           packGuideOpen ||
+          quickSupplierOpenRef.current ||
           receiptDrawerOpenRef.current)
       ) {
         return;
@@ -1653,15 +1666,15 @@ export function NewSupplyDrawer({
 
   const workflowSteps = useMemo(
     () => [
-      { id: "supplier", label: "Supplier", done: supplier != null },
+      { id: "supplier", label: "Who delivered", done: supplier != null },
       {
         id: "receipt",
-        label: "Receipt",
+        label: "When and where",
         done: Boolean(branchId.trim() && receivedAtLocal),
       },
       {
         id: "lines",
-        label: "Lines",
+        label: "What arrived",
         done: lineStats.valid > 0 && duplicateIds.length === 0,
       },
     ],
@@ -2030,7 +2043,7 @@ export function NewSupplyDrawer({
       postIdempotencyKeyRef.current = null;
       if (priceErrors.length > 0) {
         setError(
-          `Supply posted, but shelf price could not be updated for: ${priceErrors.join("; ")}`,
+          `Added to stock, but the shelf price could not be updated for: ${priceErrors.join("; ")}`,
         );
         return;
       }
@@ -2073,7 +2086,7 @@ export function NewSupplyDrawer({
       }
       onOpenChange(false);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not post supply.");
+      setError(e instanceof Error ? e.message : "Could not add this delivery to stock.");
     } finally {
       setBusy(false);
     }
@@ -2085,8 +2098,8 @@ export function NewSupplyDrawer({
         open={open}
         onboardingTarget={ONBOARDING_TARGETS.suppliesDrawer}
         onOpenChange={handleDrawerOpenChange}
-        title="Delivery with no order"
-        description="Goods arrived without a purchase order. Record what came and what it cost; stock goes up when you post."
+        title={title}
+        description={description}
         width="full"
         appearance="sharp"
         headerDensity="compact"
@@ -2101,20 +2114,22 @@ export function NewSupplyDrawer({
             <div className="flex min-w-0 items-center justify-between gap-3 sm:flex-row sm:items-baseline sm:justify-start sm:gap-2">
               <div className="flex items-baseline gap-1.5">
                 <span className="text-[10px] font-bold tracking-[-0.02em] text-muted-foreground">
-                  Payable
+                  Bill total
                 </span>
                 <p className="font-mono text-xl font-bold tabular-nums text-foreground sm:text-base">
                   {formatSupplyMoneyCompact(payableTotal, currency)}
                 </p>
               </div>
               <p className="truncate text-[11px] text-muted-foreground sm:text-[10px]">
-                {lineStats.valid} of {lineStats.totalRows} ready
+                {lineStats.totalRows === 0
+                  ? "No items yet"
+                  : `${lineStats.valid} of ${lineStats.totalRows} ${lineStats.totalRows === 1 ? "item" : "items"} complete`}
                 {supplier
                   ? ` · ${displaySupplierName({ name: supplier.name, code: supplier.code })}`
                   : ""}
                 {canPost ? (
                   <span className="ml-1 font-semibold text-primary">
-                    · Ready
+                    · Ready to add
                   </span>
                 ) : null}
               </p>
@@ -2147,7 +2162,7 @@ export function NewSupplyDrawer({
                 )}
                 disabled={busy || !canPost}
               >
-                {busy ? "Posting…" : "Post supply"}
+                {busy ? "Adding to stock…" : "Add to stock"}
               </Button>
             </div>
           </div>
@@ -2215,6 +2230,15 @@ export function NewSupplyDrawer({
                 onSupplierQueryChange={setSupplierQuery}
                 onSelectSupplier={selectSupplier}
                 onClearSupplier={clearSupplier}
+                onAddSupplier={
+                  canAddSupplier
+                    ? (name) => {
+                        // Set before the dialog mounts and grabs focus.
+                        quickSupplierOpenRef.current = true;
+                        setQuickSupplierName(name);
+                      }
+                    : undefined
+                }
                 branchId={branchId}
                 branches={branches}
                 branchesLoading={branchesLoading}
@@ -3147,6 +3171,21 @@ export function NewSupplyDrawer({
         supplierName={supplier?.name ?? null}
         busy={busy}
         onLink={linkProductFromModal}
+      />
+
+      <QuickAddSupplierDialog
+        open={quickSupplierName !== null}
+        initialName={quickSupplierName ?? ""}
+        layer="over-drawer"
+        onOpenChange={(next) => {
+          if (next) return;
+          setQuickSupplierName(null);
+          // Let the dialog finish closing before the drawer may close again.
+          window.setTimeout(() => {
+            quickSupplierOpenRef.current = false;
+          }, 0);
+        }}
+        onCreated={(created) => selectSupplier(created)}
       />
 
       <CashierCreateProductModal

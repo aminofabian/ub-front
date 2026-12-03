@@ -40,7 +40,31 @@ export function parseSupplyBillFilter(
   if (raw && SUPPLY_BILL_FILTERS.some((f) => f.id === raw)) {
     return raw as SupplyBillFilterId;
   }
-  return "today";
+  return "all";
+}
+
+/** Empty-list title for a filter, in plain words ("Nothing received today"). */
+export function supplyBillEmptyTitle(filter: SupplyBillFilterId): string {
+  switch (filter) {
+    case "all":
+      return "No deliveries yet";
+    case "today":
+      return "Nothing received today";
+    case "yesterday":
+      return "Nothing received yesterday";
+    case "3d":
+      return "Nothing received in the last 3 days";
+    case "7d":
+      return "Nothing received this past week";
+    case "14d":
+      return "Nothing received in the last 2 weeks";
+    case "30d":
+      return "Nothing received this past month";
+    case "paid":
+      return "No paid bills";
+    case "unpaid":
+      return "No unpaid bills";
+  }
 }
 
 export function isSupplyRowUnpaid(row: PathBSupplyListRowRecord): boolean {

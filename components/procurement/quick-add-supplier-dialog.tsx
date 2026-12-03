@@ -22,6 +22,7 @@ import {
   type SupplierRecord,
 } from "@/lib/api";
 import { APP_ROUTES } from "@/lib/config";
+import { cn } from "@/lib/utils";
 
 /**
  * Add a supplier without leaving the buying flow: a name is enough, a phone
@@ -31,22 +32,30 @@ export function QuickAddSupplierDialog({
   open,
   onOpenChange,
   onCreated,
+  initialName = "",
+  layer = "default",
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (supplier: SupplierRecord) => void;
+  /** Prefill the name, e.g. with what was typed into a supplier search. */
+  initialName?: string;
+  /** "over-drawer" lifts it above full-screen FormDrawers (z-[250]). */
+  layer?: "default" | "over-drawer";
 }) {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!open) {
+    if (open) {
+      setName(initialName);
+    } else {
       setName("");
       setPhone("");
       setBusy(false);
     }
-  }, [open]);
+  }, [open, initialName]);
 
   const submit = async () => {
     const trimmedName = name.trim();
@@ -79,7 +88,11 @@ export function QuickAddSupplierDialog({
           );
         }
       }
-      toast.success(`${created.name} added. You can order from them now.`);
+      toast.success(
+        layer === "over-drawer"
+          ? `${created.name} added.`
+          : `${created.name} added. You can order from them now.`,
+      );
       onCreated(created);
       onOpenChange(false);
     } catch (error) {
@@ -93,7 +106,10 @@ export function QuickAddSupplierDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent
+        className={cn("sm:max-w-md", layer === "over-drawer" && "z-[300]")}
+        overlayClassName={layer === "over-drawer" ? "z-[295]" : undefined}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Truck className="size-4 text-[var(--pos-primary,#1D4B3B)]" aria-hidden />
@@ -101,8 +117,7 @@ export function QuickAddSupplierDialog({
           </DialogTitle>
           <DialogDescription>
             A supplier is a person or company you buy stock from. A name is
-            enough to start; add their phone so you can send orders by
-            WhatsApp.
+            enough to start; add their phone to reach them on WhatsApp.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -140,12 +155,16 @@ export function QuickAddSupplierDialog({
             />
           </div>
           <DialogFooter className="items-center gap-2 sm:justify-between">
-            <Link
-              href={`${APP_ROUTES.suppliers}?new=1`}
-              className="text-[12px] font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground"
-            >
-              Add full details instead
-            </Link>
+            {layer === "over-drawer" ? (
+              <span />
+            ) : (
+              <Link
+                href={`${APP_ROUTES.suppliers}?new=1`}
+                className="text-[12px] font-medium text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                Add full details instead
+              </Link>
+            )}
             <Button type="submit" disabled={busy || !name.trim()}>
               {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
               Add supplier

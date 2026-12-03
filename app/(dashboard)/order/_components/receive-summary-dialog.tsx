@@ -91,7 +91,7 @@ export function ReceiveSummaryDialog({
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {showBill ? (
                 <Link
-                  href={`${APP_ROUTES.purchasingAddSupplies}?filter=all`}
+                  href={`${APP_ROUTES.purchasingAddSupplies}?filter=all&q=${encodeURIComponent(summary.poNumber)}`}
                   className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border bg-white px-3 text-[13px] font-semibold"
                 >
                   View the bill

@@ -514,6 +514,8 @@ function ReceiptDetailPanel({
         </div>
 
         <div className="flex flex-wrap items-center gap-0.5">
+          {/* Edit and delete sit apart from paying, behind a divider, so a
+              hurried tap on Pay never lands on Delete. */}
           {canEditSupplyBill ? (
             <Button
               type="button"
@@ -521,6 +523,7 @@ function ReceiptDetailPanel({
               variant="ghost"
               className="size-8 rounded-xl text-[color-mix(in_srgb,var(--order-ink,#15231f)_48%,transparent)] hover:text-[var(--order-ink,#15231f)]"
               aria-label={`Edit ${row.invoiceNumber}`}
+              title="Edit this bill"
               onClick={() => onEdit(row)}
             >
               <FileEdit className="size-3.5" aria-hidden />
@@ -533,11 +536,18 @@ function ReceiptDetailPanel({
               variant="ghost"
               className="size-8 rounded-xl text-[color-mix(in_srgb,var(--order-ink,#15231f)_48%,transparent)] hover:bg-destructive/10 hover:text-destructive"
               aria-label={`Delete ${row.invoiceNumber}`}
+              title="Delete this delivery (takes the stock back out)"
               disabled={deletingId === row.supplierInvoiceId}
               onClick={() => onDelete(row)}
             >
               <Trash2 className="size-3.5" aria-hidden />
             </Button>
+          ) : null}
+          {canEditSupplyBill || canDelete ? (
+            <span
+              aria-hidden
+              className="mx-2 h-5 w-px bg-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)]"
+            />
           ) : null}
           {showPayAll ? (
             <Button
@@ -546,10 +556,10 @@ function ReceiptDetailPanel({
               className="h-8 gap-1 rounded-xl bg-[var(--pos-primary,#0f766e)] px-2.5 text-[11px] font-semibold hover:bg-[#0d6b63]"
               disabled={!canOpenReceiptDrawer}
               onClick={() => onPay(row, true)}
-              title={`Clear ${unpaid!.count} unpaid invoices`}
+              title={`Pay all ${unpaid!.count} unpaid bills from this supplier at once`}
             >
               <CreditCard className="size-3" aria-hidden />
-              Pay all
+              Pay all {unpaid!.count} bills
             </Button>
           ) : null}
           <Button
@@ -564,7 +574,7 @@ function ReceiptDetailPanel({
             onClick={() => onPay(row, false)}
           >
             <CreditCard className="size-3" aria-hidden />
-            {needsPay ? "Pay" : "Details"}
+            {needsPay ? (showPayAll ? "Pay this bill" : "Pay") : "Payments"}
           </Button>
         </div>
       </div>
@@ -694,7 +704,15 @@ function SupplyReceiptPrint({
   };
 
   return (
-    <div className="shrink-0 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] bg-white px-3 py-2.5 sm:px-3.5">
+    <details className="group shrink-0 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] bg-white px-3 py-2.5 sm:px-3.5">
+      <summary className="flex cursor-pointer list-none items-center gap-2 text-[12px] font-semibold text-[var(--order-ink,#15231f)] [&::-webkit-details-marker]:hidden">
+        <Printer className="size-3.5" aria-hidden />
+        Print a paper copy at a till
+        <span className="ml-auto text-[11px] font-normal text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)] group-open:hidden">
+          Show
+        </span>
+      </summary>
+      <div className="mt-2">
       <CashierPrintPicker
         mode="multiple"
         branchId={branchId}
@@ -721,6 +739,7 @@ function SupplyReceiptPrint({
           </>
         )}
       </button>
-    </div>
+      </div>
+    </details>
   );
 }

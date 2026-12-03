@@ -98,7 +98,7 @@ export function SuppliesPageLayout({
           </div>
 
           {headerActions ? (
-            <div className="flex w-full shrink-0 flex-wrap items-center gap-1 sm:w-auto">
+            <div className="flex w-full shrink-0 flex-wrap items-center gap-1 lg:w-auto">
               {headerActions}
             </div>
           ) : null}

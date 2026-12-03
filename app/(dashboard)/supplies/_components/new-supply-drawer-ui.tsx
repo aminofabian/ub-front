@@ -186,9 +186,13 @@ export function SupplyWorkflowRail({
 }: {
   steps: { id: string; label: string; done: boolean }[];
 }) {
-  const activeIdx = steps.findIndex((s) => !s.done);
+  // Steps complete in order: a later step that happens to be filled in (the
+  // branch and time default) is not ticked before the ones ahead of it.
+  const firstOpen = steps.findIndex((s) => !s.done);
+  const doneInOrder = (i: number) => firstOpen === -1 || i < firstOpen;
+  const activeIdx = firstOpen;
   const current = activeIdx === -1 ? steps.length - 1 : activeIdx;
-  const doneCount = steps.filter((s) => s.done).length;
+  const doneCount = firstOpen === -1 ? steps.length : firstOpen;
   const progressPct = Math.round((doneCount / steps.length) * 100);
   const currentStep = steps[current];
 
@@ -210,8 +214,8 @@ export function SupplyWorkflowRail({
       </div>
       <ol className="flex shrink-0 items-center gap-0.5">
         {steps.map((step, i) => {
-          const isCurrent = i === current && !step.done;
-          const isPast = step.done;
+          const isPast = doneInOrder(i);
+          const isCurrent = i === current && !isPast;
           return (
             <li key={step.id}>
               <span
@@ -236,7 +240,7 @@ export function SupplyWorkflowRail({
         })}
       </ol>
       <span className="hidden shrink-0 text-[10px] font-medium text-muted-foreground sm:inline">
-        {currentStep?.done ? "Ready to post" : currentStep?.label}
+        {firstOpen === -1 ? "Ready to add to stock" : currentStep?.label}
       </span>
     </nav>
   );

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Building2,
@@ -11,7 +12,7 @@ import {
   Receipt,
   RefreshCw,
   Search,
-  Trash2,
+  ShoppingCart,
   Truck,
   UserPlus,
   UserRoundPen,
@@ -94,6 +95,7 @@ import { NewSupplyDrawer } from "../supplies/_components/new-supply-drawer";
 import {
   HAIRLINE,
   ROSTER,
+  supBtnPrimary,
   supChipActive,
   supChipIdle,
   supPanelBodyFill,
@@ -120,6 +122,11 @@ const EMPTY_CONTACT_DRAFT: CreateSupplierContactPayload = {
   phone: "",
 };
 
+/** Start a purchase order with this supplier already picked. */
+function newOrderHref(supplierId: string): string {
+  return `${APP_ROUTES.orderNew}?sid=${encodeURIComponent(supplierId)}`;
+}
+
 export default function SuppliersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -141,6 +148,10 @@ export default function SuppliersPage() {
   const canDeposit = hasPermission(
     me?.permissions,
     Permission.PurchasingPaymentWrite,
+  );
+  const canOrder = hasPermission(
+    me?.permissions,
+    Permission.PurchasingPathAWrite,
   );
   const canReadCatalog = hasPermission(
     me?.permissions,
@@ -1264,6 +1275,40 @@ export default function SuppliersPage() {
                         </div>
                       </div>
                     ) : null}
+                    {canOrder || canOpenNewSupply ? (
+                      <div
+                        className={cn(
+                          "flex shrink-0 flex-wrap gap-1.5 border-b px-3 py-2",
+                          HAIRLINE,
+                        )}
+                      >
+                        {canOrder ? (
+                          <Button
+                            asChild
+                            size="sm"
+                            className={cn(supBtnPrimary, "h-8 gap-1 px-2.5 text-[12px]")}
+                          >
+                            <Link href={newOrderHref(detail.id)}>
+                              <ShoppingCart className="size-3.5" aria-hidden />
+                              New order
+                            </Link>
+                          </Button>
+                        ) : null}
+                        {canOpenNewSupply ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-8 gap-1 rounded-xl px-2.5 text-[12px] font-medium shadow-none"
+                            title="Goods from this supplier arrived without an order: add them straight to stock."
+                            onClick={() => setNewSupplyOpen(true)}
+                          >
+                            <PackagePlus className="size-3.5" aria-hidden />
+                            Record a delivery
+                          </Button>
+                        ) : null}
+                      </div>
+                    ) : null}
                     <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
                       <SupplierEditColumn
                         variant="sidebar"
@@ -1380,16 +1425,42 @@ export default function SuppliersPage() {
 
         {!isLg && detail ? (
           <SupMobileSelectionBar
+            sticky
             name={<SupplierDisplayName name={detail.name} code={detail.code} />}
           >
+            {canOrder ? (
+              <Button
+                asChild
+                size="sm"
+                className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl"
+              >
+                <Link href={newOrderHref(detail.id)}>
+                  <ShoppingCart className="size-4" aria-hidden />
+                  New order
+                </Link>
+              </Button>
+            ) : null}
+            {canOpenNewSupply ? (
+              <Button
+                type="button"
+                variant={canOrder ? "outline" : "default"}
+                size="sm"
+                className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl"
+                onClick={() => setNewSupplyOpen(true)}
+              >
+                <PackagePlus className="size-4" aria-hidden />
+                Record a delivery
+              </Button>
+            ) : null}
             <Button
               type="button"
+              variant="outline"
               size="sm"
               className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl"
               onClick={() => setEditDrawerOpen(true)}
             >
               <Building2 className="size-4" aria-hidden />
-              Profile
+              Details & bills
             </Button>
             {canReadCatalog ? (
               <Button
@@ -1400,31 +1471,7 @@ export default function SuppliersPage() {
                 onClick={() => setCatalogDrawerOpen(true)}
               >
                 <Link2 className="size-4" aria-hidden />
-                Catalog
-              </Button>
-            ) : null}
-            {canOpenNewSupply ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl"
-                onClick={() => router.push(supplierReceivePath(detail))}
-              >
-                <PackagePlus className="size-4" aria-hidden />
-                Till
-              </Button>
-            ) : null}
-            {canOpenNewSupply ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl"
-                onClick={() => setNewSupplyOpen(true)}
-              >
-                <PackagePlus className="size-4" aria-hidden />
-                Supply
+                Products
               </Button>
             ) : null}
             {canDeposit ? (
@@ -1432,11 +1479,11 @@ export default function SuppliersPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl border-[var(--pos-primary,#0f766e)] text-[var(--pos-primary,#0f766e)]"
+                className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl"
                 onClick={() => setAdvanceOpen(true)}
               >
                 <Wallet className="size-4" aria-hidden />
-                Deposit
+                Pay in advance
               </Button>
             ) : null}
           </SupMobileSelectionBar>
@@ -1476,19 +1523,31 @@ export default function SuppliersPage() {
                   onCancel={() => setEditDrawerOpen(false)}
                   cancelLabel="Close"
                 >
-                  {canWrite && detail ? (
+                  {/* Delete is a small icon in the drawer's action row (with a
+                      confirm), not a big button beside Close. */}
+                  {detail && canOpenNewSupply ? (
                     <Button
                       type="button"
                       variant="outline"
-                      className="h-12 w-full gap-1.5 rounded-xl px-4 font-medium text-destructive hover:bg-destructive/10 hover:text-destructive sm:h-9 sm:w-auto"
-                      disabled={deletingSupplierId === detail.id}
+                      className="h-12 w-full gap-1.5 rounded-xl px-4 font-medium sm:h-9 sm:w-auto"
                       onClick={() => {
                         setEditDrawerOpen(false);
-                        void onDeleteSupplierFromList(detail);
+                        setNewSupplyOpen(true);
                       }}
                     >
-                      <Trash2 className="size-4" aria-hidden />
-                      Delete supplier
+                      <PackagePlus className="size-4" aria-hidden />
+                      Record a delivery
+                    </Button>
+                  ) : null}
+                  {detail && canOrder ? (
+                    <Button
+                      asChild
+                      className={cn(supBtnPrimary, "h-12 w-full gap-1.5 px-4 sm:h-9 sm:w-auto")}
+                    >
+                      <Link href={newOrderHref(detail.id)}>
+                        <ShoppingCart className="size-4" aria-hidden />
+                        New order
+                      </Link>
                     </Button>
                   ) : null}
                 </SupDrawerFooter>
@@ -1547,6 +1606,17 @@ export default function SuppliersPage() {
                 }
                 onDeleteContact={canWrite ? onDeleteContact : undefined}
                 deletingContactId={deletingContactId}
+                onDeleteSupplier={
+                  canWrite && detail
+                    ? () => {
+                        setEditDrawerOpen(false);
+                        void onDeleteSupplierFromList(detail);
+                      }
+                    : undefined
+                }
+                deletingSupplier={
+                  detail ? deletingSupplierId === detail.id : false
+                }
               />
             </FormDrawer>
 

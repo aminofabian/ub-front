@@ -12,6 +12,7 @@ import {
   FileText,
   Loader2,
   PackageCheck,
+  PackagePlus,
   Pencil,
   Plus,
   RefreshCw,
@@ -122,6 +123,14 @@ function ReceivedBar({ row }: { row: PathAPurchaseOrderListRowRecord }) {
     </div>
   );
 }
+
+/** Deliveries & bills, searched to this order's bills (their numbers start with the PO number). */
+export function orderBillsHref(poNumber: string): string {
+  return `${APP_ROUTES.purchasingAddSupplies}?filter=all&q=${encodeURIComponent(poNumber)}`;
+}
+
+/** Opens the receive screen straight into the delivery-with-no-order drawer. */
+const NO_ORDER_DELIVERY_HREF = `${APP_ROUTES.orderReceive}?path=no-order`;
 
 /* ------------------------------------------------------------------------ */
 /* Getting started                                                          */
@@ -244,6 +253,26 @@ function GettingStarted({
           );
         })}
       </ol>
+      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
+        <span>
+          Goods arrived without an order?{" "}
+          <Link
+            href={NO_ORDER_DELIVERY_HREF}
+            className="font-semibold text-[var(--pos-primary,#1D4B3B)] underline underline-offset-2"
+          >
+            Record a delivery with no order
+          </Link>
+          . It goes straight into stock.
+        </span>
+        <span>
+          <Link
+            href={APP_ROUTES.suppliers}
+            className="font-semibold text-[var(--pos-primary,#1D4B3B)] underline underline-offset-2"
+          >
+            See all your suppliers
+          </Link>
+        </span>
+      </p>
     </section>
   );
 }
@@ -410,14 +439,23 @@ function PurchaseOrderDetail({
     }
   };
 
+  // "Partly received" only appears while an order is actually part-way; an
+  // order that arrived in one go shows three steps, not a greyed-out skip.
   const steps: { key: string; label: string }[] = [
     { key: "draft", label: "Created" },
     { key: "sent", label: "Sent" },
-    { key: "partial", label: "Partly received" },
+    ...(phase === "partial" ? [{ key: "partial", label: "Partly received" }] : []),
     { key: "received", label: "Received" },
   ];
-  const reached =
-    phase === "received" ? 3 : phase === "partial" ? 2 : phase === "in_flight" ? 1 : 0;
+  const reachedKey =
+    phase === "received"
+      ? "received"
+      : phase === "partial"
+        ? "partial"
+        : phase === "in_flight"
+          ? "sent"
+          : "draft";
+  const reached = Math.max(0, steps.findIndex((step) => step.key === reachedKey));
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
@@ -477,21 +515,23 @@ function PurchaseOrderDetail({
             </div>
 
             {phase !== "cancelled" ? (
-              <ol className="mt-4 grid grid-cols-4 gap-1" aria-label="Order progress">
+              <ol
+                className={cn(
+                  "mt-4 grid gap-1",
+                  steps.length === 4 ? "grid-cols-4" : "grid-cols-3",
+                )}
+                aria-label="Order progress"
+              >
                 {steps.map((step, index) => {
                   const done = index <= reached;
-                  // A partial step is skipped when the whole order came at once.
-                  const skipped = step.key === "partial" && phase === "received";
                   return (
                     <li key={step.key} className="min-w-0">
                       <div
                         className={cn(
                           "h-1 rounded-full",
-                          done && !skipped
+                          done
                             ? "bg-[var(--pos-primary,#1D4B3B)]"
-                            : done
-                              ? "bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_35%,white)]"
-                              : "bg-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,white)]",
+                            : "bg-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,white)]",
                         )}
                       />
                       <p
@@ -521,7 +561,7 @@ function PurchaseOrderDetail({
                     : phase === "partial"
                       ? `Part of this order has arrived. ${formatPoQty(totals.outstanding)} still to come. Receive the rest when it arrives.`
                       : phase === "received"
-                        ? "Everything on this order arrived and is in your stock. The supplier’s bill is under Deliveries & bills."
+                        ? "Everything on this order arrived and is in your stock. The supplier’s bill is ready to view and pay."
                         : "This order was cancelled. Nothing more will be received on it."}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
@@ -561,11 +601,11 @@ function PurchaseOrderDetail({
                 ) : null}
                 {phase === "received" ? (
                   <Link
-                    href={`${APP_ROUTES.purchasingAddSupplies}?filter=all`}
+                    href={orderBillsHref(detail.poNumber)}
                     className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.14))] bg-white px-3.5 text-[13px] font-semibold text-[var(--order-ink,#15231f)]"
                   >
                     <FileText className="size-4" aria-hidden />
-                    Deliveries & bills
+                    View the bill
                   </Link>
                 ) : null}
                 {(phase === "received" || phase === "cancelled") && canWrite ? (
@@ -723,7 +763,8 @@ export function PurchaseOrdersWorkspace() {
   const [extraSuppliers, setExtraSuppliers] = useState<Record<string, SupplierRecord>>({});
   const [loading, setLoading] = useState(true);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [filter, setFilter] = useState<PoListFilter>("outstanding");
+  /** null = not chosen yet: show Outstanding when anything is, otherwise All. */
+  const [chosenFilter, setFilter] = useState<PoListFilter | null>(null);
   const [query, setQuery] = useState("");
   const [quickSupplierOpen, setQuickSupplierOpen] = useState(false);
 
@@ -824,6 +865,15 @@ export function PurchaseOrdersWorkspace() {
     return out;
   }, [rows]);
 
+  // A shop that receives every order straight away has nothing outstanding;
+  // opening on an empty tab hides its past orders, so fall back to All.
+  // Decided once, from the first load, so a background refresh never flips tabs.
+  const [initialFilter, setInitialFilter] = useState<PoListFilter | null>(null);
+  if (initialFilter === null && !loading) {
+    setInitialFilter(counts.outstanding > 0 ? "outstanding" : "all");
+  }
+  const filter: PoListFilter = chosenFilter ?? initialFilter ?? "outstanding";
+
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
     return rows.filter((row) => {
@@ -872,6 +922,21 @@ export function PurchaseOrdersWorkspace() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          <Link
+            href={APP_ROUTES.suppliers}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.14))] bg-white px-3.5 text-[13px] font-semibold text-[var(--order-ink,#15231f)]"
+          >
+            <Truck className="size-4" aria-hidden />
+            Suppliers
+          </Link>
+          <Link
+            href={NO_ORDER_DELIVERY_HREF}
+            title="Goods arrived without a purchase order: record them straight into stock."
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.14))] bg-white px-3.5 text-[13px] font-semibold text-[var(--order-ink,#15231f)]"
+          >
+            <PackagePlus className="size-4" aria-hidden />
+            Delivery with no order
+          </Link>
           <Link
             href={APP_ROUTES.orderReceive}
             className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.14))] bg-white px-3.5 text-[13px] font-semibold text-[var(--order-ink,#15231f)]"
@@ -926,11 +991,11 @@ export function PurchaseOrdersWorkspace() {
             selectedId && "max-lg:hidden",
           )}
         >
-          <div className="flex flex-col gap-2 border-b border-[var(--op-rule,rgba(18,26,22,0.10))] p-2.5 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2 border-b border-[var(--op-rule,rgba(18,26,22,0.10))] p-2.5 xl:flex-row xl:items-center">
             <div
               role="tablist"
               aria-label="Filter orders by status"
-              className="flex min-w-0 flex-1 gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex min-w-0 flex-1 flex-wrap gap-1"
             >
               {PO_LIST_FILTERS.map((option) => {
                 const active = filter === option.id;
@@ -961,7 +1026,7 @@ export function PurchaseOrdersWorkspace() {
                 );
               })}
             </div>
-            <div className="relative sm:w-56">
+            <div className="relative xl:w-56">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[color-mix(in_srgb,var(--order-ink,#15231f)_40%,transparent)]" aria-hidden />
               <input
                 type="search"

@@ -17,6 +17,7 @@ import {
   MapPin,
   Package,
   PackageCheck,
+  PackagePlus,
   Pill,
   Receipt,
   ScanLine,
@@ -417,6 +418,7 @@ const NAV_SECTIONS: readonly NavSection[] = [
     icon: Truck,
     entryHref: APP_ROUTES.order,
     items: [
+      { href: APP_ROUTES.suppliers, label: "Suppliers", group: "Buying", flow: true },
       {
         href: APP_ROUTES.order,
         label: "Purchase orders",
@@ -445,7 +447,6 @@ const NAV_SECTIONS: readonly NavSection[] = [
         label: "Find suppliers",
         group: "Suppliers",
       },
-      { href: APP_ROUTES.suppliers, label: "Suppliers", group: "Suppliers" },
       {
         href: APP_ROUTES.purchasingIntelligence,
         label: "Compare suppliers",
@@ -1796,6 +1797,17 @@ export function AppShell({ children }: AppShellProps) {
         workspace: "receive",
         href: APP_ROUTES.orderReceive,
       },
+      ...(canAddSupplies
+        ? [
+            {
+              id: "no-order-delivery",
+              label: "Delivery with no order",
+              hint: "Goods came without an order",
+              icon: PackagePlus,
+              href: `${APP_ROUTES.orderReceive}?path=no-order`,
+            },
+          ]
+        : []),
       ...(canWriteSuppliersDelegated
         ? [
             {
@@ -1862,7 +1874,7 @@ export function AppShell({ children }: AppShellProps) {
       const baseHref = link.href.split("?")[0] ?? "";
       return allowedHrefs.has(link.href) || allowedHrefs.has(baseHref);
     });
-  }, [allowedHrefs, canQuickSale, canWriteSuppliersDelegated]);
+  }, [allowedHrefs, canAddSupplies, canQuickSale, canWriteSuppliersDelegated]);
 
   const [moreOpen, setMoreOpen] = useState(false);
   const [shellWorkspace, setShellWorkspace] = useState<ShellWorkspaceId | null>(

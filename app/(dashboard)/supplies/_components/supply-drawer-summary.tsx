@@ -169,7 +169,7 @@ export function SupplyDrawerSummaryPanel({
         <PackagePlus className="size-4 shrink-0 text-primary" aria-hidden />
         <p className="leading-snug">
           {canPost
-            ? "Ready to post this delivery."
+            ? "Ready to add this delivery to stock."
             : "Enter qty and cost on at least one line."}
         </p>
       </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, Loader2, Search, Truck } from "lucide-react";
+import { Building2, Loader2, Plus, Search, Truck } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import type { SupplierRecord } from "@/lib/api";
@@ -53,6 +53,8 @@ type DeliverySetupSectionProps = {
   showExtras: boolean;
   /** Opens the delivery-details drawer (working phase). */
   onEditDelivery?: () => void;
+  /** Add a supplier on the spot, prefilled with what was typed. Omit when the user cannot. */
+  onAddSupplier?: (name: string) => void;
   /**
    * `pick` — focused supplier + receipt columns before a vendor is chosen.
    * `strip` — compact context bar once receiving.
@@ -82,10 +84,15 @@ export function DeliverySetupSection({
   notes,
   onNotesChange,
   onEditDelivery,
+  onAddSupplier,
   layout,
 }: DeliverySetupSectionProps) {
   const mode =
     layout ?? (supplier ? "strip" : "pick");
+  const typedName = supplierQuery.trim().toLowerCase();
+  const hasExactHit =
+    typedName.length > 0 &&
+    supplierHits.some((s) => s.name.trim().toLowerCase() === typedName);
 
   if (mode === "strip" && supplier) {
     return (
@@ -199,8 +206,12 @@ export function DeliverySetupSection({
                 role="presentation"
               >
                 {supplierQuery.trim()
-                  ? "No suppliers match that search"
-                  : "No suppliers yet — add one on the Suppliers page"}
+                  ? onAddSupplier
+                    ? "No saved supplier by that name."
+                    : "No suppliers match that search"
+                  : onAddSupplier
+                    ? "No suppliers yet. Add the one who delivered."
+                    : "No suppliers yet — add one on the Suppliers page"}
               </li>
             ) : (
               supplierHits.map((s) => (
@@ -223,6 +234,21 @@ export function DeliverySetupSection({
                 </li>
               ))
             )}
+            {onAddSupplier && !supplierLoading && !hasExactHit ? (
+              <li role="presentation">
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2 px-3 py-2.5 text-left text-sm font-semibold text-[var(--pos-primary,#1D4B3B)] transition-colors touch-manipulation hover:bg-muted/50 active:bg-muted/60 sm:py-2"
+                  onClick={() => onAddSupplier(supplierQuery.trim())}
+                  disabled={busy}
+                >
+                  <Plus className="size-4 shrink-0" aria-hidden />
+                  {supplierQuery.trim()
+                    ? `Add “${supplierQuery.trim()}” as a new supplier`
+                    : "Add a new supplier"}
+                </button>
+              </li>
+            ) : null}
           </ul>
           {supplierLoading && supplierHits.length > 0 ? (
             <p className="flex shrink-0 items-center gap-1.5 text-[10px] text-muted-foreground">

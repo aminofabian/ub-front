@@ -61,8 +61,12 @@ import { ReceiveMpesaSetupCard } from "@/components/business-hub/receive-mpesa-s
 import { AirtimeFloatHubCard } from "@/components/business-hub/airtime-float-hub-card";
 import { ManageTillsHubCard } from "@/components/business-hub/manage-tills-hub-card";
 import {
-  RecordDeliveryButton,
+  AddSuppliesCard,
   StartSupplySheet,
+  findActiveSupplier,
+  forgetSupplySupplier,
+  rememberSupplySupplier,
+  type RecentSupplier,
 } from "@/components/business-hub/start-supply-sheet";
 import { SetupProgressBanner } from "@/components/setup-progress/setup-progress-banner";
 import { QuestionnaireResumeBanner } from "@/components/business-hub/questionnaire-resume-banner";
@@ -136,6 +140,7 @@ import {
 import { hasPermission, Permission } from "@/lib/permissions";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { canWriteSuppliers } from "@/lib/supplier-access";
+import { toast } from "sonner";
 import {
   completeOnboardingQuestionnaire,
   getOnboardingQuestionnaireState,
@@ -1380,6 +1385,24 @@ export function BusinessHubWorkspace() {
     setNewSupplyOpen(true);
   }, []);
 
+  /** "Again from" shortcut: skip choosing, go straight to counting. */
+  const onPickRecentSupplySupplier = useCallback(
+    async (recent: RecentSupplier): Promise<boolean> => {
+      const supplier = await findActiveSupplier(recent.id);
+      if (!supplier) {
+        forgetSupplySupplier(recent.id);
+        toast.message(
+          `${recent.name} is no longer an active supplier. Choose another.`,
+        );
+        return false;
+      }
+      rememberSupplySupplier(supplier);
+      onPickSupplySupplier(supplier);
+      return true;
+    },
+    [onPickSupplySupplier],
+  );
+
   const quickActionLinks = useMemo(() => {
     // Deliberately NOT the bottom-tab destinations (Sales / Products / Stock).
     // These are the jobs a shop reaches for between sales.
@@ -1905,7 +1928,11 @@ export function BusinessHubWorkspace() {
                     </div>
                   ) : null}
                   {canAddSupplies && !serviceHome ? (
-                    <RecordDeliveryButton onClick={openStartSupply} />
+                    <AddSuppliesCard
+                      onStart={openStartSupply}
+                      onPickRecent={onPickRecentSupplySupplier}
+                      seedSuppliers={deliverySeedSuppliers}
+                    />
                   ) : null}
                 </div>
               ) : salesEmpty ? (
@@ -1936,7 +1963,11 @@ export function BusinessHubWorkspace() {
                   )}
 
                   {canAddSupplies ? (
-                    <RecordDeliveryButton onClick={openStartSupply} />
+                    <AddSuppliesCard
+                      onStart={openStartSupply}
+                      onPickRecent={onPickRecentSupplySupplier}
+                      seedSuppliers={deliverySeedSuppliers}
+                    />
                   ) : null}
 
                   {/* Quick actions — jobs the bottom tabs don't cover (the desk
@@ -2313,6 +2344,7 @@ export function BusinessHubWorkspace() {
             onOpenChange={setStartSupplyOpen}
             onPick={onPickSupplySupplier}
             seedSuppliers={deliverySeedSuppliers}
+            canAddSupplier={canAddSupplier}
           />
           <NewSupplyDrawer
             open={newSupplyOpen}
@@ -2321,6 +2353,8 @@ export function BusinessHubWorkspace() {
               if (!open) setNewSupplySupplier(null);
             }}
             initialSupplier={newSupplySupplier}
+            title="Add supplies"
+            description="Step 2 of 2 · Count what arrived and what it cost. Stock goes up when you tap Add to stock."
             onPosted={() => {
               setSupplyJustUpdated(true);
               if (supplyJustUpdatedTimer.current) {

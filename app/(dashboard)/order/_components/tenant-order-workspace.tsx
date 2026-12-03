@@ -2694,7 +2694,7 @@ export function TenantOrderWorkspace({
         >
           <span className="min-w-0">
             <span className="block text-[12px] font-medium text-[var(--op-muted,#556159)]">
-              Supplier
+              {activeSupplierLabel ? "Ordering from" : "Supplier"}
             </span>
             <span className="block truncate text-[17px] font-semibold leading-tight tracking-[-0.02em] text-[var(--op-ink,#121A16)]">
               {activeSupplierLabel ?? "Select supplier"}
@@ -2729,6 +2729,9 @@ export function TenantOrderWorkspace({
           )}
         >
           <div className="min-w-0">
+            <p className="text-[11px] font-medium text-[var(--op-muted,#556159)]">
+              {activeSupplierLabel ? "Ordering from" : "Who are you ordering from?"}
+            </p>
             <p
               className="truncate text-[1.2rem] font-normal leading-tight tracking-[-0.02em] text-[var(--op-ink)]"
               style={{
@@ -2739,12 +2742,15 @@ export function TenantOrderWorkspace({
               {activeSupplierLabel ?? "Select supplier"}
             </p>
           </div>
-          <ChevronDown
+          <span
             className={cn(
-              "size-4 shrink-0 text-[color-mix(in_srgb,var(--order-ink,#15231f)_40%,transparent)]",
+              "inline-flex shrink-0 items-center gap-1 text-[12px] font-semibold text-[var(--pos-primary,#1D4B3B)]",
               !embedded && "xl:hidden",
             )}
-          />
+          >
+            {activeSupplierLabel ? "Change" : "Choose"}
+            <ChevronDown className="size-4" aria-hidden />
+          </span>
         </button>
       </div>
 
@@ -2905,16 +2911,7 @@ export function TenantOrderWorkspace({
                   <ClipboardList className="size-3.5" aria-hidden />
                   Receive
                 </button>
-              ) : (
-                <Link
-                  href={APP_ROUTES.orderReceive}
-                  title="Receive goods already ordered"
-                  className={cn(salesToolBtnClass(), "h-9 px-2.5")}
-                >
-                  <ClipboardList className="size-3.5" aria-hidden />
-                  Receive
-                </Link>
-              )}
+              ) : null}
               {supplierId && canLinkProducts ? (
                 <button
                   type="button"
@@ -2923,39 +2920,39 @@ export function TenantOrderWorkspace({
                   title="Link products from your catalog"
                 >
                   <Link2 className="size-3.5" aria-hidden />
-                  Link
+                  Add products
                 </button>
               ) : null}
               {activeSupplier && canCreateProduct ? (
                 <button
                   type="button"
                   onClick={() => setCreateProductOpen(true)}
-                  className={cn(salesToolBtnClass(), "h-9 px-2")}
+                  className={cn(salesToolBtnClass(), "h-9 gap-1 px-2.5")}
                   title="Create a new catalog product and link it to this supplier"
                 >
                   <PackagePlus className="size-3.5" aria-hidden />
-                  <span className="sr-only">Create</span>
+                  New product
                 </button>
               ) : null}
               <button
                 type="button"
                 onClick={() => setPastOrdersOpen(true)}
-                className={cn(salesToolBtnClass(), "h-9 px-2")}
+                className={cn(salesToolBtnClass(), "h-9 gap-1 px-2.5")}
                 title="Reorder from a previous purchase order"
               >
                 <History className="size-3.5" aria-hidden />
-                <span className="sr-only">Past orders</span>
+                Past orders
               </button>
               {!embedded ? (
                 <SupplierGuideDrawer
                   trigger={
                     <button
                       type="button"
-                      className={cn(salesToolBtnClass(), "h-9 px-2")}
-                      title="The complete supplier flow"
+                      className={cn(salesToolBtnClass(), "h-9 gap-1 px-2.5")}
+                      title="How buying works, step by step"
                     >
                       <BookOpen className="size-3.5" aria-hidden />
-                      <span className="sr-only">Guide</span>
+                      Guide
                     </button>
                   }
                 />

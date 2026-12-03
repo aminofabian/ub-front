@@ -407,6 +407,20 @@ export function SupplierEditColumn({
                   <Send className="size-3.5" aria-hidden />
                   {inviteBusy ? "Sending…" : "Invite portal"}
                 </Button>
+                {onDeleteSupplier ? (
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="size-8 shrink-0 rounded-xl text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                    disabled={deletingSupplier}
+                    onClick={onDeleteSupplier}
+                    aria-label="Delete supplier"
+                    title="Delete supplier"
+                  >
+                    <Trash2 className="size-3.5" aria-hidden />
+                  </Button>
+                ) : null}
               </div>
             ) : null}
             {canDeposit && onDeposit ? (

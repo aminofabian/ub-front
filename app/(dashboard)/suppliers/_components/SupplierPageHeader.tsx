@@ -135,9 +135,12 @@ export function SupplierPageHeader({
               className="h-8 gap-1 rounded-xl px-2.5 text-[12px] font-medium shadow-none"
               asChild
             >
-              <Link href={receiveTillHref}>
+              <Link
+                href={receiveTillHref}
+                title="Full-screen receiving for the selected supplier"
+              >
                 <PackagePlus className="size-3.5" aria-hidden />
-                Open till
+                Receiving screen
               </Link>
             </Button>
           ) : null}
@@ -148,9 +151,10 @@ export function SupplierPageHeader({
               variant="outline"
               className="h-8 gap-1 rounded-xl px-2.5 text-[12px] font-medium shadow-none"
               onClick={onNewSupply}
+              title="Goods arrived without a purchase order: add them straight to stock."
             >
               <PackagePlus className="size-3.5" aria-hidden />
-              New supply
+              Delivery with no order
             </Button>
           ) : null}
           {canWrite ? (
