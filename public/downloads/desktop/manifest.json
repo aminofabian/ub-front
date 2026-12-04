@@ -1,27 +1,16 @@
 {
   "product": "Kiosk Desktop",
-  "version": "0.0.31",
-  "generatedAt": "2026-12-04T14:18:11.995Z",
+  "version": "0.0.32",
+  "generatedAt": "2026-12-04T22:50:48.802Z",
   "platforms": [
-    {
-      "id": "macos-aarch64",
-      "os": "macos",
-      "arch": "aarch64",
-      "label": "macOS (Apple Silicon)",
-      "file": "kiosk-desktop-0.0.25-macos-aarch64.dmg",
-      "sizeBytes": 291037360,
-      "url": "https://github.com/aminofabian/ub-front/releases/download/desktop-v0.0.25/kiosk-desktop-0.0.25-macos-aarch64.dmg",
-      "version": "0.0.25"
-    },
     {
       "id": "windows-x86_64",
       "os": "windows",
       "arch": "x86_64",
       "label": "Windows (64-bit)",
-      "file": "kiosk-desktop-0.0.31-windows-x86_64.exe",
-      "sizeBytes": 516405829,
-      "url": "https://github.com/aminofabian/ub-front/releases/download/desktop-v0.0.31/kiosk-desktop-0.0.31-windows-x86_64.exe",
-      "version": "0.0.31"
+      "file": "kiosk-desktop-0.0.32-windows-x86_64.exe",
+      "sizeBytes": 516740773,
+      "url": "https://github.com/aminofabian/ub-front/releases/download/desktop-v0.0.32/kiosk-desktop-0.0.32-windows-x86_64.exe"
     }
   ]
 }
