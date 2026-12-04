@@ -26,6 +26,11 @@ export type TillPrinterReport = {
   connection: TillPrinterConnection;
   /** OS queue name. Never a network printer's address. */
   printerName?: string | null;
+  /**
+   * Network printers only: the TCP port (ADR 0075 measures which ports shops
+   * use). The host is never reported.
+   */
+  printerPort?: number | null;
   failure?: string | null;
   branchId?: string | null;
 };
@@ -41,6 +46,7 @@ export function printerReportKey(report: TillPrinterReport): string {
     report.outcome,
     report.connection,
     report.connection === "none" ? "" : (report.printerName?.trim() ?? ""),
+    report.connection === "network" ? String(report.printerPort ?? "") : "",
   ].join("|");
 }
 
@@ -59,11 +65,25 @@ export function shouldSendPrinterReport(
 export function printerConnectionOf(target: {
   cupsName?: string | null;
   host?: string | null;
-}): { connection: TillPrinterConnection; printerName: string | null } {
+  port?: number | null;
+}): {
+  connection: TillPrinterConnection;
+  printerName: string | null;
+  printerPort: number | null;
+} {
   const cups = target.cupsName?.trim() || "";
-  if (cups) return { connection: "system", printerName: cups };
-  if (target.host?.trim()) return { connection: "network", printerName: null };
-  return { connection: "none", printerName: null };
+  if (cups) return { connection: "system", printerName: cups, printerPort: null };
+  if (target.host?.trim()) {
+    return { connection: "network", printerName: null, printerPort: networkPort(target.port) };
+  }
+  return { connection: "none", printerName: null, printerPort: null };
+}
+
+/** The port the bridge will use: the bridge client falls back to 9100 the same way. */
+function networkPort(port: number | null | undefined): number {
+  return typeof port === "number" && Number.isInteger(port) && port > 0 && port <= 65535
+    ? port
+    : 9100;
 }
 
 function readLastSent(): LastSent | null {
@@ -111,6 +131,8 @@ export async function reportTillPrinterStatus(
           report.connection === "none"
             ? null
             : report.printerName?.trim().slice(0, 191) || null,
+        printerPort:
+          report.connection === "network" ? networkPort(report.printerPort) : null,
         bridgeVersion: health?.build?.slice(0, 32) || null,
         bridgePlatform: health?.platform?.slice(0, 32) || null,
         outcome: report.outcome,

@@ -46,7 +46,76 @@ export type TillBridgeHealth = {
   /** Short fingerprint of the running helper. */
   build?: string;
   port?: number;
+  /**
+   * `false` when the helper refuses this site until someone allows it on this PC
+   * (ADR 0075). Absent on helpers that do not check sites.
+   */
+  approved?: boolean;
 };
+
+/** Error name: the helper refuses this site until it is allowed on this PC (ADR 0075). */
+export const TILL_BRIDGE_NOT_APPROVED_ERROR = "TillBridgeNotApprovedError";
+/** Error name: the helper refuses that network printer address or port (ADR 0075). */
+export const TILL_BRIDGE_TARGET_NOT_ALLOWED_ERROR = "TillBridgeTargetNotAllowedError";
+
+/** True when the helper is running but this site has not been allowed on this PC. */
+export function tillBridgeNeedsApproval(health: TillBridgeHealth | null): boolean {
+  return Boolean(health?.ok) && health?.approved === false;
+}
+
+/** What to do when the helper refuses this site. */
+export function tillBridgeApprovalHint(siteHost?: string | null): string {
+  const site =
+    siteHost?.trim() ||
+    (typeof window !== "undefined" ? window.location.host : "") ||
+    "this site";
+  return `The printer helper on this PC has not allowed ${site} yet. On this computer, open Kiosk Print Bridge (or Kiosk POS → Settings → Desktop), allow ${site}, then try again.`;
+}
+
+export const TILL_BRIDGE_TARGET_HINT =
+  "The printer helper only sends to printers on this shop's network (an address like 192.168.x.x) on ports 9100–9109. Check the printer's IP address and port.";
+
+/**
+ * The error to throw for a non-OK helper response. The two ADR 0075 refusals get a
+ * named error and plain words; anything else keeps the helper's own text.
+ */
+export function tillBridgeErrorFromBody(
+  status: number,
+  text: string,
+  fallback: string,
+  siteHost?: string | null,
+): Error {
+  let code: unknown = null;
+  try {
+    code = (JSON.parse(text) as { error?: unknown } | null)?.error ?? null;
+  } catch {
+    // Plain-text error from an older helper.
+  }
+  if (status === 403 && code === "origin-not-approved") {
+    const e = new Error(tillBridgeApprovalHint(siteHost));
+    e.name = TILL_BRIDGE_NOT_APPROVED_ERROR;
+    return e;
+  }
+  if (code === "printer-target-not-allowed") {
+    const e = new Error(TILL_BRIDGE_TARGET_HINT);
+    e.name = TILL_BRIDGE_TARGET_NOT_ALLOWED_ERROR;
+    return e;
+  }
+  return new Error(text.trim() || fallback);
+}
+
+/** True for refusals that the same request can never get past (no point retrying). */
+export function isTillBridgeRefusal(e: unknown): boolean {
+  return (
+    e instanceof Error &&
+    (e.name === TILL_BRIDGE_NOT_APPROVED_ERROR || e.name === TILL_BRIDGE_TARGET_NOT_ALLOWED_ERROR)
+  );
+}
+
+async function bridgeResponseError(res: Response, fallback: string): Promise<Error> {
+  const text = await res.text().catch(() => "");
+  return tillBridgeErrorFromBody(res.status, text, fallback);
+}
 
 /** Health value once a named printer queue can answer the drawer switch. */
 export const TILL_BRIDGE_DRAWER_SWITCH = "queue";
@@ -226,10 +295,9 @@ export async function fetchTillCupsPrinters(): Promise<TillCupsPrinterList> {
     method: "GET",
   });
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(
-      text.trim() ||
-        `Till print bridge returned HTTP ${res.status} listing printers.`,
+    throw await bridgeResponseError(
+      res,
+      `Till print bridge returned HTTP ${res.status} listing printers.`,
     );
   }
   const data = (await res.json()) as TillCupsPrinterList;
@@ -355,10 +423,9 @@ export async function printEscPosViaTillBridge(
     done();
   }
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(
-      text.trim() ||
-        `Till print bridge returned HTTP ${res.status}. Is the till print bridge running?`,
+    throw await bridgeResponseError(
+      res,
+      `Till print bridge returned HTTP ${res.status}. Is the till print bridge running?`,
     );
   }
 }
@@ -418,10 +485,9 @@ export async function kickCashDrawerViaTillBridge(
     done();
   }
   if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(
-      text.trim() ||
-        `Till print bridge returned HTTP ${res.status} kicking the cash drawer.`,
+    throw await bridgeResponseError(
+      res,
+      `Till print bridge returned HTTP ${res.status} kicking the cash drawer.`,
     );
   }
 }

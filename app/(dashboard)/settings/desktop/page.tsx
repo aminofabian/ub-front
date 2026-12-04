@@ -33,8 +33,10 @@ import {
 } from "@/components/dashboard-page-ui";
 import { Button } from "@/components/ui/button";
 import { DesktopLanQr } from "@/components/desktop/desktop-lan-qr";
+import { DESKTOP_LAN_STATUS_CHANGED_EVENT } from "@/components/desktop/desktop-lan-address-notice";
 import { DesktopLicensePanel } from "@/components/desktop/desktop-license-panel";
 import { DesktopUpdateCard } from "@/components/desktop/desktop-update-card";
+import { PrintBridgeSitesCard } from "@/components/desktop/print-bridge-sites-card";
 import {
   fetchDesktopBackups,
   fetchDesktopBridgeHealth,
@@ -59,6 +61,7 @@ import {
   saveDesktopPrinterConfig,
   sendDesktopDiagnostics,
   toggleDesktopLan,
+  acknowledgeDesktopLanAddress,
   type DesktopBackupInfo,
   type DesktopBridgeHealth,
   type DesktopLanStatus,
@@ -229,6 +232,12 @@ export default function DesktopSettingsPage() {
   const [licenseKey, setLicenseKey] = useState("");
   const [licenseSaving, setLicenseSaving] = useState(false);
   const [lanToggling, setLanToggling] = useState(false);
+  const [lanAcknowledging, setLanAcknowledging] = useState(false);
+  /** Show the IP instead of the `.local` name (some Android devices can't resolve it). */
+  const [lanShareByIp, setLanShareByIp] = useState(false);
+  // The name survives IP changes, so it's what we hand out when we have one.
+  const shareUrl =
+    (lanShareByIp ? lan?.lanUrl : lan?.hostUrl ?? lan?.lanUrl) ?? null;
   const [backupRunning, setBackupRunning] = useState(false);
   const [restoring, setRestoring] = useState<string | null>(null);
   const [printerSaving, setPrinterSaving] = useState(false);
@@ -258,15 +267,20 @@ export default function DesktopSettingsPage() {
   const [sendingLogs, setSendingLogs] = useState(false);
 
   const pollMediaStatus = useCallback(async () => {
-    try {
-      const s = await fetchDesktopMediaStatus();
-      setMediaStatus(s);
-      if (s.downloading) {
-        setTimeout(() => void pollMediaStatus(), 2000);
+    // Re-polls itself while a download runs; an inner function, because a
+    // callback can't refer to its own variable while it is being declared.
+    const poll = async (): Promise<void> => {
+      try {
+        const s = await fetchDesktopMediaStatus();
+        setMediaStatus(s);
+        if (s.downloading) {
+          setTimeout(() => void poll(), 2000);
+        }
+      } catch {
+        /* media status is best-effort */
       }
-    } catch {
-      /* media status is best-effort */
-    }
+    };
+    await poll();
   }, []);
 
   useEffect(() => {
@@ -384,6 +398,18 @@ export default function DesktopSettingsPage() {
       );
     } finally {
       setLanToggling(false);
+    }
+  }
+
+  async function onAcknowledgeLanAddress() {
+    setLanAcknowledging(true);
+    try {
+      setLan(await acknowledgeDesktopLanAddress());
+      window.dispatchEvent(new Event(DESKTOP_LAN_STATUS_CHANGED_EVENT));
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Could not save that.");
+    } finally {
+      setLanAcknowledging(false);
     }
   }
 
@@ -742,7 +768,7 @@ export default function DesktopSettingsPage() {
   }
 
   function copyLanUrl() {
-    const url = lan?.lanUrl;
+    const url = shareUrl;
     if (!url) return;
     void navigator.clipboard.writeText(url).then(
       () => toast.success("LAN URL copied."),
@@ -1116,36 +1142,87 @@ export default function DesktopSettingsPage() {
                 : "Off. Only this PC can open the till."
             }
           >
-            <Button
-              type="button"
-              size="sm"
-              variant={lan?.enabled ? "outline" : "default"}
-              disabled={lanToggling}
-              onClick={() => void onToggleLan()}
-            >
-              {lanToggling ? <Loader2 className="size-3.5 animate-spin" /> : null}
-              {lan?.enabled ? "Turn off" : "Turn on"}
-            </Button>
+            {/* Changing it needs business.manage_settings (enforced by the API too). */}
+            {canBuyLicence ? (
+              <Button
+                type="button"
+                size="sm"
+                variant={lan?.enabled ? "outline" : "default"}
+                disabled={lanToggling}
+                onClick={() => void onToggleLan()}
+              >
+                {lanToggling ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                {lan?.enabled ? "Turn off" : "Turn on"}
+              </Button>
+            ) : null}
           </SectionHead>
 
-          {lan?.enabled && lan.lanUrl ? (
+          {lan?.enabled && shareUrl ? (
             <div className="flex items-center gap-4">
               <DesktopLanQr
-                url={lan.lanUrl}
+                url={shareUrl}
                 size={112}
                 className="shrink-0 rounded-[2px] border border-border/60 bg-white p-1"
               />
               <div className="min-w-0 space-y-2">
                 <p className="text-xs text-muted-foreground">Scan, or open:</p>
-                <code className="block whitespace-nowrap font-mono text-sm" title={lan.lanUrl}>
-                  {lan.lanUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                <code className="block whitespace-nowrap font-mono text-sm" title={shareUrl}>
+                  {hostOf(shareUrl)}
                 </code>
-                <Button type="button" size="sm" variant="outline" onClick={copyLanUrl}>
-                  <Copy className="size-3.5" />
-                  Copy link
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={copyLanUrl}>
+                    <Copy className="size-3.5" />
+                    Copy link
+                  </Button>
+                  {lan.hostUrl && lan.lanUrl ? (
+                    <button
+                      type="button"
+                      className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                      onClick={() => setLanShareByIp((v) => !v)}
+                    >
+                      {lanShareByIp ? "Use the name instead" : "Device can't open it? Use the number"}
+                    </button>
+                  ) : null}
+                </div>
               </div>
             </div>
+          ) : null}
+
+          {lan?.enabled && lan.lanUrl && lan.previousLanUrl ? (
+            <div
+              role="status"
+              className="space-y-2 rounded-[2px] border border-amber-400/40 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-600/30 dark:bg-amber-950/35 dark:text-amber-50"
+            >
+              <p>
+                <span className="font-semibold">This PC&apos;s network address changed</span>{" "}
+                from <code className="font-mono">{hostOf(lan.previousLanUrl)}</code> to{" "}
+                <code className="font-mono">{hostOf(lan.lanUrl)}</code>. Phones and tablets
+                saved on the old number can&apos;t reach the till: scan the code above on
+                each one.
+              </p>
+              {canBuyLicence ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={lanAcknowledging}
+                  onClick={() => void onAcknowledgeLanAddress()}
+                >
+                  {lanAcknowledging ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                  Done, devices updated
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {lan?.enabled && lan.lanUrl ? (
+            <p className="text-xs text-muted-foreground">
+              {lan.hostUrl
+                ? "Devices that use the number instead of the name lose the till when it changes. To stop that, reserve "
+                : "To keep this address from changing, reserve "}
+              <code className="font-mono">{hostOf(lan.lanUrl).replace(/:\d+$/, "")}</code> for
+              this PC in your Wi‑Fi router (often called DHCP reservation or a static lease).
+            </p>
           ) : null}
 
           {lan?.restartRequired ? (
@@ -1231,6 +1308,9 @@ export default function DesktopSettingsPage() {
         </section>
         </div>
       </div>
+
+      {/* Websites allowed to use this PC's printer helper (ADR 0075) */}
+      <PrintBridgeSitesCard />
 
       {/* Updates — shell auto-update (kiosk.ke download build) */}
       <DesktopUpdateCard />
@@ -1326,4 +1406,9 @@ export default function DesktopSettingsPage() {
       </section>
     </div>
   );
+}
+
+/** {@code http://192.168.1.5:5050/} → {@code 192.168.1.5:5050}. */
+function hostOf(url: string): string {
+  return url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }

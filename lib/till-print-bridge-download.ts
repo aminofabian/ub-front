@@ -77,6 +77,30 @@ export function tillBridgeHasTerminalInstall(os: TillBridgeDownloadOs): boolean 
   return os === "macos" || os === "linux";
 }
 
+/**
+ * Microsoft Store product ID of the Kiosk Print Bridge app, or null until the product
+ * is reserved in Partner Center (docs/plans/PRINT_BRIDGE_MICROSOFT_STORE_PLAN.md).
+ * While null, Windows shops see only the direct download.
+ */
+export const KIOSK_PRINT_BRIDGE_STORE_ID: string | null = null;
+
+/**
+ * The Store page for this system, or null. Windows 10/11 only: the Store app needs
+ * Windows 10 1809 or later, so Windows 7 keeps the direct download alone. The direct
+ * download stays offered beside it — both install the same kind of helper.
+ */
+export function tillBridgeStoreUrl(
+  os: TillBridgeDownloadOs,
+  storeId: string | null = KIOSK_PRINT_BRIDGE_STORE_ID,
+): string | null {
+  const id = storeId?.trim();
+  if (os !== "windows" || !id || !/^[A-Za-z0-9]{12}$/.test(id)) return null;
+  return `https://apps.microsoft.com/detail/${id}`;
+}
+
+/** How the person is installing the helper, for the progress steps. */
+export type TillBridgeInstallVia = "download" | "terminal" | "store";
+
 /** The one thing to do with the download, in the words of the system it was made for. */
 export function tillBridgeInstallHint(os: TillBridgeDownloadOs): string {
   switch (os) {

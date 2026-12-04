@@ -13,6 +13,8 @@ import {
   type TillCupsPrinter,
   LOOPBACK_BLOCKED_HINT,
   queryLoopbackPermission,
+  tillBridgeApprovalHint,
+  tillBridgeNeedsApproval,
 } from "@/lib/till-print-bridge";
 import { cn } from "@/lib/utils";
 
@@ -83,6 +85,13 @@ export function CupsPrinterPicker({
               : `Till Print Bridge is not running. ${TILL_BRIDGE_START_HINT}`;
         setError(msg);
         toast.error(msg, { duration: compact ? 8_000 : 12_000 });
+        setPrinters(null);
+        return;
+      }
+      if (tillBridgeNeedsApproval(health)) {
+        const msg = tillBridgeApprovalHint();
+        setError(msg);
+        toast.error(msg, { duration: 12_000 });
         setPrinters(null);
         return;
       }

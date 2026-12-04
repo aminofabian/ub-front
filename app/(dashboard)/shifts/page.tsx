@@ -550,6 +550,11 @@ function ShiftRow({
                 Automatic · shifts were off
               </span>
             ) : null}
+            {shift.ownedByTill ? (
+              <span className="block truncate text-[11px] text-muted-foreground">
+                On the shop computer
+              </span>
+            ) : null}
             <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-muted-foreground">
               <MapPin className="size-3 shrink-0" aria-hidden />
               <span className="truncate">{shift.branchName}</span>
@@ -1323,7 +1328,9 @@ function ShiftDetail({
     opening != null && expected != null ? expected - opening : null;
   const showTillWalk = !drawoutsLoading && drawoutTotals.live > 0;
   const isOpenShift = detail.status === "open";
-  const showEditOpening = Boolean(canUpdateOpening && isOpenShift);
+  // A Kiosk Desktop till's shift: changed on that computer only (ADR 0077).
+  const ownedByTill = detail.ownedByTill === true;
+  const showEditOpening = Boolean(canUpdateOpening && isOpenShift && !ownedByTill);
 
   const tabs = [
     { id: "overview", label: "Overview", icon: ClipboardList },
@@ -1333,6 +1340,12 @@ function ShiftDetail({
 
   return (
     <div className="flex h-full flex-col">
+      {ownedByTill ? (
+        <p className="border-b border-border/50 px-3 py-2 text-xs text-muted-foreground">
+          This shift runs on the shop computer. Close it, change its float, record drawouts
+          and void or refund its sales there.
+        </p>
+      ) : null}
       {/* Segmented tab bar */}
       <div className="border-b border-border/50 p-2">
         <div className="flex gap-1 border border-border/50 bg-muted/20 p-1">
@@ -1621,7 +1634,7 @@ function ShiftDetail({
             ) : (
               <DrawoutList
                 drawouts={drawouts}
-                canApprove={canApproveDrawouts}
+                canApprove={canApproveDrawouts && !ownedByTill}
                 highlightId={highlightDrawoutId}
                 onChanged={() => {
                   setReloadToken((n) => n + 1);

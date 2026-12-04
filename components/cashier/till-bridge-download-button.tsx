@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Download } from "lucide-react";
+import { Check, Copy, Download, Store } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,7 @@ import {
   tillBridgeDownloadHref,
   tillBridgeDownloadLabel,
   tillBridgeHasTerminalInstall,
+  tillBridgeStoreUrl,
   TILL_BRIDGE_DOWNLOADS,
   TILL_BRIDGE_TERMINAL_INSTALL,
   type TillBridgeDownloadOs,
@@ -25,10 +26,11 @@ type TillBridgeDownloadButtonProps = {
   /** When the bridge is already installed — label as update/reinstall. */
   update?: boolean;
   /**
-   * Called when a download starts. A caller that then shows its own progress (waiting for
-   * the helper, connecting the printer) passes this, and the toast is left out.
+   * Called when a download starts, or the Microsoft Store page is opened (`via` "store").
+   * A caller that then shows its own progress (waiting for the helper, connecting the
+   * printer) passes this, and the toast is left out.
    */
-  onDownloadStarted?: (os: TillBridgeDownloadOs) => void;
+  onDownloadStarted?: (os: TillBridgeDownloadOs, via?: "download" | "store") => void;
 };
 
 function toastForOs(os: TillBridgeDownloadOs): string {
@@ -98,23 +100,47 @@ export function TillBridgeDownloadButton({
   const onDownload = (target: TillBridgeDownloadOs) => {
     void downloadTillPrintBridge(target);
     if (onDownloadStarted) {
-      onDownloadStarted(target);
+      onDownloadStarted(target, "download");
       return;
     }
     toast.message(toastForOs(target), { duration: 8_000 });
+  };
+  // Windows 10/11: the Microsoft Store app and the direct download, side by side.
+  const storeUrl = tillBridgeStoreUrl(resolved);
+  const onStore = () => {
+    if (onDownloadStarted) {
+      onDownloadStarted(resolved, "store");
+      return;
+    }
+    toast.message(
+      "Install Kiosk Print Bridge from the Microsoft Store, open it once, then Detect printers.",
+      { duration: 8_000 },
+    );
   };
 
   return (
     <div className={cn("flex flex-col gap-1", className)}>
       <div className={cn("flex flex-wrap items-center gap-1.5", compact && "gap-1")}>
+        {storeUrl ? (
+          <Button
+            asChild
+            variant={compact || update ? "outline" : "default"}
+            size={compact ? "xs" : "sm"}
+          >
+            <a href={storeUrl} target="_blank" rel="noopener noreferrer" onClick={onStore}>
+              <Store className="size-3.5" aria-hidden />
+              Get it from Microsoft Store
+            </a>
+          </Button>
+        ) : null}
         <Button
           type="button"
-          variant={compact || update ? "outline" : "default"}
+          variant={storeUrl || compact || update ? "outline" : "default"}
           size={compact ? "xs" : "sm"}
           onClick={() => onDownload(resolved === "windows7" ? "windows7" : resolved)}
         >
           <Download className="size-3.5" aria-hidden />
-          {label}
+          {storeUrl ? (update ? "Update direct download" : "Direct download") : label}
         </Button>
       </div>
       {!compact ? (

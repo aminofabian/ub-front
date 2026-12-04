@@ -10458,6 +10458,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/desktop/sync/supplier-invoice-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Till → cloud. Paid total per supplier bill for the given bill ids of the caller's business (0 when nothing is paid). See ADR 0071. */
+        post: operations["supplierInvoicePayments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/desktop/sync/stock-reconcile": {
         parameters: {
             query?: never;
@@ -10481,7 +10498,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** @description Cloud → till. Shifts changed at/after `since` with their drawouts (sales omitted); each till skips its own. See ADR 0072. */
+        get: operations["cloudShifts"];
         put?: never;
         post: operations["ingestShifts"];
         delete?: never;
@@ -19432,6 +19450,141 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/desktop-license/prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Licence options on sale (ADR 0073). */
+        get: operations["desktopLicensePrices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/desktop-license/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Called by a connected till (owner sign-in, business.manage_subscription). Returns a 24 h pay link for this machine and plan. */
+        post: operations["createDesktopLicenseOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/desktop-license/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Order status for the till; carries the licence token once issued. */
+        get: operations["desktopLicenseOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/desktop-license/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The best still-valid licence issued to the caller's shop for this machine, so a till that lost its key (backup restore, reinstall) installs it again. Empty token when there is none. Needs business.manage_subscription. */
+        get: operations["desktopLicenseCurrent"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/desktop-license/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public pay page data for the link token. No sign-in. */
+        get: operations["publicDesktopLicenseOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/desktop-license/{token}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["publicDesktopLicenseStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/desktop-license/{token}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sends a platform M-Pesa Express prompt for the order amount. */
+        post: operations["payPublicDesktopLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/desktop/sync/sales/changed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Cloud → till. Sales whose row changed at/after `since` (payment corrections, voids, refunds), oldest change first, 500 per page. Same shape as GET /sales. See ADR 0072. */
+        get: operations["changedCloudSales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/desktop/sync/sales": {
         parameters: {
             query?: never;
@@ -22634,6 +22787,10 @@ export interface components {
             allowSupplierWriteForCashier?: boolean;
             allowLinkProductsForStockManager?: boolean;
             allowLinkProductsForCashier?: boolean;
+            allowLinkProductsForGroceryClerk?: boolean;
+            allowCreateProductsForStockManager?: boolean;
+            allowCreateProductsForCashier?: boolean;
+            allowCreateProductsForGroceryClerk?: boolean;
         };
         TenantBrandingDto: {
             displayName?: string;
@@ -24526,6 +24683,11 @@ export interface components {
             connection: "system" | "network" | "none";
             /** @description OS print queue name. Never a network printer's address. */
             printerName?: string;
+            /**
+             * Format: int32
+             * @description TCP port of a network printer (connection network only; ignored otherwise). The host is never sent. ADR 0075.
+             */
+            printerPort?: number;
             bridgeVersion?: string;
             bridgePlatform?: string;
             /** @enum {string} */
@@ -29095,6 +29257,11 @@ export interface components {
             status: string;
             notes?: string;
             lines?: components["schemas"]["InvoiceLineData"][];
+            /**
+             * Format: date-time
+             * @description When the bill was recorded; null from older builds.
+             */
+            createdAt?: string;
         };
         InvoiceLineData: {
             id: string;
@@ -29140,6 +29307,63 @@ export interface components {
         };
         SupplySyncSnapshot: {
             supplies?: components["schemas"]["SupplyData"][];
+        };
+        DesktopLicensePriceView: {
+            planCode?: string;
+            label?: string;
+            /**
+             * Format: int32
+             * @description null = all-time
+             */
+            durationDays?: number;
+            priceKes?: number;
+        };
+        PublicDesktopLicenseOrder: {
+            businessName?: string;
+            planLabel?: string;
+            /** Format: int32 */
+            durationDays?: number;
+            amountKes?: number;
+            machineIdShort?: string;
+            /** @description AWAITING_PAYMENT */
+            status?: string;
+            maskedPhone?: string;
+            /** Format: date-time */
+            linkExpiresAt?: string;
+        };
+        CloudShiftsSnapshot: {
+            shifts?: components["schemas"]["ShiftData"][];
+        };
+        DrawoutSyncData: {
+            id: string;
+            category: string;
+            amount: number;
+            description?: string;
+            recipientName?: string;
+            recipientContact?: string;
+            reference?: string;
+            status: string;
+            /** Format: int32 */
+            approvalTier?: number;
+            initiatedBy?: string;
+            approvedBy?: string;
+            /** Format: date-time */
+            approvedAt?: string;
+            rejectionReason?: string;
+            voidReason?: string;
+            /** Format: date-time */
+            voidedAt?: string;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        SupplierInvoicePaymentsRequest: {
+            invoiceIds: string[];
+        };
+        SupplierInvoicePaymentsSnapshot: {
+            invoices?: {
+                invoiceId?: string;
+                amountPaid?: number;
+            }[];
         };
         SupplySyncAck: {
             /** Format: int32 */
@@ -29243,6 +29467,8 @@ export interface components {
             closedAt?: string;
             cashTakenOut?: number;
             sales?: components["schemas"]["SaleData"][];
+            /** @description The shift's cash drawouts; display copies on the receiving side (ADR 0072). */
+            drawouts?: components["schemas"]["DrawoutSyncData"][];
         };
         ShiftSyncRequest: {
             shifts?: components["schemas"]["ShiftData"][];
@@ -30577,6 +30803,10 @@ export interface components {
             allowSupplierWriteForCashier?: boolean;
             allowLinkProductsForStockManager?: boolean;
             allowLinkProductsForCashier?: boolean;
+            allowLinkProductsForGroceryClerk?: boolean;
+            allowCreateProductsForStockManager?: boolean;
+            allowCreateProductsForCashier?: boolean;
+            allowCreateProductsForGroceryClerk?: boolean;
         };
         UpdateBusinessRequest: {
             name?: string;
@@ -36106,6 +36336,11 @@ export interface components {
             receiptNo?: number;
             items?: components["schemas"]["CloudSaleItemData"][];
             payments?: components["schemas"]["CloudSalePaymentData"][];
+            /**
+             * Format: date-time
+             * @description When the sale last changed online (changed-sales paging); null from older builds.
+             */
+            updatedAt?: string;
         };
         CloudSaleItemData: {
             id?: string;
@@ -55745,6 +55980,30 @@ export interface operations {
             };
         };
     };
+    supplierInvoicePayments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierInvoicePaymentsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierInvoicePaymentsSnapshot"];
+                };
+            };
+        };
+    };
     stockReconcile: {
         parameters: {
             query?: never;
@@ -55765,6 +56024,28 @@ export interface operations {
                 };
                 content: {
                     "*/*": number;
+                };
+            };
+        };
+    };
+    cloudShifts: {
+        parameters: {
+            query?: {
+                since?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CloudShiftsSnapshot"];
                 };
             };
         };
@@ -70853,6 +71134,216 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DrawoutResponse"][];
+                };
+            };
+        };
+    };
+    desktopLicensePrices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DesktopLicensePriceView"][];
+                };
+            };
+        };
+    };
+    createDesktopLicenseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    machineId: string;
+                    plan: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        orderId?: string;
+                        planCode?: string;
+                        planLabel?: string;
+                        amountKes?: number;
+                        payUrl?: string;
+                        /** Format: date-time */
+                        linkExpiresAt?: string;
+                    };
+                };
+            };
+        };
+    };
+    desktopLicenseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        orderId?: string;
+                        status?: string;
+                        planLabel?: string;
+                        amountKes?: number;
+                        licenseToken?: string;
+                        /** Format: date-time */
+                        licenseExpiresAt?: string;
+                        /** Format: date-time */
+                        linkExpiresAt?: string;
+                    };
+                };
+            };
+        };
+    };
+    desktopLicenseCurrent: {
+        parameters: {
+            query: {
+                machineId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        licenseToken?: string | null;
+                        /** Format: date-time */
+                        licenseExpiresAt?: string | null;
+                    };
+                };
+            };
+        };
+    };
+    publicDesktopLicenseOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicDesktopLicenseOrder"];
+                };
+            };
+        };
+    };
+    publicDesktopLicenseStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PublicDesktopLicenseOrder"];
+                };
+            };
+        };
+    };
+    payPublicDesktopLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    phone: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": {
+                        status?: string;
+                        message?: string;
+                    };
+                };
+            };
+        };
+    };
+    changedCloudSales: {
+        parameters: {
+            query: {
+                since: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CloudSalesSnapshot"];
                 };
             };
         };

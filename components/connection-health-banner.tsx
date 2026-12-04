@@ -7,6 +7,7 @@ import {
   subscribeConnectionHealth,
   type ConnectionHealth,
 } from "@/lib/connection-health";
+import { isRemoteDesktopClient, requestHostProbe } from "@/lib/host-reachability";
 import { cn } from "@/lib/utils";
 
 const COPY: Record<
@@ -24,23 +25,54 @@ const COPY: Record<
 };
 
 /**
+ * LAN till (another device on `http://<lan-ip>:5050`) whose shop computer
+ * stopped answering. No Reload here: over plain http the page can't be cached,
+ * so a reload lands on the browser's "can't reach this site" page.
+ */
+const LAN_HOST_DOWN_COPY = {
+  label: "Can't reach the till computer",
+  hint: "Your work is safe on this device and sends when it's back. Don't refresh this page.",
+};
+
+/**
  * Ambient connection strip. Replaces the "Request failed" toast for transport
  * failures: it never interrupts, it disappears on its own when a request
  * succeeds, and it never blames the user for a gateway timeout.
  */
 export function ConnectionHealthBanner() {
   const [state, setState] = useState<ConnectionHealth>("ok");
+  // Read after mount: the desktop static export renders without `window`.
+  const [lanTill, setLanTill] = useState(false);
 
   useEffect(() => {
+    setLanTill(isRemoteDesktopClient());
     setState(getConnectionHealth());
     return subscribeConnectionHealth(setState);
   }, []);
+
+  const lanHostDown = lanTill && state === "offline";
+
+  // While the till computer is down, confirm before leaving the page. Desktop
+  // and Android browsers honour this; iPad Safari mostly ignores it, hence the
+  // copy.
+  useEffect(() => {
+    if (!lanHostDown) {
+      return;
+    }
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      // Older browsers need returnValue set to show the prompt.
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [lanHostDown]);
 
   if (state === "ok") {
     return null;
   }
 
-  const copy = COPY[state];
+  const copy = lanHostDown ? LAN_HOST_DOWN_COPY : COPY[state];
 
   return (
     <div
@@ -66,10 +98,10 @@ export function ConnectionHealthBanner() {
         </p>
         <button
           type="button"
-          onClick={() => window.location.reload()}
+          onClick={() => (lanHostDown ? void requestHostProbe() : window.location.reload())}
           className="ml-auto shrink-0 text-sm font-medium underline underline-offset-4 hover:no-underline"
         >
-          Reload
+          {lanHostDown ? "Check again" : "Reload"}
         </button>
       </div>
     </div>

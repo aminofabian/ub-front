@@ -1,6 +1,7 @@
 "use client";
 
 import { getBrowserOnline, subscribeOnlineStatus } from "@/lib/browser-network";
+import { markHostAnswered, requestHostProbe } from "@/lib/host-reachability";
 
 /**
  * Connection health, not error reporting.
@@ -113,6 +114,8 @@ function armStaleTimer(): void {
 
 /** A request could not reach the backend, or the backend answered with nothing usable. */
 export function markApiTrouble(): void {
+  // LAN till: check the shop computer now rather than at the next tick.
+  requestHostProbe();
   lastTroubleAt = Date.now();
   consecutiveTrouble += 1;
   if (!getBrowserOnline()) {
@@ -127,6 +130,7 @@ export function markApiTrouble(): void {
 
 /** Any successful round-trip clears the state — recovery needs no announcement. */
 export function markApiSuccess(): void {
+  markHostAnswered();
   consecutiveTrouble = 0;
   if (staleTimer) {
     clearTimeout(staleTimer);

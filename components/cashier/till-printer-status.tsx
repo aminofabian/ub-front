@@ -26,6 +26,7 @@ import { reportTillPrinterStatus } from "@/lib/till-printer-report";
 import {
   tillBridgeInstallHint,
   type TillBridgeDownloadOs,
+  type TillBridgeInstallVia,
 } from "@/lib/till-print-bridge-download";
 import {
   autoPickReceiptPrinter,
@@ -37,6 +38,8 @@ import {
   REQUIRED_WIN_LIST_ENGINE,
   REQUIRED_WIN_PRINT_ENGINE,
   setLocalTillCupsName,
+  tillBridgeApprovalHint,
+  tillBridgeNeedsApproval,
   type TillBridgeHealth,
 } from "@/lib/till-print-bridge";
 import { cn } from "@/lib/utils";
@@ -95,8 +98,8 @@ export function TillPrinterStatus({
   const [installWait, setInstallWait] = useState<{
     os: TillBridgeDownloadOs;
     startedAt: number;
-    /** Downloaded from the browser, or the Terminal line was copied. */
-    via: "download" | "terminal";
+    /** Downloaded from the browser, the Terminal line was copied, or the Store opened. */
+    via: TillBridgeInstallVia;
   } | null>(null);
   /** What the automatic printer search found once the helper was up. */
   const [autoPick, setAutoPick] = useState<
@@ -208,6 +211,9 @@ export function TillPrinterStatus({
   }, []);
   useEffect(() => {
     if (IS_DESKTOP || bridgeUp !== true || autoPickTriedRef.current) return;
+    // The helper would refuse the list until this site is allowed (ADR 0075);
+    // this runs again when the next health check says it is.
+    if (tillBridgeNeedsApproval(health)) return;
     if (branchName || localName || health?.printerName?.trim()) return;
     autoPickTriedRef.current = true;
     // One attempt per page: it must survive this effect re-running on the next health
@@ -275,8 +281,11 @@ export function TillPrinterStatus({
     health?.platform === "win32" &&
     (health.printEngine !== REQUIRED_WIN_PRINT_ENGINE ||
       (health.win7 !== true && health.listEngine !== REQUIRED_WIN_LIST_ENGINE));
+  /** The helper is running but refuses this site until it is allowed on this PC (ADR 0075). */
+  const needsApproval = !IS_DESKTOP && tillBridgeNeedsApproval(health);
   const printerReady = Boolean(
     bridgeUp &&
+      !needsApproval &&
       !winEngineStale &&
       (effectiveName || (IS_DESKTOP && desktopNetworkReady)),
   );
@@ -471,12 +480,17 @@ export function TillPrinterStatus({
         </>
       ) : (
         <>
-          {!bridgeUp || winEngineStale ? (
+          {needsApproval ? (
+            <p role="status" className="leading-snug text-foreground">
+              {tillBridgeApprovalHint()}
+            </p>
+          ) : null}
+          {(!bridgeUp || winEngineStale) && !needsApproval ? (
             <TillBridgeDownloadButton
               compact={compact}
               update={Boolean(winEngineStale)}
-              onDownloadStarted={(os) =>
-                setInstallWait({ os, startedAt: Date.now(), via: "download" })
+              onDownloadStarted={(os, via) =>
+                setInstallWait({ os, startedAt: Date.now(), via: via ?? "download" })
               }
             />
           ) : null}
@@ -503,7 +517,7 @@ export function TillPrinterStatus({
               }
             />
           ) : null}
-          {bridgeUp ? (
+          {bridgeUp && !needsApproval ? (
             <CupsPrinterPicker
               compact={compact}
               value={effectiveName}
@@ -599,7 +613,9 @@ export function TillPrinterStatus({
           }}
         >
           <Printer className={cn("shrink-0", compact ? "size-3" : "size-3.5")} aria-hidden />
-          <span className="min-w-0 truncate font-medium">Receipts on screen</span>
+          <span className="min-w-0 truncate font-medium">
+            {needsApproval ? "Allow printing on this PC" : "Receipts on screen"}
+          </span>
           <ChevronDown
             className={cn(
               "size-3 shrink-0 text-muted-foreground/70 transition-transform",
@@ -682,7 +698,7 @@ function InstallProgress({
   printer,
 }: {
   os: TillBridgeDownloadOs;
-  via: "download" | "terminal";
+  via: TillBridgeInstallVia;
   helperUp: boolean;
   printer: "waiting" | "connected" | "choose";
 }) {
@@ -692,7 +708,9 @@ function InstallProgress({
       text:
         via === "terminal"
           ? "Install line copied."
-          : "Downloaded. It is in your Downloads folder.",
+          : via === "store"
+            ? "Microsoft Store opened."
+            : "Downloaded. It is in your Downloads folder.",
     },
     {
       done: helperUp,
@@ -700,7 +718,9 @@ function InstallProgress({
         ? "Helper installed and running."
         : via === "terminal"
           ? "Open Terminal, paste the line and press Return. This page is watching for it."
-          : `${tillBridgeInstallHint(os)} This page is watching for it.`,
+          : via === "store"
+            ? "Install Kiosk Print Bridge from the Store, then open it once. This page is watching for it."
+            : `${tillBridgeInstallHint(os)} This page is watching for it.`,
     },
     {
       done: printer === "connected",

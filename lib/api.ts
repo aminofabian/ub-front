@@ -79,6 +79,12 @@ import {
 } from "@/lib/problem";
 import { notifySubscriptionBlocked } from "@/lib/subscription-events";
 import { markApiSuccess, markApiTrouble } from "@/lib/connection-health";
+import {
+  isHostReachable,
+  isRemoteDesktopClient,
+  markHostAnswered,
+  reportHostMiss,
+} from "@/lib/host-reachability";
 import { toast } from "sonner";
 import {
   ApiUnreachableError,
@@ -11968,6 +11974,11 @@ export type ShiftRecord = {
   tillLabel?: string | null;
   openingDenominations?: DenominationRecord[];
   closingDenominations?: DenominationRecord[];
+  /**
+   * A shift a Kiosk Desktop till owns (cloud only). Its close, float edits,
+   * drawouts and sale voids/refunds happen on that till; the API refuses them.
+   */
+  ownedByTill?: boolean;
 };
 
 export async function postOpenShift(body: {
@@ -12200,6 +12211,11 @@ export type ShiftListItem = {
   cashTakenOut?: number | string | null;
   /** The hidden shift the system keeps for a till while shifts are switched off. */
   autoManaged?: boolean;
+  /**
+   * A shift a Kiosk Desktop till owns (cloud only). Its close, float edits,
+   * drawouts and sale voids/refunds happen on that till; the API refuses them.
+   */
+  ownedByTill?: boolean;
 };
 
 export type ShiftListResponse = {
@@ -12307,6 +12323,7 @@ type ShiftDetailRaw = {
   salesSummary?: unknown[];
   expenses?: unknown[];
   auditLog?: unknown[];
+  ownedByTill?: boolean;
 };
 
 export async function fetchShiftDetail(shiftId: string): Promise<ShiftRecord> {
@@ -12336,6 +12353,7 @@ export async function fetchShiftDetail(shiftId: string): Promise<ShiftRecord> {
     closeJournalEntryId: null,
     openingDenominations: raw.openingDenominations,
     closingDenominations: raw.closingDenominations,
+    ownedByTill: raw.ownedByTill === true,
   };
 }
 
@@ -12895,6 +12913,8 @@ function isTransientSaleFailure(r: PostSaleAttemptResult): boolean {
 
 const POST_SALE_RETRY_ATTEMPTS = 12;
 const POST_SALE_RETRY_DELAY_MS = 400;
+/** LAN till only: per-attempt cap so a sleeping shop computer can't hang a sale. */
+const POST_SALE_LAN_TIMEOUT_MS = 8_000;
 
 export async function tryPostSale(
   body: PostSalePayload,
@@ -12934,12 +12954,20 @@ export async function tryPostSale(
     const headersInit = buildRequestHeaders(true, session?.accessToken, method);
     const headers = new Headers(headersInit);
     headers.set("Idempotency-Key", key);
+    // LAN till: a sleeping shop computer can leave the request hanging with
+    // no answer, so give up after POST_SALE_LAN_TIMEOUT_MS. Safe to retry or
+    // queue: the server dedupes on the Idempotency-Key.
+    const controller = isRemoteDesktopClient() ? new AbortController() : null;
+    const timeout = controller
+      ? setTimeout(() => controller.abort(), POST_SALE_LAN_TIMEOUT_MS)
+      : null;
     try {
       const response = await fetch(apiUrl(path), {
         method,
         headers,
         credentials: AUTH_FETCH_CREDENTIALS,
         body: JSON.stringify(buildJsonPostSaleBody(body)),
+        signal: controller?.signal,
       });
       return { kind: "response", response };
     } catch {
@@ -12950,6 +12978,10 @@ export async function tryPostSale(
         path,
       });
       return { kind: "network", message: USER_API_UNREACHABLE_MESSAGE };
+    } finally {
+      if (timeout) {
+        clearTimeout(timeout);
+      }
     }
   };
 
@@ -13017,10 +13049,20 @@ export async function tryPostSaleWithRetries(
   for (let i = 0; i < maxAttempts; i++) {
     last = await tryPostSale(body, idempotencyKey);
     if (last.ok) {
+      markHostAnswered();
       return last;
     }
     if (!isTransientSaleFailure(last)) {
       return last;
+    }
+    // LAN till: no answer at all counts as a miss and triggers a probe. If the
+    // shop computer is down, queue the sale now instead of spending the rest
+    // of the retry budget on it.
+    if (isRemoteDesktopClient()) {
+      const hostUp = last.status === 0 ? await reportHostMiss() : isHostReachable();
+      if (!hostUp) {
+        return last;
+      }
     }
     if (i < maxAttempts - 1) {
       await new Promise((r) => setTimeout(r, delayMs));
@@ -18217,5 +18259,64 @@ export async function sendSupplyMessage(localSupplierId: string, body: string): 
 export async function markSupplyMessageRead(messageId: string): Promise<void> {
   await request<unknown>(`/api/v1/supplier-page/supply/messages/${encodeURIComponent(messageId)}/read`, {
     method: "POST",
+  });
+}
+
+// ── Customer balances: shop PC and online (ADR 0078 §3) ────────────────────
+// Owner only, online only. Not in the generated types yet: the endpoints are in
+// docs/openapi/phase-1.yaml but codegen waits for other unfinished work there.
+
+export type CustomerBalanceTotals = {
+  owed: number | string | null;
+  wallet: number | string | null;
+  points: number | null;
+  changedAt: string | null;
+};
+
+export type CustomerBalanceSyncLine = {
+  customerId: string;
+  customerName: string | null;
+  till: CustomerBalanceTotals;
+  online: CustomerBalanceTotals;
+  /** The side changed most recently. */
+  suggestedSide: "till" | "cloud";
+  chosenSide: "till" | "cloud" | null;
+};
+
+export type CustomerBalanceSyncFlagged = {
+  customerId: string;
+  customerName: string | null;
+  owed: number | string;
+  creditLimit: number | string | null;
+  wallet: number | string;
+  points: number;
+};
+
+export type CustomerBalanceSyncState = {
+  status: "none" | "requested" | "compared" | "resolved" | "active";
+  requestedAt: string | null;
+  comparedAt: string | null;
+  resolvedAt: string | null;
+  activatedAt: string | null;
+  lines: CustomerBalanceSyncLine[];
+  flagged: CustomerBalanceSyncFlagged[];
+};
+
+export async function getCustomerBalanceSync(): Promise<CustomerBalanceSyncState> {
+  return request<CustomerBalanceSyncState>("/api/v1/credits/movement-sync");
+}
+
+export async function startCustomerBalanceComparison(): Promise<CustomerBalanceSyncState> {
+  return request<CustomerBalanceSyncState>("/api/v1/credits/movement-sync/start", {
+    method: "POST",
+  });
+}
+
+export async function resolveCustomerBalanceComparison(
+  choices: { customerId: string; side: "till" | "cloud" }[],
+): Promise<CustomerBalanceSyncState> {
+  return request<CustomerBalanceSyncState>("/api/v1/credits/movement-sync/resolve", {
+    method: "POST",
+    body: { choices },
   });
 }

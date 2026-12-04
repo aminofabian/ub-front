@@ -42,6 +42,17 @@ describe("shouldSendPrinterReport", () => {
     ).toBe(true);
   });
 
+  it("sends at once when a network printer's port changes", () => {
+    const net = { outcome: "printed" as const, connection: "network" as const, printerPort: 9100 };
+    const last = { key: printerReportKey(net), at: 1_000 };
+    expect(shouldSendPrinterReport(last, { ...net, printerPort: 9101 }, 1_001)).toBe(true);
+    expect(shouldSendPrinterReport(last, net, 1_001)).toBe(false);
+  });
+
+  it("ignores a stray port when the printer is not on the network", () => {
+    expect(printerReportKey({ ...printed, printerPort: 9100 })).toBe(printerReportKey(printed));
+  });
+
   it("ignores a stray printer name when there is no printer", () => {
     expect(
       printerReportKey({ outcome: "no_printer", connection: "none", printerName: "x" }),
@@ -54,17 +65,29 @@ describe("printerConnectionOf", () => {
     expect(printerConnectionOf({ cupsName: " XP-80 ", host: "192.168.1.50" })).toEqual({
       connection: "system",
       printerName: "XP-80",
+      printerPort: null,
     });
   });
 
-  it("reports a network printer without its address", () => {
-    expect(printerConnectionOf({ host: "192.168.1.50" })).toEqual({
+  it("reports a network printer's port without its address", () => {
+    expect(printerConnectionOf({ host: "192.168.1.50", port: 9101 })).toEqual({
       connection: "network",
       printerName: null,
+      printerPort: 9101,
     });
+  });
+
+  it("falls back to 9100 like the bridge client", () => {
+    for (const port of [undefined, null, 0, -1, 70000, 91.5]) {
+      expect(printerConnectionOf({ host: "10.0.0.2", port }).printerPort).toBe(9100);
+    }
   });
 
   it("reports none when nothing is set", () => {
-    expect(printerConnectionOf({})).toEqual({ connection: "none", printerName: null });
+    expect(printerConnectionOf({})).toEqual({
+      connection: "none",
+      printerName: null,
+      printerPort: null,
+    });
   });
 });

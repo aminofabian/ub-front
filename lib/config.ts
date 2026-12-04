@@ -206,6 +206,8 @@ export const APP_ROUTES = {
   /** Credit sales put on tab — period pulse + feed. */
   creditsOnTab: "/credits",
   creditsPaymentClaims: "/credits/payment-claims",
+  /** Owner: compare and settle customer balances between the shop PC and online (ADR 0078). */
+  creditsBalanceSync: "/credits/balance-sync",
   purchasingIntelligence: "/purchasing/intelligence",
   purchasingAddSupplies: "/supplies",
   /** Supply spend report: period totals, trend, and supplier/category mix. */

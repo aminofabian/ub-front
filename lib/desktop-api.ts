@@ -37,6 +37,21 @@ export type DesktopLanStatus = {
    * port (other devices can't connect). Includes the admin command to open it.
    */
   firewallNote?: string | null;
+  /**
+   * Non-null when this PC's LAN address changed since the tablets were given
+   * it (the router handed out a new one): the old URL. Devices saved on it
+   * can't reach the till until they open `lanUrl`. Cleared by
+   * {@link acknowledgeDesktopLanAddress}.
+   */
+  previousLanUrl?: string | null;
+  /**
+   * Name-based URL the desktop app advertises on the network, e.g.
+   * `http://palmart.local:5050`. Keeps working when the router changes this
+   * PC's IP. Null until the app restarts with sharing on, or if advertising
+   * failed. Some Android devices can't open `.local` names; `lanUrl` is the
+   * fallback.
+   */
+  hostUrl?: string | null;
 };
 
 /** {@code GET /api/v1/desktop/backups} */
@@ -60,12 +75,22 @@ export function renewDesktopLicense(token: string): Promise<DesktopLicenseStatus
   });
 }
 
-export function fetchDesktopLanStatus(): Promise<DesktopLanStatus> {
-  return apiRequest<DesktopLanStatus>("/api/v1/desktop/lan/status");
+export function fetchDesktopLanStatus(
+  options?: { toast?: boolean; softAuth?: boolean },
+): Promise<DesktopLanStatus> {
+  return apiRequest<DesktopLanStatus>("/api/v1/desktop/lan/status", options);
 }
 
 export function toggleDesktopLan(): Promise<DesktopLanStatus> {
   return apiRequest<DesktopLanStatus>("/api/v1/desktop/lan/toggle", {
+    method: "POST",
+    toast: false,
+  });
+}
+
+/** The devices were re-pointed at the current address: stop flagging the change. */
+export function acknowledgeDesktopLanAddress(): Promise<DesktopLanStatus> {
+  return apiRequest<DesktopLanStatus>("/api/v1/desktop/lan/acknowledge-address", {
     method: "POST",
     toast: false,
   });

@@ -65,6 +65,7 @@ import {
   type DatePreset,
 } from "@/lib/analytics-date-range";
 import { APP_ROUTES } from "@/lib/config";
+import { IS_DESKTOP } from "@/lib/runtime";
 import {
   salesMute,
   salesPaper,
@@ -260,7 +261,11 @@ export function CreditActivityPage({
     canManageCustomers,
     canReviewPaymentClaims,
     canManageCreditSettings,
+    me,
   } = useDashboard();
+  // Owner, online only: compare balances with the shop PC (ADR 0078).
+  const canSyncBalancesWithPc =
+    !IS_DESKTOP && me?.role?.key?.trim().toLowerCase() === "owner";
   const { formatMoneyCompact: fmtKes } = useFormatMoney();
   const { branchId } = useSessionBranch();
   const [period, setPeriod] = useState<CreditPeriod>("today");
@@ -636,6 +641,16 @@ export function CreditActivityPage({
               <Link href={APP_ROUTES.creditsPaymentClaims}>
                 They say they paid
               </Link>
+            </Button>
+          ) : null}
+          {canSyncBalancesWithPc ? (
+            <Button
+              asChild
+              size="sm"
+              variant="outline"
+              className="h-8 rounded-none shadow-none"
+            >
+              <Link href={APP_ROUTES.creditsBalanceSync}>PC and online balances</Link>
             </Button>
           ) : null}
           {canViewCustomers ? (

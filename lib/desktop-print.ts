@@ -51,6 +51,7 @@ import {
   fetchTillCupsPrinters,
   getLocalTillCupsName,
   getLocalTillNetworkTarget,
+  isTillBridgeRefusal,
   isTillPrintBridgeUp,
   kickCashDrawerViaTillBridge,
   printEscPosViaTillBridge,
@@ -168,7 +169,8 @@ async function withOneRetry(run: () => Promise<void>): Promise<void> {
   try {
     await run();
   } catch (e) {
-    if (e instanceof Error && e.name === TILL_PRINT_TIMEOUT_ERROR) {
+    // A timeout may have printed; a refusal (ADR 0075) will be refused again.
+    if ((e instanceof Error && e.name === TILL_PRINT_TIMEOUT_ERROR) || isTillBridgeRefusal(e)) {
       throw e;
     }
     await new Promise((resolve) => window.setTimeout(resolve, 600));
@@ -689,10 +691,12 @@ export async function printTillSlip(
       const detected = await fetchTillCupsPrinters();
       cupsName =
         detected.suggested?.trim() || detected.defaultName?.trim() || "";
-    } catch {
+    } catch (e) {
       if (!quiet) {
         toast.error(
-          `${label} is on this till, but the printer helper is not running. ${TILL_BRIDGE_START_HINT}`,
+          isTillBridgeRefusal(e)
+            ? `${label} is on this till. ${(e as Error).message}`
+            : `${label} is on this till, but the printer helper is not running. ${TILL_BRIDGE_START_HINT}`,
           { duration: 14_000 },
         );
       }

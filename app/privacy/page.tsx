@@ -146,6 +146,35 @@ export default function PrivacyPage() {
         </p>
       </LegalSection>
 
+      <LegalSection heading="Kiosk Print Bridge (the printer helper for Windows)">
+        <p>
+          <strong className="font-semibold text-[var(--kiosk-text)]">
+            It works on your computer only.
+          </strong>{" "}
+          Kiosk Print Bridge runs only on the computer it is installed on. It
+          receives receipts and cash-drawer signals from the Kiosk till open in
+          a browser on that same computer and passes them to the receipt
+          printer. It does not send any of this, or anything else, to Kiosk or
+          anyone else.
+        </p>
+        <p>
+          <strong className="font-semibold text-[var(--kiosk-text)]">
+            What it keeps.
+          </strong>{" "}
+          The name of your receipt printer, the list of websites you have
+          allowed to print, and technical log files, all in the computer
+          user&rsquo;s application data folder.
+        </p>
+        <p>
+          <strong className="font-semibold text-[var(--kiosk-text)]">
+            Which websites can use it.
+          </strong>{" "}
+          Your shop on {PLATFORM_DOMAIN} can print straight away. Any other
+          website, such as your shop&rsquo;s own domain, can use it only after
+          you allow that website in the app.
+        </p>
+      </LegalSection>
+
       <LegalSection heading="Who we share it with">
         <p>
           We do not sell personal data. We share it only with providers who help

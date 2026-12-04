@@ -8,6 +8,7 @@ import { SessionReconnectBanner } from "@/components/auth/session-reconnect-bann
 import { SessionWaitScreen } from "@/components/auth/session-wait-screen";
 import { SignInArrival } from "@/components/auth/sign-in-handoff";
 import { ConnectionHealthBanner } from "@/components/connection-health-banner";
+import { DesktopLanAddressNotice } from "@/components/desktop/desktop-lan-address-notice";
 import { StaleClientReload } from "@/components/stale-client-reload";
 import { useAuthenticatedSession } from "@/hooks/use-authenticated-session";
 import {
@@ -67,6 +68,7 @@ export function AuthenticatedShellGate({ children }: AuthenticatedShellGateProps
     // Straight after a sign-in, the receipt sheet lifts off the work, once.
     body = (
       <>
+        <DesktopLanAddressNotice />
         {children}
         <SignInArrival />
       </>
