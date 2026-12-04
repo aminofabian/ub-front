@@ -6270,6 +6270,30 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
     word-break: break-word;
 }
 
+/* Narrow-roll layout: the name gets its own full-width line and qty / price /
+   total sit under their headers on the next line. With the name in column 1
+   the three number columns (~165px) left it ~19px on the 200px on-screen
+   preview, so names wrapped one letter per line. */
+#pos-receipt-print .pos-receipt-line-row {
+    row-gap: 0.05rem;
+}
+
+#pos-receipt-print .pos-receipt-line-row .pos-receipt-line-item {
+    grid-column: 1 / -1;
+}
+
+#pos-receipt-print .pos-receipt-line-row .pos-receipt-line-qty {
+    grid-column: 2;
+}
+
+#pos-receipt-print .pos-receipt-line-row .pos-receipt-line-price {
+    grid-column: 3;
+}
+
+#pos-receipt-print .pos-receipt-line-row .pos-receipt-line-total {
+    grid-column: 4;
+}
+
 #pos-receipt-print .pos-receipt-line-qty,
 #pos-receipt-print .pos-receipt-line-price,
 #pos-receipt-print .pos-receipt-line-total {
