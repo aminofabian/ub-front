@@ -23,7 +23,20 @@ export type DesktopAppPlatform = {
    * (GitHub Releases / CDN). Prefer this over `/downloads/desktop/{file}`.
    */
   url?: string | null;
+  /**
+   * Version of this installer when it differs from the manifest's
+   * (e.g. Windows updated while macOS stays on the previous release).
+   */
+  version?: string | null;
 };
+
+/** Version to show for an installer: its own, else the manifest's. */
+export function desktopAppPlatformVersion(
+  manifest: DesktopAppManifest,
+  platform: DesktopAppPlatform,
+): string {
+  return platform.version || manifest.version;
+}
 
 export type DesktopAppManifest = {
   product: string;

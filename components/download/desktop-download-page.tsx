@@ -9,6 +9,7 @@ import {
   desktopAppInstallerUrl,
   desktopAppOsLabel,
   desktopAppPlatformsForOs,
+  desktopAppPlatformVersion,
   detectDesktopAppOs,
   fetchDesktopAppManifest,
   formatInstallerSize,
@@ -249,7 +250,7 @@ function DesktopSection({
                   <Monitor className="h-4 w-4 text-[var(--kiosk-gold)]" strokeWidth={1.75} aria-hidden />
                   {platform.label}
                   <span className="font-mono text-[10px] text-[var(--kiosk-text-faint)]">
-                    v{manifest.version} · {formatInstallerSize(platform.sizeBytes)}
+                    v{desktopAppPlatformVersion(manifest, platform)} · {formatInstallerSize(platform.sizeBytes)}
                   </span>
                 </span>
                 <a
@@ -326,7 +327,7 @@ function PrimaryDownloads({
         </a>
       ))}
       <span className="font-mono text-[11px] text-[var(--kiosk-text-faint)]">
-        v{manifest.version} ·{" "}
+        v{platforms[0] ? desktopAppPlatformVersion(manifest, platforms[0]) : manifest.version} ·{" "}
         {platforms.map((p) => formatInstallerSize(p.sizeBytes)).join(" / ")}
       </span>
     </div>
