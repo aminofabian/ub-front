@@ -97,7 +97,11 @@ export function useBusinessHubRealtime({
 
     const handleSaleCompleted = (frame: RealtimeFrame) => {
       if (stopped || !matchesBranch(frame)) return;
-      onSaleCompletedRef.current?.();
+      // A desktop sync that only changed figures (shift update, corrected sale)
+      // refreshes the hub without the sale chime.
+      if (String(frame.data?.refresh ?? "") !== "true") {
+        onSaleCompletedRef.current?.();
+      }
       scheduleInvalidate(frame);
     };
 
