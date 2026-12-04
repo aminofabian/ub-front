@@ -13,7 +13,6 @@ import {
 } from "react";
 
 import { AuthAlert } from "@/components/auth/auth-alert";
-import { showConfirmModal } from "@/components/confirm-modal";
 import {
   GoogleAuthButton,
   usePlatformGoogleOAuthEnabled,
@@ -23,6 +22,7 @@ import { SignInHandoff } from "@/components/auth/sign-in-handoff";
 import motion from "@/components/auth/sign-in-motion.module.css";
 import { EmailNotVerifiedRecovery } from "@/components/auth/email-not-verified-recovery";
 import { StaffShopPickerDialog } from "@/components/auth/staff-shop-picker-dialog";
+import { DesktopResetOwnerDialog } from "@/components/desktop/desktop-reset-owner-dialog";
 import {
   authInputClassName,
   authPrimaryCtaClass,
@@ -115,6 +115,8 @@ function LoginPageContent() {
   );
   const [desktopStatusReady, setDesktopStatusReady] = useState(!IS_DESKTOP);
   const [desktopResetBusy, setDesktopResetBusy] = useState(false);
+  const [desktopResetOpen, setDesktopResetOpen] = useState(false);
+  const [desktopResetError, setDesktopResetError] = useState("");
   const [email, setEmail] = useState(
     () => searchParams.get("email")?.trim() ?? "",
   );
@@ -314,14 +316,22 @@ function LoginPageContent() {
     };
   }, []);
 
-  const resetDesktopTillSetup = useCallback(async () => {
+  const resetDesktopTillSetup = useCallback(async (owner: {
+    email: string;
+    password: string;
+  }) => {
     if (!IS_DESKTOP || desktopResetBusy) return;
     setDesktopResetBusy(true);
-    setErrorMessage("");
+    setDesktopResetError("");
     try {
+      // Reset wipes this till, so the backend asks for the shop owner.
       const res = await fetch("/api/v1/desktop/setup/reset", {
         method: "POST",
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(owner),
         cache: "no-store",
       });
       if (!res.ok) {
@@ -338,7 +348,7 @@ function LoginPageContent() {
       clearSessionTenantId();
       window.location.assign("/setup");
     } catch (error) {
-      setErrorMessage(
+      setDesktopResetError(
         error instanceof Error
           ? error.message
           : "Could not reset this till. Try again.",
@@ -852,19 +862,19 @@ function LoginPageContent() {
             className="mt-2.5 text-left text-xs font-medium text-[#1f7a3a] underline-offset-2 hover:underline"
             onClick={() => {
               setErrorMessage("");
-              showConfirmModal({
-                id: "desktop-reset-till",
-                title: "Set up this till again?",
-                description:
-                  "This clears the shop on this till so you can connect a different one. Sales already on this device stay offline until you set up again. Nothing is deleted from your online shop.",
-                confirmLabel: "Set up again",
-                confirmVariant: "default",
-                onConfirm: () => resetDesktopTillSetup(),
-              });
+              setDesktopResetError("");
+              setDesktopResetOpen(true);
             }}
           >
             Wrong shop? Set up this till again
           </button>
+          <DesktopResetOwnerDialog
+            open={desktopResetOpen}
+            onOpenChange={setDesktopResetOpen}
+            busy={desktopResetBusy}
+            error={desktopResetError}
+            onConfirm={(owner) => void resetDesktopTillSetup(owner)}
+          />
         </div>
       ) : IS_DESKTOP ? (
         <div className="mt-5 rounded-2xl border border-black/[0.08] bg-black/[0.02] px-4 py-3.5 text-left dark:border-white/10 dark:bg-white/[0.04]">

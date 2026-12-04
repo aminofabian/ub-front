@@ -19,6 +19,7 @@ import {
   registerRealtimeDisconnect,
 } from "./auth";
 import { refreshAccessToken } from "./api";
+import { IS_DESKTOP } from "./runtime";
 import {
   isPosSoftAuthActive,
   notifyPosSessionExpired,
@@ -245,6 +246,14 @@ function coerceWebSocketOrigin(url: URL): string {
 }
 
 function resolveWebSocketUrl(ticket?: TicketResponse | null): string {
+  // Desktop: the UI is served by the till's own backend, which hosts the
+  // socket too. Use the page's own origin — not the cloud fallback, and not
+  // the ticket's "localhost" URL (on Windows that can resolve to IPv6 while
+  // the backend listens on 127.0.0.1; a LAN PC would dial itself).
+  if (IS_DESKTOP && typeof window !== "undefined") {
+    const proto = window.location.protocol === "https:" ? "wss:" : "ws:";
+    return `${proto}//${window.location.host}/api/v1/realtime`;
+  }
   const ticketPath = ticket?.wsUrl?.trim();
   if (ticketPath?.startsWith("ws://") || ticketPath?.startsWith("wss://")) {
     const raw = ticketPath.split("?")[0] ?? ticketPath;

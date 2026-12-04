@@ -2,21 +2,20 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle,
   Banknote,
-  CheckCircle2,
   ChevronDown,
   Copy,
   FolderOpen,
   HardDrive,
   Info,
   Loader2,
+  Monitor,
   Network,
   Printer,
   RefreshCw,
   RotateCcw,
-  Shield,
   Terminal,
+  type LucideIcon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -34,6 +33,8 @@ import {
 } from "@/components/dashboard-page-ui";
 import { Button } from "@/components/ui/button";
 import { DesktopLanQr } from "@/components/desktop/desktop-lan-qr";
+import { DesktopLicensePanel } from "@/components/desktop/desktop-license-panel";
+import { DesktopUpdateCard } from "@/components/desktop/desktop-update-card";
 import {
   fetchDesktopBackups,
   fetchDesktopBridgeHealth,
@@ -69,6 +70,7 @@ import {
   type DesktopSyncStatus,
 } from "@/lib/desktop-api";
 import { APP_ROUTES } from "@/lib/config";
+import { hasPermission, Permission } from "@/lib/permissions";
 import { CLIENT_BUILD_ID, IS_DESKTOP } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -94,32 +96,120 @@ function syncPhaseLabel(status: DesktopSyncStatus | null): string {
   return status.detail || "Syncing…";
 }
 
+const SHOP_TIME_ZONE = "Africa/Nairobi";
+
+/** "4 Dec 2026, 14:05" in shop time. */
 function formatWhen(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString();
-  } catch {
-    return iso;
-  }
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString("en-KE", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: SHOP_TIME_ZONE,
+  });
+}
+
+/** "4 Dec 2026" in shop time. */
+function formatDay(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-KE", { dateStyle: "medium", timeZone: SHOP_TIME_ZONE });
+}
+
+function plural(n: number, one: string, many = `${one}s`): string {
+  return `${n.toLocaleString("en-KE")} ${n === 1 ? one : many}`;
+}
+
+/** One line for the last sync: what changed that a shop owner cares about. */
+function syncSummary(s: DesktopSyncStatus): string {
+  const parts: string[] = [];
+  if (s.pull) parts.push(plural(s.pull.items, "product"));
+  parts.push(`${plural(s.push?.salesPushed ?? 0, "sale")} uploaded`);
+  if (s.ordersPulled) parts.push(plural(s.ordersPulled, "web order"));
+  if (s.suppliesPulled) parts.push(plural(s.suppliesPulled, "supply receipt"));
+  return parts.join(" · ");
+}
+
+/** Every count from the last sync, for the hover title. */
+function syncDetail(s: DesktopSyncStatus): string {
+  const lines = [
+    s.pull
+      ? `Refreshed: ${s.pull.items} items, ${s.pull.categories} categories, ${s.pull.taxRates} tax rates, ${s.pull.staff} staff, ${s.pull.images} images`
+      : "",
+    `Downloaded: ${s.suppliesPulled} supply receipts, ${s.ordersPulled} web orders`,
+    `Uploaded: ${s.push?.salesPushed ?? 0} sales, ${s.push?.suppliesPushed ?? 0} supply receipts, ${s.push?.orderConfirmationsPushed ?? 0} order confirmations`,
+    `Messages: ${s.messagePull?.messages ?? 0} messages, ${s.messagePull?.replies ?? 0} replies mirrored, ${s.messagePush?.repliesPushed ?? 0} queued replies sent`,
+  ];
+  return lines.filter(Boolean).join("\n");
 }
 
 const LAST_SYNC_KEY = "kiosk.desktop.lastSyncAt";
 
-/** One labelled fact in the "This install" block. */
-function InstallFact({
+/** One cell of the at-a-glance strip. */
+function Glance({
   label,
   children,
+  mono,
   tone,
+  title,
 }: {
   label: string;
   children: React.ReactNode;
-  tone?: "warning";
+  mono?: boolean;
+  tone?: "alert";
+  title?: string;
 }) {
   return (
-    <div className="min-w-0">
-      <dt className={dashboardLabelClass()}>{label}</dt>
-      <dd className={cn("mt-1 text-sm", tone === "warning" && "text-amber-600")}>
+    <div className="min-w-0" title={title}>
+      <dt className={cn("text-[11px] text-muted-foreground", tone === "alert" && "text-[var(--kiosk-highlight,#A55237)]")}>
+        {label}
+      </dt>
+      <dd
+        className={cn(
+          "mt-0.5 truncate text-[13px] font-medium",
+          mono && "font-mono tabular-nums",
+          tone === "alert" && "text-[var(--kiosk-highlight,#A55237)]",
+        )}
+      >
         {children}
       </dd>
+    </div>
+  );
+}
+
+/** Section title, a one-line hint, and the section's actions on the right. */
+function SectionHead({
+  icon: Icon,
+  title,
+  hint,
+  hintTone,
+  children,
+}: {
+  icon: LucideIcon;
+  title: string;
+  hint?: string;
+  hintTone?: "alert";
+  children?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="min-w-0">
+        <h2 className="flex items-center gap-2 text-[14px] font-semibold">
+          <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          {title}
+        </h2>
+        {hint ? (
+          <p
+            className={cn(
+              "mt-0.5 pl-6 text-xs text-muted-foreground",
+              hintTone === "alert" && "text-[var(--kiosk-highlight,#A55237)]",
+            )}
+          >
+            {hint}
+          </p>
+        ) : null}
+      </div>
+      {children ? <div className="flex flex-wrap items-center gap-1.5">{children}</div> : null}
     </div>
   );
 }
@@ -129,6 +219,7 @@ export default function DesktopSettingsPage() {
   const { me } = useDashboard();
   const { status: license, refresh: refreshLicense } = useDesktopLicense();
   const isOwner = me?.role?.key === "owner";
+  const canBuyLicence = hasPermission(me?.permissions, Permission.BusinessManageSettings);
   const [lan, setLan] = useState<DesktopLanStatus | null>(null);
   const [printer, setPrinter] = useState<DesktopPrinterConfig | null>(null);
   const [backups, setBackups] = useState<DesktopBackupInfo[]>([]);
@@ -677,659 +768,270 @@ export default function DesktopSettingsPage() {
     return <DashboardLoading label="Loading desktop settings…" />;
   }
 
+  const cloudLabel =
+    cloudReachable === false
+      ? "Offline"
+      : cloudReachable === true
+        ? "Connected"
+        : "Not checked";
+
   return (
     <div className={DASHBOARD_MAX}>
       <DashboardPageHero
-        icon={Shield}
-        eyebrow="Desktop"
-        title="Desktop & offline"
-        description="License, online-shop sync, LAN tills, and local backups for this install. Everything stays on this PC unless you turn on LAN sharing."
+        icon={Monitor}
+        title="Desktop & LAN"
+        description="Licence, sync, sharing, printer and backups for this till."
       />
 
       {loadError ? <DashboardFeedback kind="error" text={loadError} /> : null}
 
-      {/* This install — support facts and last activity */}
-      <section className={DASHBOARD_SECTION_SURFACE}>
-        <div className="flex items-start gap-3">
-          <Info className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold">This install</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  What to quote when you contact support, and when this till
-                  last synced and backed up.
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void onCopyDiagnostics()}
-              >
-                <Copy className="size-3.5" />
-                Copy diagnostics
-              </Button>
-            </div>
+      <DesktopLicensePanel
+        license={license}
+        canApplyKey={isOwner}
+        canBuy={canBuyLicence}
+        licenseKey={licenseKey}
+        onLicenseKeyChange={setLicenseKey}
+        applying={licenseSaving}
+        onApply={() => void onRenewLicense()}
+        onInstalled={() => void refreshLicense()}
+      />
 
-            <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
-              <InstallFact label="App build">
-                <span className="font-mono text-xs sm:text-sm">
-                  {CLIENT_BUILD_ID}
-                </span>
-              </InstallFact>
-              <InstallFact
-                label="Cloud connection"
-                tone={cloudReachable === false ? "warning" : undefined}
-              >
-                {cloudReachable === false
-                  ? "Offline — sales are kept on this PC and sync later"
-                  : cloudReachable === true
-                    ? "Reachable — syncing with your online shop"
-                    : "Not checked yet — use Sync now to test"}
-              </InstallFact>
-              <InstallFact label="Last sync">
-                {lastSyncAt
-                  ? formatWhen(new Date(lastSyncAt).toISOString())
-                  : "Not yet — syncs automatically when online"}
-              </InstallFact>
-              <InstallFact label="Last backup">
-                {backups.length > 0
-                  ? `${formatWhen(backups[0].modifiedAt)} · ${formatBytes(
-                      backups[0].sizeBytes,
-                    )}`
-                  : "None yet — the first nightly run is at 23:00"}
-              </InstallFact>
-              <InstallFact label="Data folder">
-                <span className="break-all font-mono text-xs">
-                  {storage?.appDataPath ?? "Unknown"}
-                </span>
-              </InstallFact>
-              <InstallFact label="Disk space" tone={diskLow ? "warning" : undefined}>
-                {storage && storage.diskFreeBytes >= 0
-                  ? `${formatBytes(storage.diskFreeBytes)} free of ${formatBytes(
-                      storage.diskTotalBytes,
-                    )}`
-                  : "Unknown"}
-              </InstallFact>
-              <InstallFact label="Data size">
-                {storage
-                  ? `${formatBytes(dataBytes)} on disk`
-                  : "Unknown"}
-              </InstallFact>
-            </dl>
+      {/* At a glance: the four things that tell you this till is healthy. */}
+      <dl
+        className={cn(
+          DASHBOARD_SECTION_SURFACE,
+          "grid grid-cols-2 gap-px overflow-hidden bg-[color-mix(in_srgb,var(--order-ink,#121A16)_10%,transparent)] p-0 sm:grid-cols-4",
+          "[&>div]:bg-[var(--op-surface,#FCFAF5)] [&>div]:px-4 [&>div]:py-3",
+        )}
+      >
+        <Glance label="Online shop" tone={cloudReachable === false ? "alert" : undefined}>
+          {cloudLabel}
+        </Glance>
+        <Glance label="Last sync" mono>
+          {lastSyncAt ? formatWhen(new Date(lastSyncAt).toISOString()) : "Not yet"}
+        </Glance>
+        <Glance label="Last backup" mono>
+          {backups.length > 0 ? formatWhen(backups[0].modifiedAt) : "None yet"}
+        </Glance>
+        <Glance
+          label={diskLow ? "Disk free · low" : "Disk free"}
+          mono
+          tone={diskLow ? "alert" : undefined}
+          title={
+            storage && storage.diskTotalBytes > 0
+              ? `${formatBytes(storage.diskFreeBytes)} free of ${formatBytes(storage.diskTotalBytes)}`
+              : undefined
+          }
+        >
+          {storage && storage.diskFreeBytes >= 0 ? formatBytes(storage.diskFreeBytes) : "Unknown"}
+        </Glance>
+      </dl>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void onOpenDataFolder()}
-              >
-                <FolderOpen className="size-3.5" />
-                Open data folder
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onRestartBackend()}
-              >
-                <RotateCcw className="size-3.5" />
-                Restart backend
-              </Button>
-            </div>
-
-            {/* Log tails — a quick look for support without leaving the page;
-                the full files are one click away via Open data folder. */}
-            {logs.some((f) => f.bytes >= 0) ? (
-              <div className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setLogsOpen((v) => !v)}
-                  >
-                    <Terminal className="size-3.5" />
-                    {logsOpen ? "Hide logs" : "Show logs"}
-                    <ChevronDown
-                      className={cn(
-                        "size-3.5 transition-transform",
-                        logsOpen && "rotate-180",
-                      )}
-                    />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={sendingLogs}
-                    onClick={() => void onSendLogs()}
-                  >
-                    {sendingLogs ? (
-                      <Loader2 className="size-3.5 animate-spin" />
-                    ) : null}
-                    Send logs to support
-                  </Button>
-                </div>
-                {logsOpen ? (
-                  <div className="space-y-3">
-                    {logs.map((f) => (
-                      <div key={f.name}>
-                        <p className="text-xs font-medium">
-                          {f.name}
-                          {f.bytes >= 0 ? ` · ${formatBytes(f.bytes)}` : " · not present"}
-                        </p>
-                        <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-none border border-border/60 bg-muted/40 p-3 text-[11px] leading-relaxed">
-                          {f.bytes >= 0
-                            ? f.tail.trim() || "(empty)"
-                            : "No such file yet."}
-                        </pre>
-                      </div>
-                    ))}
-                    <p className="text-xs text-muted-foreground">
-                      Showing the last 64 KB of each file. Paste these into a
-                      support message, or use Copy diagnostics.
-                    </p>
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      {/* Online-shop sync */}
-      <section className={DASHBOARD_SECTION_SURFACE}>
-        <div className="flex items-start gap-3">
-          <RefreshCw className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 space-y-4">
-            <div>
-              <h2 className="text-base font-semibold">
-                Sync with your online shop
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                This till syncs automatically when it starts and about every 30
-                minutes — products, prices, staff, and sales. Use Sync now only
-                when you need an immediate refresh. Reconnect only if the online
-                session expires after a long offline stretch.
-              </p>
-              {cloudPlan?.tier ? (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Online shop plan:{" "}
-                  <span className="font-medium capitalize">
-                    {cloudPlan.tier}
-                  </span>
-                  {cloudPlan.status ? (
-                    <>
-                      {" "}
-                      ·{" "}
-                      <span className="capitalize">
-                        {cloudPlan.status.toLowerCase()}
-                      </span>
-                    </>
-                  ) : null}
-                  {cloudPlan.expiresAt ? (
-                    <>
-                      {" "}
-                      · renews{" "}
-                      {new Date(cloudPlan.expiresAt).toLocaleDateString()}
-                    </>
-                  ) : null}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={syncing}
-                onClick={() => void onSyncNow()}
-              >
-                {syncing ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    Syncing…
-                  </>
-                ) : (
-                  <>
-                    <RefreshCw className="size-4" />
-                    Sync now
-                  </>
-                )}
-              </Button>
+      <div className="grid gap-1 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-1">
+        {/* Sync */}
+        <section className={cn(DASHBOARD_SECTION_SURFACE, "space-y-3 p-4")}>
+          <SectionHead
+            icon={RefreshCw}
+            title="Sync with online shop"
+            hint="Runs by itself at start-up and every 30 minutes."
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => {
+                setReconnectOpen((v) => !v);
+                setPasswordReconnect(false);
+                if (cloudOrigin) setReconnectOrigin(cloudOrigin);
+                if (me?.email?.trim()) setReconnectEmail(me.email.trim());
+              }}
+            >
+              Reconnect…
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={syncing}
+              onClick={() => void onSyncNow()}
+            >
               {syncing ? (
-                <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Loader2 className="size-3 animate-spin" />
-                  {syncPhaseLabel(syncStatus)}
-                </span>
-              ) : syncStatus?.phase === "DONE" && syncStatus.pull ? (
-                <span className="text-xs text-muted-foreground">
-                  Last sync: {syncStatus.pull.items} item(s),{" "}
-                  {syncStatus.pull.categories} categor(ies),{" "}
-                  {syncStatus.pull.taxRates} tax rate(s),{" "}
-                  {syncStatus.pull.staff} staff, {syncStatus.pull.images}{" "}
-                  image(s) refreshed
-                  {syncStatus.suppliesPulled || syncStatus.ordersPulled
-                    ? ` · ${syncStatus.suppliesPulled} supply receipt(s), ${syncStatus.ordersPulled} web order(s) downloaded`
-                    : ""}{" "}
-                  · {syncStatus.push?.salesPushed ?? 0} sale(s) uploaded
-                  {syncStatus.push?.suppliesPushed
-                    ? ` · ${syncStatus.push.suppliesPushed} supply receipt(s) sent`
-                    : ""}
-                  {syncStatus.push?.orderConfirmationsPushed
-                    ? ` · ${syncStatus.push.orderConfirmationsPushed} order confirmation(s) sent`
-                    : ""}{" "}
-                  · {syncStatus.messagePull?.messages ?? 0} message(s),{" "}
-                  {syncStatus.messagePull?.replies ?? 0} reply(ies) mirrored
-                  {syncStatus.messagePush?.repliesPushed
-                    ? ` · ${syncStatus.messagePush.repliesPushed} queued reply(ies) sent`
-                    : ""}
-                  .
-                </span>
-              ) : null}
-              {mediaStatus?.downloading ? (
-                <span className="flex items-center gap-2 text-xs text-amber-600">
-                  <Loader2 className="size-3 animate-spin" />
-                  Downloading product photos: {mediaStatus.done}/
-                  {mediaStatus.total}… keep this PC online until it finishes for
-                  full offline images.
-                </span>
-              ) : mediaStatus && mediaStatus.total > 0 ? (
-                <span className="text-xs text-muted-foreground">
-                  {mediaStatus.done} product photo(s) stored for offline use.
-                </span>
-              ) : null}
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  setReconnectOpen((v) => !v);
-                  setPasswordReconnect(false);
-                  if (cloudOrigin) setReconnectOrigin(cloudOrigin);
-                  if (me?.email?.trim()) setReconnectEmail(me.email.trim());
-                }}
-              >
-                Reconnect…
-              </Button>
-            </div>
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="size-3.5" />
+              )}
+              {syncing ? "Syncing…" : "Sync now"}
+            </Button>
+          </SectionHead>
 
-            {reconnectOpen ? (
-              <form
-                className="space-y-3 rounded-none border border-border/60 bg-muted/40 p-4"
-                onSubmit={onReconnect}
-              >
-                <p className="text-xs text-muted-foreground">
-                  {passwordReconnect
-                    ? "Saved session expired. Sign in once with the shop owner password — we keep the same online shop already linked to this till."
-                    : "Click Refresh connection to reuse the session already on this PC. You only need a password if that session has expired."}
-                </p>
-                {cloudOrigin || reconnectOrigin ? (
-                  <p className="text-xs text-muted-foreground">
-                    Online shop:{" "}
-                    <span className="font-medium text-foreground">
-                      {cloudOrigin || reconnectOrigin}
-                    </span>
-                  </p>
+          <div className="space-y-1 text-xs text-muted-foreground">
+            {syncing ? (
+              <p className="flex items-center gap-2">
+                <Loader2 className="size-3 animate-spin" />
+                {syncPhaseLabel(syncStatus)}
+              </p>
+            ) : syncStatus?.phase === "DONE" && syncStatus.pull ? (
+              <p title={syncDetail(syncStatus)}>
+                Last run: {syncSummary(syncStatus)}
+              </p>
+            ) : null}
+            {mediaStatus?.downloading ? (
+              <p className="flex items-center gap-2 text-[var(--kiosk-highlight,#A55237)]">
+                <Loader2 className="size-3 animate-spin" />
+                Saving product photos {mediaStatus.done}/{mediaStatus.total} — keep
+                this PC online.
+              </p>
+            ) : mediaStatus && mediaStatus.total > 0 ? (
+              <p>{mediaStatus.done} product photos saved for offline use</p>
+            ) : null}
+            {cloudOrigin || cloudPlan?.tier ? (
+              <p>
+                {cloudOrigin ? <span className="font-mono">{cloudOrigin}</span> : null}
+                {cloudPlan?.tier ? (
+                  <span className="capitalize">
+                    {cloudOrigin ? " · " : ""}
+                    {cloudPlan.tier} plan
+                    {cloudPlan.status ? `, ${cloudPlan.status.toLowerCase()}` : ""}
+                  </span>
                 ) : null}
-                {passwordReconnect ? (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    {!cloudOrigin ? (
-                      <input
-                        className="h-9 rounded-none border border-border bg-background px-3 text-sm sm:col-span-2"
-                        placeholder="Online shop address (e.g. https://palmart.co.ke)"
-                        value={reconnectOrigin}
-                        onChange={(e) => setReconnectOrigin(e.target.value)}
-                        required
-                      />
-                    ) : null}
-                    <input
-                      className="h-9 rounded-none border border-border bg-background px-3 text-sm"
-                      type="email"
-                      placeholder="Owner email"
-                      value={reconnectEmail}
-                      onChange={(e) => setReconnectEmail(e.target.value)}
-                      required
-                    />
-                    <input
-                      className="h-9 rounded-none border border-border bg-background px-3 text-sm"
-                      type="password"
-                      placeholder="Password"
-                      value={reconnectPassword}
-                      onChange={(e) => setReconnectPassword(e.target.value)}
-                      required
-                      autoFocus
-                    />
-                  </div>
-                ) : null}
-                <div className="flex flex-wrap gap-2">
-                  <Button type="submit" disabled={reconnecting}>
-                    {reconnecting ? (
-                      <>
-                        <Loader2 className="size-4 animate-spin" />
-                        Working…
-                      </>
-                    ) : passwordReconnect ? (
-                      "Reconnect"
-                    ) : (
-                      "Refresh connection"
-                    )}
-                  </Button>
-                  {passwordReconnect ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      disabled={reconnecting}
-                      onClick={() => setPasswordReconnect(false)}
-                    >
-                      Try without password
-                    </Button>
-                  ) : null}
-                </div>
-              </form>
+                {cloudPlan?.expiresAt
+                  ? ` · renews ${formatDay(cloudPlan.expiresAt)}`
+                  : null}
+              </p>
             ) : null}
           </div>
-        </div>
-      </section>
 
-      {/* License */}
-      <section className={DASHBOARD_SECTION_SURFACE}>
-        <div className="flex items-start gap-3">
-          <Shield className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 space-y-4">
-            <div>
-              <h2 className="text-base font-semibold">License</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Offline subscription for this machine. When expired, sales and
-                stock changes are blocked; reports and history stay available.
-              </p>
-            </div>
-
-            {license ? (
-              <div
-                className={cn(
-                  "rounded-none border px-4 py-3 text-sm",
-                  license.readOnly
-                    ? "border-destructive/40 bg-destructive/5"
-                    : "border-border/60 bg-muted/30",
-                )}
-              >
-                <p className="font-medium capitalize">{license.state}</p>
-                <p className="mt-1 text-muted-foreground">{license.message}</p>
-                {license.plan ? (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Plan:{" "}
-                    {license.plan.charAt(0).toUpperCase() +
-                      license.plan.slice(1)}
-                    {license.daysRemaining != null
-                      ? ` · ${license.daysRemaining} day(s) left`
-                      : null}
-                  </p>
-                ) : null}
-                {license.keySource ? (
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Verification key:{" "}
-                    {license.keySource === "synced"
-                      ? "synced from platform"
-                      : license.keySource === "baked"
-                        ? "baked into this build"
-                        : "none (trial-only)"}
-                    {license.keySyncedAt
-                      ? ` · last synced ${new Date(license.keySyncedAt).toLocaleString()}`
-                      : null}
-                    {license.keySyncOk === false ? " · last sync failed" : null}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-
-            {license?.machineId ? (
-              <div className="space-y-2">
-                <label className={dashboardLabelClass()} htmlFor="machine-id">
-                  Machine ID
-                </label>
-                <div className="flex items-center gap-2">
-                  <code
-                    id="machine-id"
-                    className={cn(
-                      dashboardInputClass(),
-                      "flex-1 truncate font-mono text-xs",
-                    )}
-                  >
-                    {license.machineId}
-                  </code>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      void navigator.clipboard
-                        .writeText(license.machineId ?? "")
-                        .then(
-                          () => toast.success("Machine ID copied."),
-                          () => toast.error("Could not copy to clipboard."),
-                        );
-                    }}
-                  >
-                    <Copy className="size-3.5" />
-                    Copy
-                  </Button>
-                </div>
-                <p className="text-xs text-muted-foreground">
-                  Your license is bound to this computer. Send this ID to your
-                  vendor so they can issue a key that only works here.
-                </p>
-              </div>
-            ) : null}
-
-            {isOwner ? (
-              <div className="space-y-2">
-                <label className={dashboardLabelClass()} htmlFor="license-key">
-                  License key
-                </label>
-                <textarea
-                  id="license-key"
-                  className={cn(
-                    dashboardInputClass(),
-                    "min-h-[5rem] font-mono text-xs",
-                  )}
-                  placeholder="Paste the full license token from your vendor"
-                  value={licenseKey}
-                  onChange={(e) => setLicenseKey(e.target.value)}
-                  disabled={licenseSaving}
-                />
-                <Button
-                  type="button"
-                  disabled={licenseSaving || !licenseKey.trim()}
-                  onClick={() => void onRenewLicense()}
-                >
-                  {licenseSaving ? (
-                    <>
-                      <Loader2 className="size-4 animate-spin" />
-                      Verifying…
-                    </>
-                  ) : (
-                    "Apply license"
-                  )}
-                </Button>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Only the shop owner can apply a new license key.
-              </p>
-            )}
-          </div>
-        </div>
-      </section>
-
-      {/* LAN */}
-      <section className={DASHBOARD_SECTION_SURFACE}>
-        <div className="flex items-start gap-3">
-          <Network className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 space-y-4">
-            <div>
-              <h2 className="text-base font-semibold">Share on LAN</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Let other devices on the same Wi‑Fi open the POS in a browser
-                (no extra install). Requires a restart after toggling.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <Button
-                type="button"
-                variant={lan?.enabled ? "secondary" : "default"}
-                disabled={lanToggling}
-                onClick={() => void onToggleLan()}
-              >
-                {lanToggling ? (
-                  <Loader2 className="size-4 animate-spin" />
-                ) : null}
-                {lan?.enabled ? "Disable LAN sharing" : "Enable LAN sharing"}
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                {lan?.enabled
-                  ? "Enabled (applies after restart)"
-                  : "Disabled — loopback only"}
-              </span>
-            </div>
-
-            {lan?.enabled && lan.lanUrl ? (
-              <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-                <DesktopLanQr
-                  url={lan.lanUrl}
-                  className="rounded-none border border-border/60 bg-white p-2"
-                />
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 rounded-none border border-border/60 bg-muted/25 px-4 py-3">
-                  <code className="text-sm font-medium break-all">
-                    {lan.lanUrl}
-                  </code>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={copyLanUrl}
-                  >
-                    <Copy className="size-3.5" />
-                    Copy URL
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-
-            {lan && lan.detectedAddresses.length > 0 ? (
+          {reconnectOpen ? (
+            <form
+              className="space-y-3 border-t border-border/60 pt-3"
+              onSubmit={onReconnect}
+            >
               <p className="text-xs text-muted-foreground">
-                Detected addresses: {lan.detectedAddresses.join(", ")} · port{" "}
-                {lan.port}
+                {passwordReconnect
+                  ? "The saved session has expired. Sign in once with the owner password; the same online shop stays linked."
+                  : "Refresh reuses the session already on this PC. A password is only needed if it has expired."}
               </p>
-            ) : null}
-
-            {lan?.restartRequired ? (
-              <DashboardFeedback
-                kind="warning"
-                text="Restart Kiosk Desktop for the bind address change to take effect."
-              />
-            ) : null}
-
-            {lan?.firewallNote ? (
-              <DashboardFeedback
-                kind="warning"
-                className="whitespace-pre-wrap break-all"
-                text={lan.firewallNote}
-              />
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      {/* Printer */}
-      <section className={DASHBOARD_SECTION_SURFACE}>
-        <div className="flex items-start gap-3">
-          <Printer className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 space-y-4">
-            <div>
-              <h2 className="text-base font-semibold">Receipt printer</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                USB / system queue (CUPS), ESC/POS over the network (port 9100),
-                or append to a file for testing. POS receipts use this instead of
-                the browser print dialog on desktop.
-              </p>
-            </div>
-
-            {printer ? (
-              <div className="grid max-w-lg gap-3">
-                <div>
-                  <label
-                    className={dashboardLabelClass()}
-                    htmlFor="printer-mode"
+              {passwordReconnect ? (
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {!cloudOrigin ? (
+                    <input
+                      className={cn(dashboardInputClass(), "sm:col-span-2")}
+                      placeholder="Online shop address, e.g. https://yourshop.kiosk.ke"
+                      value={reconnectOrigin}
+                      onChange={(e) => setReconnectOrigin(e.target.value)}
+                      required
+                    />
+                  ) : null}
+                  <input
+                    className={dashboardInputClass()}
+                    type="email"
+                    placeholder="Owner email"
+                    value={reconnectEmail}
+                    onChange={(e) => setReconnectEmail(e.target.value)}
+                    required
+                  />
+                  <input
+                    className={dashboardInputClass()}
+                    type="password"
+                    placeholder="Password"
+                    value={reconnectPassword}
+                    onChange={(e) => setReconnectPassword(e.target.value)}
+                    required
+                    autoFocus
+                  />
+                </div>
+              ) : null}
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" size="sm" disabled={reconnecting}>
+                  {reconnecting ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                  {reconnecting
+                    ? "Working…"
+                    : passwordReconnect
+                      ? "Reconnect"
+                      : "Refresh connection"}
+                </Button>
+                {passwordReconnect ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={reconnecting}
+                    onClick={() => setPasswordReconnect(false)}
                   >
-                    Mode
+                    Try without password
+                  </Button>
+                ) : null}
+              </div>
+            </form>
+          ) : null}
+        </section>
+
+        {/* Printer */}
+        <section className={cn(DASHBOARD_SECTION_SURFACE, "flex-1 space-y-3 p-4")}>
+          <SectionHead
+            icon={Printer}
+            title="Receipt printer"
+            hint={
+              bridgeHealth?.reachable
+                ? `Device bridge ready${bridgeHealth.platform ? ` (${bridgeHealth.platform})` : ""}`
+                : bridgeHealth
+                  ? "Device bridge not running — restart the till to print."
+                  : "Device bridge status unknown."
+            }
+            hintTone={bridgeHealth && !bridgeHealth.reachable ? "alert" : undefined}
+          />
+
+          {printer ? (
+            <>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <div className={printer.mode === "network" ? "sm:col-span-2" : undefined}>
+                  <label className={dashboardLabelClass()} htmlFor="printer-mode">
+                    Connection
                   </label>
                   <select
                     id="printer-mode"
                     className={dashboardInputClass()}
                     value={printer.mode}
-                    onChange={(e) =>
-                      setPrinter({ ...printer, mode: e.target.value })
-                    }
+                    onChange={(e) => setPrinter({ ...printer, mode: e.target.value })}
                   >
-                    <option value="cups">USB / system printer (CUPS)</option>
-                    <option value="network">Network (RAW 9100)</option>
-                    <option value="file">File (dev / test)</option>
-                    <option value="none">Disabled</option>
+                    <option value="cups">USB / system printer</option>
+                    <option value="network">Network (port 9100)</option>
+                    <option value="file">File (testing)</option>
+                    <option value="none">Off</option>
                   </select>
                 </div>
                 {printer.mode === "cups" ? (
                   <div>
-                    <label
-                      className={dashboardLabelClass()}
-                      htmlFor="printer-cups"
-                    >
-                      Printer queue name
+                    <label className={dashboardLabelClass()} htmlFor="printer-cups">
+                      Printer name
                     </label>
                     <input
                       id="printer-cups"
                       className={dashboardInputClass()}
                       value={printer.cupsName ?? ""}
-                      onChange={(e) =>
-                        setPrinter({ ...printer, cupsName: e.target.value })
-                      }
+                      onChange={(e) => setPrinter({ ...printer, cupsName: e.target.value })}
                       placeholder="XP-80C"
+                      title="Easiest: Cashier → Connect a printer → Detect."
                     />
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Prefer Cashier → Connect a printer → Detect. Or paste the
-                      exact queue from System Settings → Printers.
-                    </p>
                   </div>
                 ) : null}
                 {printer.mode === "network" ? (
                   <>
                     <div>
-                      <label
-                        className={dashboardLabelClass()}
-                        htmlFor="printer-host"
-                      >
-                        Printer IP or hostname
+                      <label className={dashboardLabelClass()} htmlFor="printer-host">
+                        IP or hostname
                       </label>
                       <input
                         id="printer-host"
                         className={dashboardInputClass()}
                         value={printer.host}
-                        onChange={(e) =>
-                          setPrinter({ ...printer, host: e.target.value })
-                        }
+                        onChange={(e) => setPrinter({ ...printer, host: e.target.value })}
                         placeholder="192.168.1.50"
                       />
                     </div>
                     <div>
-                      <label
-                        className={dashboardLabelClass()}
-                        htmlFor="printer-port"
-                      >
+                      <label className={dashboardLabelClass()} htmlFor="printer-port">
                         Port
                       </label>
                       <input
@@ -1338,10 +1040,7 @@ export default function DesktopSettingsPage() {
                         className={dashboardInputClass()}
                         value={printer.port}
                         onChange={(e) =>
-                          setPrinter({
-                            ...printer,
-                            port: Number(e.target.value) || 9100,
-                          })
+                          setPrinter({ ...printer, port: Number(e.target.value) || 9100 })
                         }
                       />
                     </div>
@@ -1349,168 +1048,281 @@ export default function DesktopSettingsPage() {
                 ) : null}
                 {printer.mode === "file" ? (
                   <div>
-                    <label
-                      className={dashboardLabelClass()}
-                      htmlFor="printer-path"
-                    >
-                      Output file (optional)
+                    <label className={dashboardLabelClass()} htmlFor="printer-path">
+                      Output file
                     </label>
                     <input
                       id="printer-path"
                       className={dashboardInputClass()}
                       value={printer.path}
-                      onChange={(e) =>
-                        setPrinter({ ...printer, path: e.target.value })
-                      }
-                      placeholder="Defaults to APP_DATA/receipts.log"
+                      onChange={(e) => setPrinter({ ...printer, path: e.target.value })}
+                      placeholder="receipts.log in the data folder"
                     />
                   </div>
                 ) : null}
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    disabled={printerSaving}
-                    onClick={() => void onSavePrinter()}
-                  >
-                    {printerSaving ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : null}
-                    Save printer
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={printerTesting || printer.mode === "none"}
-                    onClick={() => void onPrintTest()}
-                  >
-                    {printerTesting ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <Printer className="size-4" />
-                    )}
-                    Print test receipt
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={drawerTesting || printer.mode === "none"}
-                    onClick={() => void onTestDrawer()}
-                  >
-                    {drawerTesting ? (
-                      <Loader2 className="size-4 animate-spin" />
-                    ) : (
-                      <Banknote className="size-4" />
-                    )}
-                    Test cash drawer
-                  </Button>
-                </div>
-                <p className="flex items-center gap-2 text-xs">
-                  {bridgeHealth?.reachable ? (
-                    <>
-                      <CheckCircle2 className="size-3.5 text-emerald-600" />
-                      <span className="text-muted-foreground">
-                        Device bridge ready
-                        {bridgeHealth.platform
-                          ? ` (${bridgeHealth.platform})`
-                          : ""}
-                      </span>
-                    </>
-                  ) : bridgeHealth ? (
-                    <>
-                      <AlertTriangle className="size-3.5 text-amber-600" />
-                      <span className="text-muted-foreground">
-                        Device bridge not running — printing is unavailable until
-                        the till restarts.
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-muted-foreground">
-                      Device bridge status unavailable.
-                    </span>
-                  )}
-                </p>
               </div>
-            ) : null}
-          </div>
-        </div>
-      </section>
-
-      {/* Backups */}
-      <section className={DASHBOARD_SECTION_SURFACE}>
-        <div className="flex items-start gap-3">
-          <HardDrive className="mt-0.5 size-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1 space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <h2 className="text-base font-semibold">Backups</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Nightly database dumps under your Kiosk data folder. Use
-                  &quot;Backup now&quot; before risky changes.
-                </p>
-              </div>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
-                  variant="outline"
                   size="sm"
-                  disabled={loading}
-                  onClick={() => void reload()}
+                  disabled={printerSaving}
+                  onClick={() => void onSavePrinter()}
                 >
-                  <RefreshCw className="size-3.5" />
-                  Refresh
+                  {printerSaving ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                  Save
                 </Button>
                 <Button
                   type="button"
                   size="sm"
-                  disabled={backupRunning}
-                  onClick={() => void onBackupNow()}
+                  variant="outline"
+                  disabled={printerTesting || printer.mode === "none"}
+                  onClick={() => void onPrintTest()}
                 >
-                  {backupRunning ? (
-                    <Loader2 className="size-4 animate-spin" />
-                  ) : null}
-                  Backup now
+                  {printerTesting ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Printer className="size-3.5" />
+                  )}
+                  Test print
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={drawerTesting || printer.mode === "none"}
+                  onClick={() => void onTestDrawer()}
+                >
+                  {drawerTesting ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Banknote className="size-3.5" />
+                  )}
+                  Open drawer
+                </Button>
+              </div>
+            </>
+          ) : null}
+        </section>
+        </div>
+        <div className="flex min-w-0 flex-col gap-1">
+        {/* LAN */}
+        <section className={cn(DASHBOARD_SECTION_SURFACE, "space-y-3 p-4")}>
+          <SectionHead
+            icon={Network}
+            title="Share on LAN"
+            hint={
+              lan?.enabled
+                ? "Phones and tablets on this Wi‑Fi can open the till in a browser."
+                : "Off. Only this PC can open the till."
+            }
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant={lan?.enabled ? "outline" : "default"}
+              disabled={lanToggling}
+              onClick={() => void onToggleLan()}
+            >
+              {lanToggling ? <Loader2 className="size-3.5 animate-spin" /> : null}
+              {lan?.enabled ? "Turn off" : "Turn on"}
+            </Button>
+          </SectionHead>
+
+          {lan?.enabled && lan.lanUrl ? (
+            <div className="flex items-center gap-4">
+              <DesktopLanQr
+                url={lan.lanUrl}
+                size={112}
+                className="shrink-0 rounded-[2px] border border-border/60 bg-white p-1"
+              />
+              <div className="min-w-0 space-y-2">
+                <p className="text-xs text-muted-foreground">Scan, or open:</p>
+                <code className="block whitespace-nowrap font-mono text-sm" title={lan.lanUrl}>
+                  {lan.lanUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+                </code>
+                <Button type="button" size="sm" variant="outline" onClick={copyLanUrl}>
+                  <Copy className="size-3.5" />
+                  Copy link
                 </Button>
               </div>
             </div>
+          ) : null}
 
-            {backups.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No backups yet. The first nightly run is at 23:00, or use Backup
-                now.
-              </p>
-            ) : (
-              <ul className="divide-y rounded-none border border-border/60">
-                {backups.map((b) => (
-                  <li
-                    key={b.filename}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+          {lan?.restartRequired ? (
+            <p className="flex items-center gap-1.5 text-xs text-[var(--kiosk-highlight,#A55237)]">
+              <RotateCcw className="size-3.5 shrink-0" aria-hidden />
+              Restart Kiosk Desktop to apply this change.
+            </p>
+          ) : null}
+          {lan?.firewallNote ? (
+            <p className="whitespace-pre-wrap break-words text-xs text-[var(--kiosk-highlight,#A55237)]">
+              {lan.firewallNote}
+            </p>
+          ) : null}
+          {lan &&
+          lan.detectedAddresses.length > 0 &&
+          (!lan.enabled || !lan.lanUrl || lan.detectedAddresses.length > 1) ? (
+            <p className="font-mono text-[11px] text-muted-foreground">
+              {lan.detectedAddresses.join(", ")} · port {lan.port}
+            </p>
+          ) : null}
+        </section>
+
+        {/* Backups */}
+        <section className={cn(DASHBOARD_SECTION_SURFACE, "flex-1 space-y-3 p-4")}>
+          <SectionHead
+            icon={HardDrive}
+            title="Backups"
+            hint="Saved every night at 23:00. Back up before big changes."
+          >
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              disabled={loading}
+              onClick={() => void reload()}
+              aria-label="Refresh the backup list"
+            >
+              <RefreshCw className="size-3.5" />
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={backupRunning}
+              onClick={() => void onBackupNow()}
+            >
+              {backupRunning ? <Loader2 className="size-3.5 animate-spin" /> : null}
+              Back up now
+            </Button>
+          </SectionHead>
+
+          {backups.length === 0 ? (
+            <p className="text-xs text-muted-foreground">No backups yet.</p>
+          ) : (
+            <ul className="max-h-56 divide-y divide-border/60 overflow-y-auto border-y border-border/60">
+              {backups.map((b) => (
+                <li
+                  key={b.filename}
+                  className="flex items-center justify-between gap-3 py-2 text-xs"
+                >
+                  <div className="min-w-0">
+                    <p className="font-mono tabular-nums" title={b.filename}>
+                      {formatWhen(b.modifiedAt)}
+                    </p>
+                    <p className="text-muted-foreground">{formatBytes(b.sizeBytes)}</p>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    disabled={restoring !== null}
+                    onClick={() => void onRestore(b.filename)}
                   >
-                    <div className="min-w-0">
-                      <p className="font-mono text-xs sm:text-sm">
-                        {b.filename}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {formatWhen(b.modifiedAt)} · {formatBytes(b.sizeBytes)}
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      disabled={restoring !== null}
-                      onClick={() => void onRestore(b.filename)}
-                    >
-                      {restoring === b.filename ? (
-                        <Loader2 className="size-4 animate-spin" />
-                      ) : null}
-                      Restore
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
+                    {restoring === b.filename ? (
+                      <Loader2 className="size-3.5 animate-spin" />
+                    ) : null}
+                    Restore
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
         </div>
+      </div>
+
+      {/* Updates — shell auto-update (kiosk.ke download build) */}
+      <DesktopUpdateCard />
+
+      {/* Support: what to quote, and the tools support asks for. */}
+      <section className={cn(DASHBOARD_SECTION_SURFACE, "space-y-3 p-4")}>
+        <SectionHead icon={Info} title="This install">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => void onCopyDiagnostics()}
+          >
+            <Copy className="size-3.5" />
+            Copy diagnostics
+          </Button>
+        </SectionHead>
+
+        <dl className="grid gap-x-8 gap-y-2 text-xs sm:grid-cols-[auto_minmax(0,1fr)]">
+          <dt className="text-muted-foreground">App build</dt>
+          <dd className="font-mono">{CLIENT_BUILD_ID}</dd>
+          <dt className="text-muted-foreground">Data folder</dt>
+          <dd className="break-all font-mono">{storage?.appDataPath ?? "Unknown"}</dd>
+          <dt className="text-muted-foreground">Data size</dt>
+          <dd className="font-mono">{storage ? formatBytes(dataBytes) : "Unknown"}</dd>
+        </dl>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => void onOpenDataFolder()}
+          >
+            <FolderOpen className="size-3.5" />
+            Open data folder
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={() => onRestartBackend()}
+          >
+            <RotateCcw className="size-3.5" />
+            Restart backend
+          </Button>
+          {logs.some((f) => f.bytes >= 0) ? (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-expanded={logsOpen}
+                onClick={() => setLogsOpen((v) => !v)}
+              >
+                <Terminal className="size-3.5" />
+                Logs
+                <ChevronDown
+                  className={cn("size-3.5 transition-transform", logsOpen && "rotate-180")}
+                />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={sendingLogs}
+                onClick={() => void onSendLogs()}
+              >
+                {sendingLogs ? <Loader2 className="size-3.5 animate-spin" /> : null}
+                Send logs to support
+              </Button>
+            </>
+          ) : null}
+        </div>
+
+        {logsOpen ? (
+          <div className="space-y-3">
+            {logs.map((f) => (
+              <div key={f.name}>
+                <p className="text-xs font-medium">
+                  {f.name}
+                  <span className="font-normal text-muted-foreground">
+                    {f.bytes >= 0 ? ` · ${formatBytes(f.bytes)}, last 64 KB` : " · not present"}
+                  </span>
+                </p>
+                <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all rounded-[2px] border border-border/60 bg-muted/40 p-3 text-[11px] leading-relaxed">
+                  {f.bytes >= 0 ? f.tail.trim() || "(empty)" : "No such file yet."}
+                </pre>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </section>
     </div>
   );

@@ -32,6 +32,15 @@ function describe(
       title: "No internet. You can keep selling; sales upload when the connection is back.",
     };
   }
+  if (s.problem) {
+    // The online shop refused some records. The rest keep uploading, but
+    // these will not go by themselves, so say so instead of "shortly".
+    return {
+      tone: "attention",
+      label: n > 0 ? `Sync problem · ${waiting}` : "Sync problem",
+      title: `${s.problem} Sales are safe on this PC.`,
+    };
+  }
   if (n > 0) {
     return {
       tone: "waiting",

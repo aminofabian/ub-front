@@ -9,6 +9,8 @@ export type DesktopLicenseStatus = {
   plan: string | null;
   daysRemaining: number | null;
   expiresAt: string | null;
+  /** When the current period began: the key's issue time, or trial setup (ISO). */
+  activatedAt?: string | null;
   readOnly: boolean;
   /** This machine's fingerprint — send it to your vendor so they can issue a bound key. */
   machineId: string | null;
@@ -238,6 +240,8 @@ export type DesktopSyncSummary = {
   lastOkAt: number;
   sessionExpired: boolean;
   lastError: string | null;
+  /** Records the online shop refused, in cashier wording; null when none. */
+  problem?: string | null;
 };
 
 /** {@code GET /api/v1/desktop/sync/summary} — pending uploads + sync health for the cashier pill. */
@@ -370,6 +374,75 @@ export type DesktopLogSendResult = { sent: boolean; message: string };
 export function sendDesktopDiagnostics(): Promise<DesktopLogSendResult> {
   return apiRequest<DesktopLogSendResult>(
     "/api/v1/desktop/diagnostics/send-logs",
+    { method: "POST", toast: false },
+  );
+}
+
+// ── Self-serve licence purchase (ADR 0073) ────────────────────────────────
+
+export type DesktopLicensePrice = {
+  planCode: string;
+  label: string;
+  /** null = all-time */
+  durationDays: number | null;
+  priceKes: number;
+};
+
+export type DesktopLicenseOrder = {
+  orderId: string;
+  planCode: string | null;
+  planLabel: string | null;
+  amountKes: number | null;
+  payUrl: string | null;
+  linkExpiresAt: string | null;
+};
+
+export type DesktopLicenseOrderState = {
+  orderId: string;
+  /** AWAITING_PAYMENT | PAYING | ISSUED | EXPIRED */
+  status: string;
+  planLabel: string | null;
+  amountKes: number | null;
+  installed: boolean;
+  licenseExpiresAt: string | null;
+  message: string | null;
+};
+
+/** {@code GET /api/v1/desktop/license-purchase/prices} — from the online shop. */
+export function fetchDesktopLicensePrices(): Promise<DesktopLicensePrice[]> {
+  return apiRequest<DesktopLicensePrice[]>("/api/v1/desktop/license-purchase/prices", {
+    toast: false,
+  });
+}
+
+/** {@code POST /api/v1/desktop/license-purchase} — asks the online shop for a pay link. */
+export function createDesktopLicenseOrder(plan: string): Promise<DesktopLicenseOrder> {
+  return apiRequest<DesktopLicenseOrder>("/api/v1/desktop/license-purchase", {
+    method: "POST",
+    body: { plan },
+    toast: false,
+  });
+}
+
+/** {@code GET /api/v1/desktop/license-purchase/pending} — an order still waiting, if any. */
+export function fetchPendingDesktopLicenseOrder(): Promise<DesktopLicenseOrder | null> {
+  return apiRequest<DesktopLicenseOrder | null>("/api/v1/desktop/license-purchase/pending", {
+    toast: false,
+  });
+}
+
+/** {@code GET /api/v1/desktop/license-purchase/{id}} — installs the licence once paid. */
+export function checkDesktopLicenseOrder(orderId: string): Promise<DesktopLicenseOrderState> {
+  return apiRequest<DesktopLicenseOrderState>(
+    `/api/v1/desktop/license-purchase/${encodeURIComponent(orderId)}`,
+    { toast: false },
+  );
+}
+
+/** {@code POST /api/v1/desktop/license-purchase/{id}/open} — opens the pay page in the browser. */
+export function openDesktopLicensePayPage(orderId: string): Promise<void> {
+  return apiRequest<void>(
+    `/api/v1/desktop/license-purchase/${encodeURIComponent(orderId)}/open`,
     { method: "POST", toast: false },
   );
 }

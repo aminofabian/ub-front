@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 
 import { DesktopBootShell } from "@/components/desktop/desktop-boot-shell";
+import { DesktopResetOwnerDialog } from "@/components/desktop/desktop-reset-owner-dialog";
 import {
   fetchDesktopMediaStatus,
   type DesktopMediaStatus,
@@ -154,6 +155,10 @@ export function DesktopSetupWizard() {
   const [unlockEmail, setUnlockEmail] = useState("");
   const [needsReset, setNeedsReset] = useState(false);
   const [resetting, setResetting] = useState(false);
+  // The details typed for connecting may belong to a different shop than the
+  // one still on this PC; then reset asks for that shop's owner instead.
+  const [resetOwnerOpen, setResetOwnerOpen] = useState(false);
+  const [resetOwnerError, setResetOwnerError] = useState("");
 
   const [mediaStatus, setMediaStatus] = useState<DesktopMediaStatus | null>(null);
 
@@ -288,20 +293,37 @@ export function DesktopSetupWizard() {
 
   // Recovery for a wedged install: wipe this PC's local copy and connect once
   // more. The online shop is never touched.
-  async function onResetThisPc() {
+  async function onResetThisPc(owner?: { email: string; password: string }) {
     const emailForConnect = (unlockEmail || lookupEmail).trim().toLowerCase();
     setResetting(true);
     setSubmitState({ kind: "idle" });
+    setResetOwnerError("");
     try {
+      // Reset wipes this PC, so the backend asks for the shop owner's sign-in.
       const res = await fetch("/api/v1/desktop/setup/reset", {
         method: "POST",
-        headers: { Accept: "application/json" },
+        headers: {
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(
+          owner ?? { email: emailForConnect, password: cloudPassword },
+        ),
         cache: "no-store",
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as
           | { detail?: string; title?: string; message?: string }
           | null;
+        if (res.status === 403 || res.status === 429 || owner) {
+          setResetOwnerError(
+            owner || res.status === 429
+              ? body?.detail || "Could not clear this PC. Try again."
+              : "The shop still on this PC belongs to someone else. Enter that shop’s owner email and password to clear it.",
+          );
+          setResetOwnerOpen(true);
+          return;
+        }
         setSubmitState({
           kind: "error",
           message:
@@ -312,6 +334,7 @@ export function DesktopSetupWizard() {
         });
         return;
       }
+      setResetOwnerOpen(false);
       if (res.headers.get("X-Kiosk-Restarting") === "true") {
         // The app restarts to clear the old shop off this PC; connecting now
         // would copy the new shop into a database that is about to be emptied.
@@ -938,6 +961,13 @@ export function DesktopSetupWizard() {
           </form>
         ) : null}
       </div>
+      <DesktopResetOwnerDialog
+        open={resetOwnerOpen}
+        onOpenChange={setResetOwnerOpen}
+        busy={resetting}
+        error={resetOwnerError}
+        onConfirm={(o) => void onResetThisPc(o)}
+      />
     </DesktopBootShell>
   );
 }

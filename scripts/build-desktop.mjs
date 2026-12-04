@@ -83,6 +83,14 @@ const CLOUD_ONLY_PATHS = [
   "app/icon 2.tsx",
   // Super-admin console — multi-tenant only.
   "app/super-admin",
+  // Super-admin tenant panels that import helpers from app/super-admin; only
+  // that console uses them, so they go with it.
+  "components/super-admin/sa-tenant-devices-panel.tsx",
+  "components/super-admin/sa-tenant-printers-panel.tsx",
+  // Public pay page for desktop licences: served by the online shop only.
+  "app/desktop-licence",
+  "components/desktop-licence",
+  "lib/desktop-licence-pay-api.ts",
   // Online-order dashboard for the storefront — irrelevant when the storefront
   // is disabled. Stashing the whole subtree avoids dealing with the
   // `[orderId]` dynamic route.
