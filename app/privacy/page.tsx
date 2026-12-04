@@ -14,7 +14,7 @@ export default function PrivacyPage() {
   return (
     <LegalDocument
       title="Privacy Notice"
-      updated="28 September 2026"
+      updated="4 December 2026"
       intro={`This notice explains what ${PLATFORM_DOMAIN} collects when you run a shop on the platform, why we collect it, and the choices you have. It is written to be read by shop owners, not lawyers.`}
     >
       <LegalSection heading="Who we are">
@@ -95,6 +95,54 @@ export default function PrivacyPage() {
           We store the transaction reference and amount so that your till,
           receipts, and daily totals reconcile. Safaricom processes that
           transaction under its own terms and privacy notice.
+        </p>
+      </LegalSection>
+
+      <LegalSection heading="Kiosk Desktop (the till app for Windows and macOS)">
+        <p>
+          <strong className="font-semibold text-[var(--kiosk-text)]">
+            Data stays on your computer first.
+          </strong>{" "}
+          Kiosk Desktop runs its own database on the computer it is installed
+          on. The shop data you enter on that till (products, stock, staff,
+          customers, sales, shifts, and receipts) is stored in that local
+          database, in the computer user&rsquo;s application data folder, and
+          in the nightly backups the app makes on the same computer. The
+          app&rsquo;s local server only accepts connections from the same
+          computer unless you turn on LAN sharing in Settings.
+        </p>
+        <p>
+          <strong className="font-semibold text-[var(--kiosk-text)]">
+            Syncing with your online shop.
+          </strong>{" "}
+          If you connect the till to your shop on {PLATFORM_DOMAIN}, it uploads
+          the sales, shifts, and other changes made on the till and downloads
+          your products, prices, stock, staff, and other shop data. That data is
+          then handled as described in the rest of this notice. A shop created
+          on the computer only, and never connected, is not uploaded, apart from
+          the licence details below.
+        </p>
+        <p>
+          <strong className="font-semibold text-[var(--kiosk-text)]">
+            Licence and machine ID.
+          </strong>{" "}
+          To tie a licence to one computer, the app reads the computer&rsquo;s
+          built-in identifier (the Windows machine GUID or the Mac hardware
+          UUID) and turns it into a one-way code. Only that code, not the
+          original identifier, is shown in the app and sent to{" "}
+          {PLATFORM_DOMAIN} when the app checks or you buy a licence.
+        </p>
+        <p>
+          <strong className="font-semibold text-[var(--kiosk-text)]">
+            Technical logs.
+          </strong>{" "}
+          The app keeps technical log files on the computer. When you choose
+          &ldquo;Send logs to support&rdquo;, or if automatic log reporting has
+          been switched on for your till, recent parts of those logs are sent to{" "}
+          {PLATFORM_DOMAIN} (automatically at most every six hours, and only
+          when the computer is online). Logs record technical events and errors
+          and may include shop, product, or staff names that appear in them. We
+          use them only to support you and fix problems.
         </p>
       </LegalSection>
 
