@@ -178,8 +178,11 @@ export type DesktopSetupStatus = {
   setupRequired: boolean;
   businessId?: string | null;
   shopName?: string | null;
+  /** Custom domain when the shop has one, else `<slug>.kiosk.ke`. */
   shopHost?: string | null;
   cloudOrigin?: string | null;
+  /** The shop's custom domain; null when its host is a kiosk.ke subdomain. */
+  customDomain?: string | null;
 };
 
 export function fetchDesktopSetupStatus(): Promise<DesktopSetupStatus> {
