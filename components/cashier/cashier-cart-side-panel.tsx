@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ShoppingCart, Trash2 } from "lucide-react";
+import { ArrowRight, Banknote, MoreHorizontal, Smartphone, Trash2, UserRound } from "lucide-react";
 
-import { CountUpMoney } from "@/components/cashier/count-up-money";
+import { CountUpMoney, formatMoneyAmount } from "@/components/cashier/count-up-money";
 import { KioskWaveLine } from "@/components/ui/kiosk-wave";
 import { Button } from "@/components/ui/button";
 import { itemListThumbnailUrl, type ItemSummaryRecord } from "@/lib/api";
@@ -20,15 +20,13 @@ import { isPackSellSku } from "@/lib/pack-sell-sku";
 import { PharmacyTillCartStrip, TillMedicineLine } from "@/components/pharmacy/pharmacy-till";
 import { cn } from "@/lib/utils";
 
-import {
-  CashierCurrencySuffix,
-  CashierDottedLeader,
-} from "./cashier-currency-inline";
+import { CashierDottedLeader } from "./cashier-currency-inline";
 import {
   CashierQtyControl,
   formatCartQtyLabel,
 } from "./cashier-qty-control";
 import { CashierWeighedToggle } from "./cashier-weighed-toggle";
+import { useFlipList } from "./use-flip-list";
 
 type CartLineLike = {
   key: string;
@@ -68,7 +66,116 @@ type CashierCartSidePanelProps = {
   onClearSale?: () => void;
   onEditPrice?: (key: string) => void;
   onToggleWeighed?: (lineKey: string) => void;
+  /** Tender picked on the rail; the checkout drawer opens on the same choice. */
+  tender?: CashierRailTender;
 };
+
+/** The cart's shared tender state; the checkout drawer reads and writes the same fields. */
+export type CashierRailTender = {
+  payMethod: string;
+  setPayMethod: (method: "cash" | "mpesa_manual" | "customer_credit") => void;
+  splitPay: boolean;
+  setSplitPay: (split: boolean) => void;
+  setCreditChangeToWallet: (on: boolean) => void;
+  /** Tab needs the customer lookup permission, as in the drawer. */
+  canUseTab: boolean;
+};
+
+const OTHER_TENDER_LABELS: Record<string, string> = {
+  card: "Card",
+  customer_wallet: "Wallet",
+  loyalty_redeem: "Loyalty",
+  kiosk_pay: "Kiosk Pay",
+  remote_bill: "Send bill",
+};
+
+function tenderLabel(payMethod: string, splitPay: boolean): string {
+  if (splitPay) return "Split";
+  if (payMethod === "cash") return "Cash";
+  if (payMethod === "mpesa_manual") return "M-Pesa";
+  if (payMethod === "customer_credit") return "Tab";
+  return OTHER_TENDER_LABELS[payMethod] ?? "Other";
+}
+
+/**
+ * Cash, M-Pesa and Tab sit on the rail so the cashier settles the tender while still looking at
+ * the shelf and the slip. Anything rarer (wallet, loyalty, split, send bill) lives in the drawer;
+ * "More" opens it.
+ */
+function RailTenderPicker({
+  tender,
+  disabled,
+  onMore,
+}: {
+  tender: CashierRailTender;
+  disabled: boolean;
+  onMore: () => void;
+}) {
+  const { payMethod, splitPay } = tender;
+  const options = [
+    { id: "cash" as const, label: "Cash", icon: Banknote },
+    { id: "mpesa_manual" as const, label: "M-Pesa", icon: Smartphone },
+    ...(tender.canUseTab ? [{ id: "customer_credit" as const, label: "Tab", icon: UserRound }] : []),
+  ];
+  const inRail = !splitPay && options.some((o) => o.id === payMethod);
+  const slots = options.length + 1;
+  const activeSlot = inRail ? options.findIndex((o) => o.id === payMethod) : options.length;
+  return (
+    <div
+      role="group"
+      aria-label="How the customer pays"
+      className="pos-tender-group relative grid gap-1"
+      style={{ gridTemplateColumns: `repeat(${slots}, minmax(0, 1fr))` }}
+    >
+      {/* One highlight that slides to the chosen tender instead of each button repainting. */}
+      <span
+        aria-hidden
+        className="pos-tender-indicator"
+        data-off={disabled ? "true" : "false"}
+        style={{
+          width: `calc((100% - ${(slots - 1) * 0.25}rem) / ${slots})`,
+          transform: `translateX(calc(${activeSlot} * (100% + 0.25rem)))`,
+        }}
+      />
+      {options.map((o) => {
+        const active = !splitPay && payMethod === o.id;
+        const Icon = o.icon;
+        return (
+          <button
+            key={o.id}
+            type="button"
+            aria-pressed={active}
+            disabled={disabled}
+            data-active={active ? "true" : "false"}
+            className="pos-tender pos-press"
+            onClick={() => {
+              if (o.id !== "cash" && o.id !== "mpesa_manual") {
+                tender.setCreditChangeToWallet(false);
+              }
+              tender.setSplitPay(false);
+              tender.setPayMethod(o.id);
+            }}
+          >
+            {/* The rail is 22rem below xl: the tender words need the room more than the icons do. */}
+            <Icon className="hidden size-3.5 shrink-0 xl:block" aria-hidden />
+            <span className="truncate">{o.label}</span>
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        disabled={disabled}
+        data-active={inRail ? "false" : "true"}
+        className="pos-tender pos-press"
+        aria-label={inRail ? "More ways to pay" : `Paying by ${tenderLabel(payMethod, splitPay)}. More ways to pay`}
+        onClick={onMore}
+      >
+        <MoreHorizontal className="hidden size-3.5 shrink-0 xl:block" aria-hidden />
+        <span className="truncate">{inRail ? "More" : tenderLabel(payMethod, splitPay)}</span>
+      </button>
+    </div>
+  );
+}
 
 /** A small product stamp on a cart line; the receipt stays readable even when the image is missing. */
 function CartLineThumb({ item, label }: { item: ItemSummaryRecord; label: string }) {
@@ -128,6 +235,7 @@ export function CashierCartSidePanel({
   onClearSale,
   onEditPrice,
   onToggleWeighed,
+  tender,
 }: CashierCartSidePanelProps) {
   const itemCount = lines.reduce((sum, line) => {
     const q = Number(line.quantity);
@@ -166,11 +274,75 @@ export function CashierCartSidePanel({
     removeTimers.current.set(key, timer);
   };
 
+  const listRef = useRef<HTMLUListElement | null>(null);
+  useFlipList(listRef, lines.map((l) => l.key).join("|"));
+
+  // The line that just changed (new, or its quantity moved) flashes once and is scrolled into view,
+  // so after a scan the cashier's eye lands on the right row. A cart switch changes every key at once;
+  // that is not "a line changed", so nothing flashes then.
+  const lastQtyRef = useRef<Map<string, string> | null>(null);
+  const lineSignature = lines.map((l) => `${l.key}:${l.quantity}`).join("|");
+  useLayoutEffect(() => {
+    const prev = lastQtyRef.current;
+    const next = new Map(lines.map((l) => [l.key, l.quantity] as const));
+    lastQtyRef.current = next;
+    const list = listRef.current;
+    if (!prev || !list) return;
+    const kept = lines.some((l) => prev.has(l.key));
+    if (!kept && !(prev.size === 0 && lines.length === 1)) return;
+    const changed = lines.filter((l) => {
+      const before = prev.get(l.key);
+      return before === undefined || Number(before) < Number(l.quantity);
+    });
+    const last = changed[changed.length - 1];
+    if (!last) return;
+    const row = Array.from(list.children).find(
+      (el): el is HTMLElement => el instanceof HTMLElement && el.dataset.flipKey === last.key,
+    );
+    if (!row) return;
+    row.classList.remove("pos-line-flash");
+    void row.offsetWidth;
+    row.classList.add("pos-line-flash");
+    row.scrollIntoView({ block: "nearest" });
+    // lines is read through lineSignature.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lineSignature]);
+
+  // "+65.00" rises off the total when it changes inside the same sale.
+  const [delta, setDelta] = useState<{ id: number; amount: number } | null>(null);
+  const lastTotalRef = useRef<{ total: number; keys: string } | null>(null);
+  const totalRef = useRef<HTMLSpanElement | null>(null);
+  const keySignature = lines.map((l) => l.key).join("|");
+  useEffect(() => {
+    const prev = lastTotalRef.current;
+    lastTotalRef.current = { total: grandTotal, keys: keySignature };
+    if (!prev) return;
+    const diff = Math.round((grandTotal - prev.total) * 100) / 100;
+    if (Math.abs(diff) < 0.01) return;
+    const prevKeys = new Set(prev.keys ? prev.keys.split("|") : []);
+    const sameSale =
+      prevKeys.size === 0 || lines.length === 0 || lines.some((l) => prevKeys.has(l.key));
+    if (!sameSale) return;
+    setDelta({ id: Date.now(), amount: diff });
+    const el = totalRef.current;
+    if (el) {
+      el.classList.remove("pos-total-tick");
+      void el.offsetWidth;
+      el.classList.add("pos-total-tick");
+    }
+    // lines is read through keySignature.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [grandTotal, keySignature]);
+  const canCheckout = !loading && lines.length > 0 && branchSelected && grandTotal > 0;
+  const clearLabel =
+    allowClearAllSales && clearableSaleCount > 1
+      ? `Clear all sales (${clearableSaleCount})`
+      : "Clear sale";
+
   return (
     <aside
-      data-pos-cart-target
       className={cn(
-        "hidden h-full max-h-full min-h-0 w-[min(100%,22rem)] shrink-0 flex-col self-stretch overflow-hidden lg:flex xl:w-[24rem]",
+        "hidden h-full max-h-full min-h-0 w-[min(100%,22rem)] shrink-0 flex-col self-stretch overflow-hidden lg:flex xl:w-[24rem] 2xl:w-[26rem]",
         className,
       )}
     >
@@ -181,27 +353,24 @@ export function CashierCartSidePanel({
           pulse && "outline outline-1 outline-[color-mix(in_srgb,var(--pos-primary)_45%,transparent)]",
         )}
       >
-        <div className="relative flex shrink-0 items-start justify-between gap-2 px-3 py-2">
-          <div className="min-w-0">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
-              Till slip
-            </p>
-            <h2
-              className="mt-0.5 text-[1.35rem] font-normal leading-none tracking-[-0.02em] text-[var(--op-ink)]"
-              style={{
-                fontFamily:
-                  'var(--font-cormorant), Georgia, "Times New Roman", serif',
-              }}
-            >
-              Current cart
-            </h2>
-            <p className="mt-0.5 text-[11px] tabular-nums text-muted-foreground">
-              {lines.length === 0
-                ? "No items yet"
-                : `${lines.length} line${lines.length === 1 ? "" : "s"} · ${itemCount} qty`}
-            </p>
-          </div>
-          <ShoppingCart className="mt-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        <div className="relative flex shrink-0 items-baseline justify-between gap-2 px-3 pb-2 pt-2.5">
+          <h2
+            className="min-w-0 truncate text-[1.25rem] font-normal leading-none tracking-[-0.02em] text-[var(--op-ink)]"
+            style={{
+              fontFamily:
+                'var(--font-cormorant), Georgia, "Times New Roman", serif',
+            }}
+          >
+            Current cart
+          </h2>
+          <p
+            key={`${lines.length}-${itemCount}`}
+            className="animate-pos-scale-tick shrink-0 text-[11px] tabular-nums text-muted-foreground"
+          >
+            {lines.length === 0
+              ? "No items yet"
+              : `${lines.length} line${lines.length === 1 ? "" : "s"} · ${formatCartQtyLabel(itemCount)} qty`}
+          </p>
           <KioskWaveLine className="absolute inset-x-3 -bottom-[3px] h-[5px] text-[var(--pos-primary)] opacity-35" />
         </div>
 
@@ -223,7 +392,7 @@ export function CashierCartSidePanel({
               </p>
             </div>
           ) : (
-            <ul>
+            <ul ref={listRef}>
               {lines.map((line, index) => {
                 const qty = Number(line.quantity);
                 const full = cashierItemPrimaryLabel(line.item);
@@ -238,6 +407,8 @@ export function CashierCartSidePanel({
                 return (
                   <li
                     key={line.key}
+                    data-flip-key={line.key}
+                    data-pos-cart-line={line.itemId}
                     className={cn(
                       "animate-pos-line-in group relative flex items-center gap-1.5 px-1.5 py-2 transition-colors",
                       "hover:bg-[color-mix(in_srgb,var(--pos-primary)_5%,transparent)]",
@@ -323,7 +494,7 @@ export function CashierCartSidePanel({
                             : ""}
                         </span>
                         <CashierDottedLeader />
-                        <span className="shrink-0 font-semibold text-foreground">
+                        <span className="shrink-0 font-mono text-[11px] font-medium text-foreground">
                           <CountUpMoney value={sub} />
                         </span>
                       </div>
@@ -342,6 +513,7 @@ export function CashierCartSidePanel({
                         quantity={line.quantity}
                         itemLabel={full}
                         size="md"
+                        className="pos-rail-qty"
                         allowFractions={line.item.isWeighed === true}
                         unitPrice={line.unitPrice}
                         currency={currency}
@@ -361,8 +533,7 @@ export function CashierCartSidePanel({
           )}
         </div>
 
-        <div className="relative shrink-0 px-3 pb-2.5 pt-3">
-          <KioskWaveLine className="absolute inset-x-3 top-0 h-[5px] text-[var(--pos-primary)] opacity-35" />
+        <div className="pos-receipt-foot relative shrink-0 px-3 pb-2.5 pt-3.5">
           {tillListening ? (
             <p className="mb-2 rounded-none border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[11px] font-medium leading-snug text-sky-900 dark:border-sky-900 dark:bg-sky-950/30 dark:text-sky-100">
               Listening for M-Pesa till payment…
@@ -376,56 +547,95 @@ export function CashierCartSidePanel({
               — sale still allowed
             </p>
           ) : null}
-          <div className="mb-2 flex items-end gap-2">
-            <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Total
-            </span>
-            <CashierDottedLeader />
-            <span className="pos-tile-line-total inline-flex items-baseline gap-1 text-xl font-bold tabular-nums tracking-tight text-foreground">
-              <CountUpMoney value={grandTotal} />
-              <CashierCurrencySuffix code={currency} />
+          <div data-pos-cart-target className="pos-total relative mb-2.5 flex items-end justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1 pb-1">
+              <span className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                Total
+              </span>
+              <span className="text-[11px] tabular-nums text-muted-foreground">
+                {lines.length === 0
+                  ? "Nothing to pay yet"
+                  : `${formatCartQtyLabel(itemCount)} item${itemCount === 1 ? "" : "s"}`}
+              </span>
+            </div>
+            <span className="relative inline-flex min-w-0 items-baseline gap-1.5">
+              <span className="text-[12px] font-semibold tracking-[0.06em] text-muted-foreground">
+                {currency}
+              </span>
+              <span
+                ref={totalRef}
+                className="pos-total-amount font-mono text-[2rem] font-semibold leading-none tracking-[-0.03em] text-foreground"
+              >
+                <CountUpMoney value={grandTotal} />
+              </span>
+              {delta ? (
+                <span
+                  key={delta.id}
+                  className="pos-total-delta"
+                  data-sign={delta.amount < 0 ? "minus" : "plus"}
+                  aria-hidden
+                  onAnimationEnd={() => setDelta((d) => (d && d.id === delta.id ? null : d))}
+                >
+                  {delta.amount < 0 ? "−" : "+"}
+                  {formatMoneyAmount(Math.abs(delta.amount))}
+                </span>
+              ) : null}
             </span>
           </div>
-          <Button
-            type="button"
-            className={cn(
-              "h-12 w-full rounded-[2px] text-[13px] font-semibold tracking-[0.01em]",
-              "disabled:opacity-40",
-            )}
-            style={{
-              backgroundColor: "var(--pos-primary)",
-              color: "var(--pos-primary-ink)",
-            }}
-            disabled={
-              loading || lines.length === 0 || !branchSelected || grandTotal <= 0
-            }
-            onClick={onCheckout}
-          >
-            {loading ? "Recording…" : "Checkout / Pay"}
-          </Button>
-          {allowClearSale &&
-          onClearSale &&
-          (lines.length > 0 ||
-            (allowClearAllSales && clearableSaleCount > 0)) ? (
+          {tender ? (
+            <div className="mb-2">
+              <RailTenderPicker
+                tender={tender}
+                disabled={loading || lines.length === 0}
+                onMore={onCheckout}
+              />
+            </div>
+          ) : null}
+          <div className="flex gap-1.5">
             <Button
               type="button"
-              variant="outline"
-              className="mt-2 h-10 w-full rounded-none border-destructive/35 text-[13px] font-semibold text-destructive hover:bg-destructive/5 hover:text-destructive"
-              disabled={loading}
-              onClick={onClearSale}
+              className={cn(
+                "action-tap pos-checkout group/checkout h-12 min-w-0 flex-1 justify-between rounded-[2px] px-4 text-[13px] font-semibold tracking-[0.01em]",
+                "disabled:opacity-40",
+              )}
+              style={{
+                backgroundColor: "var(--pos-primary)",
+                color: "var(--pos-primary-ink)",
+              }}
+              disabled={!canCheckout}
+              onClick={onCheckout}
             >
-              {allowClearAllSales && clearableSaleCount > 1
-                ? `Clear all sales (${clearableSaleCount})`
-                : "Clear sale"}
+              <span className="truncate">
+                {loading
+                  ? "Recording…"
+                  : tender
+                    ? `Checkout · ${tenderLabel(tender.payMethod, tender.splitPay)}`
+                    : "Checkout / Pay"}
+              </span>
+              <ArrowRight className="pos-checkout__arrow size-4 shrink-0" aria-hidden />
             </Button>
+            {allowClearSale &&
+            onClearSale &&
+            (lines.length > 0 ||
+              (allowClearAllSales && clearableSaleCount > 0)) ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="pos-press h-12 w-12 shrink-0 rounded-[2px] border-destructive/35 p-0 text-destructive hover:bg-destructive/5 hover:text-destructive"
+                disabled={loading}
+                onClick={onClearSale}
+                aria-label={clearLabel}
+                title={clearLabel}
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </Button>
+            ) : null}
+          </div>
+          {!branchSelected ? (
+            <p className="mt-1.5 text-center text-[10px] leading-snug text-amber-800 dark:text-amber-200">
+              Pick a branch in the top nav to check out
+            </p>
           ) : null}
-          <p className="mt-1.5 text-center text-[10px] leading-snug text-muted-foreground">
-            {!branchSelected
-              ? "Pick a branch in the top nav to check out"
-              : lines.length === 0 || grandTotal <= 0
-                ? "Add items to enable checkout"
-                : "Type qty or use −/+ · − at 1 removes · Opens cash / M-Pesa / tab"}
-          </p>
         </div>
       </div>
     </aside>

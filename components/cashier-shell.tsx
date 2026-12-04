@@ -7,6 +7,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import {
+  ArrowUpRight,
   BookOpen,
   Building2,
   Armchair,
@@ -374,10 +375,10 @@ export function CashierShell({ children }: CashierShellProps) {
       {showAdminBusinessLink ? (
         <MoreSection label="Admin">
           <MoreRow icon={Building2} href={APP_ROUTES.business}>
-            Business hub
+            Today
           </MoreRow>
           <MoreRow icon={BookOpen} href={APP_ROUTES.paymentsDayLedger}>
-            Ledger
+            Takings
           </MoreRow>
           <MoreRow icon={ShoppingBag} href={APP_ROUTES.sales}>
             Sales
@@ -386,7 +387,7 @@ export function CashierShell({ children }: CashierShellProps) {
       ) : roleKey !== "cashier" ? (
         <MoreSection label="Pages">
           <MoreRow icon={BookOpen} href={APP_ROUTES.paymentsDayLedger}>
-            Ledger
+            Takings
           </MoreRow>
           <MoreRow icon={ShoppingBag} href={APP_ROUTES.sales}>
             Sales
@@ -453,23 +454,56 @@ export function CashierShell({ children }: CashierShellProps) {
         >
           {/* Phone: one toolbar row. Branch/dept sit here so they do not wrap
               into a second beige band under the shop name. */}
-          <div className="flex h-11 items-center gap-1.5 px-2 lg:hidden">
-            <span className="pos-market-section-label min-w-0 max-w-[28%] truncate text-[0.92rem] leading-none">
-              {loading ? "Loading…" : business?.name?.trim() || "Cashier"}
-            </span>
+          <div className="flex h-11 items-center gap-1.5 px-2 md:h-14 md:gap-3 md:px-4 lg:hidden">
+            {/* Tablets have the width for the till's identity: name over cashier and till, as on the till PC. */}
+            <div className="flex min-w-0 max-w-[28%] flex-col gap-1 md:max-w-[45%]">
+              {showAdminBusinessLink && !loading ? (
+                <span className="hidden min-w-0 md:inline-flex">
+                  <ShopNameBusinessLink
+                    name={business?.name?.trim() || "Cashier"}
+                    href={APP_ROUTES.business}
+                  />
+                </span>
+              ) : null}
+              <span
+                className={cn(
+                  "pos-market-section-label min-w-0 truncate text-[0.92rem] leading-none md:text-[1.1rem]",
+                  showAdminBusinessLink && !loading && "md:hidden",
+                )}
+              >
+                {loading ? "Loading…" : business?.name?.trim() || "Cashier"}
+              </span>
+              {(cashierName && !loading) || tillLabel ? (
+                <span className="hidden min-w-0 items-center gap-1.5 text-[11px] font-medium leading-none text-muted-foreground md:flex">
+                  <span
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full",
+                      online ? "bg-[var(--pos-primary)]" : "bg-amber-600",
+                    )}
+                    aria-hidden
+                  />
+                  <span className="truncate">
+                    {[cashierName && !loading ? cashierName : null, tillLabel]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </span>
+                </span>
+              ) : null}
+            </div>
             <span
               className={cn(
                 "size-1.5 shrink-0",
+                ((cashierName && !loading) || tillLabel) && "md:hidden",
                 online ? "bg-[var(--pos-primary)]" : "bg-amber-600",
               )}
               title={online ? "Online" : "Offline"}
               aria-label={online ? "Online" : "Offline"}
             />
-            <div className="flex min-w-0 flex-1 items-center gap-1">
+            <div className="flex min-w-0 flex-1 items-center gap-1 md:justify-end md:gap-2">
               {branchLockedRole ? (
                 currentBranch ? (
                   <span
-                    className="inline-flex h-8 min-w-0 flex-1 items-center gap-1 truncate border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-transparent px-1.5 text-[10px] font-medium text-muted-foreground"
+                    className="inline-flex h-8 min-w-0 flex-1 items-center gap-1 truncate border md:h-9 md:max-w-[13rem] md:flex-none md:px-2.5 md:text-[12px] border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-transparent px-1.5 text-[10px] font-medium text-muted-foreground"
                     title="Branch switching is disabled for your role"
                   >
                     <MapPin className="size-3 shrink-0" aria-hidden />
@@ -482,7 +516,7 @@ export function CashierShell({ children }: CashierShellProps) {
                 ) : null
               ) : (
                 <select
-                  className={cn(scopeSelectClass, "h-8 max-w-none min-w-0 flex-1")}
+                  className={cn(scopeSelectClass, "h-8 max-w-none min-w-0 flex-1", POS_TABLET_SELECT)}
                   value={branchId}
                   onChange={(e) => setBranchId(e.target.value)}
                   disabled={branchesLoading || branches.length === 0}
@@ -508,7 +542,7 @@ export function CashierShell({ children }: CashierShellProps) {
                 </select>
               )}
               <select
-                className={cn(scopeSelectClass, "h-8 max-w-none min-w-0 flex-1")}
+                className={cn(scopeSelectClass, "h-8 max-w-none min-w-0 flex-1", POS_TABLET_SELECT)}
                 value={itemTypeId}
                 onChange={(e) => setItemTypeId(e.target.value)}
                 disabled={itemTypesLoading || itemTypes.length === 0}
@@ -535,7 +569,7 @@ export function CashierShell({ children }: CashierShellProps) {
               type="button"
               variant="outline"
               size="icon-sm"
-              className="size-8 shrink-0 rounded-none border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-transparent shadow-none"
+              className="pos-press size-8 shrink-0 rounded-none border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-transparent shadow-none md:size-9"
               disabled={tillLocked}
               onClick={() => lockTill({ reason: "manual" })}
               aria-label="Lock till"
@@ -544,33 +578,30 @@ export function CashierShell({ children }: CashierShellProps) {
             </Button>
           </div>
 
-          <div className="mx-auto hidden w-full max-w-[1600px] items-center gap-x-3 gap-y-2 px-3 py-2 sm:px-4 lg:flex xl:flex-nowrap">
-            <div className="flex min-w-0 flex-1 flex-col gap-1 lg:flex-none lg:shrink-0">
-              <span className="pos-market-section-label truncate text-[1.05rem] leading-none sm:text-lg">
-                {loading ? "Loading…" : business?.name?.trim() || "Cashier"}
-              </span>
+          <div className="mx-auto hidden w-full max-w-[1920px] items-center gap-x-3 gap-y-1 px-3 py-1.5 sm:px-4 lg:flex xl:flex-nowrap">
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5 lg:flex-none lg:shrink-0">
               <div className="flex min-w-0 items-center gap-2">
-                {(cashierName && !loading) || tillLabel ? (
-                  <p
-                    className="max-w-52 truncate text-[11px] font-medium text-muted-foreground"
-                    title={[cashierName, tillLabel].filter(Boolean).join(" · ")}
-                  >
-                    {[cashierName && !loading ? cashierName : null, tillLabel]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                ) : null}
+                {showAdminBusinessLink && !loading ? (
+                  <ShopNameBusinessLink
+                    name={business?.name?.trim() || "Cashier"}
+                    href={APP_ROUTES.business}
+                  />
+                ) : (
+                  <span className="pos-market-section-label truncate text-[1.05rem] leading-none">
+                    {loading ? "Loading…" : business?.name?.trim() || "Cashier"}
+                  </span>
+                )}
                 <span
                   className={cn(
-                    "inline-flex shrink-0 items-center gap-1.5 border px-2 py-0.5 text-[9px] font-semibold uppercase tracking-[0.12em]",
+                    "inline-flex shrink-0 items-center gap-1 text-[9px] font-semibold uppercase tracking-[0.12em]",
                     online
-                      ? "border-[color-mix(in_srgb,var(--pos-primary)_28%,transparent)] bg-[color-mix(in_srgb,var(--pos-primary)_10%,transparent)] text-[var(--pos-primary)]"
-                      : "border-amber-700/25 bg-amber-100/80 text-amber-950 dark:bg-amber-950/40 dark:text-amber-100",
+                      ? "text-[var(--pos-primary)]"
+                      : "text-amber-800 dark:text-amber-200",
                   )}
                 >
                   <span
                     className={cn(
-                      "size-1.5 rounded-none",
+                      "size-1.5 rounded-full",
                       online ? "bg-[var(--pos-primary)]" : "bg-amber-600",
                     )}
                     aria-hidden
@@ -579,6 +610,16 @@ export function CashierShell({ children }: CashierShellProps) {
                 </span>
                 <RealtimeConnectionIndicator />
               </div>
+              {(cashierName && !loading) || tillLabel ? (
+                <p
+                  className="max-w-64 truncate text-[11px] leading-none font-medium text-muted-foreground"
+                  title={[cashierName, tillLabel].filter(Boolean).join(" · ")}
+                >
+                  {[cashierName && !loading ? cashierName : null, tillLabel]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              ) : null}
             </div>
 
             <div className="flex w-auto flex-wrap items-center gap-2 border-l border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)] pl-4">
@@ -685,10 +726,13 @@ export function CashierShell({ children }: CashierShellProps) {
                       [
                         {
                           href: APP_ROUTES.paymentsDayLedger,
-                          label: "Ledger",
+                          label: "Takings",
                         },
                         { href: APP_ROUTES.sales, label: "Sales" },
-                        { href: APP_ROUTES.business, label: "Business" },
+                        // Admins reach the business hub from the shop name instead.
+                        ...(showAdminBusinessLink
+                          ? []
+                          : [{ href: APP_ROUTES.business, label: "Today" }]),
                       ] as const
                     ).map((item) => {
                       const active =
@@ -780,7 +824,7 @@ export function CashierShell({ children }: CashierShellProps) {
             "mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden",
             isLedger
               ? "max-w-none p-0"
-              : "max-w-[1600px] px-1.5 py-0 sm:px-4 sm:py-2 lg:pb-2",
+              : "max-w-[1920px] px-1.5 py-0 sm:px-4 sm:py-2 lg:pb-2",
           )}
         >
           {children}
@@ -789,7 +833,7 @@ export function CashierShell({ children }: CashierShellProps) {
         {!isLedger ? (
           <CashierBottomNav
             adminHref={showAdminBusinessLink ? APP_ROUTES.business : null}
-            adminLabel="Business"
+            adminLabel="Today"
           />
         ) : null}
 
@@ -869,5 +913,33 @@ function ShellMoreCloseOnNavigate({ children }: { children: React.ReactNode }) {
     >
       {children}
     </div>
+  );
+}
+
+/**
+ * The shop's name doubles as the owner's door to the business hub. It reads as the name until it is
+ * hovered or focused; then a small "Today" tag slides out beside it. On touch screens the
+ * building glyph stays faintly visible so the door can still be found without hover.
+ */
+/** Tablet header selects: sized to their content and right-aligned, not stretched across the bar. */
+const POS_TABLET_SELECT = "pos-scope-select md:h-9 md:w-auto md:max-w-[13rem] md:flex-none md:pl-2.5 md:pr-7 md:text-[12px]";
+
+function ShopNameBusinessLink({ name, href }: { name: string; href: string }) {
+  return (
+    <Link
+      href={href}
+      className="pos-owner-door group/door"
+      aria-label={`${name}: open Today, the business hub`}
+      title="Open Today"
+    >
+      <span className="pos-market-section-label truncate text-[1.05rem] leading-none">
+        {name}
+      </span>
+      <span className="pos-owner-door__tag" aria-hidden>
+        <Building2 className="size-3 shrink-0" />
+        <span className="pos-owner-door__label">Today</span>
+        <ArrowUpRight className="pos-owner-door__arrow size-3 shrink-0" />
+      </span>
+    </Link>
   );
 }

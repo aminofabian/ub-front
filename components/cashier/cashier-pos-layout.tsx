@@ -150,14 +150,22 @@ const LAZY_DIALOGS_CASHIERPOSLAYOUT = [loadCashierCreateProductModal, loadCashie
 
 const POS_TOOL_CHIP = salesToolBtnClass;
 
-const POS_PRIMARY_CHIP_CLASS = POS_TOOL_CHIP(true);
-
-const POS_SECONDARY_CHIP_CLASS = POS_TOOL_CHIP(false);
-
-const POS_SHIFT_CHIP_CLASS = cn(
-  POS_TOOL_CHIP(),
-  "active:scale-[0.98]",
+/**
+ * Till toolbar: quiet ink actions on the ivory ground, no chip borders. The icon carries the till colour,
+ * a hover wash shows the target; groups are split by a hairline, not by boxes.
+ */
+const POS_QUIET_TOOL_CLASS = cn(
+  "pos-press pos-tool inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-transparent px-2 text-[12px] font-medium text-muted-foreground",
+  "hover:bg-[rgba(18,26,22,0.05)] hover:text-foreground",
+  "focus-visible:outline-none focus-visible:border-[var(--pos-primary,#1d4b3b)]",
+  "dark:hover:bg-white/5",
 );
+
+const POS_PRIMARY_CHIP_CLASS = POS_QUIET_TOOL_CLASS;
+
+const POS_SECONDARY_CHIP_CLASS = POS_QUIET_TOOL_CLASS;
+
+const POS_SHIFT_CHIP_CLASS = POS_QUIET_TOOL_CLASS;
 
 /** Micro label: counts, roles, section kickers inside the shelf. */
 const POS_MICRO_LABEL = cn(
@@ -498,13 +506,13 @@ function KioskTileShelfPrice({
   return (
     <p
       className={cn(
-        "inline-flex max-w-full items-baseline gap-0.5 truncate font-semibold tabular-nums text-[color-mix(in_srgb,var(--pos-ink,#1c1915)_90%,transparent)] dark:text-foreground",
-        compact ? "text-[11px]" : "text-[12px]",
+        "pos-tile-price inline-flex max-w-full items-baseline gap-1 truncate font-mono font-semibold tabular-nums tracking-[-0.02em] text-[var(--pos-ink,#1c1915)] dark:text-foreground",
+        compact ? "text-[12px]" : "text-[13.5px]",
       )}
     >
       <span className="leading-none">{amount}</span>
       {code ? (
-        <span className="text-[8px] font-medium uppercase tracking-[0.12em] opacity-60">
+        <span className="font-sans text-[8px] font-semibold uppercase tracking-[0.14em] opacity-55">
           {code}
         </span>
       ) : null}
@@ -560,7 +568,7 @@ function KioskTileStockCue({ tone }: { tone: "out" | "low" | null }) {
   return (
     <span
       className={cn(
-        "pointer-events-none absolute left-1.5 top-1.5 z-[2] px-1 py-px text-[8px] font-semibold uppercase tracking-wide",
+        "pointer-events-none absolute bottom-1.5 left-1.5 z-[2] px-1 py-px text-[8px] font-semibold uppercase tracking-wide",
         tone === "out"
           ? "bg-[var(--pos-ink,#1c1915)] text-[#f7f3eb]"
           : "bg-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] text-[var(--pos-ink,#1c1915)]",
@@ -948,9 +956,11 @@ function PosTileFrame({
   return (
     <div
       ref={rootRef}
+      data-in-sale={cartQty > 0 ? "true" : undefined}
       className={cn(
         KIOSK_TILE_SHELL,
         "pos-flip-wrap focus-within:border-[color-mix(in_srgb,var(--pos-primary)_40%,transparent)]",
+        !flipped && !medicineBlocked && "pos-tile-press",
         medicineBlocked && "cursor-not-allowed",
         className,
       )}
@@ -977,12 +987,12 @@ function PosTileFrame({
           aria-label={flipped ? `Hide details for ${title}` : `Details and barcode for ${title}`}
           aria-expanded={flipped}
           title="Details & barcode"
-          className="absolute left-1/2 top-0 z-20 inline-flex h-6 w-7 -translate-x-1/2 items-center justify-center rounded-b-full border-x border-b border-[color-mix(in_srgb,var(--pos-primary,#1d4b3b)_45%,transparent)] bg-[var(--pos-paper,#fcfaf5)] text-[var(--pos-primary,#1d4b3b)] shadow-sm backdrop-blur-[1px]"
+          className="pos-tile-info absolute left-1 top-1 z-20 inline-flex size-6 items-center justify-center rounded-[2px] text-[var(--pos-primary,#1d4b3b)]"
         >
-          <Info className="size-3" aria-hidden />
+          <Info className="size-3.5" strokeWidth={1.75} aria-hidden />
         </button>
       ) : null}
-      <KioskWave className="absolute inset-x-0 bottom-0 h-1.5 w-full" style={{ color: "var(--pos-primary, #1d4b3b)" }} />
+      <KioskWave className="pos-tile-wave absolute inset-x-0 bottom-0 h-1.5 w-full" style={{ color: "var(--pos-primary, #1d4b3b)" }} />
       {info ? (
         <div className="pos-flip-back" data-open={flipped ? "true" : "false"} aria-hidden={!flipped}>
           <div className="flex h-full flex-col bg-[var(--pos-paper,#fcfaf5)]">
@@ -1414,12 +1424,12 @@ function KioskTileTitle({
           {rank != null ? (
             <span
               className={cn(
-                "shrink-0 font-semibold leading-none tabular-nums tracking-[0.02em] text-muted-foreground",
+                "shrink-0 font-mono leading-none tabular-nums text-muted-foreground",
                 compact ? "text-[9px]" : "text-[10px]",
               )}
               title={`Number ${rank} seller here`}
             >
-              #{rank}
+              {String(rank).padStart(2, "0")}
             </span>
           ) : null}
           <KioskTileShelfPrice shelfLine={shelfLine} compact={compact} />
@@ -2169,7 +2179,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       const added = addLine(item, qty, shelfAmount);
       if (added) {
         markAdded(item.id);
-        flyToCart(source, cashierItemPrimaryLabel(item));
+        flyToCart(source, cashierItemPrimaryLabel(item), item.id);
       }
       return;
     }
@@ -2611,7 +2621,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       className={cn(
         presentation === "counter"
           ? "premium-cashier flex h-full min-h-0 w-full max-w-none flex-1 flex-col overflow-hidden"
-          : "premium-cashier mx-auto w-full max-w-[1600px]",
+          : "premium-cashier mx-auto w-full max-w-[1920px]",
         presentation !== "counter" &&
           (embeddedInDashboard
             ? cn(
@@ -2743,7 +2753,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             !embeddedInDashboard &&
               // Clearance lives inside the scroller so the shelf scrolls under
               // the bottom nav instead of a dead band sitting above it.
-              "pos-scroll h-full min-h-0 overflow-y-auto overscroll-y-contain pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] pr-0.5",
+              // overflow-x-hidden: the aisle strip's bleed margin must not raise a sideways scrollbar.
+              "pos-scroll h-full min-h-0 overflow-x-hidden overflow-y-auto overscroll-y-contain pb-[calc(3.75rem+env(safe-area-inset-bottom,0px))] pr-0.5 lg:pb-1",
           )}
         >
       <section
@@ -2776,14 +2787,20 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     Loading branches…
                   </span>
                 ) : activeBranchName ? (
-                  <span className={cn("truncate text-[11px]", salesMute)}>
-                    {activeBranchName}
-                  </span>
+                  // The shell header already names the branch; inline the till's status instead.
+                  tillPrinterStatus && !mobilePhone ? null : (
+                    <span className={cn("truncate text-[11px]", salesMute)}>
+                      {activeBranchName}
+                    </span>
+                  )
                 ) : (
                   <span className="text-[11px] text-amber-800 dark:text-amber-200">
                     Pick a branch in the top nav
                   </span>
                 )}
+                {tillPrinterStatus && !mobilePhone ? (
+                  <div className="pos-till-status-inline print:hidden">{tillPrinterStatus}</div>
+                ) : null}
               </div>
             ) : (
               <>
@@ -2945,10 +2962,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                   <button
                     type="button"
                     onClick={() => posShiftLinks.onShortcut("close-shift")}
-                    className={cn(
-                      POS_SHIFT_CHIP_CLASS,
-                      "border-transparent text-destructive/80 hover:border-destructive/25 hover:text-destructive",
-                    )}
+                    data-tone="end"
+                    className={cn(POS_SHIFT_CHIP_CLASS, "hover:text-destructive")}
                   >
                     <LogOut className="size-3.5 shrink-0" aria-hidden />
                     Close shift
@@ -2963,7 +2978,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             {offlineBanner}
           </p>
         ) : null}
-        {tillPrinterStatus ? (
+        {tillPrinterStatus && !compactShelf ? (
           <div className={cn("print:hidden", mobilePhone && "hidden")}>{tillPrinterStatus}</div>
         ) : null}
       </section>
@@ -2972,6 +2987,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       <div
         className={cn(
           "sticky z-20 -mx-1 space-y-0.5 sm:-mx-0",
+          // Till PC: open sales sit beside the search on one row, so the shelf gets the height.
+          !embeddedInDashboard && "lg:flex lg:items-center lg:gap-2 lg:space-y-0",
           // Drawer Sell has its own header — don't reserve dashboard chrome.
           inDrawer || !embeddedInDashboard ? "top-0" : "top-[3.5rem]",
         )}
@@ -2986,6 +3003,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
               "supports-[backdrop-filter]:bg-[color-mix(in_srgb,#f4f7f5_82%,transparent)] supports-[backdrop-filter]:backdrop-blur-sm",
               "border-b dark:border-border/40 dark:bg-background/85",
               salesHair,
+              !embeddedInDashboard &&
+                "lg:order-2 lg:max-w-[50%] lg:shrink-0 lg:border-b-0 pos-tabs-inline lg:bg-transparent lg:px-0 lg:py-0.5 lg:backdrop-blur-none lg:supports-[backdrop-filter]:bg-transparent dark:lg:bg-transparent",
             )}
           >
             {([...phoneCartTabs] as typeof cartTabs)
@@ -3213,6 +3232,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
         <section
           className={cn(
             "py-0.5",
+            !embeddedInDashboard && "lg:min-w-0 lg:flex-1",
             "bg-[color-mix(in_srgb,#f4f7f5_94%,transparent)]",
             "supports-[backdrop-filter]:bg-[color-mix(in_srgb,#f4f7f5_84%,transparent)] supports-[backdrop-filter]:backdrop-blur-sm",
             "dark:bg-background/90",
@@ -3876,6 +3896,14 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           onClearSale={cart.onClearSale}
           onEditPrice={(key) => setEditPriceKey(key)}
           onToggleWeighed={onToggleWeighed}
+          tender={{
+            payMethod: cart.payMethod,
+            setPayMethod: cart.setPayMethod,
+            splitPay: cart.splitPay,
+            setSplitPay: cart.setSplitPay,
+            setCreditChangeToWallet: cart.setCreditChangeToWallet,
+            canUseTab: cart.canLookupCustomers,
+          }}
           className={cn(
             embeddedInDashboard
               ? inDrawer
