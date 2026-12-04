@@ -1335,6 +1335,8 @@ export type CreditTabsSettingsRecord = {
 export type CheckoutSettingsRecord = {
   /** When true, the POS checkout drawer shows an optional add/select customer step on cash and M-Pesa sales. Default off. */
   captureCustomerForCashAndMpesa?: boolean;
+  /** When true (default), cashiers can open the till's "Recent sales" panel. */
+  allowCashierRecentSales?: boolean;
 };
 
 export type CatalogSettingsRecord = {
@@ -1656,6 +1658,7 @@ export type CreditTabsPatchPayload = {
 
 export type CheckoutPatchPayload = {
   captureCustomerForCashAndMpesa?: boolean;
+  allowCashierRecentSales?: boolean;
 };
 
 export type CatalogPatchPayload = {
@@ -8400,6 +8403,41 @@ export async function fetchRecentSalesTape(
   const qs = params.toString();
   return request<RecentSaleTapeRow[]>(
     `/api/v1/sales/intelligence/recent-sales/tape${qs ? `?${qs}` : ""}`,
+  );
+}
+
+/**
+ * One sale line for the till's "Recent sales" panel. Narrower than
+ * {@link RecentSaleTapeRow}: no profit, so cashiers can be given it.
+ */
+export type TillRecentSaleRow = {
+  saleId: string;
+  soldAt: string;
+  cashierName: string;
+  paymentMethod: string;
+  paymentMethods?: string | null;
+  itemName: string;
+  quantity: number | string;
+  lineTotal: number | string;
+  status: string;
+};
+
+/**
+ * Latest sale lines at the caller's branch (last seven days, newest first) for
+ * the till's "Recent sales" panel. Needs `sales.sell`; cashiers also need the
+ * business toggle `inventory.checkout.allowCashierRecentSales` (on by default),
+ * otherwise 403. Branch-locked roles always get their own branch.
+ */
+export async function fetchTillRecentSales(
+  branchId?: string,
+  limit?: number,
+): Promise<TillRecentSaleRow[]> {
+  const params = new URLSearchParams();
+  if (branchId?.trim()) params.set("branchId", branchId.trim());
+  if (limit && limit > 0) params.set("limit", String(Math.floor(limit)));
+  const qs = params.toString();
+  return request<TillRecentSaleRow[]>(
+    `/api/v1/sales/recent-tape${qs ? `?${qs}` : ""}`,
   );
 }
 

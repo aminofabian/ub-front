@@ -120,7 +120,10 @@ import {
   canWriteSuppliers,
 } from "@/lib/supplier-access";
 import { canCashierClearTabs, canSearchCustomersByName, phoneVerificationRequiredForNewTab } from "@/lib/credit-tabs-access";
-import { captureCustomerForCashAndMpesa } from "@/lib/checkout-access";
+import {
+  canSeeTillRecentSales,
+  captureCustomerForCashAndMpesa,
+} from "@/lib/checkout-access";
 import {
   countPendingSales,
   enqueuePendingSale,
@@ -226,6 +229,7 @@ import {
   WEIGHTED_QTY_DECIMALS,
 } from "./cashier-qty-control";
 import { TillPrinterStatus } from "./till-printer-status";
+import { TillRecentSalesButton } from "./till-recent-sales";
 import { DesktopSyncPill } from "@/components/desktop/desktop-sync-pill";
 import { CashierBillsButton, CashierBillsDrawer } from "./cashier-bills-drawer";
 import { PendingInvoicesPanel } from "./pending-invoices-panel";
@@ -593,6 +597,12 @@ export function QuickSaleWorkspace({
   const requirePhoneVerification = phoneVerificationRequiredForNewTab(business);
   const allowSearchCustomersByName = canSearchCustomersByName(business);
   const captureCustomerAtCheckout = captureCustomerForCashAndMpesa(business);
+  const showTillRecentSales =
+    canSell &&
+    canSeeTillRecentSales(
+      business,
+      hasPermission(me?.permissions, Permission.SalesIntelligenceRead),
+    );
 
   const branchLockedRole =
     me?.role?.key?.trim().toLowerCase() === "stock_manager" ||
@@ -6065,6 +6075,12 @@ export function QuickSaleWorkspace({
               anchorSelector="[data-pos-cart-target]"
             />
             <DesktopSyncPill />
+            {showTillRecentSales ? (
+              <TillRecentSalesButton
+                branchId={branchId}
+                currency={business?.currency?.trim() || "KES"}
+              />
+            ) : null}
             <TillPrinterStatus
               compact
               cupsName={

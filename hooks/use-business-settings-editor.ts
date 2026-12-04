@@ -466,6 +466,7 @@ export function useBusinessSettingsEditor() {
             checkout: {
               captureCustomerForCashAndMpesa:
                 inventory.captureCustomerForCashAndMpesa,
+              allowCashierRecentSales: inventory.allowCashierRecentSales,
             },
             catalog: {
               preserveProductNameCasing: inventory.preserveProductNameCasing,

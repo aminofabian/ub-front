@@ -94,6 +94,8 @@ export type InventoryForm = {
   allowCashierSearchCustomersByName: boolean;
   /** When true, POS shows an optional add/select customer step on cash/M-Pesa sales. Default off. */
   captureCustomerForCashAndMpesa: boolean;
+  /** When true, cashiers can open the till's "Recent sales" panel. Default on. */
+  allowCashierRecentSales: boolean;
   /** When true, product names show exactly as entered on Products, Stock, and POS. */
   preserveProductNameCasing: boolean;
 };
@@ -281,6 +283,8 @@ export const DEFAULT_INVENTORY: InventoryForm = {
   allowCashierSearchCustomersByName: false,
   /** Match backend: customer capture on cash/M-Pesa checkout defaults off. */
   captureCustomerForCashAndMpesa: false,
+  /** Match backend: till "Recent sales" panel for cashiers defaults on. */
+  allowCashierRecentSales: true,
   /** Match backend: exact product names default on. */
   preserveProductNameCasing: true,
 };
@@ -528,6 +532,8 @@ export function inventoryFromRecord(b: BusinessRecord | null): InventoryForm {
     captureCustomerForCashAndMpesa: Boolean(
       b?.inventory?.checkout?.captureCustomerForCashAndMpesa,
     ),
+    allowCashierRecentSales:
+      b?.inventory?.checkout?.allowCashierRecentSales !== false,
     preserveProductNameCasing:
       b?.inventory?.catalog?.preserveProductNameCasing !== false,
   };

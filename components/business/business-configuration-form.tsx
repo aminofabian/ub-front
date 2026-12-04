@@ -7,6 +7,7 @@ import {
   Banknote,
   Bell,
   ClipboardList,
+  History,
   Loader2,
   Moon,
   Package,
@@ -943,7 +944,7 @@ export function BusinessConfigurationForm({
         <PolicyPanel
           id="settings-checkout"
           title="Checkout"
-          hint="Attach repeat cash and M-Pesa sales to the customer directory."
+          hint="Attach repeat cash and M-Pesa sales to the customer directory, and choose what cashiers see on the till."
           accent="teal"
           fieldsOnly={theatreFieldsOnly}
         >
@@ -958,6 +959,18 @@ export function BusinessConfigurationForm({
             icon={<UserRound className="size-4" aria-hidden />}
             title="Offer customer on cash & M-Pesa"
             description="Optional at the till — walk-ins stay one tap. Repeat sales link to the directory so you can see who buys what, how often, and restock from that history. Turn off if the till should never ask."
+          />
+          <PolicySwitch
+            checked={inventory.allowCashierRecentSales}
+            onChange={(checked) =>
+              setInventory((previous) => ({
+                ...previous,
+                allowCashierRecentSales: checked,
+              }))
+            }
+            icon={<History className="size-4" aria-hidden />}
+            title="Show recent sales on the till"
+            description="Cashiers get a Recent sales button on the till showing the latest five sales at their branch, updating live. On by default; turn off to keep sales history with owners and admins."
           />
         </PolicyPanel>
       ) : null}

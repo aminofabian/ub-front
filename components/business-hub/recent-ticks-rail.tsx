@@ -59,6 +59,7 @@ export function RecentTicksRail({
   accent = "teal",
   laneIndex,
   fillViewport = true,
+  showShiftsLink = true,
   className,
 }: {
   ticks: RecentTick[];
@@ -73,6 +74,8 @@ export function RecentTicksRail({
   laneIndex?: number;
   /** Stick to full viewport height on wide layouts (side lanes). */
   fillViewport?: boolean;
+  /** Footer link to Shifts & drawouts; off where the viewer cannot open it (the till). */
+  showShiftsLink?: boolean;
   className?: string;
 }) {
   const [now, setNow] = useState(() => Date.now());
@@ -385,6 +388,7 @@ export function RecentTicksRail({
         )}
       </div>
 
+      {showShiftsLink ? (
       <Link
         href={APP_ROUTES.shifts}
         className={cn(
@@ -395,6 +399,7 @@ export function RecentTicksRail({
       >
         Shifts & drawouts →
       </Link>
+      ) : null}
     </aside>
   );
 }
