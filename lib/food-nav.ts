@@ -18,8 +18,6 @@ type NavSectionLike<I extends NavItemLike> = { id: string; entryHref: string; it
 /** Whole sections with nothing in them for a food-only shop. */
 export const FOOD_ONLY_HIDDEN_SECTIONS: readonly string[] = [
   "catalog", // price tags, departments, shelf zones, categories; the product list moves under Restaurant
-  "store", // the hand-kept store-room register; the kitchen asks the store from Menu and the kitchen board
-  "credits", // goods on a tab; in a restaurant a tab is an open order
 ];
 
 /** Single pages, inside sections that stay, that are about shelves and a product till. */
@@ -34,6 +32,9 @@ export const FOOD_ONLY_HIDDEN_ROUTES: readonly string[] = [
   APP_ROUTES.salesPendingCarts, // unfinished product sales
   APP_ROUTES.salesQuick, // the product quick sale
   APP_ROUTES.storefrontWebOrders, // online pickups from the product shop
+  APP_ROUTES.store, // the hand-kept store-room register; the kitchen asks the store from Menu and the kitchen board
+  APP_ROUTES.creditsOnTab, // goods on a tab; in a restaurant a tab is an open order
+  APP_ROUTES.creditsPaymentClaims,
 ];
 
 /** How the Restaurant section reads once it is the heart of the sidebar. */
@@ -42,6 +43,7 @@ const RESTAURANT_GROUPS: Record<string, string> = {
   [APP_ROUTES.restaurantCounter]: "Service",
   [APP_ROUTES.restaurantKitchen]: "Service",
   [APP_ROUTES.restaurantMenu]: "Your menu",
+  [APP_ROUTES.restaurantPantry]: "Your menu",
   [APP_ROUTES.restaurantReports]: "Your menu",
 };
 

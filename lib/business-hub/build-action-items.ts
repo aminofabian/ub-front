@@ -21,6 +21,12 @@ export type BuildActionItemsInput = {
   canManageBusinessSettings: boolean;
   canViewApAging: boolean;
   canViewStorefrontOrders: boolean;
+  /** Customers who say they paid a tab, waiting for someone to confirm (credits/payment-claims). */
+  paymentClaimsWaiting?: number;
+  canReviewPaymentClaims?: boolean;
+  /** Lines of today's daily audit not yet reviewed, for the header branch. */
+  countLinesToReview?: number;
+  canApproveStockTake?: boolean;
 };
 
 export function expiringBatchCount(
@@ -98,6 +104,28 @@ export function buildActionItems(input: BuildActionItemsInput): ActionItem[] {
       detail: "Confirm, pack, or complete pickup",
       href: APP_ROUTES.storefrontWebOrders,
       tone: "warning",
+    });
+  }
+
+  const claims = input.paymentClaimsWaiting ?? 0;
+  if (input.canReviewPaymentClaims && claims > 0) {
+    items.push({
+      id: "payment-claims",
+      label: `${fmtCount(claims)} say${claims === 1 ? "s" : ""} they paid`,
+      detail: "Check the payment and clear the tab",
+      href: APP_ROUTES.creditsPaymentClaims,
+      tone: "warning",
+    });
+  }
+
+  const toReview = input.countLinesToReview ?? 0;
+  if (input.canApproveStockTake && toReview > 0) {
+    items.push({
+      id: "count-review",
+      label: `${fmtCount(toReview)} count${toReview === 1 ? "" : "s"} to review`,
+      detail: "Today's daily audit",
+      href: APP_ROUTES.inventoryStockTakeDailyAuditReview,
+      tone: "info",
     });
   }
 

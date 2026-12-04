@@ -98,3 +98,43 @@ describe("buildActionItems", () => {
     expect(items[3]?.href).toBe(APP_ROUTES.storefrontWebOrders);
   });
 });
+
+describe("buildActionItems — claims and count review", () => {
+  const base = {
+    openShifts: 0,
+    lowStockCount: 0,
+    batchDashboard: null,
+    expiryPipeline: null,
+    storefrontEnabled: true,
+    openWebOrders: 0,
+    payablesOpen: 0,
+    canViewShifts: true,
+    canViewSupplyBatches: true,
+    canManageBusinessSettings: true,
+    canViewApAging: true,
+    canViewStorefrontOrders: true,
+  };
+
+  it("lists payment claims and count lines only for people who can act on them", () => {
+    const items = buildActionItems({
+      ...base,
+      paymentClaimsWaiting: 2,
+      canReviewPaymentClaims: true,
+      countLinesToReview: 1,
+      canApproveStockTake: true,
+    });
+    expect(items.map((item) => [item.id, item.label, item.href])).toEqual([
+      ["payment-claims", "2 say they paid", APP_ROUTES.creditsPaymentClaims],
+      ["count-review", "1 count to review", APP_ROUTES.inventoryStockTakeDailyAuditReview],
+    ]);
+    expect(
+      buildActionItems({ ...base, paymentClaimsWaiting: 2, countLinesToReview: 3 }),
+    ).toEqual([]);
+  });
+
+  it("says nothing when there is nothing waiting", () => {
+    expect(
+      buildActionItems({ ...base, canReviewPaymentClaims: true, canApproveStockTake: true }),
+    ).toEqual([]);
+  });
+});

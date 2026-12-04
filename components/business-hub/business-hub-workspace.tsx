@@ -1,32 +1,28 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   BarChart3,
-  Boxes,
   BookOpenText,
-  ChefHat,
+  ChevronRight,
   CircleDollarSign,
   ClipboardCheck,
   ClipboardList,
   CreditCard,
   Globe,
   BedDouble,
-  LayoutGrid,
-  MessageCircle,
-  MonitorSmartphone,
   Package,
   Plus,
   Receipt,
   RefreshCw,
   ScanLine,
-  Settings,
   ShoppingCart,
   Store,
   Truck,
   Users,
-  UtensilsCrossed,
   Wallet,
   Wine,
 } from "lucide-react";
@@ -42,7 +38,6 @@ import { ShopOpenBoard } from "@/components/business-hub/shop-open-board";
 import { CashierStageTabs } from "@/components/business-hub/cashier-stage-tabs";
 import { CashierTillDrawer } from "@/components/business-hub/cashier-till-drawer";
 import { type JumpInLink } from "@/components/business-hub/jump-in-grid";
-import { BusinessHubMenuButton } from "@/components/business-hub/hub-menu";
 import { FloorTapeDrawer } from "@/components/business-hub/floor-tape-drawer";
 import { HubAllClear } from "@/components/business-hub/hub-all-clear";
 import { type HubKpi } from "@/components/business-hub/hub-kpi";
@@ -80,8 +75,8 @@ import {
   isTableServiceStoreTypes,
   isServiceBusiness,
   isServiceOnlyBusiness,
-  isSupplierBusiness,
   isWholesaleOnlyBusiness,
+  isSupplierBusiness,
 } from "@/lib/business-store-type";
 import { foodTillKind } from "@/lib/food-till";
 import { ServiceFloorPanel } from "@/components/business-hub/service-floor-panel";
@@ -127,15 +122,10 @@ import {
 import type { Period } from "@/lib/business-hub/types";
 import { monthlyCommitmentForSchedule } from "@/lib/fixed-costs-utils";
 import { cn } from "@/lib/utils";
-import { ReportDownloadButton } from "@/components/reports/report-download-button";
-import { ReportSummaryPanel } from "@/components/reports/report-summary-panel";
-import { ReportDeliveryManager } from "@/components/reports/report-delivery-manager";
 import {
   HUB_BORDER,
-  HUB_DIVIDE,
   HUB_ICON_BTN,
   HUB_MUTED,
-  HUB_SECTION,
 } from "@/lib/business-hub/constants";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { IS_DESKTOP } from "@/lib/runtime";
@@ -153,6 +143,8 @@ import {
 } from "@/lib/analytics-date-range";
 import {
   fetchBatchDashboard,
+  fetchDailyAuditReview,
+  listSubmittedPaymentClaims,
   fetchExpenseSchedules,
   fetchDashboardOwnerSummary,
   fetchFinancePL,
@@ -215,6 +207,10 @@ const WEB_ORDERS_DISPLAY_LIMIT = 12;
 const HUB_RECENT_SALE_ROW_LIMIT = TICK_POOL_LIMIT * 5;
 /** Newest invoices are all the "today's bills" strip can show. */
 const HUB_SUPPLY_ROW_LIMIT = 120;
+/** Shortcuts shown on Today; the same list on every screen size. */
+const HUB_SHORTCUT_LIMIT = 8;
+/** Desktop hub refresh: online sales arrive through background sync, not live events. */
+const DESKTOP_HUB_REFRESH_MS = 60_000;
 
 function sortOutstandingTabs(
   rows: OutstandingTabRowRecord[],
@@ -794,6 +790,23 @@ export function BusinessHubWorkspace() {
     },
   });
 
+  // Desktop: sales made online reach this till through the background sync
+  // (every ~2 min), which fires no live event here. Refresh on a timer while
+  // the hub is visible so the figures and Live activity catch up on their own.
+  useEffect(() => {
+    if (!IS_DESKTOP || !headerScopeReady) return;
+    let inFlight = false;
+    const id = window.setInterval(() => {
+      // Skip a tick while the previous refresh is still loading (slow till).
+      if (document.hidden || inFlight) return;
+      inFlight = true;
+      void load().finally(() => {
+        inFlight = false;
+      });
+    }, DESKTOP_HUB_REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, [headerScopeReady, load]);
+
   const isToday = period === "today";
   const hubPeriodRange = useMemo(() => {
     const todayRange = presetRange("today")!;
@@ -849,6 +862,41 @@ export function BusinessHubWorkspace() {
   const expiringCount = expiringBatchCount(batchDashboard, expiryPipeline);
   const payablesOpen = payablesTotalOpen(ownerSummary);
 
+  // Two small queues for Needs you: payment claims to confirm, and today's count lines to review.
+  // Each is loaded only for someone who can act on it; a failure just leaves it out.
+  const [paymentClaimsWaiting, setPaymentClaimsWaiting] = useState(0);
+  const [countLinesToReview, setCountLinesToReview] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    if (canReviewPaymentClaims) {
+      listSubmittedPaymentClaims()
+        .then((claims) => {
+          if (!cancelled) setPaymentClaimsWaiting(Array.isArray(claims) ? claims.length : 0);
+        })
+        .catch(() => {
+          if (!cancelled) setPaymentClaimsWaiting(0);
+        });
+    } else {
+      setPaymentClaimsWaiting(0);
+    }
+    if (canApproveStockTake && branchId) {
+      fetchDailyAuditReview(branchId)
+        .then((review) => {
+          if (cancelled) return;
+          const lines = Array.isArray(review?.lines) ? review.lines : [];
+          setCountLinesToReview(lines.filter((line) => !line.reviewedAt).length);
+        })
+        .catch(() => {
+          if (!cancelled) setCountLinesToReview(0);
+        });
+    } else {
+      setCountLinesToReview(0);
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [canReviewPaymentClaims, canApproveStockTake, branchId, lastLiveUpdateAt]);
+
   const actionItems = useMemo(
     () =>
       buildActionItems({
@@ -865,6 +913,10 @@ export function BusinessHubWorkspace() {
         canManageBusinessSettings,
         canViewApAging,
         canViewStorefrontOrders: canShowWebOrders,
+        paymentClaimsWaiting,
+        canReviewPaymentClaims,
+        countLinesToReview,
+        canApproveStockTake,
       }),
     [
       foodOnly,
@@ -880,6 +932,10 @@ export function BusinessHubWorkspace() {
       openShifts,
       openWebOrders.length,
       payablesOpen,
+      paymentClaimsWaiting,
+      canReviewPaymentClaims,
+      countLinesToReview,
+      canApproveStockTake,
     ],
   );
 
@@ -888,7 +944,9 @@ export function BusinessHubWorkspace() {
     canViewSupplyBatches ||
     canManageBusinessSettings ||
     canViewApAging ||
-    canShowWebOrders;
+    canShowWebOrders ||
+    canReviewPaymentClaims ||
+    canApproveStockTake;
 
   const chartRevenue = chartPoints.map((p) => p.value);
   const salesEmpty = isHubSalesEmpty(revenue, orders, chartRevenue);
@@ -1139,225 +1197,6 @@ export function BusinessHubWorkspace() {
     valuation?.totalExtensionValue,
   ]);
 
-  const jumpInLinks = useMemo(() => {
-    // A guest house, or a bar with rooms above it, gets a front desk. Shown first so it is the
-    // obvious place to start a shift; the food/retail links follow.
-    const lodgingLink: JumpInLink | null = isLodgingBusiness(business)
-      ? { href: APP_ROUTES.rooms, label: "Front desk", hint: "Who's in, arriving, leaving", icon: BedDouble, group: "Sell" }
-      : null;
-    if (foodOnly) {
-      // The places a restaurant works from, then its menu and its numbers.
-      const isBar = foodTillKind(getBusinessStoreTypes(business)) === "bar";
-      const food: JumpInLink[] = [];
-      if (foodTables) {
-        food.push({ href: APP_ROUTES.restaurantFloor, label: "Floor", hint: "Tables and open orders", icon: LayoutGrid, group: "Sell" });
-      }
-      food.push(
-        { href: APP_ROUTES.restaurantCounter, label: "Counter", hint: "Ring an order, take payment", icon: UtensilsCrossed, group: "Sell" },
-        { href: APP_ROUTES.restaurantKitchen, label: "Kitchen", hint: "What to make now", icon: ChefHat, group: "Sell" },
-      );
-      // A one-tap way to add to the menu — the add drawer opens straight away.
-      if (canManageMenu) {
-        food.push(
-          isBar
-            ? { href: `${APP_ROUTES.restaurantMenu}?add=1`, label: "Add a drink", hint: "Opens the menu, ready to add", icon: Wine, group: "Menu" }
-            : { href: `${APP_ROUTES.restaurantMenu}?add=1`, label: "Add a dish", hint: "Opens the menu, ready to add", icon: Plus, group: "Menu" },
-        );
-      }
-      food.push(
-        { href: APP_ROUTES.restaurantMenu, label: "Menu", hint: "Dishes, prices, pictures", icon: BookOpenText, group: "Menu" },
-        { href: APP_ROUTES.restaurantPantry, label: "Pantry", hint: "What your stock can make", icon: Package, group: "Menu" },
-        { href: APP_ROUTES.restaurantReports, label: "Menu sales", hint: "What sold, and how fast", icon: BarChart3, group: "Insight" },
-        { href: APP_ROUTES.sales, label: "Sales", hint: "Receipts and refunds", icon: ShoppingCart, group: "Sell" },
-      );
-      return lodgingLink ? [lodgingLink, ...food] : food;
-    }
-    // Board order = how often a busy shop reaches for it. The sheet regroups the
-    // same links by the job they do, so order here never costs discoverability.
-    const links: JumpInLink[] = [
-      {
-        href: APP_ROUTES.sales,
-        label: "Sales",
-        hint: "Till, receipts, refunds",
-        icon: ShoppingCart,
-        group: "Sell",
-      },
-      {
-        href: APP_ROUTES.products,
-        label: "Products",
-        hint: "Items, prices, barcodes",
-        icon: Package,
-        group: "Stock",
-      },
-      {
-        href: APP_ROUTES.inventoryStock,
-        label: "Stock",
-        hint: "On hand and to restock",
-        icon: Boxes,
-        group: "Stock",
-      },
-      {
-        href: canShowWebOrders
-          ? APP_ROUTES.storefrontWebOrders
-          : APP_ROUTES.businessSettings,
-        label: canShowWebOrders ? "Web orders" : "Storefront",
-        hint: canShowWebOrders
-          ? "Online pickup orders"
-          : "Set up your shop",
-        icon: Store,
-        group: "Sell",
-      },
-      {
-        href: APP_ROUTES.analytics,
-        label: "Analytics",
-        hint: "Trends and margins",
-        icon: BarChart3,
-        group: "Insight",
-      },
-    ];
-    if (canViewSalesIntelligence) {
-      links.push({
-        href: APP_ROUTES.creditsOnTab,
-        label: "On tab",
-        hint: "Who owes you money",
-        icon: CreditCard,
-        group: "Customers",
-      });
-    } else if (canViewCustomers) {
-      links.push({
-        href: APP_ROUTES.customers,
-        label: "Customers",
-        hint: "Directory and history",
-        icon: Users,
-        group: "Customers",
-      });
-    }
-    if (canViewAnalytics) {
-      links.push({
-        href: APP_ROUTES.customerSegments,
-        label: "Segments",
-        hint: "Shoppers who bought",
-        icon: Users,
-        group: "Customers",
-      });
-    }
-    if (canApproveStockTake) {
-      links.push({
-        href: APP_ROUTES.inventoryStockTakeDailyAuditReview,
-        label: "Audit review",
-        hint: "Approve stock-take",
-        icon: ClipboardCheck,
-        group: "Stock",
-      });
-    }
-    if (canListUsers) {
-      links.push({
-        href: APP_ROUTES.users,
-        label: "Team",
-        hint: "Roles, access, staff",
-        icon: Users,
-        group: "Shop setup",
-      });
-    }
-    if (showButcherCounter) {
-      links.push({
-        href: APP_ROUTES.butcher,
-        label: "Butcher",
-        hint: "Weigh, cut, and sell",
-        icon: ScanLine,
-        group: "Sell",
-      });
-    }
-    if (canAccessGrocery) {
-      links.push({
-        href: APP_ROUTES.clerk,
-        label: "Clerk",
-        hint: "Department counter · forward to till",
-        icon: Store,
-        group: "Sell",
-      });
-    }
-    if (canManageBusinessSettings) {
-      links.push({
-        href: `${APP_ROUTES.business}?manageTills=1`,
-        label: "Tills",
-        hint: "Register, activate, deactivate",
-        icon: MonitorSmartphone,
-        group: "Shop setup",
-      });
-      links.push({
-        href: APP_ROUTES.businessConfiguration,
-        label: "Configuration",
-        hint: "How the shop runs",
-        icon: Settings,
-        group: "Shop setup",
-      });
-      links.push({
-        href: APP_ROUTES.businessFormats,
-        label: "Business formats",
-        hint: "Add a bar, rooms, a shop",
-        icon: Boxes,
-        group: "Shop setup",
-      });
-      links.push({
-        href: `${APP_ROUTES.businessConfiguration}#settings-whatsapp-alerts`,
-        label: "Alerts",
-        hint: "WhatsApp order notices",
-        icon: MessageCircle,
-        group: "Shop setup",
-      });
-    }
-    if (canViewCustomers && canViewSalesIntelligence) {
-      links.push({
-        href: APP_ROUTES.analyticsCustomers,
-        label: "Shoppers",
-        hint: "Spend and visits",
-        icon: Users,
-        group: "Customers",
-      });
-    }
-    // A supplier reaches for its trade desk before anything a shop counter has. A wholesale-only
-    // shop has no tills to register, so that shortcut is left out.
-    const supplierLinks: JumpInLink[] = [];
-    if (isSupplierBusiness(business) && hasPermission(me?.permissions, Permission.StorefrontOrdersRead)) {
-      supplierLinks.push({
-        href: APP_ROUTES.storefrontTradeOrders,
-        label: IS_DESKTOP ? "Trade orders (online)" : "Trade desk",
-        hint: IS_DESKTOP ? "Answered in your online shop" : "Orders to answer and dispatch",
-        icon: Truck,
-        group: "Trade",
-      });
-      if (canManageBusinessSettings && !IS_DESKTOP) {
-        supplierLinks.push({
-          href: APP_ROUTES.storefrontSupplierPage,
-          label: "Your page",
-          hint: "How shops see you on Kiosk",
-          icon: Store,
-          group: "Trade",
-        });
-      }
-    }
-    const shopLinks = isWholesaleOnlyBusiness(business)
-      ? links.filter((link) => !link.href.includes("manageTills=1"))
-      : links;
-    // A shop that also lets rooms gets its front desk first, as a food-only lodging tenant does.
-    return [...supplierLinks, ...(lodgingLink ? [lodgingLink] : []), ...shopLinks];
-  }, [
-    foodOnly,
-    foodTables,
-    canApproveStockTake,
-    canListUsers,
-    canManageBusinessSettings,
-    canShowWebOrders,
-    canViewAnalytics,
-    canViewCustomers,
-    canViewSalesIntelligence,
-    showButcherCounter,
-    canAccessGrocery,
-    business,
-    me,
-  ]);
-
   const canAddSupplier = canWriteSuppliers(me, business);
   const canAddSupplies =
     canPathBWrite && canViewSuppliers && canViewCategories;
@@ -1403,72 +1242,140 @@ export function BusinessHubWorkspace() {
     [onPickSupplySupplier],
   );
 
-  const quickActionLinks = useMemo(() => {
-    // Deliberately NOT the bottom-tab destinations (Sales / Products / Stock).
-    // These are the jobs a shop reaches for between sales.
+  /** Where the money panel leads: the sales behind the figure, the receipts, the day's takings. */
+  const heroLinks = useMemo(
+    () =>
+      canViewSalesIntelligence
+        ? [
+            { label: "Sales", href: APP_ROUTES.sales },
+            { label: "Receipts", href: APP_ROUTES.salesTransactions },
+            { label: "Takings", href: APP_ROUTES.paymentsDayLedger },
+          ]
+        : [],
+    [canViewSalesIntelligence],
+  );
+
+  /**
+   * One list of shortcuts, the same on a phone and a laptop: the jobs a shop reaches for between
+   * sales that the bottom bar (Today, Products, Sell, Stock) and the sidebar do not already put
+   * one tap away. Most frequent first; at most HUB_SHORTCUT_LIMIT are shown.
+   */
+  const shortcutLinks = useMemo(() => {
+    // A guest house, or a bar with rooms above it, starts its shift at the front desk.
+    const lodgingLink: JumpInLink | null = isLodgingBusiness(business)
+      ? { href: APP_ROUTES.rooms, label: "Front desk", hint: "Who's in, arriving, leaving", icon: BedDouble, group: "Sell" }
+      : null;
+    // A supplier reaches for its trade desk before anything a shop counter has.
+    const supplierLinks: JumpInLink[] = [];
+    if (isSupplierBusiness(business) && hasPermission(me?.permissions, Permission.StorefrontOrdersRead)) {
+      supplierLinks.push({
+        href: APP_ROUTES.storefrontTradeOrders,
+        label: IS_DESKTOP ? "Trade orders (online)" : "Trade desk",
+        hint: IS_DESKTOP ? "Answered in your online shop" : "Orders to answer and dispatch",
+        icon: Truck,
+        group: "Trade",
+      });
+      if (canManageBusinessSettings && !IS_DESKTOP) {
+        supplierLinks.push({
+          href: APP_ROUTES.storefrontSupplierPage,
+          label: "Your page",
+          hint: "How shops see you on Kiosk",
+          icon: Store,
+          group: "Trade",
+        });
+      }
+    }
+    const expenseLink: JumpInLink | null =
+      canWriteFinanceExpenses || canReadFinanceExpenses
+        ? { href: APP_ROUTES.expenses, label: "Add expense", hint: "Log a cost", icon: Receipt, group: "Money" }
+        : null;
+
     const links: JumpInLink[] = [];
     if (foodOnly) {
-      links.push({ href: APP_ROUTES.restaurantMenu, label: "Menu", hint: "Dishes and prices", icon: BookOpenText, group: "Menu" });
-      links.push({ href: `${APP_ROUTES.restaurantMenu}/print`, label: "Print the menu", hint: "Or save a PDF", icon: Receipt, group: "Menu" });
+      // The floor, counter and kitchen are on the bottom bar and in the sidebar; these are the menu jobs.
+      const isBar = foodTillKind(getBusinessStoreTypes(business)) === "bar";
+      if (canManageMenu) {
+        links.push(
+          isBar
+            ? { href: `${APP_ROUTES.restaurantMenu}?add=1`, label: "Add a drink", hint: "Opens the menu, ready to add", icon: Wine, group: "Menu" }
+            : { href: `${APP_ROUTES.restaurantMenu}?add=1`, label: "Add a dish", hint: "Opens the menu, ready to add", icon: Plus, group: "Menu" },
+        );
+      }
+      links.push(
+        { href: APP_ROUTES.restaurantMenu, label: "Menu", hint: "Dishes, prices, pictures", icon: BookOpenText, group: "Menu" },
+        { href: APP_ROUTES.restaurantPantry, label: "Pantry", hint: "What your stock can make", icon: Package, group: "Menu" },
+        { href: `${APP_ROUTES.restaurantMenu}/print`, label: "Print the menu", hint: "Or save a PDF", icon: Receipt, group: "Menu" },
+      );
       if (canManageMenu) {
         links.push({ href: `${APP_ROUTES.restaurantMenu}/qr`, label: "QR codes", hint: "For tables and the door", icon: ScanLine, group: "Menu" });
       }
+      links.push({ href: APP_ROUTES.restaurantReports, label: "Menu sales", hint: "What sold, and how fast", icon: BarChart3, group: "Insight" });
+      if (expenseLink) links.push(expenseLink);
+      links.push({ href: APP_ROUTES.sales, label: "Sales", hint: "Receipts and refunds", icon: ShoppingCart, group: "Sell" });
+    } else {
+      // A salon has no shelves; a wholesaler's buyers have trade accounts, not tabs. Neither gets
+      // the shelf or tab shortcuts the sidebar also leaves out for them.
+      const serviceOnly = isServiceOnlyBusiness(business);
+      const wholesaleOnly = isWholesaleOnlyBusiness(business);
+      if (canViewSalesIntelligence && !serviceOnly && !wholesaleOnly) {
+        links.push({ href: APP_ROUTES.creditsOnTab, label: "Collect a tab", hint: "Who owes you money", icon: CreditCard, group: "Money" });
+      } else if (canViewCustomers) {
+        links.push({ href: APP_ROUTES.customers, label: "Customers", hint: "Directory and history", icon: Users, group: "Customers" });
+      }
+      if (expenseLink) links.push(expenseLink);
+      if (canShowWebOrders) {
+        links.push({ href: APP_ROUTES.storefrontWebOrders, label: "Online orders", hint: "Pickups waiting", icon: Store, group: "Sell" });
+      }
+      if (!serviceOnly && (canApproveStockTake || canViewSupplyBatches)) {
+        links.push({ href: APP_ROUTES.inventoryStockTakeBatches, label: "Count stock", hint: "Count in batches", icon: ClipboardCheck, group: "Stock" });
+      }
+      if (!serviceOnly && canViewSupplyBatches) {
+        links.push({ href: APP_ROUTES.inventoryRestock, label: "Restock", hint: "What is running out", icon: Package, group: "Stock" });
+      }
+      if (showButcherCounter) {
+        links.push({ href: APP_ROUTES.butcher, label: "Butcher", hint: "Weigh, cut, and sell", icon: ScanLine, group: "Sell" });
+      }
+      if (canAccessGrocery) {
+        links.push({ href: APP_ROUTES.clerk, label: "Clerk", hint: "Department counter · forward to till", icon: Store, group: "Sell" });
+      }
+      if (!serviceOnly && canApproveStockTake) {
+        links.push({ href: APP_ROUTES.inventoryStockTakeDailyAuditReview, label: "Count review", hint: "Approve today's count", icon: ClipboardList, group: "Stock" });
+      }
+      if (canAddSupplier) {
+        links.push({ href: `${APP_ROUTES.suppliers}?new=1`, label: "Add supplier", hint: "New vendor", icon: Truck, group: "Stock" });
+      }
+      if (canViewAnalytics) {
+        links.push({ href: APP_ROUTES.analytics, label: "Trends", hint: "Trends and margins", icon: BarChart3, group: "Insight" });
+      }
+      if (canListUsers) {
+        links.push({ href: APP_ROUTES.users, label: "Staff", hint: "Roles, access, staff", icon: Users, group: "People" });
+      }
     }
-    if (canWriteFinanceExpenses || canReadFinanceExpenses) {
-      links.push({
-        href: APP_ROUTES.expenses,
-        label: "Add expense",
-        hint: "Log a cost",
-        icon: Receipt,
-        group: "Money",
-      });
-    }
-    if (!foodOnly && (canApproveStockTake || canViewSupplyBatches)) {
-      links.push({
-        href: APP_ROUTES.inventoryStockTake,
-        label: "Count stock",
-        hint: "Stock-take",
-        icon: ClipboardCheck,
-        group: "Stock",
-      });
-    }
-    if (!foodOnly && canViewSupplyBatches) {
-      links.push({
-        href: APP_ROUTES.inventoryRestock,
-        label: "Reorder stock",
-        hint: "What to restock",
-        icon: Package,
-        group: "Stock",
-      });
-    }
-    if (canViewSalesIntelligence) {
-      links.push({
-        href: APP_ROUTES.salesReports,
-        label: "End-of-day report",
-        hint: "Close the day",
-        icon: ClipboardList,
-        group: "Insight",
-      });
-    }
-    if (canAddSupplier) {
-      links.push({
-        href: `${APP_ROUTES.suppliers}?new=1`,
-        label: "Add supplier",
-        hint: "New vendor",
-        icon: Truck,
-        group: "Stock",
-      });
-    }
-    return links;
+    const all = [...supplierLinks, ...(lodgingLink ? [lodgingLink] : []), ...links];
+    const seen = new Set<string>();
+    return all.filter((link) => {
+      if (seen.has(link.href)) return false;
+      seen.add(link.href);
+      return true;
+    });
   }, [
+    business,
+    me,
     foodOnly,
     canManageMenu,
-    canAddSupplier,
-    canApproveStockTake,
+    canManageBusinessSettings,
+    canWriteFinanceExpenses,
     canReadFinanceExpenses,
     canViewSalesIntelligence,
+    canViewCustomers,
+    canShowWebOrders,
+    canApproveStockTake,
     canViewSupplyBatches,
-    canWriteFinanceExpenses,
+    showButcherCounter,
+    canAccessGrocery,
+    canAddSupplier,
+    canViewAnalytics,
+    canListUsers,
   ]);
 
   const cashierNames = useMemo(() => {
@@ -1557,23 +1464,6 @@ export function BusinessHubWorkspace() {
 
   const topMovers = ownerSummary?.topSkusLast30Days ?? [];
   const showMovers = canViewOwnerSummary && topMovers.length > 0;
-  const shopName =
-    business?.branding?.displayName?.trim() ||
-    business?.name?.trim() ||
-    "Your shop";
-  const shopHost =
-    business?.primaryDomain?.trim() ||
-    (business?.slug?.trim() ? `${business.slug.trim()}.${PLATFORM_DOMAIN}` : "");
-  const shopMeta = [shopHost, business?.currency?.trim().toUpperCase()]
-    .filter(Boolean)
-    .join(" · ");
-  const identity = {
-    name: shopName,
-    meta: shopMeta,
-    logoUrl: business?.branding?.logoUrl,
-    faviconUrl: business?.branding?.faviconUrl,
-  };
-
   const canShowPaymentMethod =
     hasPermission(me?.permissions, Permission.PaymentsGatewaysRead) ||
     hasPermission(me?.permissions, Permission.PaymentsGatewaysWrite);
@@ -1752,22 +1642,6 @@ export function BusinessHubWorkspace() {
   ]);
 
   const canExportReports = hasPermission(me?.permissions, Permission.ReportsExport);
-  const reportBranchId = branchId || undefined;
-  const reportPeriodInput = useCallback(() => {
-    const r = period === "today" ? presetRange("today") : presetRange("last7");
-    if (!r) return null;
-    return { from: r.from, to: r.to, branchId: reportBranchId };
-  }, [period, reportBranchId]);
-  const reportSupplierInput = useCallback(() => {
-    const r = period === "today" ? presetRange("today") : presetRange("last7");
-    if (!r) return null;
-    return { from: r.from, to: r.to };
-  }, [period]);
-  const reportInventoryInput = useCallback(() => {
-    const today = toISODate(new Date());
-    return { from: today, to: today, branchId: reportBranchId };
-  }, [reportBranchId]);
-
   // A shop that sells services and has nothing on a shelf runs on its floor: the service page
   // takes the lead and the "stock the shelves" wording steps aside. Product shops are untouched.
   const serviceFloor = !IS_DESKTOP && isServiceBusiness(business);
@@ -1786,7 +1660,8 @@ export function BusinessHubWorkspace() {
           : null
       }
       setupHome={shopNotReady}
-      menu={<BusinessHubMenuButton identity={identity} setupHome={shopNotReady} />}
+      // Today's own tab strip is gone: Setup, Staff and the store room live in the sidebar and More.
+      showNav={false}
       toolbarLeading={
         shopNotReady ? null : (
           <PeriodToggle value={period} onChange={setPeriod} />
@@ -1948,6 +1823,16 @@ export function BusinessHubWorkspace() {
 
               {shopNotReady ? null : (
                 <div className="flex flex-col gap-2">
+                  {/* Needs you — the morning list: open shifts, bills, stock to deal
+                      with, orders waiting. First, so it is read before the numbers. */}
+                  {showAttentionSection ? (
+                    actionItems.length > 0 ? (
+                      <ActionItemsStrip items={actionItems} />
+                    ) : salesEmpty ? null : (
+                      <HubAllClear />
+                    )
+                  ) : null}
+
                   {/* The money board: revenue headline + shape, how it arrived,
                       the supporting numbers, then the profit actions. */}
                   {salesEmpty ? null : (
@@ -1959,6 +1844,7 @@ export function BusinessHubWorkspace() {
                       tender={
                         tenderTotals ? { ...tenderTotals, format: money } : null
                       }
+                      links={heroLinks}
                     />
                   )}
 
@@ -1975,7 +1861,7 @@ export function BusinessHubWorkspace() {
                       same board on xl+, so mount each only where it shows. */}
                   <ChromeSlot slot={["phone", "tablet"]}>
                     <div className="xl:hidden">
-                      <HubQuickActions links={quickActionLinks} />
+                      <HubQuickActions links={shortcutLinks} limit={HUB_SHORTCUT_LIMIT} title="Shortcuts" />
                     </div>
                   </ChromeSlot>
 
@@ -2084,16 +1970,6 @@ export function BusinessHubWorkspace() {
                     />
                   ) : null}
 
-                  {/* Needs attention — the follow-up queue, so it sits below the
-                      work board rather than above the shortcuts. */}
-                  {showAttentionSection ? (
-                    actionItems.length > 0 ? (
-                      <ActionItemsStrip items={actionItems} />
-                    ) : salesEmpty ? null : (
-                      <HubAllClear />
-                    )
-                  ) : null}
-
                   {/* 5 — Floor tape: the last ticks, one thumb away. The desk
                       reads the same tape in the lane rail beside this column. */}
                   {showTillStage && !galleryOpen ? (
@@ -2147,84 +2023,28 @@ export function BusinessHubWorkspace() {
                       </div>
                     </section>
                   ) : null}
+                  {/* The reports and their delivery moved to Sales; Today keeps the way there. */}
                   {canExportReports ? (
-                    <section
+                    <Link
+                      href={`${APP_ROUTES.sales}#reports`}
                       className={cn(
-                        "rounded-[2px] border bg-[var(--hub-paper,#FCFAF5)]",
+                        "group flex min-h-11 items-center justify-between gap-3 rounded-[2px] border bg-[var(--hub-paper,#FCFAF5)] px-3 py-2 transition-colors duration-200 hover:border-[var(--hub-accent,#1D4B3B)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hub-accent,#1D4B3B)]/35",
                         HUB_BORDER,
                       )}
                     >
-                      <div
-                        className={cn(
-                          "flex items-center justify-between gap-3 border-b px-3 py-2",
-                          HUB_BORDER,
-                        )}
-                      >
-                        <h2 className={cn(HUB_SECTION)}>Reports</h2>
-                        <ReportDeliveryManager />
-                      </div>
-                      <div className={cn("divide-y bg-white", HUB_DIVIDE)}>
-                        <div className="flex items-center gap-2.5 px-3 py-2">
-                          <span className="size-1.5 shrink-0 rounded-full bg-[var(--hub-accent,#1D4B3B)]" />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[13px] font-semibold text-[var(--order-ink,#15231f)]">
-                              Sales by category
-                            </div>
-                            <div className={cn("text-[11px]", HUB_MUTED)}>
-                              Revenue &amp; profit by category
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <ReportDownloadButton
-                              reportKey="sales_by_category"
-                              input={reportPeriodInput}
-                            />
-                            <ReportSummaryPanel
-                              reportKey="sales_by_category"
-                              input={reportPeriodInput}
-                            />
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2.5 px-3 py-2">
-                          <span className="size-1.5 shrink-0 rounded-full bg-[var(--hub-accent,#1D4B3B)]" />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[13px] font-semibold text-[var(--order-ink,#15231f)]">
-                              Supplier spend
-                            </div>
-                            <div className={cn("text-[11px]", HUB_MUTED)}>
-                              What you paid each supplier
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <ReportDownloadButton
-                              reportKey="supplier_spend"
-                              input={reportSupplierInput}
-                            />
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2.5 px-3 py-2">
-                          <span className="size-1.5 shrink-0 rounded-full bg-[var(--hub-accent,#1D4B3B)]" />
-                          <div className="min-w-0 flex-1">
-                            <div className="text-[13px] font-semibold text-[var(--order-ink,#15231f)]">
-                              Inventory valuation
-                            </div>
-                            <div className={cn("text-[11px]", HUB_MUTED)}>
-                              Stock on hand at cost
-                            </div>
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <ReportDownloadButton
-                              reportKey="inventory_valuation"
-                              input={reportInventoryInput}
-                            />
-                            <ReportSummaryPanel
-                              reportKey="inventory_valuation"
-                              input={reportInventoryInput}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </section>
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-semibold text-[var(--order-ink,#15231f)]">
+                          Download reports
+                        </span>
+                        <span className={cn("block text-[11px]", HUB_MUTED)}>
+                          Sales by category, supplier spend, stock value — on Sales
+                        </span>
+                      </span>
+                      <ChevronRight
+                        className="size-4 shrink-0 text-[var(--hub-muted,#5E6B65)] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+                        aria-hidden
+                      />
+                    </Link>
                   ) : null}
 
                   {/* Setup & utilities now live in the rail below; the phone
@@ -2256,7 +2076,7 @@ export function BusinessHubWorkspace() {
                           />
                         ))
                       : null}
-                    <HubQuickActions links={jumpInLinks} limit={6} />
+                    <HubQuickActions links={shortcutLinks} limit={HUB_SHORTCUT_LIMIT} title="Shortcuts" />
                   </div>
                 </ChromeSlot>
 

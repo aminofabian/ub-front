@@ -232,6 +232,7 @@ export const APP_ROUTES = {
   inventorySupplyBatches: "/inventory/supply-batches",
   inventoryCostIssues: "/inventory/cost-issues",
   inventoryMissingBarcodes: "/inventory/missing-barcodes",
+  inventoryMissingImages: "/inventory/missing-images",
   pricing: "/pricing",
   discounts: "/discounts",
   shifts: "/shifts",

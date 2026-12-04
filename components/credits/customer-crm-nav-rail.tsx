@@ -60,7 +60,7 @@ export function CustomerCrmNavRail({
   const pathname = usePathname();
 
   const nav: NavItem[] = [
-    { href: APP_ROUTES.customers, label: "Directory", icon: Users, show: true },
+    { href: APP_ROUTES.customers, label: "Customers", icon: Users, show: true },
     {
       href: APP_ROUTES.customerSegments,
       label: "Segments",
@@ -69,7 +69,7 @@ export function CustomerCrmNavRail({
     },
     {
       href: APP_ROUTES.analyticsCustomers,
-      label: "Shoppers",
+      label: "Online shoppers",
       icon: TrendingUp,
       show: canViewAnalytics,
     },

@@ -23,12 +23,11 @@ const FULL = [
   section("catalog", [APP_ROUTES.products, APP_ROUTES.priceTags, APP_ROUTES.aisles]),
   section("restaurant", RESTAURANT, APP_ROUTES.restaurantCounter),
   section("procurement", [APP_ROUTES.order]),
-  section("inventory", [APP_ROUTES.inventoryStock]),
-  section("store", [APP_ROUTES.store]),
+  section("inventory", [APP_ROUTES.inventoryStock, APP_ROUTES.store]),
   section("ops", [APP_ROUTES.shifts, APP_ROUTES.pricing, APP_ROUTES.discounts], APP_ROUTES.pricing),
-  section("payments", [APP_ROUTES.paymentsDayLedger, APP_ROUTES.airtime, APP_ROUTES.onlineAirtime]),
+  // On tab sits in Money since the 2026-12 reorganisation; a food-only shop drops it there.
+  section("payments", [APP_ROUTES.paymentsDayLedger, APP_ROUTES.creditsOnTab, APP_ROUTES.airtime, APP_ROUTES.onlineAirtime]),
   section("customers", [APP_ROUTES.customers, APP_ROUTES.analyticsCustomers]),
-  section("credits", [APP_ROUTES.creditsOnTab]),
   section("sales", [APP_ROUTES.sales, APP_ROUTES.salesQuick, APP_ROUTES.salesPendingCarts]),
 ];
 

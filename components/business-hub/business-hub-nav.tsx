@@ -12,7 +12,11 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { useDashboard } from "@/components/dashboard-provider";
+import { sellsGoodsBusiness } from "@/lib/business-store-type";
 import { APP_ROUTES } from "@/lib/config";
+import { hasPermission, Permission } from "@/lib/permissions";
+import { IS_DESKTOP } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
 
 export type BusinessHubTab = {
@@ -26,8 +30,8 @@ export type BusinessHubTab = {
 export const BUSINESS_HUB_TABS: BusinessHubTab[] = [
   {
     href: APP_ROUTES.business,
-    label: "Pulse",
-    hint: "Revenue & till",
+    label: "Today",
+    hint: "Takings & till",
     icon: Activity,
     match: (p) =>
       p === APP_ROUTES.business || p.startsWith(`${APP_ROUTES.business}?`),
@@ -75,7 +79,34 @@ export const BUSINESS_HUB_TABS: BusinessHubTab[] = [
   },
 ];
 
-/** Resolve a hub page's display copy, honouring the first-run rename of Pulse. */
+/**
+ * The hub pages this person can actually open, mirroring the sidebar's gates in app-shell:
+ * Settings and Configuration need the settings permission, Payments is cloud-only and needs the
+ * gateways permission, the store room needs a shop that sells goods, Users needs the user list.
+ */
+export function useVisibleHubTabs(): BusinessHubTab[] {
+  const { me, business, canManageBusinessSettings, canListUsers } = useDashboard();
+  return BUSINESS_HUB_TABS.filter((tab) => {
+    switch (tab.href) {
+      case APP_ROUTES.businessSettings:
+      case APP_ROUTES.businessConfiguration:
+        return canManageBusinessSettings;
+      case APP_ROUTES.paymentsSettings:
+        return !IS_DESKTOP && hasPermission(me?.permissions, Permission.PaymentsGatewaysRead);
+      case APP_ROUTES.store:
+        return (
+          (IS_DESKTOP || sellsGoodsBusiness(business)) &&
+          hasPermission(me?.permissions, Permission.CatalogItemsRead)
+        );
+      case APP_ROUTES.users:
+        return canListUsers;
+      default:
+        return true;
+    }
+  });
+}
+
+/** Resolve a hub page's display copy, honouring the first-run rename of Today. */
 export function hubTabCopy(tab: BusinessHubTab, setupHome: boolean) {
   const isHome = tab.href === APP_ROUTES.business;
   if (!isHome || !setupHome) return tab;
@@ -98,6 +129,8 @@ export function BusinessHubNav({
   setupHome?: boolean;
 }) {
   const pathname = usePathname();
+  // The layout always draws this strip's frame, so Pulse stays even when it is the only page.
+  const tabs = useVisibleHubTabs();
 
   return (
     <nav
@@ -107,7 +140,7 @@ export function BusinessHubNav({
       )}
       aria-label="Your shop pages"
     >
-      {BUSINESS_HUB_TABS.map((tab) => {
+      {tabs.map((tab) => {
         const copy = hubTabCopy(tab, setupHome);
         const active = tab.match(pathname);
         const Icon = tab.icon;

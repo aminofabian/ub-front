@@ -586,6 +586,8 @@ type TabletMoreSheetProps = {
   primaryColor?: string | null;
   storeTypes?: readonly string[] | null;
   sections: readonly TabletNavSection[];
+  /** Searched by "Jump to any screen": every page, including each page of a folded family. */
+  searchSections?: readonly TabletNavSection[];
   pathname: string;
   branchName?: string | null;
   branchLocked: boolean;
@@ -883,6 +885,7 @@ export function TabletMoreSheet({
   primaryColor,
   storeTypes,
   sections,
+  searchSections,
   pathname,
   branchName,
   branchLocked,
@@ -951,7 +954,7 @@ export function TabletMoreSheet({
       label: string;
       section: TabletNavSection;
     }[] = [];
-    for (const section of sections) {
+    for (const section of searchSections ?? sections) {
       for (const item of section.items) {
         if (
           compactNav &&
@@ -966,7 +969,7 @@ export function TabletMoreSheet({
       }
     }
     return hits;
-  }, [search, sections, compactNav, profileHref]);
+  }, [search, sections, searchSections, compactNav, profileHref]);
 
   const activeSection = useMemo(
     () => sections.find((s) => s.id === sectionId) ?? sections[0],

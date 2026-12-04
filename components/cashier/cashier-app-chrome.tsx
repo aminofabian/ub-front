@@ -351,9 +351,9 @@ function AccentSwatch({
 
 type CashierBottomNavProps = {
   activeTab?: "sell" | "cart" | "more" | "admin";
-  /** When set, shows a Business tab that navigates to the business hub. */
+  /** When set, shows a Today tab that navigates to the business hub. */
   adminHref?: string | null;
-  /** Override the Business tab label (default "Business"). */
+  /** Override the hub tab label (default "Today"). */
   adminLabel?: string;
   /**
    * When set, Business uses this click handler instead of a plain link —
@@ -366,7 +366,7 @@ type CashierBottomNavProps = {
 export function CashierBottomNav({
   activeTab = "sell",
   adminHref = null,
-  adminLabel = "Business",
+  adminLabel = "Today",
   onAdminNavigate,
   className,
 }: CashierBottomNavProps) {

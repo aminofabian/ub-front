@@ -15,11 +15,10 @@ const FULL = [
   section("catalog", [APP_ROUTES.products, APP_ROUTES.categories]),
   section("services", [APP_ROUTES.servicesFloor, APP_ROUTES.services, APP_ROUTES.commissions], APP_ROUTES.services),
   section("procurement", [APP_ROUTES.order]),
-  section("inventory", [APP_ROUTES.inventoryStock]),
-  section("store", [APP_ROUTES.store]),
+  section("inventory", [APP_ROUTES.inventoryStock, APP_ROUTES.store]),
   section("ops", [APP_ROUTES.shifts, APP_ROUTES.pricing, APP_ROUTES.discounts], APP_ROUTES.pricing),
-  section("payments", [APP_ROUTES.paymentsDayLedger, APP_ROUTES.airtime]),
-  section("credits", [APP_ROUTES.creditsOnTab]),
+  // On tab sits in Money since the 2026-12 reorganisation; a service-only shop drops it there.
+  section("payments", [APP_ROUTES.paymentsDayLedger, APP_ROUTES.creditsOnTab, APP_ROUTES.airtime]),
   section("sales", [APP_ROUTES.sales, APP_ROUTES.salesQuick, APP_ROUTES.cashier]),
 ];
 

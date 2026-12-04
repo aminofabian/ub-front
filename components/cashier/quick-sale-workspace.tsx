@@ -6510,7 +6510,7 @@ export function QuickSaleWorkspace({
           <div className="min-h-0 flex-1 overflow-hidden">{tillBody}</div>
           <CashierBottomNav
             adminHref={showBusinessLink ? APP_ROUTES.business : null}
-            adminLabel="Business"
+            adminLabel="Today"
             onAdminNavigate={
               showBusinessLink
                 ? () => {

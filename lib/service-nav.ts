@@ -17,9 +17,7 @@ type NavSectionLike<I extends NavItemLike> = { id: string; entryHref: string; it
 export const SERVICE_ONLY_HIDDEN_SECTIONS: readonly string[] = [
   "catalog", // products, price tags, departments, shelf zones, categories
   "procurement", // ordering and receiving stock, suppliers
-  "inventory", // counts, deliveries, stock levels
-  "store", // the store room
-  "credits", // goods on a tab; a visit is paid when it ends
+  "inventory", // counts, deliveries, stock levels, the store room
 ];
 
 /** Single pages, inside sections that stay, that are about shelves and goods. */
@@ -37,6 +35,8 @@ export const SERVICE_ONLY_HIDDEN_ROUTES: readonly string[] = [
   APP_ROUTES.salesReports, // sales by product category
   APP_ROUTES.storefrontWebOrders, // online pickups
   APP_ROUTES.salesQuick, // the product quick sale
+  APP_ROUTES.creditsOnTab, // goods on a tab; a visit is paid when it ends
+  APP_ROUTES.creditsPaymentClaims,
 ];
 
 /** How the Services section is grouped once it is the heart of the sidebar. */

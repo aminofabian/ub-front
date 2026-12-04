@@ -61,6 +61,7 @@ import { hasPermission, Permission } from "@/lib/permissions";
 import { cashierMayRecordDrawout } from "@/lib/pos-cashier-capabilities";
 import { humanTillLabel } from "@/lib/till-device";
 import { cn } from "@/lib/utils";
+import { IS_DESKTOP } from "@/lib/runtime";
 import { useFeatureFlags } from "@/components/providers/tenant-provider";
 import { isShiftsDisabled } from "@/lib/shift-settings";
 import { useTurnOffShifts } from "@/components/setup/use-turn-off-shifts";
@@ -94,6 +95,7 @@ const ROSTER_WASH =
 const STATUS_OPTIONS = [
   { value: "", label: "All shifts" },
   { value: "open", label: "Open" },
+  ...(IS_DESKTOP ? [{ value: "open_remote", label: "Open online" } as const] : []),
   { value: "suspended", label: "Suspended" },
   { value: "closed", label: "Closed" },
   { value: "reconciled", label: "Reconciled" },
@@ -201,6 +203,7 @@ function signedMoney(v: number): string {
 function statusBadgeClass(status: string): string {
   switch (status) {
     case "open":
+    case "open_remote":
       return "border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_40%,transparent)] text-[var(--pos-primary,#0f766e)]";
     case "suspended":
       return "border-amber-700/30 text-amber-900";
@@ -217,6 +220,10 @@ function statusLabel(status: string): string {
   switch (status) {
     case "open":
       return "Open";
+    // Desktop: a shift open in the online shop or on another till. Shown,
+    // never sold into or closed from here.
+    case "open_remote":
+      return "Open online";
     case "suspended":
       return "Suspended";
     case "closed":
@@ -241,6 +248,7 @@ function varianceDot(v: number | null | undefined): string | null {
 function statusDotClass(status: string): string {
   switch (status) {
     case "open":
+    case "open_remote":
       return "bg-[var(--pos-primary,#0f766e)]";
     case "suspended":
       return "bg-amber-700";

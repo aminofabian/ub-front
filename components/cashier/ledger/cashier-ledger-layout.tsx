@@ -1911,7 +1911,7 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
                     href={APP_ROUTES.business}
                     onClick={() => setMoreOpen(false)}
                   >
-                    Business
+                    Today
                   </MoreRow>
                   <MoreRow
                     icon={Receipt}

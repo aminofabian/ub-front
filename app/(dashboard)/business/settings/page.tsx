@@ -77,6 +77,15 @@ export default function BusinessSettingsPage() {
     if (redirectLegacyConfigHash()) return;
   }, []);
 
+  // ?section=storefront opens that section, also when Settings is already open (a hash-only
+  // link would not: Next changes the hash without a hashchange event).
+  const sectionParam = searchParams.get("section");
+  useEffect(() => {
+    if (!sectionParam) return;
+    const id = `settings-${sectionParam}`;
+    if (BUSINESS_PROFILE_NAV.some((item) => item.id === id)) setActiveSection(id);
+  }, [sectionParam]);
+
   useEffect(() => {
     const applyHash = () => {
       const id = sectionFromHash(window.location.hash);

@@ -73,6 +73,7 @@ import {
 } from "@/lib/sale-channel-filter";
 import { APP_ROUTES } from "@/lib/config";
 import { hasPermission, Permission } from "@/lib/permissions";
+import { ReportsExportPanel } from "@/components/reports/reports-export-panel";
 import {
   formatPaymentMethodLabel,
   formatSalePaymentDisplay,
@@ -1708,6 +1709,11 @@ export function SalesOverviewPage() {
         }}
         onVoided={() => void load({ silent: true })}
       />
+
+      {/* Downloadable reports and their delivery (moved here from Today), for the range shown. */}
+      {hasPermission(me?.permissions, Permission.ReportsExport) ? (
+        <ReportsExportPanel range={dateRange} branchId={branchId || undefined} className="mt-4" />
+      ) : null}
     </div>
   );
 }

@@ -66,6 +66,8 @@ import {
   Wallet,
   Warehouse,
   type LucideIcon,
+  ImageOff,
+  PackageCheck,
 } from "lucide-react";
 
 import { TenantLogo } from "@/components/brand/tenant-logo";
@@ -82,6 +84,8 @@ export type DesktopNavItem = {
   featureFlag?: string;
   /** Consecutive items in this group render as a vertical step flow with arrows. */
   flow?: boolean;
+  /** A folded family entry (Counts, Restock…): it is active on any of these pages. */
+  memberHrefs?: readonly string[];
 };
 
 export type DesktopNavSection = {
@@ -95,13 +99,18 @@ export type DesktopNavSection = {
   items: readonly DesktopNavItem[];
 };
 
-/** Icon-rail clusters — dividers separate related sections at a glance. */
+/**
+ * Icon-rail clusters — dividers separate related sections at a glance. Order follows the day:
+ * Today; the till, sales and money; the goods; growing the shop. The last cluster (people, setup,
+ * you) is rarely needed and is pinned to the foot of the rail.
+ */
 const RAIL_CLUSTER_IDS: readonly (readonly string[])[] = [
   ["overview"],
-  ["org", "catalog", "procurement", "inventory", "store"],
-  ["ops", "payments", "credits"],
-  ["sales"],
+  ["ops", "sales", "payments"],
+  ["catalog", "inventory", "procurement"],
+  ["customers", "online"],
 ];
+const RAIL_FOOT_CLUSTER_IDS: readonly string[] = ["people", "org", "you"];
 
 const SEARCH_MIN_ITEMS = 6;
 
@@ -133,6 +142,9 @@ const ITEM_ICON_BY_HREF: Partial<Record<string, LucideIcon>> = {
   [APP_ROUTES.restaurantCounter]: UtensilsCrossed,
   [APP_ROUTES.restaurantKitchen]: ChefHat,
   [APP_ROUTES.restaurantMenu]: BookOpenText,
+  [APP_ROUTES.restaurantPantry]: Package,
+  [`${APP_ROUTES.businessSettings}?section=storefront`]: Store,
+  [`${APP_ROUTES.business}?manageTills=1`]: Monitor,
   [APP_ROUTES.restaurantReports]: ChartColumn,
   [APP_ROUTES.rooms]: BedDouble,
   [APP_ROUTES.commissions]: Percent,
@@ -164,6 +176,8 @@ const ITEM_ICON_BY_HREF: Partial<Record<string, LucideIcon>> = {
   [APP_ROUTES.inventoryCostIssues]: Receipt,
   [APP_ROUTES.inventoryTransfers]: Truck,
   [APP_ROUTES.inventoryMissingBarcodes]: ScanLine,
+  [APP_ROUTES.inventoryMissingImages]: ImageOff,
+  [APP_ROUTES.businessIntegrationsPickupMtaani]: PackageCheck,
   [APP_ROUTES.inventoryStockTake]: ClipboardList,
   [APP_ROUTES.inventoryStockTakeDailyAudit]: ClipboardCheck,
   [APP_ROUTES.inventoryStockTakeBatches]: ClipboardList,
@@ -227,7 +241,10 @@ const RAIL_SHORT_LABEL_BY_HREF: Partial<Record<string, string>> = {
   [APP_ROUTES.purchasingApAging]: "Unpaid",
   [APP_ROUTES.purchasingRecordPayment]: "Pay",
   [APP_ROUTES.purchasingIntelligence]: "Compare",
-  [APP_ROUTES.paymentsDayLedger]: "Ledger",
+  [APP_ROUTES.paymentsDayLedger]: "Takings",
+  [APP_ROUTES.businessLogs]: "Diary",
+  [APP_ROUTES.analyticsActivity]: "Activity",
+  [APP_ROUTES.inventoryMissingImages]: "Pictures",
   [APP_ROUTES.expenses]: "Profit",
   [APP_ROUTES.profitPocketing]: "Pocket",
   [APP_ROUTES.fixedCosts]: "Fixed",
@@ -251,6 +268,14 @@ function normalizePath(pathname: string): string {
   return pathname.split("?")[0] ?? pathname;
 }
 
+function isFullCountPath(path: string): boolean {
+  return (
+    path === APP_ROUTES.inventoryStockTake ||
+    path.startsWith(`${APP_ROUTES.inventoryStockTakeMyStats}`) ||
+    path.startsWith(`${APP_ROUTES.inventoryStockTakeBarUsage}`)
+  );
+}
+
 function itemIsActive(pathname: string, href: string): boolean {
   const path = normalizePath(pathname);
   if (href === "/") return path === "/";
@@ -268,6 +293,11 @@ function itemIsActive(pathname: string, href: string): boolean {
   if (href === APP_ROUTES.shifts) {
     return path === href;
   }
+  // Full count is the parent path of the other count and restock pages; it owns only itself
+  // and its own sub-pages.
+  if (href === APP_ROUTES.inventoryStockTake) {
+    return isFullCountPath(path);
+  }
   if (href === APP_ROUTES.products) {
     return path === href || path.startsWith(`${APP_ROUTES.products}/p/`);
   }
@@ -279,11 +309,33 @@ function itemIsActive(pathname: string, href: string): boolean {
   return path === href || path.startsWith(`${href}/`) || path.startsWith(`${href}?`);
 }
 
+/** Active on its own page, or — for a folded family entry — on any page of the family. */
+function navItemActive(
+  pathname: string,
+  item: { href: string; memberHrefs?: readonly string[] },
+): boolean {
+  return (
+    itemIsActive(pathname, item.href) ||
+    (item.memberHrefs ?? []).some((href) => itemIsActive(pathname, href))
+  );
+}
+
+/** Each family member as its own row, so finding the active section sees every page. */
+function withMemberRows<T extends { items: readonly DesktopNavItem[] }>(section: T): T {
+  return {
+    ...section,
+    items: section.items.flatMap((item) => [
+      item,
+      ...(item.memberHrefs ?? []).map((href) => ({ ...item, href, memberHrefs: undefined })),
+    ]),
+  };
+}
+
 function sectionHasActiveItem(
   pathname: string,
   items: readonly DesktopNavItem[],
 ): boolean {
-  return items.some((item) => itemIsActive(pathname, item.href));
+  return items.some((item) => navItemActive(pathname, item));
 }
 
 function iconForItem(item: DesktopNavItem, fallback: LucideIcon): LucideIcon {
@@ -341,9 +393,20 @@ function clusterVisibleSections(
     clusters.push(cluster);
   }
 
-  const leftovers = sections.filter((section) => !used.has(section.id));
+  // Sections not named above (a business type's own section that is not leading) sit above the
+  // foot, so the foot stays the rarely used people and setup.
+  const leftovers = sections.filter(
+    (section) => !used.has(section.id) && !RAIL_FOOT_CLUSTER_IDS.includes(section.id),
+  );
   if (leftovers.length > 0) {
+    for (const section of leftovers) used.add(section.id);
     clusters.push(leftovers);
+  }
+  const foot = RAIL_FOOT_CLUSTER_IDS.map((id) => byId.get(id)).filter(
+    (section): section is DesktopNavSection => Boolean(section) && !used.has(section!.id),
+  );
+  if (foot.length > 0) {
+    clusters.push(foot);
   }
 
   return clusters;
@@ -363,7 +426,9 @@ function RailLink({ href, label, tooltip, icon: Icon, active }: RailLinkProps) {
       href={href}
       title={tooltip}
       className={cn(
-        "group relative flex w-full flex-col items-center gap-1 rounded-xl px-1 py-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/30",
+        "group relative flex w-full flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/30",
+        // Laptop screens (768–940 px tall) fit the whole rail without scrolling.
+        "[@media(max-height:940px)]:gap-0 [@media(max-height:940px)]:py-0.5",
       )}
       aria-current={active ? "page" : undefined}
       aria-label={tooltip}
@@ -376,7 +441,7 @@ function RailLink({ href, label, tooltip, icon: Icon, active }: RailLinkProps) {
       ) : null}
       <span
         className={cn(
-          "flex size-10 items-center justify-center rounded-xl transition-all duration-200",
+          "flex size-10 items-center justify-center rounded-xl transition-all duration-200 [@media(max-height:940px)]:size-8",
           active
             ? "bg-primary/14 text-primary shadow-sm"
             : "text-muted-foreground group-hover:bg-muted/70 group-hover:text-foreground",
@@ -592,7 +657,7 @@ function SubNavPanel({
               href={item.href}
               label={item.label}
               icon={iconForItem(item, section.icon)}
-              active={itemIsActive(pathname, item.href)}
+              active={navItemActive(pathname, item)}
               compact
             />
           ))
@@ -602,7 +667,7 @@ function SubNavPanel({
               group.items.length > 1 && group.items.every((item) => item.flow);
             const activeFlowIndex = isFlow
               ? group.items.findIndex((item) =>
-                  itemIsActive(pathname, item.href),
+                  navItemActive(pathname, item),
                 )
               : -1;
 
@@ -633,7 +698,7 @@ function SubNavPanel({
                       href={item.href}
                       label={item.label}
                       icon={iconForItem(item, section.icon)}
-                      active={itemIsActive(pathname, item.href)}
+                      active={navItemActive(pathname, item)}
                       badge={badgeByHref?.[item.href] ?? 0}
                     />
                   ))
@@ -706,7 +771,7 @@ export function DesktopNavRail({
   };
 
   const activeSectionId = resolveActiveNavSectionId(
-    sections,
+    sections.map(withMemberRows),
     pathname,
     itemIsActive,
   );
@@ -774,7 +839,7 @@ export function DesktopNavRail({
                     label={item.shortLabel}
                     tooltip={item.label}
                     icon={item.icon}
-                    active={itemIsActive(pathname, item.href)}
+                    active={navItemActive(pathname, item)}
                   />
                 ))
               : railClusters.map((cluster, clusterIndex) => (
@@ -783,7 +848,13 @@ export function DesktopNavRail({
                     className={cn(
                       "flex flex-col gap-0.5",
                       clusterIndex > 0
-                        ? "mt-2 border-t border-border/50 pt-2"
+                        ? "mt-2 border-t border-border/50 pt-2 [@media(max-height:940px)]:mt-1 [@media(max-height:940px)]:pt-1"
+                        : null,
+                      // The people / setup cluster rests at the foot of the rail when there is room.
+                      clusterIndex > 0 &&
+                        clusterIndex === railClusters.length - 1 &&
+                        cluster.every((section) => RAIL_FOOT_CLUSTER_IDS.includes(section.id))
+                        ? "mt-auto"
                         : null,
                     )}
                   >

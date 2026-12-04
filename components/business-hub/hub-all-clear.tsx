@@ -10,14 +10,14 @@ export function HubAllClear() {
     <section
       className={cn(
         HUB_SURFACE,
-        "flex items-center gap-2 rounded-[2px] px-3 py-2 text-[13px] text-[#344054]",
+        "flex items-center gap-2 rounded-[2px] px-3 py-2 text-[13px] text-[var(--hub-ink,#14211C)]",
       )}
     >
       <CheckCircle2
-        className="size-4 shrink-0 text-[#0e9f6e]"
+        className="size-4 shrink-0 text-[var(--hub-accent,#0F4A38)]"
         aria-hidden
       />
-      <span>All clear — nothing needs a look right now.</span>
+      <span>Nothing needs you right now.</span>
     </section>
   );
 }

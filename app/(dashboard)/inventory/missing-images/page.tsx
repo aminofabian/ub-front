@@ -14,6 +14,9 @@ import {
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard-provider";
+import { DashboardAccessDenied } from "@/components/dashboard-page-ui";
+import { hasPermission, Permission } from "@/lib/permissions";
+import { APP_ROUTES } from "@/lib/config";
 import { useSessionItemType, useSessionAisle } from "@/hooks/use-session-scope";
 import {
   DashboardLoading,
@@ -365,7 +368,27 @@ function BulkImageImport({ onDone }: { onDone: () => void }) {
 /* ------------------------------------------------------------------ */
 /* Page */
 /* ------------------------------------------------------------------ */
+/**
+ * Adding pictures writes to the catalogue. The page is now linked from Stock → No picture for
+ * people with catalog write access; anyone else who opens the address gets the no-access state
+ * (the server refuses the uploads either way).
+ */
 export default function InventoryMissingImagesPage() {
+  const { me } = useDashboard();
+  if (!hasPermission(me?.permissions, Permission.CatalogItemsWrite)) {
+    return (
+      <DashboardAccessDenied
+        title="Products without a picture"
+        description="You need permission to edit products to add pictures."
+        backHref={APP_ROUTES.inventoryStock}
+        backLabel="Back to stock"
+      />
+    );
+  }
+  return <InventoryMissingImagesWorkspace />;
+}
+
+function InventoryMissingImagesWorkspace() {
   const { setBranchId: setHeaderBranchId } = useDashboard();
   const { itemTypeId: headerItemTypeId } = useSessionItemType();
   const { aisleId: headerAisleId } = useSessionAisle();

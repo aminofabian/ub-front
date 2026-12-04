@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 import type { HubKpi, HubKpiAction } from "@/components/business-hub/hub-kpi";
@@ -83,6 +85,7 @@ export function HubMoneyHero({
   chartPoints,
   chartAriaLabel,
   tender,
+  links = [],
 }: {
   /** [0] is the headline (revenue); the rest form the supporting row. */
   items: HubKpi[];
@@ -90,6 +93,8 @@ export function HubMoneyHero({
   chartPoints: DailyRevenuePoint[];
   chartAriaLabel: string;
   tender?: HeroTender | null;
+  /** Where the figure leads (Sales, Receipts, Takings): quiet text links at the panel's foot. */
+  links?: readonly { label: string; href: string }[];
 }) {
   const { formatMoneyCompact } = useFormatMoney();
   const hero = items[0];
@@ -241,6 +246,27 @@ export function HubMoneyHero({
 
         {paymentBlock ? (
           <div className="border-t border-white/[0.14] pt-2.5">{paymentBlock}</div>
+        ) : null}
+
+        {links.length > 0 ? (
+          <nav
+            aria-label="Behind these figures"
+            className="-mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/[0.14] pt-1.5"
+          >
+            {links.map((link) => (
+              <Link
+                key={link.href}
+                href={link.href}
+                className="group inline-flex min-h-9 items-center gap-1 text-[12.5px] font-medium text-[rgba(244,242,236,0.82)] transition-colors duration-200 hover:text-[#F4F2EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                {link.label}
+                <ArrowUpRight
+                  className="size-3 opacity-60 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-px group-hover:translate-x-px group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+                  aria-hidden
+                />
+              </Link>
+            ))}
+          </nav>
         ) : null}
       </section>
 

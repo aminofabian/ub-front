@@ -3,19 +3,20 @@
 import { useEffect, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
-  BedDouble,
-  Building2,
   CalendarDays,
   ChefHat,
   ClipboardList,
   Clock,
   CreditCard,
-  LayoutDashboard,
   LayoutGrid,
   LifeBuoy,
   Lock,
-  MapPin,
+  Warehouse,
+  Tags,
   Package,
+  LayoutDashboard,
+  Search,
+  MapPin,
   PackageCheck,
   PackagePlus,
   Pill,
@@ -29,13 +30,10 @@ import {
   Sparkles,
   Stethoscope,
   Store,
-  Tags,
   Truck,
   UserRound,
-  Users,
   UtensilsCrossed,
   Wallet,
-  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 
@@ -70,6 +68,15 @@ import {
   useFeatureFlags,
 } from "@/components/providers/tenant-provider";
 import { NotificationBell } from "@/components/notification-bell";
+import { FindAPage } from "@/components/shell/find-a-page";
+import { NavTabStrip } from "@/components/shell/nav-tab-strip";
+import { foldTabbedItems, resolveStripTabs, STRIP_SECTION_IDS } from "@/lib/nav/tab-groups";
+import {
+  buildFindEntries,
+  parseRecentPages,
+  pushRecentPage,
+  recentPagesKey,
+} from "@/lib/nav/find";
 import { ChromeSlot } from "@/components/shell/chrome-slot";
 import { useSupportUnreadBreakdown } from "@/hooks/use-support-unread";
 import { Button } from "@/components/ui/button";
@@ -130,34 +137,12 @@ import {
   OPERATOR_SURFACE_STYLE,
 } from "@/lib/operator-surface";
 
-const BRANCHES_LINK = {
-  href: APP_ROUTES.branches,
-  label: "Branches",
-  group: "Access and locations",
-} as const;
-
-type NavItem = {
-  href: string;
-  label: string;
-  /** Submenu section label — items with the same group render under one heading. */
-  group?: string;
-  /** Tenant feature flag the item depends on. Item is hidden when the flag exists and is false. */
-  featureFlag?: string;
-  /** Consecutive items in this group render as a vertical step flow with arrows. */
-  flow?: boolean;
-};
-
-type NavSection = {
-  id: string;
-  title: string;
-  shortLabel: string;
-  blurb: string;
-  hidePanelHeading?: boolean;
-  icon: LucideIcon;
-  /** Default route when tapping the section in the icon rail. */
-  entryHref: string;
-  items: readonly NavItem[];
-};
+import {
+  MANAGE_TILLS_HREF,
+  NAV_SECTIONS,
+  STOREFRONT_SETTINGS_HREF,
+  type NavItem,
+} from "@/lib/nav/sections";
 
 /** In a service-only shop these two are the day's work, so they follow Business in the icon rail. */
 const SERVICE_LEAD_SECTIONS: readonly string[] = ["services", "customers"];
@@ -172,8 +157,14 @@ const PHARMACY_LEAD_SECTIONS: readonly string[] = ["pharmacy"];
 const CLINIC_LEAD_SECTIONS: readonly string[] = ["clinic"];
 const CLINIC_AND_PHARMACY_LEAD_SECTIONS: readonly string[] = ["clinic", "pharmacy"];
 
-/** Retail-counter sections a wholesale-only shop does not have: shifts and tills, and customer tabs. */
-const WHOLESALE_ONLY_HIDDEN_SECTIONS: readonly string[] = ["ops", "credits"];
+/** Retail-counter sections a wholesale-only shop does not have: the till (counters, shifts, drawer). */
+const WHOLESALE_ONLY_HIDDEN_SECTIONS: readonly string[] = ["ops"];
+/** Single retail-counter pages inside sections a wholesale-only shop keeps. */
+const WHOLESALE_ONLY_HIDDEN_HREFS: readonly string[] = [
+  APP_ROUTES.creditsOnTab,
+  APP_ROUTES.creditsPaymentClaims,
+  MANAGE_TILLS_HREF,
+];
 
 /**
  * How the shared sections read in a wholesale-only shop. The pages are the same; only the words change,
@@ -181,560 +172,17 @@ const WHOLESALE_ONLY_HIDDEN_SECTIONS: readonly string[] = ["ops", "credits"];
  */
 const WHOLESALE_SECTION_WORDING: Readonly<Record<string, { title?: string; blurb: string }>> = {
   overview: { blurb: "How the business is doing" },
-  org: { title: "Your business", blurb: "Business details, people, and locations" },
+  org: { blurb: "Business details, how it runs, and connections" },
   catalog: { blurb: "What you sell to shops and how it's grouped" },
   procurement: { blurb: "What you order in, receive, and owe" },
   inventory: { blurb: "What you have to sell, counts, and what to restock" },
-  payments: { blurb: "Money received and how you get paid" },
+  payments: { blurb: "Money received, costs and profit" },
   customers: { blurb: "People who buy from you, history, and segments" },
   sales: { blurb: "What you sold and reports" },
 };
 
 /** A supplier's daily work is its trade desk: orders, buyers and the shops it supplies. It leads the rail. */
 const SUPPLIER_LEAD_SECTIONS: readonly string[] = ["supplier"];
-
-const NAV_SECTIONS: readonly NavSection[] = [
-  {
-    id: "overview",
-    title: "Business",
-    shortLabel: "Business",
-    blurb: "Pulse of the business",
-    icon: LayoutDashboard,
-    entryHref: APP_ROUTES.business,
-    items: [{ href: APP_ROUTES.business, label: "Business" }],
-  },
-  // A supplier's shop only (see isNavItemVisible): for every other shop both items are hidden, so the
-  // section is dropped. The places inside the trade desk (Today, Orders, Buyers and money, Shops you
-  // supply) are its own line of navigation, so the rail carries one way in.
-  {
-    id: "supplier",
-    title: "Wholesale",
-    shortLabel: "Trade",
-    blurb: "Orders, buyers and the shops you supply",
-    icon: Truck,
-    entryHref: APP_ROUTES.storefrontTradeOrders,
-    items: [
-      // One page with ?view= places, like Clinic. See isNavItemVisible and itemIsActive.
-      { href: APP_ROUTES.storefrontTradeOrders, label: "Today" },
-      { href: `${APP_ROUTES.storefrontTradeOrders}?view=orders`, label: "Orders" },
-      { href: `${APP_ROUTES.storefrontTradeOrders}?view=money`, label: "Buyers and money" },
-      { href: `${APP_ROUTES.storefrontTradeOrders}?view=shops`, label: "Shops you supply" },
-      { href: APP_ROUTES.storefrontSupplierPage, label: "Your page" },
-    ],
-  },
-  {
-    id: "org",
-    title: "Your shop",
-    shortLabel: "Setup",
-    blurb: "Shop details, people, and locations",
-    hidePanelHeading: true,
-    icon: Building2,
-    entryHref: APP_ROUTES.business,
-    items: [
-      { href: APP_ROUTES.business, label: "Business", group: "Profile" },
-      {
-        href: APP_ROUTES.businessSettings,
-        label: "Settings",
-        group: "Profile",
-      },
-      {
-        href: APP_ROUTES.paymentsSettings,
-        label: "Payments",
-        group: "Profile",
-      },
-      {
-        href: APP_ROUTES.businessConfiguration,
-        label: "How the shop runs",
-        group: "Configuration",
-      },
-      {
-        href: APP_ROUTES.businessFormats,
-        label: "Business formats",
-        group: "Configuration",
-      },
-      {
-        href: APP_ROUTES.businessBranding,
-        label: "Branding",
-        group: "Configuration",
-      },
-      {
-        href: APP_ROUTES.businessThemes,
-        label: "Themes",
-        group: "Configuration",
-      },
-      {
-        href: APP_ROUTES.businessMobile,
-        label: "Store app",
-        group: "Configuration",
-      },
-      {
-        href: APP_ROUTES.businessDomains,
-        label: "Domains",
-        group: "Configuration",
-      },
-      {
-        href: APP_ROUTES.promoCampaigns,
-        label: "Promotions",
-        group: "Configuration",
-      },
-      {
-        href: APP_ROUTES.desktopSettings,
-        label: "Desktop & LAN",
-        group: "Configuration",
-      },
-      {
-        href: APP_ROUTES.integrationsEasyTax,
-        label: "Tax (eTIMS)",
-        group: "Configuration",
-      },
-      BRANCHES_LINK,
-      {
-        href: APP_ROUTES.users,
-        label: "Users",
-        group: "Access and locations",
-      },
-      {
-        href: APP_ROUTES.payroll,
-        label: "Payroll",
-        group: "Access and locations",
-      },
-      {
-        href: APP_ROUTES.myProfile,
-        label: "My profile",
-        group: "Access and locations",
-      },
-      {
-        href: APP_ROUTES.inbox,
-        label: "WhatsApp inbox",
-        group: "Inbox",
-      },
-      {
-        href: APP_ROUTES.inboxSettings,
-        label: "WhatsApp settings",
-        group: "Inbox",
-      },
-      {
-        href: APP_ROUTES.inboxAutomations,
-        label: "Automations",
-        group: "Inbox",
-      },
-      {
-        href: APP_ROUTES.inboxBroadcasts,
-        label: "Broadcasts",
-        group: "Inbox",
-      },
-      {
-        href: APP_ROUTES.messages,
-        label: "Messages",
-        group: "Inbox",
-      },
-      {
-        href: APP_ROUTES.support,
-        label: "Support",
-        group: "Inbox",
-      },
-      {
-        href: APP_ROUTES.businessLogs,
-        label: "Activity",
-        group: "Monitoring",
-      },
-      {
-        href: APP_ROUTES.businessImport,
-        label: "Bring in data",
-        group: "Data",
-      },
-      {
-        href: APP_ROUTES.inventoryStockTakeDailyAuditReview,
-        label: "Today's count review",
-        group: "Data",
-      },
-    ],
-  },
-  {
-    id: "catalog",
-    title: "Products",
-    shortLabel: "Products",
-    blurb: "Add what you sell and how it's grouped",
-    icon: Package,
-    entryHref: APP_ROUTES.products,
-    items: [
-      { href: APP_ROUTES.products, label: "Add products" },
-      { href: APP_ROUTES.priceTags, label: "Price tags" },
-      { href: APP_ROUTES.barcodes, label: "Barcodes" },
-      { href: APP_ROUTES.itemTypes, label: "Departments" },
-      { href: APP_ROUTES.aisles, label: "Shelf zones" },
-      { href: APP_ROUTES.categories, label: "Categories" },
-    ],
-  },
-  {
-    // Service businesses only (kinyozi, salon, spa) — see isNavItemVisible.
-    id: "services",
-    title: "Services",
-    shortLabel: "Services",
-    blurb: "What you offer and what your team earns",
-    icon: Scissors,
-    entryHref: APP_ROUTES.services,
-    items: [
-      { href: APP_ROUTES.servicesFloor, label: "Floor" },
-      { href: APP_ROUTES.servicesAppointments, label: "Bookings" },
-      { href: APP_ROUTES.servicesCalendar, label: "Calendar" },
-      { href: APP_ROUTES.servicesSell, label: "Ring a service" },
-      { href: APP_ROUTES.services, label: "Services" },
-      { href: APP_ROUTES.commissions, label: "Commissions" },
-      { href: APP_ROUTES.myEarnings, label: "My earnings" },
-    ],
-  },
-  {
-    // Food businesses only (restaurant, café, fast food, bar) — see isNavItemVisible.
-    id: "restaurant",
-    title: "Restaurant",
-    shortLabel: "Restaurant",
-    blurb: "Orders, the kitchen and your menu",
-    icon: UtensilsCrossed,
-    entryHref: APP_ROUTES.restaurantCounter,
-    items: [
-      { href: APP_ROUTES.restaurantFloor, label: "Floor" },
-      { href: APP_ROUTES.restaurantCounter, label: "Counter" },
-      { href: APP_ROUTES.restaurantKitchen, label: "Kitchen" },
-      { href: APP_ROUTES.restaurantMenu, label: "Menu" },
-      { href: APP_ROUTES.restaurantReports, label: "Menu sales" },
-    ],
-  },
-  {
-    // Lodging businesses only (a guest house, or a bar with rooms above it) — see isNavItemVisible.
-    id: "front-desk",
-    title: "Front desk",
-    shortLabel: "Rooms",
-    blurb: "Who's in, arriving, leaving",
-    icon: BedDouble,
-    entryHref: APP_ROUTES.rooms,
-    items: [{ href: APP_ROUTES.rooms, label: "Front desk" }],
-  },
-  {
-    id: "procurement",
-    title: "Buying",
-    shortLabel: "Buying",
-    blurb: "Suppliers → orders → receive → bills",
-    icon: Truck,
-    entryHref: APP_ROUTES.order,
-    items: [
-      { href: APP_ROUTES.suppliers, label: "Suppliers", group: "Buying", flow: true },
-      {
-        href: APP_ROUTES.order,
-        label: "Purchase orders",
-        group: "Buying",
-        flow: true,
-      },
-      {
-        href: APP_ROUTES.orderReceive,
-        label: "Receive delivery",
-        group: "Buying",
-        flow: true,
-      },
-      {
-        href: APP_ROUTES.purchasingAddSupplies,
-        label: "Deliveries & bills",
-        group: "Buying",
-        flow: true,
-      },
-      {
-        href: APP_ROUTES.purchasingSpend,
-        label: "Supply spend",
-        group: "Buying",
-      },
-      {
-        href: APP_ROUTES.findSuppliers,
-        label: "Find suppliers",
-        group: "Suppliers",
-      },
-      {
-        href: APP_ROUTES.purchasingIntelligence,
-        label: "Compare suppliers",
-        group: "Suppliers",
-      },
-      // Orders a connected supplier sent this shop to confirm (ADR 0041).
-      { href: APP_ROUTES.purchasingTradeOrders, label: "Orders from suppliers", group: "Suppliers" },
-      {
-        href: APP_ROUTES.purchasingRecordPayment,
-        label: "Advance / deposit",
-        group: "Money",
-      },
-      {
-        href: APP_ROUTES.purchasingApAging,
-        label: "Unpaid bills",
-        group: "Money",
-      },
-    ],
-  },
-  {
-    id: "inventory",
-    title: "Stock",
-    shortLabel: "Stock",
-    blurb: "What's in the shop, counts, and what to restock",
-    icon: Warehouse,
-    entryHref: APP_ROUTES.inventoryStock,
-    items: [
-      {
-        href: APP_ROUTES.inventoryStockTakeBatches,
-        label: "Count in batches",
-        group: "Counts",
-      },
-      {
-        href: APP_ROUTES.inventoryStockTakeDailyAudit,
-        label: "Daily audit",
-        group: "Counts",
-      },
-      {
-        href: APP_ROUTES.inventoryStockTakeDailyAuditReview,
-        label: "Count review",
-        group: "Counts",
-      },
-      {
-        href: APP_ROUTES.inventoryStockTakeRestock,
-        label: "What to buy",
-        group: "Counts",
-      },
-      {
-        href: APP_ROUTES.inventoryOrderPad,
-        label: "Shopping list",
-        group: "Counts",
-      },
-      {
-        href: APP_ROUTES.inventoryStockTake,
-        label: "Full count",
-        group: "Counts",
-      },
-      {
-        href: APP_ROUTES.inventoryStockTakeInvestigations,
-        label: "Odd counts",
-        group: "Counts",
-      },
-      {
-        href: APP_ROUTES.inventoryStockTakeReconciliation,
-        label: "Fix the count",
-        group: "Counts",
-      },
-      {
-        href: APP_ROUTES.inventorySupplyBatches,
-        label: "Stock batches",
-        group: "In the shop",
-      },
-      {
-        href: APP_ROUTES.inventoryStock,
-        label: "Stock levels",
-        group: "In the shop",
-      },
-      {
-        href: APP_ROUTES.inventoryRestock,
-        label: "Out of stock",
-        group: "In the shop",
-      },
-      {
-        href: APP_ROUTES.inventoryMissingBarcodes,
-        label: "No barcode",
-        group: "In the shop",
-      },
-      {
-        href: APP_ROUTES.inventoryValuation,
-        label: "What stock is worth",
-        group: "Worth & moves",
-      },
-      {
-        href: APP_ROUTES.inventoryCostIssues,
-        label: "Selling too cheap",
-        group: "Worth & moves",
-      },
-      {
-        href: APP_ROUTES.inventoryTransfers,
-        label: "Move between shops",
-        group: "Worth & moves",
-      },
-    ],
-  },
-  {
-    id: "store",
-    title: "Store",
-    shortLabel: "Store",
-    blurb: "Store room register",
-    icon: Store,
-    entryHref: APP_ROUTES.store,
-    items: [{ href: APP_ROUTES.store, label: "Store" }],
-  },
-  {
-    id: "pharmacy",
-    title: "Pharmacy",
-    shortLabel: "Pharmacy",
-    blurb: "Medicines, stock safety and the dispensing log",
-    icon: Pill,
-    entryHref: APP_ROUTES.pharmacy,
-    // One page with sections: each item opens a section with ?tab=. See isNavItemVisible for
-    // who sees which, and itemIsActive for how the bare path stays the overview only.
-    // Labels match the tabs on the page.
-    items: [
-      { href: APP_ROUTES.pharmacy, label: "Overview" },
-      { href: `${APP_ROUTES.pharmacy}?tab=medicines`, label: "Medicines" },
-      { href: `${APP_ROUTES.pharmacy}?tab=stock`, label: "Stock safety", group: "Stock" },
-      { href: `${APP_ROUTES.pharmacy}?tab=recall`, label: "Recall", group: "Stock" },
-      { href: `${APP_ROUTES.pharmacy}?tab=ordering`, label: "Ordering", group: "Stock" },
-      { href: `${APP_ROUTES.pharmacy}?tab=dispensing`, label: "Dispensing log", group: "Dispensing" },
-      { href: `${APP_ROUTES.pharmacy}?tab=patients`, label: "Patients", group: "Dispensing" },
-      { href: `${APP_ROUTES.pharmacy}?tab=followups`, label: "Follow-ups", group: "Dispensing" },
-      { href: `${APP_ROUTES.pharmacy}?tab=register`, label: "Controlled register", group: "Dispensing" },
-      { href: `${APP_ROUTES.pharmacy}?tab=compliance`, label: "Compliance", group: "Records" },
-      { href: `${APP_ROUTES.pharmacy}?tab=claims`, label: "Scheme claims", group: "Records" },
-      { href: `${APP_ROUTES.pharmacy}?tab=settings`, label: "Settings" },
-    ],
-  },
-  {
-    id: "clinic",
-    title: "Clinic",
-    shortLabel: "Clinic",
-    blurb: "Today's visits, bookings and the clinic's services",
-    icon: Stethoscope,
-    entryHref: APP_ROUTES.clinic,
-    // One page with ?tab= sections, like Pharmacy. See isNavItemVisible and itemIsActive.
-    items: [
-      { href: APP_ROUTES.clinic, label: "Today" },
-      { href: `${APP_ROUTES.clinic}?tab=appointments`, label: "Appointments" },
-      { href: `${APP_ROUTES.clinic}?tab=services`, label: "Services" },
-      { href: `${APP_ROUTES.clinic}?tab=takings`, label: "Takings" },
-      { href: `${APP_ROUTES.clinic}?tab=settings`, label: "Settings" },
-    ],
-  },
-  {
-    id: "ops",
-    title: "Shifts",
-    shortLabel: "Shifts",
-    blurb: "Who is on the till, then shelf prices and discounts",
-    icon: Clock,
-    entryHref: APP_ROUTES.shifts,
-    items: [
-      { href: APP_ROUTES.shifts, label: "Open & close", group: "Floor" },
-      { href: APP_ROUTES.drawerOpens, label: "Drawer log", group: "Floor" },
-      { href: APP_ROUTES.pricing, label: "Shelf prices", group: "Floor" },
-      { href: APP_ROUTES.discounts, label: "Discounts", group: "Floor" },
-    ],
-  },
-  {
-    id: "payments",
-    title: "Money in",
-    shortLabel: "Money",
-    blurb: "Today's takings, kiosk pay, airtime, and how you get paid",
-    icon: CreditCard,
-    entryHref: APP_ROUTES.expenses,
-    items: [
-      { href: APP_ROUTES.paymentsDayLedger, label: "Today's takings" },
-      { href: APP_ROUTES.expenses, label: "Expenses & profit" },
-      { href: APP_ROUTES.taxVat, label: "VAT report" },
-      { href: APP_ROUTES.profitPocketing, label: "Pocketing calendar" },
-      { href: APP_ROUTES.fixedCosts, label: "Fixed costs" },
-      { href: APP_ROUTES.paymentsKioskPay, label: "Kiosk Pay" },
-      { href: APP_ROUTES.airtime, label: "Airtime" },
-      { href: APP_ROUTES.onlineAirtime, label: "Online airtime" },
-      { href: APP_ROUTES.paymentsSettings, label: "How you get paid" },
-    ],
-  },
-  {
-    id: "customers",
-    title: "Customers",
-    shortLabel: "Customers",
-    blurb: "People who shop with you, history, and segments",
-    icon: Users,
-    entryHref: APP_ROUTES.customers,
-    items: [
-      { href: APP_ROUTES.customers, label: "All customers" },
-      { href: APP_ROUTES.customerSegments, label: "Segments" },
-      { href: APP_ROUTES.customerSms, label: "SMS" },
-      { href: APP_ROUTES.customerEmailCampaigns, label: "Email campaigns" },
-      { href: APP_ROUTES.analyticsCustomers, label: "Shoppers" },
-      { href: APP_ROUTES.customerPhones, label: "Phone numbers" },
-    ],
-  },
-  {
-    id: "credits",
-    title: "On credit",
-    shortLabel: "Credit",
-    blurb: "Who owes you, tabs, and people who say they paid",
-    icon: Wallet,
-    entryHref: APP_ROUTES.creditsOnTab,
-    items: [
-      { href: APP_ROUTES.creditsOnTab, label: "On tab" },
-      { href: APP_ROUTES.creditsPaymentClaims, label: "They say they paid" },
-    ],
-  },
-  {
-    id: "sales",
-    title: "Sales",
-    shortLabel: "Sales",
-    blurb: "What you sold, tills, and reports",
-    icon: ShoppingBag,
-    entryHref: APP_ROUTES.sales,
-    items: [
-      { href: APP_ROUTES.sales, label: "Sales", group: "Reports" },
-      {
-        href: APP_ROUTES.salesByHour,
-        label: "By the hour",
-        group: "Reports",
-      },
-      {
-        href: APP_ROUTES.salesTransactions,
-        label: "Receipts",
-        group: "Reports",
-      },
-      {
-        href: APP_ROUTES.salesPendingCarts,
-        label: "Unfinished sales",
-        featureFlag: "pos_drafts.ui_visible",
-        group: "Reports",
-      },
-      {
-        href: APP_ROUTES.analytics,
-        label: "Trends",
-        group: "Reports",
-      },
-      {
-        href: APP_ROUTES.analyticsActivity,
-        label: "Activity",
-        group: "Reports",
-      },
-      {
-        href: APP_ROUTES.salesReports,
-        label: "Sales by category",
-        group: "Reports",
-      },
-      {
-        href: APP_ROUTES.storefrontWebOrders,
-        label: "Online pickups",
-        featureFlag: "shop",
-        group: "Reports",
-      },
-      { href: APP_ROUTES.salesQuick, label: "Quick sale", group: "Tills" },
-      { href: APP_ROUTES.cashier, label: "Sell", group: "Tills" },
-      {
-        href: APP_ROUTES.butcher,
-        label: "Butcher counter",
-        featureFlag: BUTCHER_POS_FEATURE_FLAG,
-        group: "Counters",
-      },
-      {
-        href: APP_ROUTES.butcherSuppliers,
-        label: "Butcher suppliers",
-        featureFlag: BUTCHER_POS_FEATURE_FLAG,
-        group: "Counters",
-      },
-      {
-        href: APP_ROUTES.grocery,
-        label: "Clerk",
-        group: "Counters",
-      },
-      {
-        href: APP_ROUTES.groceryInvoices,
-        label: "Clerk invoices",
-        group: "Counters",
-      },
-    ],
-  },
-];
 
 type NavGate = {
   featureFlags: Record<string, boolean> | undefined;
@@ -814,6 +262,7 @@ type NavGate = {
   stockManagerStoreRoom: boolean;
   canWriteSuppliers: boolean;
   canLinkSupplierProducts: boolean;
+  canWriteCatalogItems: boolean;
 };
 
 function featureFlagAllows(
@@ -845,6 +294,9 @@ const DESKTOP_HIDDEN_NAV_HREFS: readonly string[] = [
   APP_ROUTES.storefrontWebOrders,
   APP_ROUTES.purchasingTradeOrders,
   APP_ROUTES.onlineAirtime,
+  APP_ROUTES.businessIntegrationsPickupMtaani,
+  // Uploads go to the cloud image host, which a desktop till does not reach.
+  APP_ROUTES.inventoryMissingImages,
 ];
 
 const DESKTOP_ONLY_NAV_HREFS: readonly string[] = [APP_ROUTES.desktopSettings];
@@ -871,10 +323,11 @@ const GOODS_ONLY_NAV_HREFS: readonly string[] = [
   APP_ROUTES.salesPendingCarts,
   APP_ROUTES.businessMobile,
   APP_ROUTES.store,
+  APP_ROUTES.inventoryMissingImages,
 ];
 
 /** Whole sections that vanish for a non-goods shop (their every page is retail). */
-const GOODS_ONLY_NAV_SECTIONS: readonly string[] = ["catalog", "store"];
+const GOODS_ONLY_NAV_SECTIONS: readonly string[] = ["catalog"];
 
 function isNavItemVisible(item: NavItem, gate: NavGate): boolean {
   if (!IS_DESKTOP && DESKTOP_ONLY_NAV_HREFS.includes(item.href)) {
@@ -997,6 +450,8 @@ function isNavItemVisible(item: NavItem, gate: NavGate): boolean {
     return gate.isFoodBusiness && (gate.canWorkKitchen || gate.canSell);
   if (item.href === APP_ROUTES.restaurantMenu)
     return gate.isFoodBusiness && (gate.canManageMenu || gate.canWorkKitchen || gate.canSell);
+  if (item.href === APP_ROUTES.restaurantPantry)
+    return gate.isFoodBusiness && (gate.canManageMenu || gate.canWorkKitchen);
   if (item.href === APP_ROUTES.restaurantReports)
     return gate.isFoodBusiness && (gate.canManageMenu || gate.canReadSalesReports);
   // The front desk: anyone who can set up the shop, take orders or sell — the same permissions
@@ -1118,6 +573,15 @@ function isNavItemVisible(item: NavItem, gate: NavGate): boolean {
   if (item.href === APP_ROUTES.inventoryCostIssues) return gate.canViewPricing;
   if (item.href === APP_ROUTES.inventoryMissingBarcodes)
     return gate.canViewInventoryValuation;
+  // Adding pictures writes to the catalogue; the page itself has no gate of its own.
+  if (item.href === APP_ROUTES.inventoryMissingImages) return gate.canWriteCatalogItems;
+  // The page shows itself only to someone who can manage the business settings.
+  if (item.href === APP_ROUTES.businessIntegrationsPickupMtaani)
+    return gate.canManageBusinessSettings;
+  // The storefront form is part of Settings, and the storefront is cloud-only.
+  if (item.href === STOREFRONT_SETTINGS_HREF) return !IS_DESKTOP && gate.canManageBusinessSettings;
+  // The tills drawer on Today is shown to settings managers only.
+  if (item.href === MANAGE_TILLS_HREF) return gate.canManageBusinessSettings;
   if (item.href === APP_ROUTES.pricing) return gate.canViewPricing;
   if (item.href === APP_ROUTES.discounts) return gate.canManageDiscounts;
   if (item.href === APP_ROUTES.shifts) return gate.canViewShifts;
@@ -1197,6 +661,15 @@ function itemIsActive(
   }
   if (hrefPath === APP_ROUTES.shifts) {
     return path === hrefPath;
+  }
+  // Full count is the parent path of the other count and restock pages; it owns only itself
+  // and its own sub-pages.
+  if (hrefPath === APP_ROUTES.inventoryStockTake) {
+    return (
+      path === hrefPath ||
+      path.startsWith(APP_ROUTES.inventoryStockTakeMyStats) ||
+      path.startsWith(APP_ROUTES.inventoryStockTakeBarUsage)
+    );
   }
   if (hrefPath === APP_ROUTES.purchasingAddSupplies) {
     return path === hrefPath;
@@ -1281,18 +754,20 @@ const STOCK_MANAGER_BOTTOM_TABS: readonly BottomTab[] = [
     matchSectionIds: ["procurement"],
   },
   {
+    // Raised, in the middle: receiving goods in hand is the stock person's till.
     id: "receive",
     label: "Receive",
     icon: PackageCheck,
     href: APP_ROUTES.orderReceive,
     matchSectionIds: ["procurement"],
+    primary: true,
   },
   {
     id: "profile",
     label: "Profile",
     icon: UserRound,
     href: APP_ROUTES.myProfile,
-    matchSectionIds: ["org"],
+    matchSectionIds: ["you"],
   },
   {
     id: "more",
@@ -1303,8 +778,9 @@ const STOCK_MANAGER_BOTTOM_TABS: readonly BottomTab[] = [
       "payments",
       "procurement",
       "inventory",
-      "store",
       "sales",
+      "people",
+      "you",
     ],
   },
 ];
@@ -1312,10 +788,10 @@ const STOCK_MANAGER_BOTTOM_TABS: readonly BottomTab[] = [
 const BOTTOM_TABS: readonly BottomTab[] = [
   {
     id: "overview",
-    label: "Business",
+    label: "Today",
     icon: LayoutDashboard,
     href: APP_ROUTES.business,
-    matchSectionIds: ["overview", "org"],
+    matchSectionIds: ["overview"],
   },
   {
     id: "catalog",
@@ -1339,13 +815,8 @@ const BOTTOM_TABS: readonly BottomTab[] = [
     workspace: "cashier",
     matchSectionIds: ["ops"],
   },
-  {
-    id: "sales",
-    label: "Sales",
-    icon: ShoppingBag,
-    href: APP_ROUTES.analytics,
-    matchSectionIds: ["sales"],
-  },
+  // Five slots: Today, Products, Sell (raised, moved to the middle), Stock, More. Sales has no slot
+  // of its own: Today is the sales pulse and links into it, and the Sales section is under More.
   {
     id: "more",
     label: "More",
@@ -1355,11 +826,12 @@ const BOTTOM_TABS: readonly BottomTab[] = [
       "payments",
       "procurement",
       "inventory",
-      "store",
       "sales",
-      "credits",
       "customers",
       "ops",
+      "online",
+      "people",
+      "you",
     ],
   },
 ];
@@ -1648,6 +1120,7 @@ export function AppShell({ children }: AppShellProps) {
       stockManagerStoreRoom,
       canWriteSuppliers: canWriteSuppliersDelegated,
       canLinkSupplierProducts: canLinkSupplierProductsDelegated,
+      canWriteCatalogItems: hasPermission(me?.permissions, Permission.CatalogItemsWrite),
     };
     const permitted = NAV_SECTIONS.filter(
       (section) => gate.sellsGoods || !GOODS_ONLY_NAV_SECTIONS.includes(section.id),
@@ -1693,6 +1166,17 @@ export function AppShell({ children }: AppShellProps) {
     return isWholesaleOnlyBusiness(business)
       ? trimmed
           .filter((section) => !WHOLESALE_ONLY_HIDDEN_SECTIONS.includes(section.id))
+          .map((section) => ({
+            ...section,
+            items: section.items.filter((item) => !WHOLESALE_ONLY_HIDDEN_HREFS.includes(item.href)),
+          }))
+          .filter((section) => section.items.length > 0)
+          // The entry may have been one of the pages just removed: fall back to the first left.
+          .map((section) =>
+            section.items.some((item) => item.href === section.entryHref)
+              ? section
+              : { ...section, entryHref: section.items[0]!.href },
+          )
           .map((section) => {
             const wording = WHOLESALE_SECTION_WORDING[section.id];
             return wording ? { ...section, ...wording } : section;
@@ -1763,6 +1247,33 @@ export function AppShell({ children }: AppShellProps) {
     [pathname, visibleSections, isPathActive],
   );
 
+  // What the sidebar and More draw: each family of pages (Counts, Restock, How it's grouped) as one
+  // entry. visibleSections stays unfolded for permissions, the active section and Find a page.
+  const displaySections = useMemo(
+    () => visibleSections.map((section) => ({ ...section, items: foldTabbedItems(section.items) })),
+    [visibleSections],
+  );
+  const familyHrefsByEntry = useMemo(() => {
+    const map: Record<string, readonly string[]> = {};
+    for (const section of displaySections) {
+      for (const item of section.items) {
+        if (item.memberHrefs) map[item.href] = item.memberHrefs;
+      }
+    }
+    return map;
+  }, [displaySections]);
+  /** For the More sheet: a family entry is lit on any of its pages. */
+  const isNavEntryActive = useMemo(
+    () => (path: string, href: string) =>
+      isPathActive(path, href) ||
+      (familyHrefsByEntry[href] ?? []).some((member) => isPathActive(path, member)),
+    [isPathActive, familyHrefsByEntry],
+  );
+  const familyTabs = useMemo(
+    () => resolveStripTabs(visibleSections, pathname, isPathActive, STRIP_SECTION_IDS),
+    [pathname, visibleSections, isPathActive],
+  );
+
   const allowedHrefs = useMemo(() => {
     const set = new Set<string>();
     for (const section of visibleSections) {
@@ -1829,16 +1340,16 @@ export function AppShell({ children }: AppShellProps) {
       },
       {
         id: "settings",
-        label: "Settings",
-        hint: "Shop & storefront",
+        label: "Setup",
+        hint: "Profile, plan and storefront",
         icon: Settings2,
         workspace: "settings",
         href: APP_ROUTES.businessSettings,
       },
       {
         id: "configuration",
-        label: "Config",
-        hint: "Inventory & till",
+        label: "How it runs",
+        hint: "Stock and till rules",
         icon: SlidersHorizontal,
         workspace: "configuration",
         href: APP_ROUTES.businessConfiguration,
@@ -1846,7 +1357,7 @@ export function AppShell({ children }: AppShellProps) {
       {
         id: "takings",
         label: "Takings",
-        hint: "Today’s ledger",
+        hint: "Today’s money in",
         icon: Wallet,
         href: APP_ROUTES.paymentsDayLedger,
       },
@@ -1877,6 +1388,93 @@ export function AppShell({ children }: AppShellProps) {
   }, [allowedHrefs, canAddSupplies, canQuickSale, canWriteSuppliersDelegated]);
 
   const [moreOpen, setMoreOpen] = useState(false);
+
+  // ── Find a page (⌘K / Ctrl K / "/") ─────────────────────────────────────
+  const [findOpen, setFindOpen] = useState(false);
+  const [recentHrefs, setRecentHrefs] = useState<string[]>([]);
+  const [findShortcutLabel, setFindShortcutLabel] = useState("Ctrl K");
+  const findEntries = useMemo(
+    () => buildFindEntries(visibleSections, moreQuickLinks),
+    [visibleSections, moreQuickLinks],
+  );
+  // History is per shop and per person: two staff sharing a till don't see each other's pages.
+  const businessKey =
+    business?.id?.trim() && me?.id?.trim() ? `${business.id.trim()}:${me.id.trim()}` : "";
+
+  // Read after mount: the key label and stored history differ per device.
+  useEffect(() => {
+    if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) {
+      setFindShortcutLabel("⌘K");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!businessKey) {
+      setRecentHrefs([]);
+      return;
+    }
+    try {
+      setRecentHrefs(parseRecentPages(window.localStorage.getItem(recentPagesKey(businessKey))));
+    } catch {
+      setRecentHrefs([]);
+    }
+  }, [businessKey]);
+
+  // The nav page now open: its exact page if listed, else the most specific page it sits under
+  // (so /business/settings is Profile & plan, not Today). Only pages this person can open are listed.
+  const currentNavHref = useMemo(() => {
+    const path = pathname.split("?")[0] ?? pathname;
+    let best: string | null = null;
+    for (const entry of findEntries) {
+      if (entry.kind !== "page") continue;
+      const entryPath = entry.href.split(/[?#]/)[0] ?? entry.href;
+      if (entryPath === path) return entry.href;
+      if (path.startsWith(`${entryPath}/`) && (!best || entryPath.length > best.length)) {
+        best = entry.href;
+      }
+    }
+    return best;
+  }, [pathname, findEntries]);
+
+  // Remember it as the most recent page.
+  useEffect(() => {
+    if (!businessKey || !currentNavHref) return;
+    setRecentHrefs((list) =>
+      list[0] === currentNavHref ? list : pushRecentPage(list, currentNavHref),
+    );
+  }, [currentNavHref, businessKey]);
+
+  useEffect(() => {
+    if (!businessKey || recentHrefs.length === 0) return;
+    try {
+      window.localStorage.setItem(recentPagesKey(businessKey), JSON.stringify(recentHrefs));
+    } catch {
+      // Private mode or full storage: history just isn't kept.
+    }
+  }, [recentHrefs, businessKey]);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setFindOpen((open) => !open);
+        return;
+      }
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const isField = (node: Element | null) =>
+        node instanceof HTMLElement &&
+        (node.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(node.tagName));
+      if (isField(event.target as Element | null)) return;
+      // A page may use "/" for its own search (Products, Suppliers). Let it go first: once every
+      // listener has run, open Find only if nobody took the key and focus is not in a field.
+      queueMicrotask(() => {
+        if (event.defaultPrevented || isField(document.activeElement)) return;
+        setFindOpen(true);
+      });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
   const [shellWorkspace, setShellWorkspace] = useState<ShellWorkspaceId | null>(
     null,
   );
@@ -1971,37 +1569,27 @@ export function AppShell({ children }: AppShellProps) {
       return tabs;
     }
     if (roleKey === "cashier") {
-      return BOTTOM_TABS.map((tab) => {
-        if (tab.id === "sales") {
-          return {
-            ...tab,
-            label: "Sell",
-            icon: ScanLine,
-            href: APP_ROUTES.cashier,
-            workspace: undefined,
-            primary: true,
-          };
-        }
-        if (tab.id === "ops") {
-          // Shifts open and close from the till; this slot is the cashier's profile.
-          return {
-            ...tab,
-            label: "Profile",
-            icon: UserRound,
-            href: APP_ROUTES.myProfile,
-            workspace: undefined,
-            matchSectionIds: ["org"],
-          };
-        }
-        return tab;
-      }).filter(
-        (tab) =>
-          tab.id !== "overview" &&
-          (!tab.href ||
-            tab.href === APP_ROUTES.cashier ||
-            tab.href === APP_ROUTES.myProfile ||
-            tab.id === "more"),
-      );
+      // Shifts open and close from the till, so a cashier's bar is their profile, the till and More.
+      const more = BOTTOM_TABS.find((tab) => tab.id === "more");
+      const cashierTabs: BottomTab[] = [
+        {
+          id: "profile",
+          label: "Profile",
+          icon: UserRound,
+          href: APP_ROUTES.myProfile,
+          matchSectionIds: ["you"],
+        },
+        {
+          id: "sell",
+          label: "Sell",
+          icon: ScanLine,
+          href: APP_ROUTES.cashier,
+          matchSectionIds: ["sales"],
+          primary: true,
+        },
+      ];
+      if (more) cashierTabs.push(more);
+      return cashierTabs;
     }
     if (roleKey === "butcher_cashier") {
       const tabs: BottomTab[] = [
@@ -2034,7 +1622,7 @@ export function AppShell({ children }: AppShellProps) {
           id: "more",
           label: "More",
           icon: Tags,
-          matchSectionIds: ["org", "payments", "procurement", "inventory"],
+          matchSectionIds: ["org", "payments", "procurement", "inventory", "you"],
         },
       );
       return tabs;
@@ -2071,7 +1659,7 @@ export function AppShell({ children }: AppShellProps) {
         id: "more",
         label: "More",
         icon: Tags,
-        matchSectionIds: ["org", "payments"],
+        matchSectionIds: ["org", "payments", "you"],
       });
       return groceryClerkTabs;
     }
@@ -2121,13 +1709,13 @@ export function AppShell({ children }: AppShellProps) {
             : BOTTOM_TABS;
     // A supplier's phone leads with the trade desk. In a wholesale-only shop it takes the place of
     // "Sell", which that shop does not have; a supplier with a counter keeps "Sell" and gives up
-    // "Sales", which stays one tap away under More.
+    // "Products", which stays one tap away under More.
     const tradeTabReplaces =
       IS_DESKTOP || !isSupplierBusiness(business) || !canViewStorefrontOrders
         ? null
         : isWholesaleOnlyBusiness(business)
           ? "ops"
-          : "sales";
+          : "catalog";
     return tabs.map((tab): BottomTab => {
       if (tradeTabReplaces && tab.id === tradeTabReplaces) {
         return {
@@ -2140,6 +1728,18 @@ export function AppShell({ children }: AppShellProps) {
         };
       }
       if (tab.id !== "ops") return tab;
+      if (serviceOnlyShop && hasPermission(me?.permissions, Permission.SalesSell)) {
+        // A salon rings a service, not a product: its raised slot is the service till.
+        return {
+          ...tab,
+          label: "Ring",
+          icon: ScanLine,
+          href: APP_ROUTES.servicesSell,
+          workspace: undefined,
+          matchSectionIds: ["services"],
+          primary: true,
+        };
+      }
       if (canQuickSale && foodOnlyShop) {
         // The restaurant counter rings dishes; the retail till behind "Sell" only knows products.
         return {
@@ -2159,7 +1759,7 @@ export function AppShell({ children }: AppShellProps) {
           icon: ScanLine,
           href: APP_ROUTES.cashier,
           workspace: "cashier" as const,
-          matchSectionIds: ["ops", "sales"],
+          matchSectionIds: ["ops"],
           primary: true,
         };
       }
@@ -2227,6 +1827,11 @@ export function AppShell({ children }: AppShellProps) {
       if (cashierTab) return cashierTab.id;
     }
     for (const tab of visibleBottomTabs) {
+      // Today is one page; the Setup pages under /business/* belong to More.
+      if (tab.href === APP_ROUTES.business) {
+        if ((pathname.split("?")[0] ?? pathname) === APP_ROUTES.business) return tab.id;
+        continue;
+      }
       if (tab.href && isPathActive(pathname, tab.href)) {
         return tab.id;
       }
@@ -2434,7 +2039,7 @@ export function AppShell({ children }: AppShellProps) {
             faviconUrl={business?.branding?.faviconUrl}
             primaryColor={business?.branding?.primaryColor}
             storeTypes={business?.profile?.storeTypes}
-            sections={visibleSections}
+            sections={displaySections}
             flat={isCashier || isButcherCashier || isGroceryClerk}
             badgeByHref={navBadgeByHref}
             footerSlot={showAddProductLine ? <AddProductLineButton /> : undefined}
@@ -2465,6 +2070,19 @@ export function AppShell({ children }: AppShellProps) {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setFindOpen(true)}
+                className="inline-flex h-8 items-center gap-2 rounded-[2px] border border-border/80 bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-[#1D4B3B]/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B]/30"
+                aria-label={`Find a page (${findShortcutLabel})`}
+                aria-keyshortcuts="Meta+K Control+K /"
+              >
+                <Search className="size-3.5" aria-hidden />
+                Find
+                <kbd className="font-mono text-[10px] text-muted-foreground/80">
+                  {findShortcutLabel}
+                </kbd>
+              </button>
               <HeaderPosLinks
                 links={headerPosLinks}
                 pathname={pathname}
@@ -2685,6 +2303,13 @@ export function AppShell({ children }: AppShellProps) {
           }}
         >
           {IS_DESKTOP ? <DesktopReadOnlyOverlay /> : null}
+          {familyTabs ? (
+            <NavTabStrip
+              label={familyTabs.label}
+              tabs={familyTabs.tabs}
+              activeHref={familyTabs.activeHref}
+            />
+          ) : null}
           {children}
         </main>
 
@@ -2704,6 +2329,13 @@ export function AppShell({ children }: AppShellProps) {
           </div>
         </ChromeSlot>
 
+        {/* Portalled; shared by every screen size. */}
+        <FindAPage
+          open={findOpen}
+          onOpenChange={setFindOpen}
+          entries={findEntries}
+          recentHrefs={recentHrefs}
+        />
         <div className={tabletChromeVisible}>
           <TabletMoreSheet
             open={moreOpen}
@@ -2716,7 +2348,8 @@ export function AppShell({ children }: AppShellProps) {
             userInitial={userInitial}
             primaryColor={business?.branding?.primaryColor}
             storeTypes={business?.profile?.storeTypes}
-            sections={visibleSections}
+            sections={displaySections}
+            searchSections={visibleSections}
             pathname={pathname}
             branchName={currentBranch?.name}
             branchLocked={
@@ -2748,7 +2381,7 @@ export function AppShell({ children }: AppShellProps) {
             onAisleChange={setAisleId}
             showShelfZonePicker={showShelfZonePicker}
             onLogout={onLogout}
-            itemIsActive={isPathActive}
+            itemIsActive={isNavEntryActive}
             compactNav={
               isStockManager || isCashier || isButcherCashier || isGroceryClerk
             }

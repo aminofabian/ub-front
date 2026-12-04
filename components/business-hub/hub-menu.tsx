@@ -8,8 +8,8 @@ import { ChevronRight, Menu } from "lucide-react";
 import { HubMark } from "@/components/business-hub/hub-mark";
 import { OnlineStoreHeaderSwitch } from "@/components/business-hub/online-store-header-switch";
 import {
-  BUSINESS_HUB_TABS,
   hubTabCopy,
+  useVisibleHubTabs,
 } from "@/components/business-hub/business-hub-nav";
 import type { BusinessIdentity } from "@/components/business-hub/business-page-layout";
 import { FormDrawer } from "@/components/form-drawer";
@@ -30,6 +30,7 @@ export function BusinessHubMenuButton({
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
+  const tabs = useVisibleHubTabs();
   const name = identity.name.trim() || "Your shop";
   const meta = identity.meta?.trim() || "";
 
@@ -79,7 +80,7 @@ export function BusinessHubMenuButton({
             aria-label="Your shop pages"
             className="divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_7%,transparent)] bg-white"
           >
-            {BUSINESS_HUB_TABS.map((tab) => {
+            {tabs.map((tab) => {
               const copy = hubTabCopy(tab, setupHome);
               const active = tab.match(pathname);
               const Icon = tab.icon;
@@ -93,7 +94,7 @@ export function BusinessHubMenuButton({
                     HUB_BTN,
                     "flex min-h-12 items-center gap-3 px-3 py-2.5",
                     active
-                      ? "bg-[color-mix(in_srgb,#0f766e_6%,white)]"
+                      ? "bg-[color-mix(in_srgb,var(--hub-accent,#1D4B3B)_6%,white)]"
                       : "hover:bg-[color-mix(in_srgb,#141414_2.5%,white)]",
                   )}
                 >
@@ -101,8 +102,8 @@ export function BusinessHubMenuButton({
                     className={cn(
                       "flex size-8 shrink-0 items-center justify-center border",
                       active
-                        ? "border-[#0f766e] bg-[#0f766e] text-white"
-                        : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_7%,transparent)] bg-white text-[#0f766e]",
+                        ? "border-[var(--hub-accent,#1D4B3B)] bg-[var(--hub-accent,#1D4B3B)] text-white"
+                        : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_7%,transparent)] bg-white text-[var(--hub-accent,#1D4B3B)]",
                     )}
                   >
                     <Icon className="size-4" aria-hidden />
@@ -116,7 +117,7 @@ export function BusinessHubMenuButton({
                     </span>
                   </span>
                   {active ? (
-                    <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.12em] text-[#0f766e]">
+                    <span className="shrink-0 text-[11px] font-medium text-[var(--hub-accent,#1D4B3B)]">
                       Here
                     </span>
                   ) : (

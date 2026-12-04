@@ -500,7 +500,7 @@ export default function AnalyticsActivityPage() {
                       salesInk,
                     )}
                   >
-                    Activity
+                    Item activity
                   </span>
                   {showDatePresets && activeRangeSummary ? (
                     <span className="truncate text-[11px] leading-none text-muted-foreground/70">

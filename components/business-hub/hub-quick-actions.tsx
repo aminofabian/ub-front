@@ -45,7 +45,7 @@ export function HubQuickActions({
                 "inline-flex h-9 min-h-0 shrink-0 px-2.5",
               )}
             >
-              <Icon className="size-3.5 shrink-0 text-[#0f766e]" aria-hidden />
+              <Icon className="size-3.5 shrink-0 text-[var(--hub-accent,#0F4A38)]" aria-hidden />
               <span className="text-[12px] font-medium leading-none">
                 {link.label}
               </span>
