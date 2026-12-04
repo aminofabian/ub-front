@@ -3,19 +3,13 @@
 import Link from "next/link";
 
 import { APP_ROUTES } from "@/lib/config";
-import { fmtMoney } from "@/lib/business-hub/formatters";
+import { fmtMoney, fmtShopClock, fmtShopDateTime } from "@/lib/business-hub/formatters";
 import type { WebOrderSummary } from "@/lib/api";
 import { HUB_RAIL } from "@/lib/business-hub/constants";
 import { cn } from "@/lib/utils";
 
 function formatClock(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleTimeString("en-KE", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  return fmtShopClock(iso);
 }
 
 function toNum(n: number | string | null | undefined): number {
@@ -138,7 +132,7 @@ export function WebOrdersRail({
                     <Link
                       href={`${APP_ROUTES.storefrontWebOrders}?orderId=${encodeURIComponent(order.id)}`}
                       className="mt-0.5 block text-[11px] tabular-nums text-[var(--hub-muted,#5E6B65)] hover:text-[var(--hub-ink,#14211C)]"
-                      title={new Date(order.createdAt).toLocaleString()}
+                      title={fmtShopDateTime(order.createdAt)}
                     >
                       <time dateTime={order.createdAt}>
                         {formatClock(order.createdAt)}

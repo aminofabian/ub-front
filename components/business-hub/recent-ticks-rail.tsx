@@ -5,7 +5,7 @@ import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { APP_ROUTES } from "@/lib/config";
-import { fmtMoney } from "@/lib/business-hub/formatters";
+import { fmtMoney, fmtShopClock, fmtShopDateTime } from "@/lib/business-hub/formatters";
 import {
   drawoutStatusLabel,
   totalDrawoutAmount,
@@ -16,13 +16,7 @@ import type { RecentTick } from "@/lib/business-hub/ticks-from-transactions";
 import { cn } from "@/lib/utils";
 
 function formatClock(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleTimeString("en-KE", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  return fmtShopClock(iso);
 }
 
 function formatRelative(iso: string, now: number): string {
@@ -170,7 +164,7 @@ export function RecentTicksRail({
                           <time
                             dateTime={tick.soldAt}
                             className="font-mono text-[12px] font-medium tabular-nums text-[#141414]"
-                            title={new Date(tick.soldAt).toLocaleString()}
+                            title={fmtShopDateTime(tick.soldAt)}
                           >
                             {formatClock(tick.soldAt)}
                           </time>
@@ -319,7 +313,7 @@ export function RecentTicksRail({
                               <time
                                 dateTime={row.createdAt}
                                 className="font-mono text-[11px] font-medium tabular-nums text-[#141414]"
-                                title={new Date(row.createdAt).toLocaleString()}
+                                title={fmtShopDateTime(row.createdAt)}
                               >
                                 {formatClock(row.createdAt)}
                               </time>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { APP_ROUTES } from "@/lib/config";
-import { fmtMoney } from "@/lib/business-hub/formatters";
+import { fmtMoney, fmtShopClock, fmtShopDateTime } from "@/lib/business-hub/formatters";
 import type { PathBSupplyListRowRecord } from "@/lib/api";
 import { displaySupplierName } from "@/lib/supplier-display";
 import { SupplierDisplayName } from "@/components/suppliers/supplier-display-name";
@@ -16,13 +16,7 @@ import {
 import { supplyN } from "@/app/(dashboard)/supplies/_components/supplies-shared";
 
 function formatClock(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleTimeString("en-KE", {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  return fmtShopClock(iso);
 }
 
 function paymentLabel(status: string, unpaid: boolean): string {
@@ -134,7 +128,7 @@ export function SupplyBillsRail({
                     <time
                       dateTime={bill.createdAt}
                       className="mt-0.5 block text-[11px] tabular-nums text-[var(--hub-muted,#5E6B65)]"
-                      title={new Date(bill.createdAt).toLocaleString()}
+                      title={fmtShopDateTime(bill.createdAt)}
                     >
                       {formatClock(bill.createdAt)}
                     </time>

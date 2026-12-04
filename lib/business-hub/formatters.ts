@@ -3,6 +3,34 @@ import { parseISODate } from "@/lib/analytics-date-range";
 
 import type { Period } from "./types";
 
+/**
+ * Shop clock: times on the hub are shown in the shop's time zone, not the device's. A till whose
+ * Windows clock is set to another zone must still show when a sale happened in Nairobi time.
+ * (Same zone the hub's date ranges use, see `lib/analytics-date-range.ts`.)
+ */
+export const SHOP_TIME_ZONE = "Africa/Nairobi";
+
+/** "14:05" in the shop's time zone, or "—" for a missing/invalid timestamp. */
+export function fmtShopClock(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleTimeString("en-KE", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+    timeZone: SHOP_TIME_ZONE,
+  });
+}
+
+/** Full date and time in the shop's time zone, for tooltips. */
+export function fmtShopDateTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleString("en-KE", { timeZone: SHOP_TIME_ZONE });
+}
+
 /** @deprecated Prefer {@link fmtMoney} with an explicit currency. */
 export function fmtKes(n: number | string | null | undefined): string {
   return formatMoneyCompact(n, "KES");
