@@ -12,7 +12,6 @@ import {
   ClipboardCheck,
   ClipboardList,
   CreditCard,
-  Globe,
   BedDouble,
   Package,
   Plus,
@@ -23,7 +22,6 @@ import {
   Store,
   Truck,
   Users,
-  Wallet,
   Wine,
 } from "lucide-react";
 
@@ -44,8 +42,6 @@ import { type HubKpi } from "@/components/business-hub/hub-kpi";
 import { HubLiveStatus } from "@/components/business-hub/hub-live-status";
 import { HubMoneyHero } from "@/components/business-hub/hub-money-hero";
 import { HubQuickActions } from "@/components/business-hub/hub-quick-actions";
-import { HubTipCard } from "@/components/business-hub/hub-tip-card";
-import { HubWorkSummary } from "@/components/business-hub/hub-work-summary";
 import { HubSectionLabel } from "@/components/business-hub/hub-section-label";
 import { ChromeSlot } from "@/components/shell/chrome-slot";
 import { OpenWorkBoard } from "@/components/business-hub/open-work-board";
@@ -122,11 +118,7 @@ import {
 import type { Period } from "@/lib/business-hub/types";
 import { monthlyCommitmentForSchedule } from "@/lib/fixed-costs-utils";
 import { cn } from "@/lib/utils";
-import {
-  HUB_BORDER,
-  HUB_ICON_BTN,
-  HUB_MUTED,
-} from "@/lib/business-hub/constants";
+import { HUB_ICON_BTN } from "@/lib/business-hub/constants";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { canWriteSuppliers } from "@/lib/supplier-access";
@@ -1583,65 +1575,20 @@ export function BusinessHubWorkspace() {
     ticket,
   ]);
 
-  const workCards = useMemo(() => {
-    const cards = [];
-    if (canViewSupplyBills) {
-      const summary = summarizeSupplyRows(todaySupplies);
-      cards.push({
-        id: "supply",
-        label: "Supplier bills",
-        meta:
-          summary.count > 0
-            ? `${summary.count} · ${money(summary.openBalance)}`
-            : "None today",
-        href: APP_ROUTES.purchasingAddSupplies,
-        icon: Truck,
-      });
-    }
-    if (canViewCreditTabs) {
-      const owed = openCreditTabs.reduce(
-        (sum, tab) => sum + toNum(tab.balanceOwed),
-        0,
-      );
-      cards.push({
-        id: "credit",
-        label: "Customer credit",
-        meta:
-          openCreditTabs.length > 0
-            ? `${openCreditTabs.length} · ${money(owed)}`
-            : "None open",
-        href: APP_ROUTES.creditsOnTab,
-        icon: Wallet,
-      });
-    }
-    if (canShowWebOrders) {
-      const total = openWebOrders.reduce(
-        (sum, order) => sum + toNum(order.grandTotal),
-        0,
-      );
-      cards.push({
-        id: "web",
-        label: "Web orders",
-        meta:
-          openWebOrders.length > 0
-            ? `${openWebOrders.length} · ${money(total)}`
-            : "None open",
-        href: APP_ROUTES.storefrontWebOrders,
-        icon: Globe,
-      });
-    }
-    return cards;
-  }, [
-    canShowWebOrders,
-    canViewCreditTabs,
-    canViewSupplyBills,
-    money,
-    openCreditTabs,
-    openWebOrders,
-    todaySupplies,
-  ]);
-
   const canExportReports = hasPermission(me?.permissions, Permission.ReportsExport);
+  // The reports and their delivery moved to Sales; Today keeps the way there, under Shortcuts.
+  const reportsLink = canExportReports ? (
+    <Link
+      href={`${APP_ROUTES.sales}#reports`}
+      className="group inline-flex min-h-11 items-center gap-1 self-start px-0.5 text-[12px] font-medium text-[var(--hub-accent,#1D4B3B)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hub-accent,#1D4B3B)]/35"
+    >
+      Download reports
+      <ChevronRight
+        className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+        aria-hidden
+      />
+    </Link>
+  ) : null;
   // A shop that sells services and has nothing on a shelf runs on its floor: the service page
   // takes the lead and the "stock the shelves" wording steps aside. Product shops are untouched.
   const serviceFloor = !IS_DESKTOP && isServiceBusiness(business);
@@ -1707,7 +1654,7 @@ export function BusinessHubWorkspace() {
           serviceFloor && "max-w-[1400px]",
         )}
       >
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-3">
           {canManageBusinessSettings ? (
             <QuestionnaireResumeBanner
               businessOnboardingStatus={business?.onboarding?.status}
@@ -1742,12 +1689,12 @@ export function BusinessHubWorkspace() {
 
           <div
             className={cn(
-              "xl:grid xl:items-start xl:gap-2",
+              "flex flex-col gap-6 xl:grid xl:items-start xl:gap-6",
               showCleanRail &&
                 "xl:grid-cols-[minmax(0,1fr)_minmax(280px,320px)]",
             )}
           >
-            <div className={cn("flex flex-col gap-2", showCleanRail && "xl:pr-1")}>
+            <div className="flex min-w-0 flex-col gap-3">
               {shopNotReady ? (
                 <div
                   className={cn(
@@ -1822,7 +1769,7 @@ export function BusinessHubWorkspace() {
               ) : null}
 
               {shopNotReady ? null : (
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-6">
                   {/* Needs you — the morning list: open shifts, bills, stock to deal
                       with, orders waiting. First, so it is read before the numbers. */}
                   {showAttentionSection ? (
@@ -1850,6 +1797,7 @@ export function BusinessHubWorkspace() {
 
                   {canAddSupplies ? (
                     <AddSuppliesCard
+                      compact
                       onStart={openStartSupply}
                       onPickRecent={onPickRecentSupplySupplier}
                       seedSuppliers={deliverySeedSuppliers}
@@ -1861,15 +1809,14 @@ export function BusinessHubWorkspace() {
                       same board on xl+, so mount each only where it shows. */}
                   <ChromeSlot slot={["phone", "tablet"]}>
                     <div className="xl:hidden">
-                      <HubQuickActions links={shortcutLinks} limit={HUB_SHORTCUT_LIMIT} title="Shortcuts" />
+                      <HubQuickActions
+                        links={shortcutLinks}
+                        limit={HUB_SHORTCUT_LIMIT}
+                        title="Shortcuts"
+                        footer={reportsLink}
+                      />
                     </div>
                   </ChromeSlot>
-
-                  {/* Phone shows the detailed "Open work" board below; this
-                      summary would repeat the same supply/credit/web counts. */}
-                  <div className="max-sm:hidden">
-                    <HubWorkSummary cards={workCards} />
-                  </div>
 
                   {/* 5 — Open work (phone: column tabs; sm+: multi-column grid) */}
                   {(canViewSupplyBills &&
@@ -2023,42 +1970,16 @@ export function BusinessHubWorkspace() {
                       </div>
                     </section>
                   ) : null}
-                  {/* The reports and their delivery moved to Sales; Today keeps the way there. */}
-                  {canExportReports ? (
-                    <Link
-                      href={`${APP_ROUTES.sales}#reports`}
-                      className={cn(
-                        "group flex min-h-11 items-center justify-between gap-3 rounded-[2px] border bg-[var(--hub-paper,#FCFAF5)] px-3 py-2 transition-colors duration-200 hover:border-[var(--hub-accent,#1D4B3B)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hub-accent,#1D4B3B)]/35",
-                        HUB_BORDER,
-                      )}
-                    >
-                      <span className="min-w-0">
-                        <span className="block text-[13px] font-semibold text-[var(--order-ink,#15231f)]">
-                          Download reports
-                        </span>
-                        <span className={cn("block text-[11px]", HUB_MUTED)}>
-                          Sales by category, supplier spend, stock value — on Sales
-                        </span>
-                      </span>
-                      <ChevronRight
-                        className="size-4 shrink-0 text-[var(--hub-muted,#5E6B65)] transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
-                        aria-hidden
-                      />
-                    </Link>
-                  ) : null}
-
-                  {/* Setup & utilities now live in the rail below; the phone
-                      layout reads the same single set of cards there. */}
                 </div>
               )}
             </div>
 
             {showCleanRail ? (
-              <aside className="flex flex-col gap-2">
+              <aside className="flex min-w-0 flex-col gap-6">
                 {/* Desk-only rail content — the phone column already shows its
                     own quick actions and floor tape, so keep these unmounted. */}
                 <ChromeSlot slot="desktop">
-                  <div className="hidden xl:flex xl:flex-col xl:gap-2">
+                  <div className="hidden xl:flex xl:flex-col xl:gap-6">
                     {showTillStage
                       ? tickLanes.map((lane, index) => (
                           <RecentTicksRail
@@ -2076,19 +1997,23 @@ export function BusinessHubWorkspace() {
                           />
                         ))
                       : null}
-                    <HubQuickActions links={shortcutLinks} limit={HUB_SHORTCUT_LIMIT} title="Shortcuts" />
+                    <HubQuickActions
+                      links={shortcutLinks}
+                      limit={HUB_SHORTCUT_LIMIT}
+                      title="Shortcuts"
+                      footer={reportsLink}
+                    />
                   </div>
                 </ChromeSlot>
 
-                {/* Setup & utilities — one mount for both layouts: a grouped
-                    panel on phones, individual rail cards at xl, where the
-                    wrappers fall away with `display: contents`. */}
+                {/* Setup & utilities — one grouped panel on every screen, so
+                    payments, float and tills read as one settled block. */}
                 {showSetupPanel ? (
-                  <section className="space-y-1.5 xl:contents">
+                  <section className="space-y-1.5">
                     <HubSectionLabel
                       title="Shop setup"
                       meta="Payments · float · tills"
-                      className="px-0.5 xl:hidden"
+                      className="px-0.5"
                     />
                     <div
                       className={cn(
@@ -2096,12 +2021,11 @@ export function BusinessHubWorkspace() {
                         "border-[color-mix(in_srgb,var(--order-ink,#15231f)_7%,transparent)]",
                         "bg-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)]",
                         "shadow-[0_1px_2px_rgba(16,24,40,0.05)]",
-                        "max-xl:[&_[data-hub-card]]:rounded-none",
-                        "xl:contents",
+                        "[&_[data-hub-card]]:rounded-none",
                       )}
                     >
                       {canShowPaymentMethod ? (
-                        <div className="min-w-0 bg-white xl:contents">
+                        <div className="min-w-0 bg-white">
                           <ReceiveMpesaSetupCard
                             rail
                             ownerPhone={me?.phone}
@@ -2111,7 +2035,7 @@ export function BusinessHubWorkspace() {
                         </div>
                       ) : null}
                       {canShowAirtime ? (
-                        <div className="min-w-0 bg-white xl:contents">
+                        <div className="min-w-0 bg-white">
                           <AirtimeFloatHubCard
                             rail
                             ownerPhone={me?.phone}
@@ -2120,7 +2044,7 @@ export function BusinessHubWorkspace() {
                         </div>
                       ) : null}
                       {canManageBusinessSettings ? (
-                        <div className="min-w-0 bg-white xl:contents">
+                        <div className="min-w-0 bg-white">
                           <ManageTillsHubCard
                             rail
                             branches={branches}
@@ -2132,10 +2056,6 @@ export function BusinessHubWorkspace() {
                     </div>
                   </section>
                 ) : null}
-
-                <div className="hidden xl:block">
-                  <HubTipCard />
-                </div>
               </aside>
             ) : null}
           </div>

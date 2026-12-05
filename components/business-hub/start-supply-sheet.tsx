@@ -748,8 +748,14 @@ export function AddSuppliesCard({
   onStart,
   onPickRecent,
   seedSuppliers = [],
+  compact = false,
   className,
 }: {
+  /**
+   * One row for a shop that already runs: the title, the recent suppliers and the button. The
+   * three-step explainer is for a shop adding its first delivery.
+   */
+  compact?: boolean;
   /** Opens step 1 (choose the supplier). */
   onStart: () => void;
   /**
@@ -787,6 +793,70 @@ export function AddSuppliesCard({
       setPendingId(null);
     }
   };
+
+  if (compact) {
+    return (
+      <section
+        aria-labelledby="add-supplies-title"
+        className={cn(
+          "flex flex-wrap items-center gap-x-3 gap-y-2 border border-[var(--hub-rule,#E7E3D8)] bg-[var(--hub-paper,#fff)] px-3 py-2.5",
+          className,
+        )}
+      >
+        <span className="grid size-9 shrink-0 place-items-center bg-[color-mix(in_srgb,var(--hub-accent,#0F4A38)_10%,white)] text-[var(--hub-accent,#0F4A38)]">
+          <PackagePlus className="size-4" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1 basis-[10rem]">
+          <h2
+            id="add-supplies-title"
+            className="text-[13px] font-semibold tracking-[-0.01em] text-[var(--hub-ink,#14211C)]"
+          >
+            Goods arrived?
+          </h2>
+          <p className="truncate text-[11px] text-[var(--hub-muted,#5E6B65)]">
+            Count the delivery and your stock goes up.
+          </p>
+        </div>
+        {recent.length > 0 ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5 max-sm:order-last max-sm:w-full">
+            {recent.map((supplier) => (
+              <button
+                key={supplier.id}
+                type="button"
+                onClick={() => void pickRecent(supplier)}
+                disabled={pendingId != null}
+                aria-busy={pendingId === supplier.id}
+                title={`Add supplies from ${supplier.name}`}
+                className="inline-flex h-9 max-w-[11rem] items-center gap-1.5 border border-[var(--hub-rule,#E7E3D8)] px-2.5 text-[12px] font-medium text-[var(--hub-ink,#14211C)] transition-colors hover:border-[color-mix(in_srgb,var(--hub-accent,#0F4A38)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--hub-accent,#0F4A38)_5%,white)] disabled:opacity-60"
+              >
+                {pendingId === supplier.id ? (
+                  <Loader2
+                    className="size-3.5 shrink-0 animate-spin text-[var(--hub-accent,#0F4A38)]"
+                    aria-hidden
+                  />
+                ) : (
+                  <Truck
+                    className="size-3.5 shrink-0 text-[var(--hub-accent,#0F4A38)]"
+                    aria-hidden
+                  />
+                )}
+                <span className="truncate">{supplier.name}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <button
+          type="button"
+          onClick={onStart}
+          disabled={pendingId != null}
+          className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 bg-[var(--hub-accent,#0F4A38)] px-3.5 text-[13px] font-semibold text-white transition-colors hover:bg-[color-mix(in_srgb,var(--hub-accent,#0F4A38)_88%,black)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hub-accent,#0F4A38)]/35 focus-visible:ring-offset-2 disabled:opacity-60"
+        >
+          Add supplies
+          <ArrowRight className="size-3.5" aria-hidden />
+        </button>
+      </section>
+    );
+  }
 
   return (
     <section

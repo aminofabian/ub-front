@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import Link from "next/link";
 
 import type { JumpInLink } from "@/components/business-hub/jump-in-grid";
@@ -18,11 +19,14 @@ export function HubQuickActions({
   limit = 4,
   title = "Quick actions",
   presentation = "grid",
+  footer,
 }: {
   links: JumpInLink[];
   limit?: number;
   title?: string;
   presentation?: "grid" | "strip";
+  /** A quieter link under the grid, for a destination that is not a quick job. */
+  footer?: ReactNode;
 }) {
   const tiles = links.slice(0, limit);
   if (tiles.length === 0) return null;
@@ -79,6 +83,7 @@ export function HubQuickActions({
           );
         })}
       </div>
+      {footer}
     </section>
   );
 }
