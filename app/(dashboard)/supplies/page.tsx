@@ -159,6 +159,21 @@ export default function SuppliesPage() {
     void refresh();
   }, [refresh]);
 
+  // History sends `?pay=<invoice id>` so Pay opens this bill's drawer.
+  useEffect(() => {
+    const payId = searchParams.get("pay")?.trim();
+    if (!payId || !canPay) return;
+    const row = rows.find((entry) => entry.supplierInvoiceId === payId);
+    if (!row) return;
+    setPayRow(row);
+    setPaySettleAll(false);
+    setPayOpen(true);
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("pay");
+    const q = params.toString();
+    router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
+  }, [searchParams, canPay, rows, pathname, router]);
+
   const onDeleteSupply = useCallback(
     (row: PathBSupplyListRowRecord) => {
       if (row.source === "path_a") {

@@ -153,6 +153,8 @@ export const APP_ROUTES = {
   order: "/order",
   /** Build a new purchase order on the supplier's product shelf. */
   orderNew: "/order/new",
+  /** Orders placed and supplies received, filtered by Nairobi business day. */
+  orderHistory: "/order/history",
   orderReceive: "/order/receive",
   marketplaceSupplier: (slug: string) =>
     `/marketplace/s/${encodeURIComponent(slug)}`,

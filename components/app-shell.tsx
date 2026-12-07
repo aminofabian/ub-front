@@ -657,7 +657,11 @@ function itemIsActive(
     return path === APP_ROUTES.butcher;
   }
   if (hrefPath === APP_ROUTES.order) {
-    return path === hrefPath || path === APP_ROUTES.orderNew;
+    return (
+      path === hrefPath ||
+      path === APP_ROUTES.orderNew ||
+      path === APP_ROUTES.orderHistory
+    );
   }
   if (hrefPath === APP_ROUTES.shifts) {
     return path === hrefPath;

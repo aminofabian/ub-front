@@ -37,7 +37,9 @@ type HubStep = {
 const isPurchaseOrdersPath = (p: string) =>
   p === APP_ROUTES.order ||
   p.startsWith(`${APP_ROUTES.order}?`) ||
-  p.startsWith(APP_ROUTES.orderNew);
+  p.startsWith(APP_ROUTES.orderNew) ||
+  p === APP_ROUTES.orderHistory ||
+  p.startsWith(`${APP_ROUTES.orderHistory}?`);
 
 const isDeliveriesPath = (p: string) =>
   p === APP_ROUTES.purchasingAddSupplies ||

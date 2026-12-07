@@ -282,12 +282,13 @@ function itemIsActive(pathname: string, href: string): boolean {
   if (href === APP_ROUTES.butcher) {
     return path === APP_ROUTES.butcher;
   }
-  // `/order/receive` must not light up "Orders" (`/order`); `/order/new` should.
+  // `/order/receive` must not light up "Orders" (`/order`); new and history should.
   if (href === APP_ROUTES.order) {
     return (
       path === APP_ROUTES.order ||
       path.startsWith(`${APP_ROUTES.order}?`) ||
-      path === APP_ROUTES.orderNew
+      path === APP_ROUTES.orderNew ||
+      path === APP_ROUTES.orderHistory
     );
   }
   if (href === APP_ROUTES.shifts) {
