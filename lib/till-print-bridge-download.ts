@@ -78,11 +78,10 @@ export function tillBridgeHasTerminalInstall(os: TillBridgeDownloadOs): boolean 
 }
 
 /**
- * Microsoft Store product ID of the Kiosk Print Bridge app, or null until the product
- * is reserved in Partner Center (docs/plans/PRINT_BRIDGE_MICROSOFT_STORE_PLAN.md).
- * While null, Windows shops see only the direct download.
+ * Microsoft Store product ID of Kiosk Print Bridge (Windows 10/11).
+ * https://apps.microsoft.com/detail/9NZBBZP8X77N
  */
-export const KIOSK_PRINT_BRIDGE_STORE_ID: string | null = null;
+export const KIOSK_PRINT_BRIDGE_STORE_ID = "9NZBBZP8X77N";
 
 /**
  * The Store page for this system, or null. Windows 10/11 only: the Store app needs

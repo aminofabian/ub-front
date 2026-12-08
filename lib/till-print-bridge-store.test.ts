@@ -3,9 +3,11 @@ import { describe, expect, it } from "bun:test";
 import { KIOSK_PRINT_BRIDGE_STORE_ID, tillBridgeStoreUrl } from "@/lib/till-print-bridge-download";
 
 describe("tillBridgeStoreUrl", () => {
-  it("is off until the Store product is reserved", () => {
-    expect(KIOSK_PRINT_BRIDGE_STORE_ID).toBeNull();
-    expect(tillBridgeStoreUrl("windows")).toBeNull();
+  it("links this Windows PC to the live Store page", () => {
+    expect(KIOSK_PRINT_BRIDGE_STORE_ID).toBe("9NZBBZP8X77N");
+    expect(tillBridgeStoreUrl("windows")).toBe(
+      "https://apps.microsoft.com/detail/9NZBBZP8X77N",
+    );
   });
 
   it("links Windows 10/11 to the Store page", () => {
