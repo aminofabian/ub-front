@@ -29,6 +29,7 @@ import {
   PO_PHASE_COPY,
   formatPoQty,
 } from "@/app/(dashboard)/order/_lib/purchase-order-status";
+import { ReorderPastSupplyDialog } from "@/app/(dashboard)/suppliers/_components/ReorderPastSupplyDialog";
 import {
   supplyN,
   supplyPaymentStatusBadge,
@@ -461,6 +462,7 @@ export function BuyingHistoryClient() {
                   row={row}
                   currency={currency}
                   canPay={canRecordSupplierPayment}
+                  canReorder={canPathAWrite}
                   emphasize={row.supplierInvoiceId === firstPayableId}
                 />
               )}
@@ -741,6 +743,7 @@ function LedgerLine({
   mark,
   actions,
   emphasize,
+  extra,
 }: {
   href: string;
   title: string;
@@ -749,6 +752,7 @@ function LedgerLine({
   mark: ReactNode;
   actions: RowAction[];
   emphasize: boolean;
+  extra?: ReactNode;
 }) {
   return (
     <li>
@@ -780,6 +784,7 @@ function LedgerLine({
               solid={emphasize && action.urgent && index === 0}
             />
           ))}
+          {extra}
         </div>
       </div>
     </li>
@@ -855,13 +860,16 @@ function SupplyHistoryRow({
   row,
   currency,
   canPay,
+  canReorder,
   emphasize,
 }: {
   row: PathBSupplyListRowRecord;
   currency: string;
   canPay: boolean;
+  canReorder: boolean;
   emphasize: boolean;
 }) {
+  const [repeatOpen, setRepeatOpen] = useState(false);
   const badge = supplyPaymentStatusBadge(row.paymentStatus);
   const open = supplyN(row.balanceOpen);
   const fromOrder = row.source === "path_a";
@@ -887,6 +895,25 @@ function SupplyHistoryRow({
       detail={row.invoiceNumber}
       emphasize={emphasize}
       actions={actions}
+      extra={
+        canReorder ? (
+          <>
+            <button
+              type="button"
+              title="Copy this bill's lines into a new order. The bill stays as it is."
+              onClick={() => setRepeatOpen(true)}
+              className="inline-flex min-h-11 items-center justify-center whitespace-nowrap rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.16))] bg-[var(--op-surface,#FCFAF5)] px-3 text-[12.5px] font-semibold text-[var(--op-ink,#121A16)] transition-colors duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] hover:border-[var(--op-accent,#1D4B3B)] hover:text-[var(--op-accent,#1D4B3B)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--op-accent,#1D4B3B)] sm:min-h-9"
+            >
+              Repeat this supply
+            </button>
+            <ReorderPastSupplyDialog
+              open={repeatOpen}
+              onOpenChange={setRepeatOpen}
+              invoiceId={row.supplierInvoiceId}
+            />
+          </>
+        ) : null
+      }
       mark={
         <span className="flex shrink-0 flex-col items-end gap-1">
           <span className="text-[13px] font-semibold tabular-nums tracking-[-0.02em] text-[var(--op-ink,#121A16)]">
