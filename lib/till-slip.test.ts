@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
 
+import { groceryInvoiceSlipLines } from "@/lib/grocery-invoice-receipt";
+import { isForwardedDot } from "@/lib/receipt-watermark";
 import { buildTillSlipEscPos } from "@/lib/till-slip";
 
 function textOf(bytes: Uint8Array): string {
@@ -30,30 +32,88 @@ describe("till slip", () => {
     expect(text).toContain("Received into stock");
   });
 
-  it("prints a forwarded clerk invoice as a department receipt", () => {
-    const text = textOf(
-      buildTillSlipEscPos(
-        {
-          reference: "GI-100",
-          businessName: "Palmart",
-          branchName: "Mirema",
-          placedByName: "Wanjiku",
-          customerName: "Asha",
-          departmentLabel: "Butchery",
-          currency: "KES",
-          lines: [{ name: "Tomatoes", qty: 2, unitCost: 50, lineTotal: 100 }],
+  it("prints a forwarded clerk invoice as a dotted department receipt", () => {
+    const slip = {
+      reference: "GI-100",
+      businessName: "Palmart",
+      branchName: "Mirema",
+      placedByName: "Wanjiku",
+      customerName: "Asha",
+      departmentLabel: "Butchery",
+      currency: "KES",
+      lines: [{ name: "Tomatoes", qty: 2, unitCost: 50, lineTotal: 100 }],
+    };
+    const lines = groceryInvoiceSlipLines(
+      {
+        businessName: "Palmart",
+        branchName: "Mirema",
+        departmentLabel: "Butchery",
+        createdByName: "Wanjiku",
+        currency: "KES",
+        customerName: "Asha",
+        invoice: {
+          id: "GI-100",
+          barcodeCode: "GI-100",
+          status: "pending_payment",
+          branchId: "",
+          subtotal: 100,
+          grandTotal: 100,
+          lines: [
+            {
+              id: "1",
+              itemId: "1",
+              itemName: "Tomatoes",
+              lineIndex: 0,
+              quantity: 2,
+              unitName: "",
+              unitPrice: 50,
+              lineTotal: 100,
+            },
+          ],
+          expiresAt: new Date(0).toISOString(),
+          createdBy: "",
+          createdByName: "Wanjiku",
+          createdAt: new Date(0).toISOString(),
         },
-        "invoice",
-      ),
+      },
+      80,
     );
+    const text = lines.join("\n");
     expect(text).toContain("DEPARTMENT INVOICE");
     expect(text).toContain("GI-100");
     expect(text).toContain("Butchery");
     expect(text).toContain("Customer: Asha");
     expect(text).toContain("Pay at cashier");
-    expect(text).not.toContain("PURCHASE ORDER");
-    expect(text).not.toContain("GOODS RECEIPT");
-    expect(text).not.toContain("Supplier:");
+
+    const bytes = buildTillSlipEscPos(slip, "invoice");
+    const printed = textOf(bytes);
+    expect(printed).toContain("GI-100");
+    expect(printed).not.toContain("PURCHASE ORDER");
+    expect(printed).not.toContain("GOODS RECEIPT");
+    expect(bytes.includes(0x1d) && bytes.includes(0x76)).toBe(true);
+
+    const width = 240;
+    const height = 160;
+    let dots = 0;
+    let longest = 0;
+    const quadrants = [0, 0, 0, 0];
+    for (let y = 0; y < height; y++) {
+      let run = 0;
+      for (let x = 0; x < width; x++) {
+        if (!isForwardedDot(x, y, width, height)) {
+          longest = Math.max(longest, run);
+          run = 0;
+          continue;
+        }
+        dots += 1;
+        run += 1;
+        quadrants[(x < width / 2 ? 0 : 1) + (y < height / 2 ? 0 : 2)] += 1;
+      }
+      longest = Math.max(longest, run);
+    }
+    expect(dots).toBeGreaterThan(40);
+    expect(longest).toBeLessThanOrEqual(6);
+    expect(quadrants.every((count) => count > 0)).toBe(true);
   });
 
   it("prints when the API sends costs as strings", () => {

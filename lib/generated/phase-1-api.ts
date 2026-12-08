@@ -30148,6 +30148,14 @@ export interface components {
             printerCupsName?: string;
             whatsappReceiptEnabled?: boolean;
             customerNameOnReceipt?: boolean;
+            /** @description Clerk counter may sell. Null on a patch leaves it. Missing on a branch means allowed. Only an owner or admin may change it. Every account at the branch follows it. */
+            clerkSellEnabled?: boolean;
+            /** @description Clerk counter may forward the bill. Null on a patch leaves it. Missing on a branch means allowed. Only an owner or admin may change it. */
+            clerkForwardEnabled?: boolean;
+            /** @description A forwarded clerk receipt also prints on clerkPrintUserId. Null on a patch leaves it. Missing means off. */
+            clerkPrintReceipt?: boolean;
+            /** @description Till that prints a forwarded receipt. Null on a patch leaves it. Blank clears it. */
+            clerkPrintUserId?: string;
         };
         CreateBranchRequest: {
             name: string;
@@ -30163,6 +30171,14 @@ export interface components {
             printerCupsName?: string;
             whatsappReceiptEnabled?: boolean;
             customerNameOnReceipt?: boolean;
+            /** @description Clerk counter may sell. Missing means allowed. Every account at the branch follows it. */
+            clerkSellEnabled?: boolean;
+            /** @description Clerk counter may forward. Missing means allowed. */
+            clerkForwardEnabled?: boolean;
+            /** @description A forwarded receipt also prints on clerkPrintUserId. Missing means off. */
+            clerkPrintReceipt?: boolean;
+            /** @description Till that prints a forwarded receipt. */
+            clerkPrintUserId?: string;
         };
         BranchResponse: {
             id?: string;

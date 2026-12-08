@@ -4,6 +4,7 @@
  */
 
 import type { GroceryInvoiceResponse } from "@/lib/grocery-api";
+import { rasterToEscPos, renderForwardedReceiptRaster } from "@/lib/receipt-watermark";
 
 export type GroceryInvoiceReceiptSnapshot = {
   businessName: string;
@@ -69,15 +70,6 @@ function formatQty(n: number): string {
   return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
-function encodeLines(lines: string[]): Uint8Array {
-  const joined = lines.map((l) => `${l}\n`).join("");
-  const bytes = new Uint8Array(joined.length);
-  for (let i = 0; i < joined.length; i++) {
-    bytes[i] = joined.charCodeAt(i) & 0xff;
-  }
-  return bytes;
-}
-
 /** Epson-compatible CODE128 (GS k 73) with HRI below. */
 function code128EscPos(payload: string): Uint8Array {
   const data = strip(payload);
@@ -113,10 +105,10 @@ function concat(...parts: Uint8Array[]): Uint8Array {
   return out;
 }
 
-export function buildGroceryInvoiceEscPos(
+export function groceryInvoiceSlipLines(
   snapshot: GroceryInvoiceReceiptSnapshot,
   widthMm = 80,
-): Uint8Array {
+): string[] {
   const w = escPosCharWidth(widthMm);
   const currency = strip(snapshot.currency || "KES") || "KES";
   const inv = snapshot.invoice;
@@ -165,11 +157,21 @@ export function buildGroceryInvoiceEscPos(
   out.push(center("Pay at cashier", w));
   out.push(center("Scan barcode below", w));
   out.push("");
+  return out;
+}
 
-  const textBytes = encodeLines(out);
-  const barcode = code128EscPos(inv.barcodeCode);
+export function buildGroceryInvoiceEscPos(
+  snapshot: GroceryInvoiceReceiptSnapshot,
+  widthMm = 80,
+): Uint8Array {
+  const columns = escPosCharWidth(widthMm);
+  const lines = groceryInvoiceSlipLines(snapshot, widthMm);
+  const picture = renderForwardedReceiptRaster(lines, columns);
+  const raster = rasterToEscPos(picture.pixels, picture.width, picture.height);
+  const barcode = code128EscPos(snapshot.invoice.barcodeCode);
+  const alignLeft = new Uint8Array([0x1b, 0x61, 0x00]);
   const lf = new Uint8Array([0x0a, 0x0a]);
-  return concat(INIT, textBytes, barcode, lf, CUT_TAIL);
+  return concat(INIT, alignLeft, raster, barcode, lf, CUT_TAIL);
 }
 
 /** Cashier till rebuilds the clerk's department invoice from the queued slip. */

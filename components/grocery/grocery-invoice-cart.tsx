@@ -18,6 +18,7 @@ import {
 import { CashierWeighedToggle } from "@/components/cashier/cashier-weighed-toggle";
 import { CashierPrintPicker } from "@/components/order/cashier-print-picker";
 import { Switch } from "@/components/ui/switch";
+import type { ClerkCounterPolicy } from "@/lib/branch-receipt";
 import { cn } from "@/lib/utils";
 import { formatShelfPriceLabel } from "@/lib/cashier-shelf-price";
 import { isPackSellSku } from "@/lib/pack-sell-sku";
@@ -80,12 +81,19 @@ type GroceryInvoiceCartProps = {
   /** Counter mode — changes title / CTA copy. Default sell. */
   mode?: "sell" | "spoils";
   /**
-   * When the person may take payment, the cart offers Sell or Forward.
+   * When both are allowed, this cart offers Sell or Forward.
    * Sell records the sale here (cash or an M-Pesa code). Forward is the cashier bill.
+   * An owner or admin turns each one on for every account.
    */
-  canTakePayment?: boolean;
+  sellAllowed?: boolean;
+  forwardAllowed?: boolean;
   settlement?: "sell" | "forward";
   onSettlementChange?: (next: "sell" | "forward") => void;
+  /** Owner or admin. They set the switches. Other accounts only follow them. */
+  canConfigureCounter?: boolean;
+  counterPolicy?: ClerkCounterPolicy;
+  onCounterPolicyChange?: (next: ClerkCounterPolicy) => void;
+  policyBusy?: boolean;
   payMethod?: "cash" | "mpesa_manual";
   onPayMethodChange?: (next: "cash" | "mpesa_manual") => void;
   /** Empty means the customer handed over the exact total. */
@@ -106,11 +114,39 @@ type GroceryInvoiceCartProps = {
   onCustomerPhoneChange?: (value: string) => void;
   /** Branch the forwarded receipt is printed for. */
   branchId?: string;
-  /** When on, Forward also prints the department receipt on one cashier till. */
-  printAtCashier?: boolean;
-  onPrintAtCashierChange?: (next: boolean) => void;
-  onPrintCashierIdsChange?: (ids: string[]) => void;
 };
+
+function CounterPolicySwitch({
+  label,
+  hint,
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  label: string;
+  hint: string;
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <div className="min-w-0">
+        <p className="text-[12px] font-semibold text-[var(--order-ink,#15231f)]">
+          {label}
+        </p>
+        <p className="text-[10px] leading-snug text-muted-foreground">{hint}</p>
+      </div>
+      <Switch
+        size="sm"
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onCheckedChange}
+        aria-label={label}
+      />
+    </div>
+  );
+}
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -335,9 +371,14 @@ export function GroceryInvoiceCart({
   compact,
   onClose,
   mode = "sell",
-  canTakePayment = false,
+  sellAllowed = false,
+  forwardAllowed = false,
   settlement = "sell",
   onSettlementChange,
+  canConfigureCounter = false,
+  counterPolicy,
+  onCounterPolicyChange,
+  policyBusy = false,
   payMethod = "cash",
   onPayMethodChange,
   cashTender = "",
@@ -351,16 +392,20 @@ export function GroceryInvoiceCart({
   customerPhone = "",
   onCustomerPhoneChange,
   branchId = "",
-  printAtCashier = false,
-  onPrintAtCashierChange,
-  onPrintCashierIdsChange,
 }: GroceryInvoiceCartProps) {
   const isEmpty = lines.length === 0;
   const cartItemCount = lines.reduce((sum, l) => sum + l.quantity, 0);
   const lineCount = lines.length;
   const hasDiscount = Math.abs(subtotal - grandTotal) > 0.009;
   const isSpoils = mode === "spoils";
-  const takingPayment = !isSpoils && canTakePayment && settlement === "sell";
+  const takingPayment = !isSpoils && sellAllowed && settlement === "sell";
+  const noFinish = !isSpoils && !sellAllowed && !forwardAllowed;
+  const policy = counterPolicy ?? {
+    sellEnabled: true,
+    forwardEnabled: true,
+    printReceipt: false,
+    printUserId: null,
+  };
   const cash = clerkCashSettlement(cashTender, grandTotal);
   const title = isSpoils
     ? "Spoils"
@@ -376,6 +421,8 @@ export function GroceryInvoiceCart({
       : "Forward to cashier";
   const footerHint = isSpoils
     ? "Writes off stock as spoilage"
+    : noFinish
+      ? "Ask an owner to allow selling or forwarding."
     : takingPayment
       ? payMethod === "mpesa_manual"
         ? "Records the sale as M-Pesa"
@@ -554,7 +601,57 @@ export function GroceryInvoiceCart({
             </div>
           ) : null}
 
-          {!isSpoils && canTakePayment ? (
+          {!isSpoils && canConfigureCounter ? (
+            <div className="mb-2 space-y-2 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2%,white)] px-2 py-2">
+              <CounterPolicySwitch
+                label="Selling"
+                hint="Every account can take cash or an M-Pesa code."
+                checked={policy.sellEnabled}
+                disabled={loading || policyBusy}
+                onCheckedChange={(checked) =>
+                  onCounterPolicyChange?.({ ...policy, sellEnabled: checked })
+                }
+              />
+              <CounterPolicySwitch
+                label="Forwarding"
+                hint="Every account can send the bill to the cashier."
+                checked={policy.forwardEnabled}
+                disabled={loading || policyBusy}
+                onCheckedChange={(checked) =>
+                  onCounterPolicyChange?.({ ...policy, forwardEnabled: checked })
+                }
+              />
+              <CounterPolicySwitch
+                label="Print receipt"
+                hint="A forward prints on the till below. Every account."
+                checked={policy.printReceipt}
+                disabled={loading || policyBusy || !policy.forwardEnabled}
+                onCheckedChange={(checked) =>
+                  onCounterPolicyChange?.({ ...policy, printReceipt: checked })
+                }
+              />
+              {policy.forwardEnabled && policy.printReceipt ? (
+                <CashierPrintPicker
+                  mode="single"
+                  allowSkip={false}
+                  plain
+                  className="mt-1"
+                  title="Print receipt to"
+                  hint="One till. Every account prints there."
+                  branchId={branchId}
+                  storageKey={`palmart:clerk-forward-print-cashier:${branchId.trim() || "none"}`}
+                  value={policy.printUserId ? [policy.printUserId] : []}
+                  onChange={(ids) => {
+                    const nextId = ids[0]?.trim() || null;
+                    if (nextId === policy.printUserId) return;
+                    onCounterPolicyChange?.({ ...policy, printUserId: nextId });
+                  }}
+                />
+              ) : null}
+            </div>
+          ) : null}
+
+          {!isSpoils && sellAllowed && forwardAllowed ? (
             <div className="mb-2 space-y-2">
               <div
                 role="group"
@@ -587,13 +684,16 @@ export function GroceryInvoiceCart({
                   );
                 })}
               </div>
-              {takingPayment ? (
-                <>
-                  <div
-                    role="group"
-                    aria-label="How the customer pays"
-                    className="grid grid-cols-2 gap-1"
-                  >
+            </div>
+          ) : null}
+
+          {takingPayment ? (
+            <div className="mb-2 space-y-2">
+              <div
+                role="group"
+                aria-label="How the customer pays"
+                className="grid grid-cols-2 gap-1"
+              >
                     {(
                       [
                         { id: "cash" as const, label: "Cash", icon: Banknote },
@@ -647,50 +747,13 @@ export function GroceryInvoiceCart({
                       />
                     </label>
                   )}
-                </>
-              ) : null}
-            </div>
-          ) : null}
-
-          {!isSpoils && !takingPayment ? (
-            <div className="mb-2 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2%,white)] px-2 py-2">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="text-[12px] font-semibold text-[var(--order-ink,#15231f)]">
-                    Print at cashier
-                  </p>
-                  <p className="text-[10px] leading-snug text-muted-foreground">
-                    Their till prints this receipt when you forward, the same way an order does.
-                  </p>
-                </div>
-                <Switch
-                  size="sm"
-                  checked={printAtCashier}
-                  disabled={loading}
-                  onCheckedChange={(checked) => onPrintAtCashierChange?.(checked)}
-                  aria-label="Print the forwarded receipt at the cashier"
-                />
-              </div>
-              {printAtCashier ? (
-                <CashierPrintPicker
-                  mode="single"
-                  allowSkip={false}
-                  plain
-                  className="mt-2"
-                  title="Print receipt to"
-                  hint="One till. The other cashiers do not print this receipt."
-                  branchId={branchId}
-                  storageKey={`palmart:clerk-forward-print-cashier:${branchId.trim() || "none"}`}
-                  onChange={onPrintCashierIdsChange ?? (() => {})}
-                />
-              ) : null}
             </div>
           ) : null}
 
           <button
             type="button"
             onClick={onGenerate}
-            disabled={loading || isEmpty || payBlocked}
+            disabled={loading || isEmpty || payBlocked || noFinish}
             className={cn(
               "flex w-full items-center justify-center gap-1.5 rounded-none px-3 py-2.5 text-[12px] font-semibold",
               isSpoils

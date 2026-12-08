@@ -122,7 +122,11 @@ import {
   type GroceryCounterMode,
 } from "@/lib/grocery-counter-access";
 import { hasPermission, Permission } from "@/lib/permissions";
-import { dispatchTillPrint, fetchCurrentShift } from "@/lib/api";
+import { dispatchTillPrint, fetchBranches, fetchCurrentShift, patchBranch } from "@/lib/api";
+import {
+  clerkCounterPolicy,
+  type ClerkCounterPolicy,
+} from "@/lib/branch-receipt";
 import { describeTillSend } from "@/lib/till-remote-print";
 import { nextIdempotencyKey } from "@/lib/idempotency-key";
 import { isShiftsDisabled } from "@/lib/shift-settings";
@@ -695,24 +699,95 @@ export function GroceryWorkspace() {
     Permission.GroceryInvoicesPay,
   );
   const [settlement, setSettlement] = useState<"sell" | "forward">("sell");
-  const [printAtCashier, setPrintAtCashier] = useState(false);
-  const [printCashierIds, setPrintCashierIds] = useState<string[]>([]);
-  const printAtCashierKey = `palmart:clerk-print-at-cashier:${branchId?.trim() || "none"}`;
+  const branchPolicy = useMemo(
+    () => clerkCounterPolicy(activeBranch?.receipt),
+    [
+      activeBranch?.receipt?.clerkSellEnabled,
+      activeBranch?.receipt?.clerkForwardEnabled,
+      activeBranch?.receipt?.clerkPrintReceipt,
+      activeBranch?.receipt?.clerkPrintUserId,
+    ],
+  );
+  const [serverPolicy, setServerPolicy] = useState<ClerkCounterPolicy>(branchPolicy);
+  const [policyBusy, setPolicyBusy] = useState(false);
+  const policyBusyRef = useRef(false);
+  const branchPolicyKey = `${branchPolicy.sellEnabled}|${branchPolicy.forwardEnabled}|${branchPolicy.printReceipt}|${branchPolicy.printUserId ?? ""}`;
   useEffect(() => {
-    try {
-      setPrintAtCashier(window.localStorage.getItem(printAtCashierKey) === "1");
-    } catch {
-      setPrintAtCashier(false);
-    }
-  }, [printAtCashierKey]);
-  const onPrintAtCashierChange = useCallback((next: boolean) => {
-    setPrintAtCashier(next);
-    try {
-      window.localStorage.setItem(printAtCashierKey, next ? "1" : "0");
-    } catch {
-      // private mode / quota
-    }
-  }, [printAtCashierKey]);
+    if (policyBusyRef.current) return;
+    setServerPolicy(branchPolicy);
+  }, [branchPolicy, branchPolicyKey]);
+  useEffect(() => {
+    const bid = branchId?.trim();
+    if (!bid) return;
+    let cancelled = false;
+    const pull = () => {
+      if (policyBusyRef.current) return;
+      void fetchBranches()
+        .then((list) => {
+          if (cancelled || policyBusyRef.current) return;
+          const row = list.find((branch) => branch.id === bid);
+          if (row) setServerPolicy(clerkCounterPolicy(row.receipt));
+        })
+        .catch(() => undefined);
+    };
+    window.addEventListener("focus", pull);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("focus", pull);
+    };
+  }, [branchId]);
+  const saveCounterPolicy = useCallback(
+    (next: ClerkCounterPolicy) => {
+      const bid = branchId?.trim();
+      if (!bid || !isOwnerOrAdmin) return;
+      if (!next.sellEnabled && !next.forwardEnabled) {
+        toast.error("Leave selling or forwarding on.");
+        return;
+      }
+      if (
+        next.sellEnabled === serverPolicy.sellEnabled &&
+        next.forwardEnabled === serverPolicy.forwardEnabled &&
+        next.printReceipt === serverPolicy.printReceipt &&
+        (next.printUserId ?? "") === (serverPolicy.printUserId ?? "")
+      ) {
+        return;
+      }
+      const previous = serverPolicy;
+      setServerPolicy(next);
+      policyBusyRef.current = true;
+      setPolicyBusy(true);
+      void patchBranch(bid, {
+        receipt: {
+          clerkSellEnabled: next.sellEnabled,
+          clerkForwardEnabled: next.forwardEnabled,
+          clerkPrintReceipt: next.printReceipt,
+          clerkPrintUserId: next.printUserId ?? "",
+        },
+      })
+        .catch((error) => {
+          setServerPolicy(previous);
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : "Could not save the counter settings.",
+          );
+        })
+        .finally(() => {
+          policyBusyRef.current = false;
+          setPolicyBusy(false);
+        });
+    },
+    [branchId, isOwnerOrAdmin, serverPolicy],
+  );
+  const sellAllowed =
+    counterMode === "sell" && canTakePayment && serverPolicy.sellEnabled;
+  const forwardAllowed = counterMode === "sell" && serverPolicy.forwardEnabled;
+  const settlementForCart: "sell" | "forward" =
+    sellAllowed && forwardAllowed
+      ? settlement
+      : sellAllowed
+        ? "sell"
+        : "forward";
   const [clerkPayMethod, setClerkPayMethod] = useState<"cash" | "mpesa_manual">(
     "cash",
   );
@@ -1476,8 +1551,14 @@ export function GroceryWorkspace() {
       return;
     }
 
-    const takingPayment =
-      counterMode === "sell" && canTakePayment && settlement === "sell";
+    const sellNow =
+      counterMode === "sell" && canTakePayment && serverPolicy.sellEnabled;
+    const forwardNow = counterMode === "sell" && serverPolicy.forwardEnabled;
+    const takingPayment = sellNow && (forwardNow ? settlement === "sell" : true);
+    if (counterMode === "sell" && !sellNow && !forwardNow) {
+      setError("Ask an owner to allow selling or forwarding.");
+      return;
+    }
     if (takingPayment && clerkPayMethod === "cash") {
       const cash = clerkCashSettlement(cashTenderStr, grandTotal);
       if (cash.short) {
@@ -1687,10 +1768,12 @@ export function GroceryWorkspace() {
           quiet: true,
           departmentLabel: invoiceDepartmentLabel,
         });
-        if (printAtCashier) {
-          const printTo = printCashierIds[0]?.trim() || "";
+        if (serverPolicy.printReceipt) {
+          const printTo = serverPolicy.printUserId?.trim() || "";
           if (!printTo) {
-            toast.message("Pick a cashier to print the receipt there.");
+            if (isOwnerOrAdmin) {
+              toast.message("Pick a till so the receipt can print there.");
+            }
           } else {
             const parsed = parseDepartmentInvoiceNotes(invoice.notes);
             void dispatchTillPrint({
@@ -1749,8 +1832,8 @@ export function GroceryWorkspace() {
     receiptCustomerName,
     receiptCustomerPhone,
     printForwardedInvoice,
-    printAtCashier,
-    printCashierIds,
+    serverPolicy,
+    isOwnerOrAdmin,
     tenantTitle,
     activeBranchName,
     cashierName,
@@ -2455,9 +2538,14 @@ export function GroceryWorkspace() {
                       : "idle"
                   }
                   mode={counterMode === "spoils" ? "spoils" : "sell"}
-                  canTakePayment={counterMode === "sell" && canTakePayment}
-                  settlement={settlement}
+                  sellAllowed={sellAllowed}
+                  forwardAllowed={forwardAllowed}
+                  settlement={settlementForCart}
                   onSettlementChange={setSettlement}
+                  canConfigureCounter={isOwnerOrAdmin}
+                  counterPolicy={serverPolicy}
+                  onCounterPolicyChange={saveCounterPolicy}
+                  policyBusy={policyBusy}
                   payMethod={clerkPayMethod}
                   onPayMethodChange={setClerkPayMethod}
                   cashTender={cashTenderStr}
@@ -2473,9 +2561,6 @@ export function GroceryWorkspace() {
                   customerPhone={receiptCustomerPhone}
                   onCustomerPhoneChange={setReceiptCustomerPhone}
                   branchId={branchId?.trim() || ""}
-                  printAtCashier={printAtCashier}
-                  onPrintAtCashierChange={onPrintAtCashierChange}
-                  onPrintCashierIdsChange={setPrintCashierIds}
                 />
               )}
             </>
@@ -2712,9 +2797,14 @@ export function GroceryWorkspace() {
                         : "idle"
                     }
                     mode={counterMode === "spoils" ? "spoils" : "sell"}
-                  canTakePayment={counterMode === "sell" && canTakePayment}
-                  settlement={settlement}
+                  sellAllowed={sellAllowed}
+                  forwardAllowed={forwardAllowed}
+                  settlement={settlementForCart}
                   onSettlementChange={setSettlement}
+                  canConfigureCounter={isOwnerOrAdmin}
+                  counterPolicy={serverPolicy}
+                  onCounterPolicyChange={saveCounterPolicy}
+                  policyBusy={policyBusy}
                   payMethod={clerkPayMethod}
                   onPayMethodChange={setClerkPayMethod}
                   cashTender={cashTenderStr}
@@ -2730,9 +2820,6 @@ export function GroceryWorkspace() {
                     customerPhone={receiptCustomerPhone}
                     onCustomerPhoneChange={setReceiptCustomerPhone}
                     branchId={branchId?.trim() || ""}
-                    printAtCashier={printAtCashier}
-                    onPrintAtCashierChange={onPrintAtCashierChange}
-                    onPrintCashierIdsChange={setPrintCashierIds}
                   />
                 )}
               </>

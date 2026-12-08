@@ -26,6 +26,11 @@ type CashierPrintPickerProps = {
   className?: string;
   /** Clerk cart: sentence-case legend, no tracked capitals. */
   plain?: boolean;
+  /**
+   * When set, the picker shows this selection and does not remember a till
+   * in this browser. The parent saves it for every account.
+   */
+  value?: string[];
 };
 
 export function CashierPrintPicker({
@@ -38,10 +43,13 @@ export function CashierPrintPicker({
   allowSkip = true,
   className,
   plain = false,
+  value,
 }: CashierPrintPickerProps) {
   const [cashiers, setCashiers] = useState<TillPrintCashier[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
+  const controlled = value !== undefined;
+  const valueKey = (value ?? []).join("|");
 
   useEffect(() => {
     const bid = branchId.trim();
@@ -52,6 +60,13 @@ export function CashierPrintPicker({
       .then((rows) => {
         if (cancelled) return;
         setCashiers(rows);
+        if (controlled) {
+          const picked = (value ?? []).filter((id) =>
+            rows.some((row) => row.id === id),
+          );
+          setSelected(mode === "single" ? picked.slice(0, 1) : picked);
+          return;
+        }
         const stored = readStoredCashierIds(storageKey).filter((id) =>
           rows.some((row) => row.id === id),
         );
@@ -84,12 +99,13 @@ export function CashierPrintPicker({
       cancelled = true;
     };
     // onChange is a setState from the parent and stays stable.
+    // valueKey tracks the controlled selection without an array identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [branchId, mode, storageKey]);
+  }, [branchId, mode, storageKey, controlled, valueKey]);
 
   const commit = (next: string[]) => {
     setSelected(next);
-    writeStoredCashierIds(storageKey, next);
+    if (!controlled) writeStoredCashierIds(storageKey, next);
     onChange(next);
   };
 

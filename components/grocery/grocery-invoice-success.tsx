@@ -74,6 +74,34 @@ function renderBarcodeSvg(code: string): string {
   </svg>`;
 }
 
+function ForwardedWatermark() {
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute inset-0 z-[1] overflow-hidden"
+    >
+      <div className="absolute left-1/2 top-1/2 flex w-[220%] -translate-x-1/2 -translate-y-1/2 -rotate-[32deg] flex-col gap-9">
+        {Array.from({ length: 16 }, (_, row) => (
+          <span
+            key={row}
+            className="whitespace-nowrap text-center text-[26px] font-semibold tracking-[0.38em]"
+            style={{
+              backgroundImage:
+                "radial-gradient(circle, rgba(21,35,31,0.78) 1.15px, transparent 1.5px)",
+              backgroundSize: "5px 5px",
+              WebkitBackgroundClip: "text",
+              backgroundClip: "text",
+              color: "transparent",
+            }}
+          >
+            FORWARDED FORWARDED FORWARDED FORWARDED
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function formatExpiry(iso: string): string {
   try {
     const d = new Date(iso);
@@ -194,6 +222,7 @@ export function GroceryInvoiceSuccess({
         </button>
 
         <div className="relative flex flex-col items-center px-6 pb-7 pt-10 text-center sm:px-8">
+          {paidHere ? null : <ForwardedWatermark />}
           <div className="mb-5 flex size-16 items-center justify-center rounded-none border border-[var(--pos-primary,#0f766e)] bg-white">
             <CheckCircle2 className="size-8 text-[var(--pos-primary,#0f766e)]" strokeWidth={2.25} />
           </div>
@@ -253,7 +282,7 @@ export function GroceryInvoiceSuccess({
           </div>
 
           {/* Actions */}
-          <div className="mt-6 flex w-full gap-3">
+          <div className="relative z-10 mt-6 flex w-full gap-3">
             <button
               type="button"
               disabled={printing}

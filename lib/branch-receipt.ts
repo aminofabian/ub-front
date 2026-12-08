@@ -34,6 +34,24 @@ export type BranchReceiptSettings = {
   /** Text or URL encoded in the QR. Blank encodes the receipt number. */
   headerQr: string | null;
   paybills: ReceiptPaybill[];
+  /**
+   * Clerk counter may take cash or an M-Pesa code. Unset means allowed.
+   * Only an owner or admin changes it. Every account at the branch follows it.
+   */
+  clerkSellEnabled: boolean;
+  /** Clerk counter may forward the bill. Unset means allowed. */
+  clerkForwardEnabled: boolean;
+  /** A forward also prints on clerkPrintUserId. Unset means off. */
+  clerkPrintReceipt: boolean;
+  /** User id of the till that prints a forwarded receipt. */
+  clerkPrintUserId: string | null;
+};
+
+export type ClerkCounterPolicy = {
+  sellEnabled: boolean;
+  forwardEnabled: boolean;
+  printReceipt: boolean;
+  printUserId: string | null;
 };
 
 export type BranchReceiptDraft = {
@@ -51,6 +69,10 @@ export type BranchReceiptDraft = {
   receiptPrefix: string;
   headerQr: string;
   paybills: ReceiptPaybill[];
+  clerkSellEnabled: boolean;
+  clerkForwardEnabled: boolean;
+  clerkPrintReceipt: boolean;
+  clerkPrintUserId: string;
 };
 
 export const EMPTY_BRANCH_RECEIPT: BranchReceiptSettings = {
@@ -68,6 +90,10 @@ export const EMPTY_BRANCH_RECEIPT: BranchReceiptSettings = {
   receiptPrefix: null,
   headerQr: null,
   paybills: [],
+  clerkSellEnabled: true,
+  clerkForwardEnabled: true,
+  clerkPrintReceipt: false,
+  clerkPrintUserId: null,
 };
 
 export function parseBranchReceipt(raw: unknown): BranchReceiptSettings {
@@ -101,6 +127,27 @@ export function parseBranchReceipt(raw: unknown): BranchReceiptSettings {
     receiptPrefix: text(o.receiptPrefix),
     headerQr: text(o.headerQr),
     paybills: parsePaybills(o.paybills),
+    clerkSellEnabled: flag(o.clerkSellEnabled, true),
+    clerkForwardEnabled: flag(o.clerkForwardEnabled, true),
+    clerkPrintReceipt: flag(o.clerkPrintReceipt, false),
+    clerkPrintUserId: text(o.clerkPrintUserId),
+  };
+}
+
+function flag(value: unknown, whenMissing: boolean): boolean {
+  if (value === undefined || value === null) return whenMissing;
+  return value === true || value === "true" || value === 1;
+}
+
+/** What every account at this branch does on the clerk counter. */
+export function clerkCounterPolicy(
+  settings?: BranchReceiptSettings | null,
+): ClerkCounterPolicy {
+  return {
+    sellEnabled: settings?.clerkSellEnabled !== false,
+    forwardEnabled: settings?.clerkForwardEnabled !== false,
+    printReceipt: settings?.clerkPrintReceipt === true,
+    printUserId: settings?.clerkPrintUserId?.trim() || null,
   };
 }
 
@@ -139,6 +186,10 @@ export function branchReceiptDraft(
       number: row.number,
       account: row.account,
     })),
+    clerkSellEnabled: settings?.clerkSellEnabled !== false,
+    clerkForwardEnabled: settings?.clerkForwardEnabled !== false,
+    clerkPrintReceipt: settings?.clerkPrintReceipt === true,
+    clerkPrintUserId: settings?.clerkPrintUserId ?? "",
   };
 }
 
@@ -171,6 +222,10 @@ export function branchReceiptPayload(
       }))
       .filter((row) => row.number.length > 0 || row.account.length > 0)
       .slice(0, 4),
+    clerkSellEnabled: Boolean(draft.clerkSellEnabled),
+    clerkForwardEnabled: Boolean(draft.clerkForwardEnabled),
+    clerkPrintReceipt: Boolean(draft.clerkPrintReceipt),
+    clerkPrintUserId: trim(draft.clerkPrintUserId),
   };
 }
 
