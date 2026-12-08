@@ -1430,7 +1430,8 @@ export type CreateBranchPayload = {
 export type PatchBranchPayload = {
   name?: string;
   address?: string;
-  receipt?: BranchReceiptSettings;
+  /** Omitted fields stay as they are. Empty strings clear text lines. */
+  receipt?: Partial<BranchReceiptSettings>;
   active?: boolean;
 };
 
@@ -12740,6 +12741,7 @@ export type SaleItemResponseRecord = {
   unitCost: number | string;
   costTotal: number | string;
   profit: number | string;
+  taxRatePercent?: number | string | null;
 };
 
 export type SalePaymentResponseRecord = {
@@ -12757,6 +12759,8 @@ export type SaleRecord = {
   shiftId: string;
   status: string;
   grandTotal: number | string;
+  /** Tax contained in grandTotal. Prices are tax-inclusive. */
+  taxTotal?: number | string | null;
   /** Cash handed over (full cash sales); used for Received / Change on receipts. */
   cashReceived?: number | string | null;
   refundedTotal: number | string;

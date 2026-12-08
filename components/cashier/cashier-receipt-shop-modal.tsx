@@ -28,6 +28,7 @@ import {
   type BranchReceiptSettings,
 } from "@/lib/branch-receipt";
 import { Switch } from "@/components/ui/switch";
+import { ReceiptSlipFields } from "@/components/cashier/receipt-slip-fields";
 import { cn } from "@/lib/utils";
 
 type CashierReceiptShopModalProps = {
@@ -264,7 +265,7 @@ export function CashierReceiptShopModal({
               Receipt details
             </DialogTitle>
             <DialogDescription className="text-[12.5px] leading-relaxed">
-              Shop name, contact lines, and footer that print on receipts
+              Shop name, contact lines, and the receipt layout
               {branchName?.trim() ? ` for ${branchName.trim()}` : ""}.
             </DialogDescription>
           </DialogHeader>
@@ -290,6 +291,43 @@ export function CashierReceiptShopModal({
             />
           </Field>
 
+          <div className="space-y-1.5">
+            <p className="text-[13px] font-medium">Receipt layout</p>
+            <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Receipt layout">
+              {(
+                [
+                  ["standard", "Standard", "Shop name, items in columns, total"],
+                  ["slip", "Slip", "QR, qty × price, tax, paybills"],
+                ] as const
+              ).map(([id, title, hint]) => {
+                const selected = receipt.template === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    disabled={disabled || !branchId}
+                    onClick={() =>
+                      setReceipt((prev) => ({ ...prev, template: id }))
+                    }
+                    className={cn(
+                      "rounded-none px-3 py-2.5 text-left",
+                      selected
+                        ? "bg-[color-mix(in_srgb,var(--pos-primary)_12%,transparent)] ring-1 ring-inset ring-[color-mix(in_srgb,var(--pos-primary)_38%,transparent)]"
+                        : "bg-[color-mix(in_srgb,var(--pos-ink,#1c1915)_4%,transparent)]",
+                    )}
+                  >
+                    <span className="block text-[13px] font-semibold">{title}</span>
+                    <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
+                      {hint}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <Field id={ids.address} label="Address">
             <input
               id={ids.address}
@@ -303,7 +341,7 @@ export function CashierReceiptShopModal({
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field id={ids.phone} label="Phone">
+            <Field id={ids.phone} label="Phone" hint="Several numbers can be separated with a slash.">
               <input
                 id={ids.phone}
                 className={inputClass}
@@ -312,7 +350,8 @@ export function CashierReceiptShopModal({
                 disabled={disabled || !branchId}
                 inputMode="tel"
                 autoComplete="tel"
-                placeholder="254712345678"
+                maxLength={80}
+                placeholder="0115…/0701…/0735…"
               />
             </Field>
             <Field id={ids.email} label="Email">
@@ -353,6 +392,26 @@ export function CashierReceiptShopModal({
               placeholder="3502582"
             />
           </Field>
+
+          {receipt.template === "slip" ? (
+            <ReceiptSlipFields
+              tagline={receipt.tagline}
+              returnsNote={receipt.returnsNote}
+              receiptPrefix={receipt.receiptPrefix}
+              headerQr={receipt.headerQr}
+              paybills={receipt.paybills}
+              disabled={disabled || !branchId}
+              inputClassName={inputClass}
+              textareaClassName={textareaClass}
+              onTagline={(value) => setReceiptField("tagline", value)}
+              onReturnsNote={(value) => setReceiptField("returnsNote", value)}
+              onReceiptPrefix={(value) => setReceiptField("receiptPrefix", value)}
+              onHeaderQr={(value) => setReceiptField("headerQr", value)}
+              onPaybills={(value) =>
+                setReceipt((prev) => ({ ...prev, paybills: value }))
+              }
+            />
+          ) : null}
 
           <Field id={ids.footer} label="Footer message">
             <textarea

@@ -9,6 +9,7 @@ import {
   formatReceiptMoney,
   type PosReceiptSnapshot,
 } from "@/lib/pos-receipt";
+import { PosSaleReceiptSlip } from "@/components/cashier/pos-sale-receipt-slip";
 import { printPosReceipt, type LocalReceiptPrinterTarget } from "@/lib/desktop-print";
 import { cn } from "@/lib/utils";
 
@@ -95,6 +96,9 @@ function ReceiptMoney({
 
 /** Receipt body shared by the static paper and the animated printer. */
 export function PosSaleReceiptBody({ receipt }: PosSaleReceiptBodyProps) {
+  if (receipt.template === "slip") {
+    return <PosSaleReceiptSlip receipt={receipt} />;
+  }
   const showContact = hasReceiptContact(receipt);
   const location = receiptLocation(receipt);
   const closing = receiptClosing(receipt);

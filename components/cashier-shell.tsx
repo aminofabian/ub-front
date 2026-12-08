@@ -872,7 +872,10 @@ export function CashierShell({ children }: CashierShellProps) {
                 featureFlags[POS_CASHIER_CAPABILITY_FLAGS.mpesaCode] === true
               }
               branchId={branchId}
-              onSaved={() => refreshSession()}
+              branchReceipt={currentBranch?.receipt}
+              onSaved={() => {
+                void Promise.all([refreshSession(), refreshBranches()]);
+              }}
             />
           </WhenOpened>
         ) : null}

@@ -15,7 +15,6 @@ import { CupsPrinterPicker } from "@/components/cups-printer-picker";
 import { useDashboard } from "@/components/dashboard-provider";
 import { Button } from "@/components/ui/button";
 import { patchBranch } from "@/lib/api";
-import { EMPTY_BRANCH_RECEIPT } from "@/lib/branch-receipt";
 import {
   fetchDesktopPrinterConfig,
   saveDesktopPrinterConfig,
@@ -366,10 +365,7 @@ export function TillPrinterStatus({
         setSaving(true);
         try {
           await patchBranch(bid, {
-            receipt: {
-              ...EMPTY_BRANCH_RECEIPT,
-              printerCupsName: cups,
-            },
+            receipt: { printerCupsName: cups },
           });
           await refreshBranches();
           toast.success(`Saved printer ${cups} for this branch.`);

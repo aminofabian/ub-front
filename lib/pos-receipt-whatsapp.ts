@@ -1,6 +1,9 @@
 import {
   formatReceiptDate,
   formatReceiptMoney,
+  formatSlipAmount,
+  formatSlipReceiptNo,
+  formatSlipWhen,
   type PosReceiptSnapshot,
 } from "@/lib/pos-receipt";
 import { normalizeWhatsApp } from "@/lib/whatsapp-order";
@@ -24,6 +27,9 @@ function lineMoney(amount: number, currency: string): string {
 export function buildWhatsAppReceiptMessage(
   receipt: PosReceiptSnapshot,
 ): string {
+  if (receipt.template === "slip") {
+    return buildSlipWhatsAppMessage(receipt);
+  }
   const shop = receipt.businessName.trim() || "Store";
   const branch = receipt.branchName.trim();
   const heading =
@@ -112,6 +118,73 @@ export function buildWhatsAppReceiptMessage(
   lines.push("");
   lines.push(`_${closing}_`);
 
+  return lines.join("\n");
+}
+
+function buildSlipWhatsAppMessage(receipt: PosReceiptSnapshot): string {
+  const shop = receipt.businessName.trim() || "Store";
+  const lines: string[] = [`*${shop}*`];
+  const place = receipt.branchAddress?.trim() || receipt.branchName.trim();
+  if (place) lines.push(place);
+  if (receipt.branchPhone?.trim()) lines.push(receipt.branchPhone.trim());
+  if (receipt.branchEmail?.trim()) lines.push(receipt.branchEmail.trim());
+  lines.push(RULE);
+  lines.push(
+    `Receipt No.: ${formatSlipReceiptNo(receipt.receiptNo, receipt.receiptPrefix, receipt.saleId)}`,
+  );
+  lines.push(formatSlipWhen(receipt.soldAt));
+  if (receipt.servedByName?.trim()) lines.push(`User: ${receipt.servedByName.trim()}`);
+  if (receipt.orderNumber != null) lines.push(`Order No.: ${receipt.orderNumber}`);
+  if (receipt.customerName?.trim()) lines.push(`Customer: ${receipt.customerName.trim()}`);
+  if (receipt.voided) lines.push("*VOIDED*");
+  lines.push(RULE);
+  for (const line of receipt.lines) {
+    lines.push(line.description.trim() || "Item");
+    lines.push(
+      `${qtyLabel(line.quantity)} x ${formatSlipAmount(line.unitPrice)}    ${formatSlipAmount(line.lineTotal)}`,
+    );
+  }
+  lines.push(RULE);
+  const subtotal = receipt.lines.reduce((sum, line) => sum + line.lineTotal, 0);
+  lines.push(`Items count: ${receipt.lines.length}`);
+  lines.push(`Subtotal: ${formatSlipAmount(subtotal)}`);
+  if (receipt.taxTotal != null && receipt.taxTotal > 0) {
+    const label = receipt.taxRateLabel
+      ? `Tax ${receipt.taxRateLabel}% included`
+      : "VAT included";
+    lines.push(`${label}: ${formatSlipAmount(receipt.taxTotal)}`);
+  }
+  lines.push(`*TOTAL: ${formatSlipAmount(receipt.grandTotal)}*`);
+  for (const payment of receipt.payments) {
+    lines.push(`${payment.label}: ${formatSlipAmount(payment.amount)}`);
+  }
+  lines.push(`Paid amount: ${formatSlipAmount(receipt.grandTotal)}`);
+  const tagline = receipt.tagline?.trim() ?? "";
+  const footer = receipt.branchReceiptMessage?.trim() ?? "";
+  const slogan = tagline || footer;
+  if (slogan) {
+    lines.push(RULE);
+    lines.push(`_${slogan}_`);
+  }
+  if (tagline && footer && footer !== tagline) {
+    lines.push(RULE);
+    lines.push(`_${footer}_`);
+  }
+  if (receipt.returnsNote?.trim()) {
+    lines.push(RULE);
+    lines.push(`_${receipt.returnsNote.trim()}_`);
+  }
+  for (const bill of receipt.paybills ?? []) {
+    if (!bill.number.trim()) continue;
+    lines.push(
+      bill.account.trim()
+        ? `Paybill: ${bill.number.trim()} A/C: ${bill.account.trim()}`
+        : `Paybill: ${bill.number.trim()}`,
+    );
+  }
+  if (receipt.tillNumber?.trim()) {
+    lines.push(`M-Pesa Till: ${receipt.tillNumber.trim()}`);
+  }
   return lines.join("\n");
 }
 

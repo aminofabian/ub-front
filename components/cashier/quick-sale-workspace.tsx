@@ -207,7 +207,7 @@ import {
   normalizeCustomerPhone,
 } from "@/lib/customer-phone";
 import { toKenyanMsisdn254 } from "@/lib/kenyan-phone";
-import { resolveReceiptWebsite } from "@/lib/branch-receipt";
+import { receiptPrintOptions, resolveReceiptWebsite } from "@/lib/branch-receipt";
 import { settleSplitTender } from "@/lib/split-tender";
 import { isApiReachable } from "@/lib/browser-network";
 import { TOP_SELLER_POOL } from "@/lib/full-rows";
@@ -4759,6 +4759,7 @@ export function QuickSaleWorkspace({
             ),
             tillNumber: receiptBranch?.receipt?.tillNumber ?? null,
             branchReceiptMessage: receiptBranch?.receipt?.footerNote ?? null,
+            ...receiptPrintOptions(receiptBranch?.receipt),
             servedByName: me?.name?.trim() || sale.soldByName?.trim() || null,
             currency: receiptCurrency,
             cartLines: receiptCartLines,
@@ -4930,6 +4931,7 @@ export function QuickSaleWorkspace({
           ),
           tillNumber: receiptBranch?.receipt?.tillNumber ?? null,
           branchReceiptMessage: receiptBranch?.receipt?.footerNote ?? null,
+          ...receiptPrintOptions(receiptBranch?.receipt),
           servedByName: me?.name?.trim() || sale.soldByName?.trim() || null,
           currency: receiptCurrency,
           cartLines: receiptCartLines,

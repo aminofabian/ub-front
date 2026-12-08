@@ -1,4 +1,5 @@
 import type { SalePaymentResponseRecord, SaleRecord } from "@/lib/api";
+import type { ReceiptPaybill, ReceiptTemplateId } from "@/lib/branch-receipt";
 import type { CartSessionLine } from "@/lib/cart-session";
 
 export type PosReceiptLine = {
@@ -46,11 +47,23 @@ export type PosReceiptSnapshot = {
   /** Customer phone when known (for WhatsApp share). */
   customerPhone?: string | null;
   voided: boolean;
+  template?: ReceiptTemplateId;
+  tagline?: string | null;
+  returnsNote?: string | null;
+  receiptPrefix?: string | null;
+  headerQr?: string | null;
+  paybills?: ReceiptPaybill[];
+  /** Tax contained in the total. Null when the sale had none. */
+  taxTotal?: number | null;
+  /** Single rate shared by the taxed lines, e.g. "16". */
+  taxRateLabel?: string | null;
+  orderNumber?: number | null;
 };
 
 const PAYMENT_LABELS: Record<string, string> = {
   cash: "Cash",
   mpesa_manual: "M-Pesa",
+  mpesa_stk: "M-Pesa",
   card: "Card",
   customer_credit: "Customer tab",
   customer_wallet: "Wallet",
@@ -109,6 +122,13 @@ export type BuildPosReceiptInput = {
   /** Notes the customer handed over (full cash, or the cash share of a split). */
   cashTendered?: number | null;
   clientSoldAt?: string;
+  template?: ReceiptTemplateId;
+  tagline?: string | null;
+  returnsNote?: string | null;
+  receiptPrefix?: string | null;
+  headerQr?: string | null;
+  paybills?: ReceiptPaybill[];
+  orderNumber?: number | null;
 };
 
 export function buildPosReceiptSnapshot(input: BuildPosReceiptInput): PosReceiptSnapshot {
@@ -232,5 +252,82 @@ export function buildPosReceiptSnapshot(input: BuildPosReceiptInput): PosReceipt
     customerName: input.customerName ?? null,
     customerPhone: input.customerPhone?.trim() || null,
     voided,
+    template: input.template === "slip" ? "slip" : "standard",
+    tagline: input.tagline?.trim() || null,
+    returnsNote: input.returnsNote?.trim() || null,
+    receiptPrefix: input.receiptPrefix?.trim() || null,
+    headerQr: input.headerQr?.trim() || null,
+    paybills: input.paybills ?? [],
+    taxTotal: taxTotalOf(sale),
+    taxRateLabel: taxRateLabelOf(sale),
+    orderNumber:
+      input.orderNumber != null && Number.isFinite(input.orderNumber)
+        ? Math.trunc(input.orderNumber)
+        : null,
   };
+}
+
+function taxTotalOf(sale: SaleRecord): number | null {
+  if (sale.taxTotal == null) return null;
+  const n = roundMoney2(toNumber(sale.taxTotal));
+  return n > 0 ? n : null;
+}
+
+function taxRateLabelOf(sale: SaleRecord): string | null {
+  const rates = new Set<string>();
+  for (const item of sale.items ?? []) {
+    const n = Number(item.taxRatePercent);
+    if (!Number.isFinite(n) || n <= 0) continue;
+    rates.add(String(n));
+  }
+  if (rates.size !== 1) return null;
+  const n = Number([...rates][0]);
+  if (!Number.isFinite(n)) return null;
+  return Number.isInteger(n) ? String(n) : String(n);
+}
+
+/** Grouped amount for the slip, e.g. 1,548.00. No currency code. */
+export function formatSlipAmount(amount: number): string {
+  return amount.toLocaleString("en-KE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+export function formatSlipReceiptNo(
+  receiptNo: number | null | undefined,
+  prefix: string | null | undefined,
+  saleId: string,
+): string {
+  const lead = prefix?.trim() ?? "";
+  if (receiptNo == null || !Number.isFinite(receiptNo)) {
+    return `${lead}${saleId.slice(0, 8).toUpperCase()}`;
+  }
+  const n = Math.trunc(receiptNo);
+  const body = lead ? String(n).padStart(6, "0") : String(n);
+  return `${lead}${body}`;
+}
+
+/** `1/31/2026 6:20:42 PM` */
+export function formatSlipWhen(isoOrDisplay: string): string {
+  const d = new Date(isoOrDisplay);
+  if (Number.isNaN(d.getTime())) return isoOrDisplay;
+  return d
+    .toLocaleString("en-US", {
+      year: "numeric",
+      month: "numeric",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+    })
+    .replace(", ", " ");
+}
+
+export function slipQrText(receipt: PosReceiptSnapshot): string | null {
+  if (receipt.template !== "slip") return null;
+  const custom = receipt.headerQr?.trim();
+  if (custom) return custom;
+  return `Receipt ${formatSlipReceiptNo(receipt.receiptNo, receipt.receiptPrefix, receipt.saleId)}`;
 }

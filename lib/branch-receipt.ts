@@ -1,3 +1,11 @@
+/** `slip` is the thermal layout with a QR, qty × price rows, and paybills. */
+export type ReceiptTemplateId = "standard" | "slip";
+
+export type ReceiptPaybill = {
+  number: string;
+  account: string;
+};
+
 export type BranchReceiptSettings = {
   phone: string | null;
   email: string | null;
@@ -16,6 +24,16 @@ export type BranchReceiptSettings = {
    * field visible so the name can print on the receipt.
    */
   customerNameOnReceipt: boolean;
+  template: ReceiptTemplateId;
+  /** Centred slogan on the slip, e.g. "YOU ARE POWER. OUR PROFESSIONAL TOUCH". */
+  tagline: string | null;
+  /** Centred returns line on the slip. */
+  returnsNote: string | null;
+  /** Printed in front of the receipt number, e.g. "26-200-". */
+  receiptPrefix: string | null;
+  /** Text or URL encoded in the QR. Blank encodes the receipt number. */
+  headerQr: string | null;
+  paybills: ReceiptPaybill[];
 };
 
 export type BranchReceiptDraft = {
@@ -27,6 +45,12 @@ export type BranchReceiptDraft = {
   printerCupsName: string;
   whatsappReceiptEnabled: boolean;
   customerNameOnReceipt: boolean;
+  template: ReceiptTemplateId;
+  tagline: string;
+  returnsNote: string;
+  receiptPrefix: string;
+  headerQr: string;
+  paybills: ReceiptPaybill[];
 };
 
 export const EMPTY_BRANCH_RECEIPT: BranchReceiptSettings = {
@@ -38,6 +62,12 @@ export const EMPTY_BRANCH_RECEIPT: BranchReceiptSettings = {
   printerCupsName: null,
   whatsappReceiptEnabled: false,
   customerNameOnReceipt: false,
+  template: "standard",
+  tagline: null,
+  returnsNote: null,
+  receiptPrefix: null,
+  headerQr: null,
+  paybills: [],
 };
 
 export function parseBranchReceipt(raw: unknown): BranchReceiptSettings {
@@ -65,7 +95,27 @@ export function parseBranchReceipt(raw: unknown): BranchReceiptSettings {
       o.customerNameOnReceipt === true ||
       o.customerNameOnReceipt === "true" ||
       o.customerNameOnReceipt === 1,
+    template: o.template === "slip" ? "slip" : "standard",
+    tagline: text(o.tagline),
+    returnsNote: text(o.returnsNote),
+    receiptPrefix: text(o.receiptPrefix),
+    headerQr: text(o.headerQr),
+    paybills: parsePaybills(o.paybills),
   };
+}
+
+function parsePaybills(raw: unknown): ReceiptPaybill[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ReceiptPaybill[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== "object" || out.length >= 4) continue;
+    const o = row as Record<string, unknown>;
+    const number = typeof o.number === "string" ? o.number.trim() : "";
+    const account = typeof o.account === "string" ? o.account.trim() : "";
+    if (!number && !account) continue;
+    out.push({ number, account });
+  }
+  return out;
 }
 
 export function branchReceiptDraft(
@@ -80,6 +130,15 @@ export function branchReceiptDraft(
     printerCupsName: settings?.printerCupsName ?? "",
     whatsappReceiptEnabled: Boolean(settings?.whatsappReceiptEnabled),
     customerNameOnReceipt: Boolean(settings?.customerNameOnReceipt),
+    template: settings?.template === "slip" ? "slip" : "standard",
+    tagline: settings?.tagline ?? "",
+    returnsNote: settings?.returnsNote ?? "",
+    receiptPrefix: settings?.receiptPrefix ?? "",
+    headerQr: settings?.headerQr ?? "",
+    paybills: (settings?.paybills ?? []).map((row) => ({
+      number: row.number,
+      account: row.account,
+    })),
   };
 }
 
@@ -99,6 +158,31 @@ export function branchReceiptPayload(
     printerCupsName: trim(draft.printerCupsName),
     whatsappReceiptEnabled: Boolean(draft.whatsappReceiptEnabled),
     customerNameOnReceipt: Boolean(draft.customerNameOnReceipt),
+    template: draft.template === "slip" ? "slip" : "standard",
+    // Empty string clears a saved line. Null would leave the old value.
+    tagline: draft.tagline.trim(),
+    returnsNote: draft.returnsNote.trim(),
+    receiptPrefix: draft.receiptPrefix.trim(),
+    headerQr: draft.headerQr.trim(),
+    paybills: draft.paybills
+      .map((row) => ({
+        number: row.number.trim(),
+        account: row.account.trim(),
+      }))
+      .filter((row) => row.number.length > 0 || row.account.length > 0)
+      .slice(0, 4),
+  };
+}
+
+/** Fields the on-screen receipt needs from the branch's saved slip settings. */
+export function receiptPrintOptions(settings?: BranchReceiptSettings | null) {
+  return {
+    template: settings?.template === "slip" ? ("slip" as const) : ("standard" as const),
+    tagline: settings?.tagline ?? null,
+    returnsNote: settings?.returnsNote ?? null,
+    receiptPrefix: settings?.receiptPrefix ?? null,
+    headerQr: settings?.headerQr ?? null,
+    paybills: settings?.paybills ?? [],
   };
 }
 

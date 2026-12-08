@@ -22,7 +22,9 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { useShiftsSwitch } from "@/components/setup/use-turn-off-shifts";
 import { ShiftsSwitchRow } from "@/components/shifts/shifts-switch";
-import { fetchUsers, updateBusiness, type UserRecord } from "@/lib/api";
+import { fetchUsers, patchBranch, updateBusiness, type UserRecord } from "@/lib/api";
+import type { BranchReceiptSettings, ReceiptPaybill } from "@/lib/branch-receipt";
+import { ReceiptSlipFields } from "@/components/cashier/receipt-slip-fields";
 import { cashierTemplatesFor, type CashierTemplateId } from "@/lib/cashier-templates";
 import { useCashierTemplate } from "@/hooks/use-cashier-template";
 import {
@@ -49,6 +51,7 @@ type CashierAdminCapabilitiesModalProps = {
   catalogHybridEnabled: boolean;
   mpesaCodeEnabled: boolean;
   branchId?: string | null;
+  branchReceipt?: BranchReceiptSettings | null;
   onSaved: () => Promise<void> | void;
 };
 
@@ -56,6 +59,14 @@ type CashierAdminCapabilitiesModalProps = {
 function useSellsServices(): boolean {
   const dashboard = useOptionalDashboard();
   return !IS_DESKTOP && isServiceBusiness(dashboard?.business ?? null);
+}
+
+function samePaybills(a: ReceiptPaybill[], b: ReceiptPaybill[]): boolean {
+  const clean = (rows: ReceiptPaybill[]) =>
+    rows
+      .map((row) => ({ number: row.number.trim(), account: row.account.trim() }))
+      .filter((row) => row.number || row.account);
+  return JSON.stringify(clean(a)) === JSON.stringify(clean(b));
 }
 
 function sameIdSet(a: string[], b: string[]): boolean {
@@ -79,6 +90,7 @@ export function CashierAdminCapabilitiesModal({
   catalogHybridEnabled,
   mpesaCodeEnabled,
   branchId = null,
+  branchReceipt = null,
   onSaved,
 }: CashierAdminCapabilitiesModalProps) {
   const sellsServices = useSellsServices();
@@ -98,6 +110,16 @@ export function CashierAdminCapabilitiesModal({
   const [staffError, setStaffError] = useState<string | null>(null);
   const [catalogHybrid, setCatalogHybrid] = useState(catalogHybridEnabled);
   const [mpesaCode, setMpesaCode] = useState(mpesaCodeEnabled);
+  const [receiptTemplate, setReceiptTemplate] = useState<"standard" | "slip">(
+    branchReceipt?.template === "slip" ? "slip" : "standard",
+  );
+  const [tagline, setTagline] = useState(branchReceipt?.tagline ?? "");
+  const [returnsNote, setReturnsNote] = useState(branchReceipt?.returnsNote ?? "");
+  const [receiptPrefix, setReceiptPrefix] = useState(branchReceipt?.receiptPrefix ?? "");
+  const [headerQr, setHeaderQr] = useState(branchReceipt?.headerQr ?? "");
+  const [paybills, setPaybills] = useState<ReceiptPaybill[]>(
+    branchReceipt?.paybills ?? [],
+  );
   // Same flag as "On open cart tab" in Business configuration; off unless a shop turns it on.
   const listenOpenTabEnabled = tillListenFromFlags(useFeatureFlags()).openCart;
   const [listenOpenTab, setListenOpenTab] = useState(listenOpenTabEnabled);
@@ -136,6 +158,12 @@ export function CashierAdminCapabilitiesModal({
     setCatalogHybrid(catalogHybridEnabled);
     setMpesaCode(mpesaCodeEnabled);
     setListenOpenTab(listenOpenTabEnabled);
+    setReceiptTemplate(branchReceipt?.template === "slip" ? "slip" : "standard");
+    setTagline(branchReceipt?.tagline ?? "");
+    setReturnsNote(branchReceipt?.returnsNote ?? "");
+    setReceiptPrefix(branchReceipt?.receiptPrefix ?? "");
+    setHeaderQr(branchReceipt?.headerQr ?? "");
+    setPaybills(branchReceipt?.paybills ?? []);
   }, [
     open,
     priceEditEnabled,
@@ -149,6 +177,7 @@ export function CashierAdminCapabilitiesModal({
     catalogHybridEnabled,
     mpesaCodeEnabled,
     listenOpenTabEnabled,
+    branchReceipt,
   ]);
 
   useEffect(() => {
@@ -187,6 +216,16 @@ export function CashierAdminCapabilitiesModal({
     return [...till.sort(byName), ...extra.sort(byName)];
   }, [staff, drawoutUserIds]);
 
+  const savedTemplate = branchReceipt?.template === "slip" ? "slip" : "standard";
+  const receiptDirty =
+    Boolean(branchId) &&
+    (receiptTemplate !== savedTemplate ||
+      tagline !== (branchReceipt?.tagline ?? "") ||
+      returnsNote !== (branchReceipt?.returnsNote ?? "") ||
+      receiptPrefix !== (branchReceipt?.receiptPrefix ?? "") ||
+      headerQr !== (branchReceipt?.headerQr ?? "") ||
+      !samePaybills(paybills, branchReceipt?.paybills ?? []));
+
   const dirty =
     priceEdit !== priceEditEnabled ||
     createProduct !== createProductEnabled ||
@@ -199,7 +238,8 @@ export function CashierAdminCapabilitiesModal({
     !sameIdSet(drawoutUserIds, savedUserIds) ||
     catalogHybrid !== catalogHybridEnabled ||
     mpesaCode !== mpesaCodeEnabled ||
-    listenOpenTab !== listenOpenTabEnabled;
+    listenOpenTab !== listenOpenTabEnabled ||
+    receiptDirty;
 
   const toggleDrawoutUser = (userId: string) => {
     setDrawoutUserIds((prev) => {
@@ -217,7 +257,8 @@ export function CashierAdminCapabilitiesModal({
     }
     setSaving(true);
     try {
-      await updateBusiness({
+      const saves: Promise<unknown>[] = [
+        updateBusiness({
         featureFlags: {
           posCashierPriceEdit: priceEdit,
           posCashierCreateProduct: createProduct,
@@ -237,7 +278,29 @@ export function CashierAdminCapabilitiesModal({
             ? { tillListen: { openCart: listenOpenTab } }
             : {}),
         },
-      });
+      }),
+      ];
+      if (branchId && receiptDirty) {
+        saves.push(
+          patchBranch(branchId, {
+            receipt: {
+              template: receiptTemplate,
+              tagline: tagline.trim(),
+              returnsNote: returnsNote.trim(),
+              receiptPrefix: receiptPrefix.trim(),
+              headerQr: headerQr.trim(),
+              paybills: paybills
+                .map((row) => ({
+                  number: row.number.trim(),
+                  account: row.account.trim(),
+                }))
+                .filter((row) => row.number || row.account)
+                .slice(0, 4),
+            },
+          }),
+        );
+      }
+      await Promise.all(saves);
       await onSaved();
       toast.success("Till settings updated");
       onOpenChange(false);
@@ -493,6 +556,55 @@ export function CashierAdminCapabilitiesModal({
               checked={orderConfirm}
               onCheckedChange={setOrderConfirm}
             />
+          </SettingSection>
+
+          <SettingSection
+            title="Receipt"
+            hint="Name, address, phone, and email stay under Receipt details. Slip adds the lines from a shop till roll: QR, qty × price, tax, tagline, and paybills."
+          >
+            <div className="px-3.5 py-3">
+              <p className="text-[13px] font-medium leading-snug text-foreground">
+                Receipt layout
+              </p>
+              <ChoicePair className="mt-3" ariaLabel="Receipt layout">
+                <Choice
+                  selected={receiptTemplate === "standard"}
+                  title="Standard"
+                  hint="Columns, total, and a thank-you"
+                  onSelect={() => setReceiptTemplate("standard")}
+                />
+                <Choice
+                  selected={receiptTemplate === "slip"}
+                  title="Slip"
+                  hint="QR, qty × price, tax, paybills"
+                  onSelect={() => setReceiptTemplate("slip")}
+                />
+              </ChoicePair>
+              {receiptTemplate === "slip" ? (
+                <div className="mt-3">
+                  <ReceiptSlipFields
+                    tagline={tagline}
+                    returnsNote={returnsNote}
+                    receiptPrefix={receiptPrefix}
+                    headerQr={headerQr}
+                    paybills={paybills}
+                    disabled={!branchId || saving}
+                    inputClassName="h-9 w-full rounded-none border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-transparent px-2.5 text-[13px] outline-none"
+                    textareaClassName="min-h-[3.5rem] w-full rounded-none border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-transparent px-2.5 py-2 text-[13px] outline-none"
+                    onTagline={setTagline}
+                    onReturnsNote={setReturnsNote}
+                    onReceiptPrefix={setReceiptPrefix}
+                    onHeaderQr={setHeaderQr}
+                    onPaybills={setPaybills}
+                  />
+                </div>
+              ) : null}
+              {!branchId ? (
+                <p className="mt-2 text-[12px] text-muted-foreground">
+                  Select a branch on the till before saving a receipt layout.
+                </p>
+              ) : null}
+            </div>
           </SettingSection>
 
           <SettingSection

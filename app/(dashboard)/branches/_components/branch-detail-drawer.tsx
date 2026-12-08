@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { BranchRecord } from "@/lib/api";
 import type { BranchReceiptDraft } from "@/lib/branch-receipt";
+import { ReceiptSlipFields } from "@/components/cashier/receipt-slip-fields";
 import { cn } from "@/lib/utils";
 
 export type BranchEditRow = {
@@ -190,6 +191,42 @@ export function BranchDetailPanel({
               />
             ) : null}
           </div>
+          <label className="block space-y-0.5">
+            <span className="text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+              Receipt layout
+            </span>
+            <select
+              className={cn(dashboardInputClass(), "h-8 text-[13px]")}
+              value={row.receipt.template}
+              onChange={(e) =>
+                setReceipt(
+                  "template",
+                  e.target.value === "slip" ? "slip" : "standard",
+                )
+              }
+              aria-label={`Receipt layout for ${branch.name}`}
+            >
+              <option value="standard">Standard</option>
+              <option value="slip">Slip — QR, qty × price, paybills</option>
+            </select>
+          </label>
+          {row.receipt.template === "slip" ? (
+            <ReceiptSlipFields
+              tagline={row.receipt.tagline}
+              returnsNote={row.receipt.returnsNote}
+              receiptPrefix={row.receipt.receiptPrefix}
+              headerQr={row.receipt.headerQr}
+              paybills={row.receipt.paybills}
+              disabled={readOnly}
+              inputClassName={cn(dashboardInputClass(), "h-8 text-[13px]")}
+              textareaClassName={cn(dashboardTextareaClass(), "text-[13px]")}
+              onTagline={(value) => setReceipt("tagline", value)}
+              onReturnsNote={(value) => setReceipt("returnsNote", value)}
+              onReceiptPrefix={(value) => setReceipt("receiptPrefix", value)}
+              onHeaderQr={(value) => setReceipt("headerQr", value)}
+              onPaybills={(value) => setReceipt("paybills", value)}
+            />
+          ) : null}
           <textarea
             className={cn(dashboardTextareaClass(), "text-[13px]")}
             placeholder="Footer message on receipt (optional)"

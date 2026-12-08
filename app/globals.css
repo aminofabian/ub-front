@@ -6477,6 +6477,16 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
         border-top-style: dashed !important;
     }
 
+    #pos-receipt-print .pos-receipt-qr {
+        display: block !important;
+        width: 18mm !important;
+        height: 18mm !important;
+        margin: 0 auto 2mm !important;
+        object-fit: contain !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
     #pos-receipt-print .pos-receipt-logo-img {
         display: block !important;
         max-height: 11mm !important;
