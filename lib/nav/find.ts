@@ -54,7 +54,7 @@ export const NAV_ALIASES: Readonly<Record<string, readonly string[]>> = {
   [APP_ROUTES.shifts]: ["open shift", "close shift", "float", "cash drawer", "open & close"],
   [APP_ROUTES.inbox]: ["whatsapp", "chat"],
   [APP_ROUTES.desktopSettings]: ["lan", "offline"],
-  [APP_ROUTES.businessImport]: ["import", "csv", "upload"],
+  [APP_ROUTES.businessImport]: ["import", "csv", "excel", "xlsx", "spreadsheet", "upload"],
   [APP_ROUTES.pricing]: ["prices", "price"],
   [APP_ROUTES.products]: ["items", "catalogue", "catalog", "add products"],
   [APP_ROUTES.inventoryStockTakeBatches]: ["stock take", "stocktake", "count"],

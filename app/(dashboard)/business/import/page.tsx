@@ -294,7 +294,7 @@ export default function BusinessImportPage() {
         icon={FileSpreadsheet}
         eyebrow="Integrations"
         title="Data import"
-        description="CSV round-trip and legacy JSON. Validate first, then import with live progress."
+        description="Excel or CSV, plus legacy JSON. Validate first, then import with live progress."
       />
 
       <ImportTheatre

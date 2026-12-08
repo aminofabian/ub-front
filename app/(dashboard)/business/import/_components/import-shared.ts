@@ -89,8 +89,8 @@ export type ImportSectionNavItem = {
 export const IMPORT_SECTIONS: ImportSectionNavItem[] = [
   {
     id: "csv-items",
-    label: "CSV Items",
-    hint: "Catalog + prices + on-hand",
+    label: "Products",
+    hint: "Excel or CSV — catalog, prices, stock",
     icon: Package,
     group: "csv",
   },

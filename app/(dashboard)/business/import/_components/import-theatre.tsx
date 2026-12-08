@@ -434,11 +434,11 @@ function ImportPulse({
             className="size-3.5 text-[var(--pos-primary,#0f766e)]"
             aria-hidden
           />
-          CSV round-trip
+          Spreadsheet import
         </p>
         <ol className="mt-2 space-y-1.5 text-[11px] leading-snug text-muted-foreground">
           <li>1. Export or template</li>
-          <li>2. Edit in Excel → .csv</li>
+          <li>2. Upload the Excel or CSV file</li>
           <li>3. Validate, then import</li>
         </ol>
       </div>
@@ -448,7 +448,7 @@ function ImportPulse({
           Ready files
         </p>
         <p className="text-[12px] text-foreground">
-          CSV:{" "}
+          Spreadsheet:{" "}
           <span className="font-semibold">
             {csvFile?.name ?? "none selected"}
           </span>
@@ -476,7 +476,7 @@ function ImportPulse({
             className="size-3.5 text-[var(--pos-primary,#0f766e)]"
             aria-hidden
           />
-          Start with CSV Items
+          Start with products
         </p>
         <p className={cn(dashboardHintClass(), "mt-1 line-clamp-2")}>
           Or pick a section from the roster
@@ -525,7 +525,11 @@ function CsvColumnNote({ csvKind }: { csvKind: CsvTemplateKind }) {
             link the item to an existing supplier (matched by exact code, then
             exact name); unmatched values are reported as notes. Optional{" "}
             <code className="rounded-none bg-muted px-1">image_url</code> sets
-            the product image.
+            the product image. An Excel file (.xlsx) uses the same columns.{" "}
+            <code className="rounded-none bg-muted px-1">unit_type_key</code> is
+            read as the unit. A type the shop does not have yet, such as{" "}
+            <code className="rounded-none bg-muted px-1">standard</code>, is
+            created during import.
           </>
         ) : null}
         :
@@ -686,7 +690,7 @@ function ImportFocus({
               {CSV_COLUMNS[csvKind].length} columns expected
             </p>
             <p className={cn(dashboardHintClass(), "mt-1")}>
-              Header order must match the template. Validate before import.
+              Keep the header row. Column order can differ. Validate before import.
             </p>
             <div className="mt-2 flex flex-wrap gap-1">
               {CSV_COLUMNS[csvKind].slice(0, 8).map((col) => (
@@ -1176,8 +1180,8 @@ export function ImportTheatre({
       <div className="space-y-5">
         <FileDropzone
           file={csvFile}
-          accept=".csv,text/csv"
-          hint=".csv — columns must match the template order"
+          accept=".csv,text/csv,.xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+          hint=".csv or Excel (.xlsx) — keep the header row"
           disabled={csvBusy != null}
           onSelect={(f) => onCsvFileChange(f)}
           icon={FileUp}
@@ -1373,7 +1377,7 @@ export function ImportTheatre({
             ],
             [
               "Edit in Excel",
-              "Keep the header row; save as .csv when done.",
+              "Keep the header row. Upload the Excel file, or save as .csv.",
             ],
             [
               "Upload & validate",
