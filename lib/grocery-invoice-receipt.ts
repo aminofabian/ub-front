@@ -172,6 +172,51 @@ export function buildGroceryInvoiceEscPos(
   return concat(INIT, textBytes, barcode, lf, CUT_TAIL);
 }
 
+/** Cashier till rebuilds the clerk's department invoice from the queued slip. */
+export function groceryReceiptFromTillSlip(slip: {
+  reference: string;
+  businessName?: string | null;
+  branchName?: string | null;
+  placedByName?: string | null;
+  currency?: string | null;
+  customerName?: string | null;
+  departmentLabel?: string | null;
+  lines: { name: string; qty: number; unitCost: number; lineTotal: number }[];
+}): GroceryInvoiceReceiptSnapshot {
+  const lines = slip.lines.map((line, index) => ({
+    id: String(index),
+    itemId: "",
+    itemName: line.name,
+    lineIndex: index,
+    quantity: Number(line.qty) || 0,
+    unitName: "",
+    unitPrice: Number(line.unitCost) || 0,
+    lineTotal: Number(line.lineTotal) || 0,
+  }));
+  const grand = lines.reduce((sum, line) => sum + line.lineTotal, 0);
+  return groceryInvoiceReceiptFromResponse({
+    businessName: slip.businessName?.trim() || "",
+    branchName: slip.branchName,
+    departmentLabel: slip.departmentLabel,
+    createdByName: slip.placedByName,
+    currency: slip.currency?.trim() || "KES",
+    customerName: slip.customerName,
+    invoice: {
+      id: slip.reference,
+      barcodeCode: slip.reference,
+      status: "pending_payment",
+      branchId: "",
+      subtotal: grand,
+      grandTotal: grand,
+      lines,
+      expiresAt: new Date(0).toISOString(),
+      createdBy: "",
+      createdByName: slip.placedByName?.trim() || "",
+      createdAt: new Date().toISOString(),
+    },
+  });
+}
+
 export function groceryInvoiceReceiptFromResponse(opts: {
   businessName: string;
   branchName?: string | null;

@@ -15,6 +15,17 @@ type CashierPrintPickerProps = {
   branchId: string;
   storageKey: string;
   onChange: (ids: string[]) => void;
+  /** Replaces the default legend. */
+  title?: string;
+  hint?: string;
+  /**
+   * Single mode only. When false, “Don’t print” is hidden — the caller’s
+   * own switch is the off switch.
+   */
+  allowSkip?: boolean;
+  className?: string;
+  /** Clerk cart: sentence-case legend, no tracked capitals. */
+  plain?: boolean;
 };
 
 export function CashierPrintPicker({
@@ -22,6 +33,11 @@ export function CashierPrintPicker({
   branchId,
   storageKey,
   onChange,
+  title,
+  hint,
+  allowSkip = true,
+  className,
+  plain = false,
 }: CashierPrintPickerProps) {
   const [cashiers, setCashiers] = useState<TillPrintCashier[]>([]);
   const [selected, setSelected] = useState<string[]>([]);
@@ -78,15 +94,26 @@ export function CashierPrintPicker({
   };
 
   return (
-    <fieldset className="mt-3 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3%,white)] px-2.5 py-2">
-      <legend className="flex items-center gap-1.5 px-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[color-mix(in_srgb,var(--order-ink,#15231f)_48%,transparent)]">
+    <fieldset
+      className={cn(
+        "mt-3 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3%,white)] px-2.5 py-2",
+        className,
+      )}
+    >
+      <legend
+        className={cn(
+          "flex items-center gap-1.5 px-1 text-[10px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_48%,transparent)]",
+          plain ? "normal-case tracking-normal" : "uppercase tracking-[0.08em]",
+        )}
+      >
         <Printer className="size-3" aria-hidden />
-        {mode === "single" ? "Print order to" : "Print receipt to"}
+        {title ?? (mode === "single" ? "Print order to" : "Print receipt to")}
       </legend>
       <p className="mb-1.5 text-[10px] leading-snug text-[color-mix(in_srgb,var(--order-ink,#15231f)_55%,transparent)]">
-        {mode === "single"
-          ? "One till only. The other cashiers do not print this order."
-          : "Each checked till prints this receipt. Leave them clear to skip paper."}
+        {hint ??
+          (mode === "single"
+            ? "One till only. The other cashiers do not print this order."
+            : "Each checked till prints this receipt. Leave them clear to skip paper.")}
       </p>
       {loading ? (
         <p className="text-[11px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_55%,transparent)]">
@@ -102,7 +129,7 @@ export function CashierPrintPicker({
           role={mode === "single" ? "radiogroup" : "group"}
           aria-label={mode === "single" ? "Cashier till" : "Cashier tills"}
         >
-          {mode === "single" ? (
+          {mode === "single" && allowSkip ? (
             <label className="flex cursor-pointer items-center gap-2 text-[12px] text-[var(--order-ink,#15231f)]">
               <input
                 type="radio"

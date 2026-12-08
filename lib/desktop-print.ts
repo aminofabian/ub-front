@@ -682,7 +682,8 @@ export async function printTillSlip(
   const resolved = await resolvePrinterTarget(printer);
   let cupsName = resolved?.cupsName?.trim() || "";
   const host = resolved?.host?.trim() || "";
-  const label = kind === "receipt" ? "Goods receipt" : "Purchase order";
+  const label =
+    kind === "invoice" ? "Receipt" : kind === "receipt" ? "Goods receipt" : "Purchase order";
 
   // Same machine as Sell: if the branch name is missing, use the printer
   // the local helper already detected.

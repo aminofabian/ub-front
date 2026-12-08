@@ -37,10 +37,10 @@ export type TillSendStatus = {
 };
 
 export function describeTillSend(
-  kind: "order" | "receipt",
+  kind: "order" | "receipt" | "invoice",
   tills: TillSendStatus[],
 ): string {
-  const label = kind === "receipt" ? "Receipt" : "Order";
+  const label = kind === "order" ? "Order" : "Receipt";
   const names = (rows: TillSendStatus[]) =>
     rows.map((row) => row.name?.trim() || "the till").join(", ");
   const online = tills.filter((row) => row.online);
@@ -61,9 +61,16 @@ export function describeTillSend(
 }
 
 function slipLabel(kind: string, reference: string): string {
-  const what = kind === "receipt" ? "Goods receipt" : "Purchase order";
+  const what =
+    kind === "invoice" ? "Receipt" : kind === "receipt" ? "Goods receipt" : "Purchase order";
   const ref = reference.trim();
   return ref ? `${what} ${ref}` : what;
+}
+
+function slipFrom(kind: string): string {
+  if (kind === "invoice") return "From the clerk. Printing on this till.";
+  if (kind === "receipt") return "From receiving. Printing on this till.";
+  return "From the order desk. Printing on this till.";
 }
 
 /** Chime + toast once per job, even if the printer is offline. */
@@ -73,7 +80,7 @@ export function announceTillSlip(job: { id: string; kind: string; reference?: st
   announced.add(id);
   playCashierChime("order");
   toast.info(slipLabel(job.kind, job.reference || ""), {
-    description: "From the order desk. Printing on this till.",
+    description: slipFrom(job.kind),
     duration: 20_000,
   });
 }
@@ -111,6 +118,8 @@ export function normalizeTillSlip(raw: unknown): TillPrintSlipPayload | null {
     branchName: text("branchName"),
     placedByName: text("placedByName"),
     currency: text("currency"),
+    customerName: text("customerName"),
+    departmentLabel: text("departmentLabel"),
     lines,
   };
 }
@@ -217,7 +226,8 @@ export async function deliverTillSlip(
   attempts.set(id, tries + 1);
   const alreadyWarned = warned.has(id);
   try {
-    const kind: TillSlipKind = job.kind === "receipt" ? "receipt" : "order";
+    const kind: TillSlipKind =
+      job.kind === "receipt" ? "receipt" : job.kind === "invoice" ? "invoice" : "order";
     const result = await printTillSlip(
       slip,
       kind,

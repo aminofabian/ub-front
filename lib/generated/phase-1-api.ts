@@ -26435,6 +26435,7 @@ export interface components {
             updatedAt?: string;
         };
         DispatchTillPrintRequest: {
+            /** @description order (one till), receipt (goods received, up to eight tills), or invoice (one till, a clerk's forwarded department receipt). A caller with only grocery.invoices.create may send invoice. */
             kind: string;
             branchId?: string;
             targetUserIds: string[];
@@ -26447,6 +26448,10 @@ export interface components {
             branchName?: string;
             placedByName?: string;
             currency?: string;
+            /** @description Walk-up name on a forwarded clerk invoice. */
+            customerName?: string;
+            /** @description Department on a forwarded clerk invoice. */
+            departmentLabel?: string;
             lines: components["schemas"]["TillPrintSlipLine"][];
         };
         TillPrintSlipLine: {

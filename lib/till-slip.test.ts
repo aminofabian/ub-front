@@ -30,6 +30,32 @@ describe("till slip", () => {
     expect(text).toContain("Received into stock");
   });
 
+  it("prints a forwarded clerk invoice as a department receipt", () => {
+    const text = textOf(
+      buildTillSlipEscPos(
+        {
+          reference: "GI-100",
+          businessName: "Palmart",
+          branchName: "Mirema",
+          placedByName: "Wanjiku",
+          customerName: "Asha",
+          departmentLabel: "Butchery",
+          currency: "KES",
+          lines: [{ name: "Tomatoes", qty: 2, unitCost: 50, lineTotal: 100 }],
+        },
+        "invoice",
+      ),
+    );
+    expect(text).toContain("DEPARTMENT INVOICE");
+    expect(text).toContain("GI-100");
+    expect(text).toContain("Butchery");
+    expect(text).toContain("Customer: Asha");
+    expect(text).toContain("Pay at cashier");
+    expect(text).not.toContain("PURCHASE ORDER");
+    expect(text).not.toContain("GOODS RECEIPT");
+    expect(text).not.toContain("Supplier:");
+  });
+
   it("prints when the API sends costs as strings", () => {
     const text = textOf(
       buildTillSlipEscPos(

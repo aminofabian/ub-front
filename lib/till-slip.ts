@@ -1,9 +1,14 @@
 /**
- * Purchase-order and goods-receipt slips sent to one cashier till.
- * Bytes are built on the till so the order desk never needs a local printer.
+ * Purchase-order, goods-receipt, and clerk-invoice slips sent to one cashier till.
+ * Bytes are built on the till so the desk never needs a local printer.
  */
 
-export type TillSlipKind = "order" | "receipt";
+import {
+  buildGroceryInvoiceEscPos,
+  groceryReceiptFromTillSlip,
+} from "@/lib/grocery-invoice-receipt";
+
+export type TillSlipKind = "order" | "receipt" | "invoice";
 
 export type TillSlipLine = {
   name: string;
@@ -19,6 +24,10 @@ export type TillSlip = {
   branchName?: string | null;
   placedByName?: string | null;
   currency?: string | null;
+  /** Walk-up name on a forwarded clerk invoice. */
+  customerName?: string | null;
+  /** Department on a forwarded clerk invoice. */
+  departmentLabel?: string | null;
   lines: TillSlipLine[];
 };
 
@@ -82,6 +91,9 @@ function formatQty(n: number): string {
 }
 
 export function buildTillSlipEscPos(slip: TillSlip, kind: TillSlipKind, widthMm = 80): Uint8Array {
+  if (kind === "invoice") {
+    return buildGroceryInvoiceEscPos(groceryReceiptFromTillSlip(slip), widthMm);
+  }
   const w = escPosCharWidth(widthMm);
   const currency = strip(slip.currency || "KES") || "KES";
   const heading = kind === "receipt" ? "GOODS RECEIPT" : "PURCHASE ORDER";

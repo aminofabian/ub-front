@@ -122,7 +122,8 @@ import {
   type GroceryCounterMode,
 } from "@/lib/grocery-counter-access";
 import { hasPermission, Permission } from "@/lib/permissions";
-import { fetchCurrentShift } from "@/lib/api";
+import { dispatchTillPrint, fetchCurrentShift } from "@/lib/api";
+import { describeTillSend } from "@/lib/till-remote-print";
 import { nextIdempotencyKey } from "@/lib/idempotency-key";
 import { isShiftsDisabled } from "@/lib/shift-settings";
 import {
@@ -694,6 +695,24 @@ export function GroceryWorkspace() {
     Permission.GroceryInvoicesPay,
   );
   const [settlement, setSettlement] = useState<"sell" | "forward">("sell");
+  const [printAtCashier, setPrintAtCashier] = useState(false);
+  const [printCashierIds, setPrintCashierIds] = useState<string[]>([]);
+  const printAtCashierKey = `palmart:clerk-print-at-cashier:${branchId?.trim() || "none"}`;
+  useEffect(() => {
+    try {
+      setPrintAtCashier(window.localStorage.getItem(printAtCashierKey) === "1");
+    } catch {
+      setPrintAtCashier(false);
+    }
+  }, [printAtCashierKey]);
+  const onPrintAtCashierChange = useCallback((next: boolean) => {
+    setPrintAtCashier(next);
+    try {
+      window.localStorage.setItem(printAtCashierKey, next ? "1" : "0");
+    } catch {
+      // private mode / quota
+    }
+  }, [printAtCashierKey]);
   const [clerkPayMethod, setClerkPayMethod] = useState<"cash" | "mpesa_manual">(
     "cash",
   );
@@ -1668,6 +1687,43 @@ export function GroceryWorkspace() {
           quiet: true,
           departmentLabel: invoiceDepartmentLabel,
         });
+        if (printAtCashier) {
+          const printTo = printCashierIds[0]?.trim() || "";
+          if (!printTo) {
+            toast.message("Pick a cashier to print the receipt there.");
+          } else {
+            const parsed = parseDepartmentInvoiceNotes(invoice.notes);
+            void dispatchTillPrint({
+              kind: "invoice",
+              branchId: bid,
+              targetUserIds: [printTo],
+              slip: {
+                reference: invoice.barcodeCode,
+                businessName: tenantTitle,
+                branchName: activeBranchName,
+                placedByName: cashierName || invoice.createdByName,
+                customerName: parsed.customerName,
+                departmentLabel:
+                  invoiceDepartmentLabel || parsed.departmentLabel,
+                currency,
+                lines: (invoice.lines ?? []).map((line) => ({
+                  name: line.itemName || "Item",
+                  qty: Number(line.quantity) || 0,
+                  unitCost: Number(line.unitPrice) || 0,
+                  lineTotal: Number(line.lineTotal) || 0,
+                })),
+              },
+            })
+              .then((sent) => {
+                toast.message(describeTillSend("invoice", sent.tills ?? []));
+              })
+              .catch(() => {
+                toast.message(
+                  `${invoice.barcodeCode} was forwarded. The selected till did not get the print.`,
+                );
+              });
+          }
+        }
         setShowCartDrawer(false);
       }
     } catch (e) {
@@ -1693,6 +1749,11 @@ export function GroceryWorkspace() {
     receiptCustomerName,
     receiptCustomerPhone,
     printForwardedInvoice,
+    printAtCashier,
+    printCashierIds,
+    tenantTitle,
+    activeBranchName,
+    cashierName,
     canTakePayment,
     settlement,
     clerkPayMethod,
@@ -2411,6 +2472,10 @@ export function GroceryWorkspace() {
                   onCustomerNameChange={setReceiptCustomerName}
                   customerPhone={receiptCustomerPhone}
                   onCustomerPhoneChange={setReceiptCustomerPhone}
+                  branchId={branchId?.trim() || ""}
+                  printAtCashier={printAtCashier}
+                  onPrintAtCashierChange={onPrintAtCashierChange}
+                  onPrintCashierIdsChange={setPrintCashierIds}
                 />
               )}
             </>
@@ -2664,6 +2729,10 @@ export function GroceryWorkspace() {
                     onCustomerNameChange={setReceiptCustomerName}
                     customerPhone={receiptCustomerPhone}
                     onCustomerPhoneChange={setReceiptCustomerPhone}
+                    branchId={branchId?.trim() || ""}
+                    printAtCashier={printAtCashier}
+                    onPrintAtCashierChange={onPrintAtCashierChange}
+                    onPrintCashierIdsChange={setPrintCashierIds}
                   />
                 )}
               </>

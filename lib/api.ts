@@ -13463,6 +13463,8 @@ export type TillPrintSlipPayload = {
   branchName?: string | null;
   placedByName?: string | null;
   currency?: string | null;
+  customerName?: string | null;
+  departmentLabel?: string | null;
   lines: {
     name: string;
     qty: number;
@@ -13473,7 +13475,7 @@ export type TillPrintSlipPayload = {
 
 export type TillPrintPendingJob = {
   id: string;
-  kind: "order" | "receipt" | string;
+  kind: "order" | "receipt" | "invoice" | string;
   reference: string;
   createdAt?: string | null;
   slip: TillPrintSlipPayload;
@@ -13481,7 +13483,7 @@ export type TillPrintPendingJob = {
 
 export type TillPrintClaimedJob = {
   id: string;
-  kind: "order" | "receipt" | string;
+  kind: "order" | "receipt" | "invoice" | string;
   slip: TillPrintSlipPayload;
 };
 
@@ -13498,7 +13500,7 @@ export async function fetchTillCashiers(
 }
 
 export async function dispatchTillPrint(body: {
-  kind: "order" | "receipt";
+  kind: "order" | "receipt" | "invoice";
   branchId?: string | null;
   targetUserIds: string[];
   slip: TillPrintSlipPayload;

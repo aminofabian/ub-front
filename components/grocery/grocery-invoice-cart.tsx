@@ -16,6 +16,8 @@ import {
   formatCartQtyValue,
 } from "@/components/cashier/cashier-qty-control";
 import { CashierWeighedToggle } from "@/components/cashier/cashier-weighed-toggle";
+import { CashierPrintPicker } from "@/components/order/cashier-print-picker";
+import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { formatShelfPriceLabel } from "@/lib/cashier-shelf-price";
 import { isPackSellSku } from "@/lib/pack-sell-sku";
@@ -102,6 +104,12 @@ type GroceryInvoiceCartProps = {
   onCustomerNameChange?: (value: string) => void;
   customerPhone?: string;
   onCustomerPhoneChange?: (value: string) => void;
+  /** Branch the forwarded receipt is printed for. */
+  branchId?: string;
+  /** When on, Forward also prints the department receipt on one cashier till. */
+  printAtCashier?: boolean;
+  onPrintAtCashierChange?: (next: boolean) => void;
+  onPrintCashierIdsChange?: (ids: string[]) => void;
 };
 
 function round2(n: number): number {
@@ -342,6 +350,10 @@ export function GroceryInvoiceCart({
   onCustomerNameChange,
   customerPhone = "",
   onCustomerPhoneChange,
+  branchId = "",
+  printAtCashier = false,
+  onPrintAtCashierChange,
+  onPrintCashierIdsChange,
 }: GroceryInvoiceCartProps) {
   const isEmpty = lines.length === 0;
   const cartItemCount = lines.reduce((sum, l) => sum + l.quantity, 0);
@@ -636,6 +648,41 @@ export function GroceryInvoiceCart({
                     </label>
                   )}
                 </>
+              ) : null}
+            </div>
+          ) : null}
+
+          {!isSpoils && !takingPayment ? (
+            <div className="mb-2 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2%,white)] px-2 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-semibold text-[var(--order-ink,#15231f)]">
+                    Print at cashier
+                  </p>
+                  <p className="text-[10px] leading-snug text-muted-foreground">
+                    Their till prints this receipt when you forward, the same way an order does.
+                  </p>
+                </div>
+                <Switch
+                  size="sm"
+                  checked={printAtCashier}
+                  disabled={loading}
+                  onCheckedChange={(checked) => onPrintAtCashierChange?.(checked)}
+                  aria-label="Print the forwarded receipt at the cashier"
+                />
+              </div>
+              {printAtCashier ? (
+                <CashierPrintPicker
+                  mode="single"
+                  allowSkip={false}
+                  plain
+                  className="mt-2"
+                  title="Print receipt to"
+                  hint="One till. The other cashiers do not print this receipt."
+                  branchId={branchId}
+                  storageKey={`palmart:clerk-forward-print-cashier:${branchId.trim() || "none"}`}
+                  onChange={onPrintCashierIdsChange ?? (() => {})}
+                />
               ) : null}
             </div>
           ) : null}
