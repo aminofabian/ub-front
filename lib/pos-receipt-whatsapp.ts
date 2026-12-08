@@ -4,6 +4,8 @@ import {
   formatSlipAmount,
   formatSlipReceiptNo,
   formatSlipWhen,
+  slipShowsSubtotal,
+  slipShowsTender,
   type PosReceiptSnapshot,
 } from "@/lib/pos-receipt";
 import { normalizeWhatsApp } from "@/lib/whatsapp-order";
@@ -130,12 +132,12 @@ function buildSlipWhatsAppMessage(receipt: PosReceiptSnapshot): string {
   if (receipt.branchEmail?.trim()) lines.push(receipt.branchEmail.trim());
   lines.push(RULE);
   lines.push(
-    `Receipt No.: ${formatSlipReceiptNo(receipt.receiptNo, receipt.receiptPrefix, receipt.saleId)}`,
+    `Receipt ${formatSlipReceiptNo(receipt.receiptNo, receipt.receiptPrefix, receipt.saleId)}`,
   );
   lines.push(formatSlipWhen(receipt.soldAt));
-  if (receipt.servedByName?.trim()) lines.push(`User: ${receipt.servedByName.trim()}`);
-  if (receipt.orderNumber != null) lines.push(`Order No.: ${receipt.orderNumber}`);
-  if (receipt.customerName?.trim()) lines.push(`Customer: ${receipt.customerName.trim()}`);
+  if (receipt.servedByName?.trim()) lines.push(`Served by ${receipt.servedByName.trim()}`);
+  if (receipt.orderNumber != null) lines.push(`Order ${receipt.orderNumber}`);
+  if (receipt.customerName?.trim()) lines.push(`Customer ${receipt.customerName.trim()}`);
   if (receipt.voided) lines.push("*VOIDED*");
   lines.push(RULE);
   for (const line of receipt.lines) {
@@ -146,8 +148,10 @@ function buildSlipWhatsAppMessage(receipt: PosReceiptSnapshot): string {
   }
   lines.push(RULE);
   const subtotal = receipt.lines.reduce((sum, line) => sum + line.lineTotal, 0);
-  lines.push(`Items count: ${receipt.lines.length}`);
-  lines.push(`Subtotal: ${formatSlipAmount(subtotal)}`);
+  lines.push(`Items: ${receipt.lines.length}`);
+  if (slipShowsSubtotal(subtotal, receipt.grandTotal)) {
+    lines.push(`Subtotal: ${formatSlipAmount(subtotal)}`);
+  }
   if (receipt.taxTotal != null && receipt.taxTotal > 0) {
     const label = receipt.taxRateLabel
       ? `Tax ${receipt.taxRateLabel}% included`
@@ -158,7 +162,14 @@ function buildSlipWhatsAppMessage(receipt: PosReceiptSnapshot): string {
   for (const payment of receipt.payments) {
     lines.push(`${payment.label}: ${formatSlipAmount(payment.amount)}`);
   }
-  lines.push(`Paid amount: ${formatSlipAmount(receipt.grandTotal)}`);
+  if (slipShowsTender(receipt)) {
+    lines.push(`Tendered: ${formatSlipAmount(receipt.cashReceived ?? 0)}`);
+    if (receipt.walletCredited != null && receipt.walletCredited > 0) {
+      lines.push(`To wallet: ${formatSlipAmount(receipt.walletCredited)}`);
+    } else {
+      lines.push(`Change: ${formatSlipAmount(receipt.changeGiven ?? 0)}`);
+    }
+  }
   const tagline = receipt.tagline?.trim() ?? "";
   const footer = receipt.branchReceiptMessage?.trim() ?? "";
   const slogan = tagline || footer;
@@ -183,7 +194,7 @@ function buildSlipWhatsAppMessage(receipt: PosReceiptSnapshot): string {
     );
   }
   if (receipt.tillNumber?.trim()) {
-    lines.push(`M-Pesa Till: ${receipt.tillNumber.trim()}`);
+    lines.push(`M-Pesa Till ${receipt.tillNumber.trim()}`);
   }
   return lines.join("\n");
 }

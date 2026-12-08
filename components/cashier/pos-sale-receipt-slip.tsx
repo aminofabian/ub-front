@@ -7,6 +7,8 @@ import {
   formatSlipReceiptNo,
   formatSlipWhen,
   slipQrText,
+  slipShowsSubtotal,
+  slipShowsTender,
   type PosReceiptSnapshot,
 } from "@/lib/pos-receipt";
 
@@ -55,11 +57,20 @@ function SlipMoney({ label, value, emphasis = false }: {
       }
     >
       <span className="pos-receipt-money-label min-w-0 flex-1">{label}</span>
-      <span className="pos-receipt-money-value shrink-0 text-right tabular-nums">
+      <span className="pos-receipt-money-value shrink-0 whitespace-nowrap text-right tabular-nums">
         {value}
       </span>
     </div>
   );
+}
+
+function shopLines(name: string): string[] {
+  const text = name.trim();
+  const split = text.indexOf(" & ");
+  if (split > 0 && text.length > 26) {
+    return [text.slice(0, split), text.slice(split + 1).trim()];
+  }
+  return text ? [text] : [];
 }
 
 function qtyText(quantity: number): string {
@@ -94,35 +105,46 @@ export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot })
 
       <header className="pos-receipt-brand text-center">
         {qr ? <SlipQr value={qr} /> : null}
-        {receipt.businessName.trim() ? (
-          <p className="pos-receipt-shop">{receipt.businessName}</p>
+        {shopLines(receipt.businessName).map((line, i) => (
+          <p
+            key={`${i}-${line}`}
+            className="pos-receipt-shop text-[13px] font-bold leading-tight"
+          >
+            {line}
+          </p>
+        ))}
+        {place ? (
+          <p className="pos-receipt-address mt-0.5 text-[10px] leading-tight">{place}</p>
         ) : null}
-        {place ? <p className="pos-receipt-address">{place}</p> : null}
         {receipt.branchPhone?.trim() ? (
-          <p className="pos-receipt-phone">{receipt.branchPhone.trim()}</p>
+          <p className="pos-receipt-phone text-[10px] leading-tight">
+            {receipt.branchPhone.trim()}
+          </p>
         ) : null}
         {receipt.branchEmail?.trim() ? (
-          <p className="pos-receipt-email">{receipt.branchEmail.trim()}</p>
+          <p className="pos-receipt-email text-[10px] leading-tight">
+            {receipt.branchEmail.trim()}
+          </p>
         ) : null}
         {receipt.branchWebsite?.trim() ? (
-          <p className="pos-receipt-website">{receipt.branchWebsite.trim()}</p>
+          <p className="pos-receipt-website text-[10px] leading-tight">
+            {receipt.branchWebsite.trim()}
+          </p>
         ) : null}
       </header>
 
       <hr className="pos-receipt-rule" />
 
       <section className="pos-receipt-meta space-y-0.5" aria-label="Sale details">
-        <p>Receipt No.: {receiptNo}</p>
+        <p>Receipt {receiptNo}</p>
         <p className="pos-receipt-date">{formatSlipWhen(receipt.soldAt)}</p>
         {receipt.servedByName?.trim() ? (
-          <p>User: {receipt.servedByName.trim()}</p>
+          <p>Served by {receipt.servedByName.trim()}</p>
         ) : null}
-        {receipt.orderNumber != null ? (
-          <p>Order No.: {receipt.orderNumber}</p>
-        ) : null}
+        {receipt.orderNumber != null ? <p>Order {receipt.orderNumber}</p> : null}
         {receipt.customerName?.trim() ? (
           <p className="pos-receipt-customer">
-            Customer: {receipt.customerName.trim()}
+            Customer {receipt.customerName.trim()}
           </p>
         ) : null}
       </section>
@@ -144,8 +166,10 @@ export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot })
       <hr className="pos-receipt-rule" />
 
       <section className="pos-receipt-totals space-y-0.5" aria-label="Payment summary">
-        <SlipMoney label="Items count" value={String(receipt.lines.length)} />
-        <SlipMoney label="Subtotal" value={formatSlipAmount(subtotal)} />
+        <SlipMoney label="Items" value={String(receipt.lines.length)} />
+        {slipShowsSubtotal(subtotal, receipt.grandTotal) ? (
+          <SlipMoney label="Subtotal" value={formatSlipAmount(subtotal)} />
+        ) : null}
         {receipt.taxTotal != null && receipt.taxTotal > 0 ? (
           <SlipMoney label={taxLabel} value={formatSlipAmount(receipt.taxTotal)} />
         ) : null}
@@ -161,16 +185,15 @@ export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot })
               value={formatSlipAmount(payment.amount)}
             />
             {payment.reference?.trim() ? (
-              <p>Ref: {payment.reference.trim()}</p>
+              <p>Ref {payment.reference.trim()}</p>
             ) : null}
           </div>
         ))}
-        <SlipMoney label="Paid amount" value={formatSlipAmount(receipt.grandTotal)} />
-        {receipt.cashReceived != null ? (
+        {slipShowsTender(receipt) ? (
           <>
             <SlipMoney
-              label="Received"
-              value={formatSlipAmount(receipt.cashReceived)}
+              label="Tendered"
+              value={formatSlipAmount(receipt.cashReceived ?? 0)}
             />
             <SlipMoney
               label={
@@ -214,7 +237,7 @@ export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot })
       {receipt.paybills && receipt.paybills.length > 0 ? (
         <>
           <hr className="pos-receipt-rule" />
-          <footer className="space-y-0.5">
+          <footer className="pos-receipt-closing space-y-0.5 text-center">
             {receipt.paybills.map((bill) => (
               <p key={`${bill.number}-${bill.account}`}>
                 Paybill: {bill.number}
@@ -226,7 +249,14 @@ export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot })
       ) : null}
 
       {receipt.tillNumber?.trim() ? (
-        <p className="mt-0.5">M-Pesa Till: {receipt.tillNumber.trim()}</p>
+        <>
+          {receipt.paybills && receipt.paybills.length > 0 ? null : (
+            <hr className="pos-receipt-rule" />
+          )}
+          <p className="pos-receipt-closing mt-1 text-center">
+            M-Pesa Till {receipt.tillNumber.trim()}
+          </p>
+        </>
       ) : null}
     </>
   );

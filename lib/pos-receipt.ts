@@ -308,21 +308,45 @@ export function formatSlipReceiptNo(
   return `${lead}${body}`;
 }
 
-/** `1/31/2026 6:20:42 PM` */
+/**
+ * `8 Dec 2026, 8:26 AM` in Nairobi. Day first, no seconds — `12/8/2026` reads
+ * as either 12 August or 8 December. Text that is not a date is returned as given.
+ */
 export function formatSlipWhen(isoOrDisplay: string): string {
   const d = new Date(isoOrDisplay);
   if (Number.isNaN(d.getTime())) return isoOrDisplay;
-  return d
-    .toLocaleString("en-US", {
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true,
-    })
-    .replace(", ", " ");
+  const formatted = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Nairobi",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).format(d);
+  return formatted.replace(/\s*(am|pm)\s*$/i, (mark) =>
+    /pm/i.test(mark) ? " PM" : " AM",
+  );
+}
+
+/** A matching subtotal only repeats the total. */
+export function slipShowsSubtotal(subtotal: number, grandTotal: number): boolean {
+  return Math.round(subtotal * 100) !== Math.round(grandTotal * 100);
+}
+
+/** Cash came back as change, or the extra was kept on the customer's wallet. */
+export function slipShowsTender(receipt: {
+  cashReceived?: number | null;
+  changeGiven?: number | null;
+  walletCredited?: number | null;
+}): boolean {
+  if (receipt.cashReceived == null || !Number.isFinite(receipt.cashReceived)) {
+    return false;
+  }
+  if (receipt.walletCredited != null && receipt.walletCredited > 0.001) {
+    return true;
+  }
+  return receipt.changeGiven != null && Math.abs(receipt.changeGiven) > 0.001;
 }
 
 export function slipQrText(receipt: PosReceiptSnapshot): string | null {
