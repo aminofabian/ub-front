@@ -32308,6 +32308,17 @@ export interface components {
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+            /** @description What this payment was for, in plain language. */
+            purpose?: string;
+            /** @description The customer, plan period, theme, or bill that purpose does not already name. */
+            purposeDetail?: string;
+            /**
+             * @description kiosk when the tenant paid Kiosk; shop when the money was collected for the shop.
+             * @enum {string}
+             */
+            settlesTo?: "kiosk" | "shop";
+            /** @description Goods or services covered, when the payment can be itemised. */
+            lines?: string[];
         };
         KioskPayAccountSummary: {
             /** Format: int64 */

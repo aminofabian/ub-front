@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   Globe2,
+  Laptop,
   MessageSquareText,
   Package,
   Sparkles,
@@ -42,6 +43,11 @@ const CHARGE_META: Record<
     label: "Kiosk Pay top-up",
     short: "Float",
     Icon: WalletCards,
+  },
+  DESKTOP_LICENSE_PURCHASE: {
+    label: "Desktop licence",
+    short: "Desktop",
+    Icon: Laptop,
   },
 };
 
@@ -187,6 +193,11 @@ function PaymentRow({
 }) {
   const meta = chargeMeta(p.contextType);
   const Icon = meta.Icon;
+  const what = p.purpose?.trim() || meta.label;
+  const specific =
+    p.purposeDetail?.trim() ||
+    (p.lines && p.lines.length > 0 ? p.lines.slice(0, 3).join(", ") : "");
+  const trail = specific || p.gatewayTransactionId || p.phoneNumber;
   return (
     <li>
       <Link
@@ -219,7 +230,7 @@ function PaymentRow({
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-[13px] font-semibold tracking-[-0.015em] text-[var(--op-ink)]">
-            {meta.label}
+            {what}
             <span className="font-normal text-[var(--op-muted)]">
               {" · "}
               {p.businessName ?? "Unknown shop"}
@@ -229,7 +240,7 @@ function PaymentRow({
             className="mt-0.5 truncate text-[11px] tabular-nums text-[var(--op-muted)]"
             style={{ fontFamily: MONO }}
           >
-            {p.gatewayTransactionId ?? p.phoneNumber}
+            {trail}
           </p>
         </div>
         <div className="shrink-0 text-right">
@@ -342,7 +353,7 @@ export function PlatformPaymentsLedger({
               Till book
             </h2>
             <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-[var(--op-muted)]">
-              Money paid to Kiosk — SMS credits, packages, domains, and float top-ups.
+              Money paid to Kiosk — SMS credits, packages, domains, desktop licences, and float top-ups.
             </p>
           </div>
 

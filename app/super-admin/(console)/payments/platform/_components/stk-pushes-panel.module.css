@@ -522,11 +522,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
   gap: 0.35rem 0.5rem;
 }
 
 .shop {
   min-width: 0;
+  flex: 1;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -537,8 +539,75 @@
   color: var(--stk-ink);
 }
 
-.amount {
+.slug {
+  font-weight: 450;
+  color: color-mix(in srgb, var(--stk-ink) 48%, white);
+}
+
+.where {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--stk-accent);
+}
+
+.what {
+  margin-top: 0.35rem;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.35;
+  color: var(--stk-ink);
+}
+
+.detail {
   margin-top: 0.15rem;
+  font-size: 13px;
+  line-height: 1.4;
+  color: color-mix(in srgb, var(--stk-ink) 72%, white);
+}
+
+.lines {
+  margin: 0.35rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lines li {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--stk-ink);
+}
+
+.lines li::before {
+  content: "– ";
+  color: color-mix(in srgb, var(--stk-ink) 40%, white);
+}
+
+.facts {
+  margin-top: 0.55rem;
+  display: grid;
+  grid-template-columns: 5.25rem minmax(0, 1fr);
+  gap: 0.18rem 0.65rem;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.facts dt {
+  color: color-mix(in srgb, var(--stk-ink) 48%, white);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  color: var(--stk-ink);
+}
+
+.amount {
+  margin-top: 0;
+  flex-shrink: 0;
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.02em;

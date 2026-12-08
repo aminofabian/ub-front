@@ -761,6 +761,14 @@ export type GatewayStkPushOpsRecord = {
   confirmedAt: string | null;
   createdAt: string | null;
   updatedAt: string | null;
+  /** What the money was for: "500 SMS credits", "Receipt 1042", "palmart.co.ke". */
+  purpose?: string | null;
+  /** Customer, plan period, theme, or bill. */
+  purposeDetail?: string | null;
+  /** kiosk when the tenant paid Kiosk; shop when it was collected for the shop. */
+  settlesTo?: string | null;
+  /** Goods or services covered, when the payment can be itemised. */
+  lines?: string[] | null;
 };
 
 export async function fetchPlatformStkPushes(opts?: {

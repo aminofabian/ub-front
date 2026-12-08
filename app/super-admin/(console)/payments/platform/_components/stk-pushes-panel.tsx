@@ -24,6 +24,15 @@ import { cn } from "@/lib/utils";
 import { money, shortId } from "./platform-payments-panels";
 import styles from "./stk-pushes-panel.module.css";
 
+const KIOSK_CONTEXTS = new Set([
+  "SMS_CREDIT_PURCHASE",
+  "SUBSCRIPTION_RENEWAL",
+  "DOMAIN_ORDER",
+  "DOMAIN_THEME_OFFER",
+  "KIOSK_PAY_TOPUP",
+  "DESKTOP_LICENSE_PURCHASE",
+]);
+
 type StatusFilter = "all" | "pending" | "success" | "failed";
 
 const STATUS_FILTERS: { id: StatusFilter; label: string }[] = [
@@ -107,6 +116,9 @@ export function StkPushesPanel({
         p.gatewayCheckoutId,
         p.merchantReference,
         p.contextType,
+        p.purpose,
+        p.purposeDetail,
+        p.lines?.join(" "),
         p.gatewayType,
         p.failureReason,
       ]
@@ -201,8 +213,9 @@ export function StkPushesPanel({
         </div>
         <h3 className={styles.stageTitle}>Phone → PIN → receipt</h3>
         <p className={styles.stageHint}>
-          Every row below is one prompt on a customer&apos;s handset. Watch the
-          stages cycle — real pending pushes hold on PIN.
+          Every row below is one prompt: which shop, what the money was for,
+          and whether it reached Kiosk or the shop till. Real pending pushes
+          hold on PIN.
         </p>
 
         <ol className={styles.pipeline}>
@@ -320,7 +333,7 @@ export function StkPushesPanel({
             className={cn(dashboardInputClass(), "h-9 pl-8 text-[13px]")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search shop, phone, receipt…"
+            placeholder="Search shop, what was paid, phone, receipt…"
             aria-label="Search STK pushes"
           />
         </label>
@@ -372,6 +385,12 @@ function StkPushRow({ push: p }: { push: GatewayStkPushOpsRecord }) {
   const amount = typeof p.amount === "number" ? p.amount : Number(p.amount);
   const Icon =
     p.status === "success" ? Check : p.status === "failed" ? X : Smartphone;
+  const shop = p.businessName?.trim() || shortId(p.businessId);
+  const what = p.purpose?.trim() || (p.contextType ? formatContext(p.contextType) : "Payment");
+  const toKiosk =
+    p.settlesTo === "kiosk" ||
+    (p.settlesTo == null && p.contextType != null && KIOSK_CONTEXTS.has(p.contextType));
+  const lines = (p.lines ?? []).map((line) => line.trim()).filter(Boolean);
 
   return (
     <li
@@ -396,7 +415,18 @@ function StkPushRow({ push: p }: { push: GatewayStkPushOpsRecord }) {
         <div className={styles.body}>
           <div className={styles.head}>
             <p className={styles.shop}>
-              {p.businessName?.trim() || shortId(p.businessId)}
+              {shop}
+              {p.businessSlug ? (
+                <span className={styles.slug}> · {p.businessSlug}</span>
+              ) : null}
+            </p>
+            <p className={styles.amount}>
+              {money(Number.isFinite(amount) ? amount : 0)}
+            </p>
+          </div>
+          <div className={styles.head}>
+            <p className={styles.where}>
+              {toKiosk ? "Paid to Kiosk" : "Collected for the shop"}
             </p>
             <Badge
               variant={
@@ -411,28 +441,43 @@ function StkPushRow({ push: p }: { push: GatewayStkPushOpsRecord }) {
               {p.status}
             </Badge>
           </div>
-          <p className={styles.amount}>
-            {money(Number.isFinite(amount) ? amount : 0)}
-          </p>
-          <p className={styles.meta}>
-            {formatPhone(p.phoneNumber)}
-            {p.contextType ? ` · ${formatContext(p.contextType)}` : ""}
-            {p.gatewayType ? ` · ${p.gatewayType}` : ""}
-          </p>
-          {p.gatewayTransactionId ? (
-            <p className={styles.receipt}>Receipt {p.gatewayTransactionId}</p>
-          ) : (
-            <p className={styles.checkout} title={p.gatewayCheckoutId}>
-              Checkout {p.gatewayCheckoutId}
-            </p>
-          )}
+          <p className={styles.what}>{what}</p>
+          {p.purposeDetail?.trim() ? (
+            <p className={styles.detail}>{p.purposeDetail.trim()}</p>
+          ) : null}
+          {lines.length > 0 ? (
+            <ul className={styles.lines}>
+              {lines.map((line, index) => (
+                <li key={`${index}-${line}`}>{line}</li>
+              ))}
+            </ul>
+          ) : null}
+          <dl className={styles.facts}>
+            <dt>Phone</dt>
+            <dd>{formatPhone(p.phoneNumber)}</dd>
+            <dt>Rail</dt>
+            <dd>{p.gatewayType || "—"}</dd>
+            <dt>Receipt</dt>
+            <dd>{p.gatewayTransactionId || "Not confirmed"}</dd>
+            <dt>Reference</dt>
+            <dd>{p.merchantReference || "—"}</dd>
+            <dt>Checkout</dt>
+            <dd title={p.gatewayCheckoutId}>{p.gatewayCheckoutId || "—"}</dd>
+            <dt>Asked</dt>
+            <dd>{formatWhen(p.createdAt)}</dd>
+            {p.confirmedAt ? (
+              <>
+                <dt>Confirmed</dt>
+                <dd>{formatWhen(p.confirmedAt)}</dd>
+              </>
+            ) : null}
+          </dl>
           {p.failureReason ? (
             <p className={styles.fail} title={p.failureReason}>
               {p.failureReason}
             </p>
           ) : null}
           <div className={styles.footer}>
-            <p className={styles.when}>{formatWhen(p.createdAt)}</p>
             <Link
               href={`${APP_ROUTES.superAdminBusinesses}/${p.businessId}`}
               className={styles.openLink}

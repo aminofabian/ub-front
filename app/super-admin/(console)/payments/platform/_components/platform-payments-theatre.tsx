@@ -51,7 +51,7 @@ export const PLATFORM_PAYMENTS_NAV: PlatformPaymentsNavItem[] = [
   {
     id: "stk-pushes",
     label: "STK pushes",
-    hint: "Every M-Pesa prompt across shops — success, pending, failed.",
+    hint: "Every M-Pesa prompt — the shop, what it was for, and where the money went.",
     icon: Smartphone,
   },
   {
