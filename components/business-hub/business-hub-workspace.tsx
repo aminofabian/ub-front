@@ -268,6 +268,12 @@ export function BusinessHubWorkspace() {
     [featureFlags, business?.hubAlerts?.volume],
   );
   const showButcherCounter = isButcherPosEnabled(featureFlags) && canQuickSale;
+  const hubRoleKey = me?.role?.key?.trim().toLowerCase() ?? "";
+  const showClerkInHeader =
+    (hubRoleKey === "owner" ||
+      hubRoleKey === "admin" ||
+      hubRoleKey === "administrator") &&
+    !showButcherCounter;
   const shopEnabled = featureFlags?.shop !== false;
 
   const roleKey = me?.role?.key?.trim().toLowerCase();
@@ -1616,6 +1622,15 @@ export function BusinessHubWorkspace() {
       }
       headerActions={
         <>
+          {showClerkInHeader ? (
+            <Link
+              href={APP_ROUTES.clerk}
+              className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[var(--hub-rule,#E7E3D8)] bg-white px-2.5 text-[12px] font-semibold text-[var(--hub-ink,#14211C)] transition-colors hover:border-[#0f766e] hover:text-[#0f766e] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e]/35"
+            >
+              <Store className="size-3.5 shrink-0" aria-hidden />
+              Clerk
+            </Link>
+          ) : null}
           <ChoosePackageButton />
           <HubLiveStatus
             businessActive={business?.active !== false}

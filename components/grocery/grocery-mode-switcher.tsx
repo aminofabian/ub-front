@@ -71,14 +71,14 @@ export function GroceryModeSwitcher({
             title={meta.hint}
             onClick={() => onChange(id)}
             className={cn(
-              "inline-flex h-8 min-w-0 items-center gap-1 rounded-none px-2.5 text-[12px] font-semibold tracking-[-0.02em] transition-colors",
+              "inline-flex h-8 shrink-0 items-center gap-1 whitespace-nowrap rounded-none px-2.5 text-[12px] font-semibold tracking-[-0.02em] transition-colors",
               active
-                ? "bg-white text-[var(--pos-primary,#0f766e)]"
+                ? "bg-white text-[var(--pos-primary,#0f766e)] shadow-[inset_0_-2px_0_0_var(--pos-primary,#0f766e)]"
                 : "text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)] hover:text-[var(--order-ink,#15231f)]",
             )}
           >
             <Icon className="size-3 shrink-0" strokeWidth={2.25} aria-hidden />
-            <span className="truncate">{meta.label}</span>
+            <span>{meta.label}</span>
           </button>
         );
       })}
@@ -96,5 +96,19 @@ export function groceryModeTitle(mode: GroceryCounterMode): string {
       return "Edit stock";
     default:
       return "Counter";
+  }
+}
+
+/** One sentence for the job the clerk is in. Swaps with the mode. */
+export function groceryModeJob(mode: GroceryCounterMode): string {
+  switch (mode) {
+    case "spoils":
+      return "Tap a product to write it off.";
+    case "stockIn":
+      return "Receive a delivery from a supplier.";
+    case "stockEdit":
+      return "Tap a product to set how many are on hand.";
+    default:
+      return "Tap a product or scan to build this sale.";
   }
 }

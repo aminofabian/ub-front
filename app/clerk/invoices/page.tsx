@@ -931,13 +931,7 @@ function InvoiceDetailModal({
               {statusLabel}
             </span>
             <div className="min-w-0">
-              <h3
-                className="truncate text-[1.35rem] font-normal tracking-[-0.02em] text-[var(--op-ink)]"
-                style={{
-                  fontFamily:
-                    'var(--font-georgia-trial), Georgia, "Times New Roman", serif',
-                }}
-              >
+              <h3 className="truncate font-heading text-[15px] font-semibold leading-tight tracking-[-0.02em] text-[var(--order-ink,#15231f)]">
                 Invoice detail
               </h3>
               {invoice.createdAt && (

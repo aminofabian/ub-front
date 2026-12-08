@@ -1107,16 +1107,62 @@ html[data-branch-nudge="pick"] select[data-shell-branch-select] {
 /* ── Standalone grocery POS (/grocery) — iPad app frame ─────────────── */
 .grocery-app-root {
     background: #fff;
-    /* Trial face for the grocery counter. One regular cut. */
-    font-family: var(--font-georgia-trial), Georgia, "Times New Roman", serif;
-}
-
-.grocery-app-root :where(.font-sans, .font-heading, .font-manrope) {
-    font-family: var(--font-georgia-trial), Georgia, "Times New Roman", serif;
+    font-family: var(--font-sans), "Avenir Next", "Segoe UI", system-ui, sans-serif;
 }
 
 .dark .grocery-app-root {
     background: var(--background);
+}
+
+/* Clerk counter: a tap lands, a saved count stamps, a sent sale arrives.
+   Everyday motion is transform/opacity under 220ms. Reduced motion keeps
+   the colour change and drops the movement. */
+@keyframes clerk-stamp {
+    from {
+        opacity: 0.55;
+        transform: scale(0.92);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.clerk-stamp {
+    display: inline-block;
+    transform-origin: center;
+    animation: clerk-stamp 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+@keyframes clerk-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.clerk-win-overlay {
+    animation: clerk-fade 180ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+@keyframes clerk-win-in {
+    from {
+        opacity: 0;
+        transform: scale(0.96);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+.clerk-win-card {
+    animation: clerk-win-in 220ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .clerk-stamp,
+    .clerk-win-card {
+        animation: clerk-fade 160ms ease;
+    }
 }
 
 /* Premium storefront animations */
@@ -6213,6 +6259,7 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
     min-width: 3.5rem;
     flex-shrink: 0;
     text-align: right;
+    white-space: nowrap;
     font-variant-numeric: tabular-nums;
 }
 
@@ -6519,6 +6566,11 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
 
     #pos-receipt-print .pos-receipt-money-value {
         min-width: 16mm !important;
+        white-space: nowrap !important;
+    }
+
+    #pos-receipt-print .pos-receipt-slip-line + .pos-receipt-slip-line {
+        margin-top: 3pt !important;
     }
 
     #pos-receipt-print .pos-receipt-money-label {

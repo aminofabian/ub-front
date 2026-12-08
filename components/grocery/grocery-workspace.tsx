@@ -89,9 +89,21 @@ import { CashierReceiveTillDrawer } from "@/components/cashier/cashier-receive-t
 import { CashierOrderConfirmDrawer } from "@/components/cashier/cashier-order-confirm-drawer";
 import { TenantOrderDrawer } from "@/components/order/tenant-order-drawer";
 import {
+  GroceryLayoutSwitch,
+  GroceryProductLedger,
+} from "@/components/grocery/grocery-layout-switch";
+import {
   GroceryModeSwitcher,
+  groceryModeJob,
   groceryModeTitle,
 } from "@/components/grocery/grocery-mode-switcher";
+import {
+  CLERK_LAYOUT_CHANGED_EVENT,
+  parseClerkLayoutId,
+  readLocalClerkLayout,
+  writeLocalClerkLayout,
+  type ClerkLayoutId,
+} from "@/lib/clerk-layout";
 import { GroceryStockInPanel } from "@/components/grocery/grocery-stock-in-panel";
 import { GroceryStockEditDialog } from "@/components/grocery/grocery-stock-edit-dialog";
 import { GroceryStockEditPanel } from "@/components/grocery/grocery-stock-edit-panel";
@@ -295,6 +307,9 @@ function ProductCard({
   showOnHand = false,
   canEditImage = false,
   onImageUploaded,
+  justAdded = false,
+  justAddedTick = 0,
+  stockStampTick = null,
 }: {
   item: ItemSummaryRecord;
   shelfLine: string;
@@ -305,6 +320,9 @@ function ProductCard({
   showOnHand?: boolean;
   canEditImage?: boolean;
   onImageUploaded?: (itemId: string, imageUrl: string) => void;
+  justAdded?: boolean;
+  justAddedTick?: number;
+  stockStampTick?: number | null;
 }) {
   const thumb = itemListThumbnailUrl(item);
   const title = cashierItemPrimaryLabel(item);
@@ -338,8 +356,7 @@ function ProductCard({
             : `Add ${title} to cart`
       }
       className={cn(
-        "group relative flex flex-col overflow-hidden rounded-none border bg-white text-left",
-        "transition-[border-color] duration-150",
+        "action-tap group relative flex flex-col overflow-hidden rounded-none border bg-white text-left",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#0f766e)]",
         "touch-manipulation select-none",
         inCart
@@ -380,7 +397,13 @@ function ProductCard({
           {title}
         </p>
         {showOnHand ? (
-          <p className="mt-0.5 text-[10px] font-medium tabular-nums text-[var(--pos-primary,#0f766e)]">
+          <p
+            key={stockStampTick ?? "on-hand"}
+            className={cn(
+              "mt-0.5 text-[10px] font-medium tabular-nums text-[var(--pos-primary,#0f766e)]",
+              stockStampTick != null && "clerk-stamp",
+            )}
+          >
             {onHand} on hand
           </p>
         ) : null}
@@ -397,7 +420,13 @@ function ProductCard({
             {hasPrice ? amount : shelfLine || "—"}
           </p>
           {inCart ? (
-            <p className="mt-0.5 break-words font-heading text-[13px] font-semibold tabular-nums leading-snug tracking-[-0.02em] text-[var(--pos-primary,#0f766e)]">
+            <p
+              key={justAdded ? justAddedTick : "qty"}
+              className={cn(
+                "mt-0.5 break-words font-heading text-[13px] font-semibold tabular-nums leading-snug tracking-[-0.02em] text-[var(--pos-primary,#0f766e)]",
+                justAdded && "clerk-stamp",
+              )}
+            >
               {lineTotalSplit ? lineTotalSplit.amount : `×${cartQty}`}
             </p>
           ) : null}
@@ -496,6 +525,21 @@ export function GroceryWorkspace() {
     createGroceryDraftState(),
   );
   const [counterMode, setCounterMode] = useState<GroceryCounterMode>("sell");
+  const [clerkLayout, setClerkLayoutState] = useState<ClerkLayoutId>("shelf");
+  useEffect(() => {
+    setClerkLayoutState(readLocalClerkLayout());
+    const onLocal = (event: Event) => {
+      const detail = (event as CustomEvent<ClerkLayoutId>).detail;
+      setClerkLayoutState(parseClerkLayoutId(detail ?? readLocalClerkLayout()));
+    };
+    window.addEventListener(CLERK_LAYOUT_CHANGED_EVENT, onLocal);
+    return () => window.removeEventListener(CLERK_LAYOUT_CHANGED_EVENT, onLocal);
+  }, []);
+  const setClerkLayout = useCallback((id: ClerkLayoutId) => {
+    const next = parseClerkLayoutId(id);
+    writeLocalClerkLayout(next);
+    setClerkLayoutState(next);
+  }, []);
   const [parkedSell, setParkedSell] = useState<{
     lines: GroceryCartLine[];
     draft: GroceryDraftState;
@@ -595,6 +639,11 @@ export function GroceryWorkspace() {
   const showCounterNumber = groceryDraftsUi || groceryDraftsEnabled;
   const [cartPulse, setCartPulse] = useState(0);
   const [recentlyAddedKey, setRecentlyAddedKey] = useState<string | null>(null);
+  const [addedTick, setAddedTick] = useState(0);
+  const [stockStamp, setStockStamp] = useState<{
+    itemId: string;
+    tick: number;
+  } | null>(null);
 
   // Quick lookup of how much of each product is already in the cart —
   // both the running quantity and the running line total. Drives the count
@@ -943,12 +992,13 @@ export function GroceryWorkspace() {
     };
   }, [online, currency, hits, browseCatalog, branchId]);
 
-  // Clear "recently added" highlight after animation
+  // Clear "recently added" highlight after the land. Tick restarts it
+  // when the same line is tapped again.
   useEffect(() => {
     if (!recentlyAddedKey) return;
     const t = window.setTimeout(() => setRecentlyAddedKey(null), 400);
     return () => window.clearTimeout(t);
-  }, [recentlyAddedKey]);
+  }, [recentlyAddedKey, addedTick]);
 
   // Keyboard shortcut: ⌘/Ctrl+K focuses search.
   useEffect(() => {
@@ -1053,6 +1103,7 @@ export function GroceryWorkspace() {
           }),
         );
         setRecentlyAddedKey(existingKey);
+        setAddedTick((n) => n + 1);
       } else {
         const newLine: GroceryCartLine = {
           key: crypto.randomUUID(),
@@ -1074,6 +1125,7 @@ export function GroceryWorkspace() {
         };
         setLines((prev) => [...prev, newLine]);
         setRecentlyAddedKey(newLine.key);
+        setAddedTick((n) => n + 1);
       }
       setCartPulse((n) => n + 1);
       if (counterMode === "sell") {
@@ -1537,6 +1589,10 @@ export function GroceryWorkspace() {
         ? cashierItemPrimaryLabel(source)
         : "Item";
       setLastStockEdit({ label, qty });
+      setStockStamp((prev) => ({
+        itemId,
+        tick: (prev?.tick ?? 0) + 1,
+      }));
       toast.success(`${label} set to ${qty.toLocaleString("en-KE")}.`);
     },
     [departmentCatalog, hits, stockEditItem],
@@ -1561,6 +1617,10 @@ export function GroceryWorkspace() {
       setImageEditMode(false);
     }
   }, [canEditProductImages, imageEditMode]);
+
+  const recentlyAddedItemId = recentlyAddedKey
+    ? (lines.find((line) => line.key === recentlyAddedKey)?.itemId ?? null)
+    : null;
 
   // ── Render ───────────────────────────────────────────────────────
 
@@ -1609,6 +1669,9 @@ export function GroceryWorkspace() {
               >
                 {groceryModeTitle(counterMode)}
               </h1>
+              <p className={cn("truncate text-[11px] leading-tight", salesMute)}>
+                {groceryModeJob(counterMode)}
+              </p>
               <div
                 className={cn(
                   "mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]",
@@ -1677,15 +1740,9 @@ export function GroceryWorkspace() {
               compact
               cupsName={receiptPrinter.cupsName}
               branchId={receiptPrinter.branchId}
-              className="order-3 w-full sm:order-0 sm:w-auto"
+              className="order-2 w-full sm:order-0 sm:w-auto"
             />
-            <GroceryModeSwitcher
-              mode={counterMode}
-              modes={availableModes}
-              onChange={switchCounterMode}
-              className="order-2 w-full sm:order-1 sm:w-auto"
-            />
-            <div className="order-1 flex shrink-0 items-center gap-1 sm:order-2">
+            <div className="order-1 flex shrink-0 items-center gap-1 sm:order-1">
             {allowGroceryOrderPad ? (
               <button
                 type="button"
@@ -1768,6 +1825,21 @@ export function GroceryWorkspace() {
             </button>
             </div>
           </div>
+        </div>
+        <div className="flex items-center gap-2 overflow-x-auto border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-3 py-1 sm:px-4">
+          {availableModes.length > 1 ? (
+            <GroceryModeSwitcher
+              mode={counterMode}
+              modes={availableModes}
+              onChange={switchCounterMode}
+              className="w-max max-w-none shrink-0"
+            />
+          ) : null}
+          <GroceryLayoutSwitch
+            value={clerkLayout}
+            onChange={setClerkLayout}
+            className="ml-auto shrink-0"
+          />
         </div>
       </header>
 
@@ -1966,6 +2038,20 @@ export function GroceryWorkspace() {
                       Try a different term or use Scan for barcodes.
                     </p>
                   </div>
+                ) : clerkLayout === "ledger" ? (
+                  <GroceryProductLedger
+                    items={hits}
+                    lineData={lineDataByItem}
+                    shelfLineFor={(id) =>
+                      tileShelfLine(online, tileShelfPrices, id)
+                    }
+                    showOnHand={counterMode === "stockEdit"}
+                    onPick={addLine}
+                    justAddedItemId={recentlyAddedItemId}
+                    justAddedTick={addedTick}
+                    stockStampItemId={stockStamp?.itemId ?? null}
+                    stockStampTick={stockStamp?.tick ?? 0}
+                  />
                 ) : (
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                     {hits.map((item) => {
@@ -1986,6 +2072,11 @@ export function GroceryWorkspace() {
                           showOnHand={counterMode === "stockEdit"}
                           canEditImage={imageEditMode}
                           onImageUploaded={applyProductImage}
+                          justAdded={recentlyAddedItemId === item.id}
+                          justAddedTick={addedTick}
+                          stockStampTick={
+                            stockStamp?.itemId === item.id ? stockStamp.tick : null
+                          }
                         />
                       );
                     })}
@@ -2027,6 +2118,20 @@ export function GroceryWorkspace() {
                       </p>
                     ) : null}
                   </div>
+                ) : clerkLayout === "ledger" ? (
+                  <GroceryProductLedger
+                    items={browseCatalog}
+                    lineData={lineDataByItem}
+                    shelfLineFor={(id) =>
+                      tileShelfLine(online, tileShelfPrices, id)
+                    }
+                    showOnHand={counterMode === "stockEdit"}
+                    onPick={addLine}
+                    justAddedItemId={recentlyAddedItemId}
+                    justAddedTick={addedTick}
+                    stockStampItemId={stockStamp?.itemId ?? null}
+                    stockStampTick={stockStamp?.tick ?? 0}
+                  />
                 ) : (
                   <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 sm:gap-2 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
                     {browseCatalog.map((item) => {
@@ -2047,6 +2152,11 @@ export function GroceryWorkspace() {
                           showOnHand={counterMode === "stockEdit"}
                           canEditImage={imageEditMode}
                           onImageUploaded={applyProductImage}
+                          justAdded={recentlyAddedItemId === item.id}
+                          justAddedTick={addedTick}
+                          stockStampTick={
+                            stockStamp?.itemId === item.id ? stockStamp.tick : null
+                          }
                         />
                       );
                     })}
@@ -2084,6 +2194,7 @@ export function GroceryWorkspace() {
             <GroceryStockEditPanel
               lastLabel={lastStockEdit?.label}
               lastQty={lastStockEdit?.qty}
+              stampTick={stockStamp?.tick ?? 0}
             />
           ) : (
             <>
@@ -2130,6 +2241,7 @@ export function GroceryWorkspace() {
                   online={online}
                   pulseSignal={cartPulse}
                   recentlyAddedKey={recentlyAddedKey}
+                  landTick={addedTick}
                   counterNumber={
                     counterMode === "sell" && showCounterNumber
                       ? draftState.counterNumber
@@ -2314,6 +2426,7 @@ export function GroceryWorkspace() {
                 <GroceryStockEditPanel
                   lastLabel={lastStockEdit?.label}
                   lastQty={lastStockEdit?.qty}
+                  stampTick={stockStamp?.tick ?? 0}
                 />
               </div>
             ) : (
@@ -2370,6 +2483,7 @@ export function GroceryWorkspace() {
                     online={online}
                     pulseSignal={cartPulse}
                     recentlyAddedKey={recentlyAddedKey}
+                  landTick={addedTick}
                     compact
                     onClose={() => setShowCartDrawer(false)}
                     counterNumber={

@@ -167,8 +167,8 @@ export function GroceryInvoiceSuccess({
   const status = statusConfig[lifecycle];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 animate-in fade-in duration-200">
-      <div className="relative w-full max-w-md overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white dark:bg-card animate-in zoom-in-95 fade-in duration-300">
+    <div className="clerk-win-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="clerk-win-card relative w-full max-w-md overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white dark:bg-card">
         <button
           type="button"
           onClick={onClose}

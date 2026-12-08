@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   ShoppingBasket,
   Trash2,
@@ -67,6 +67,8 @@ type GroceryInvoiceCartProps = {
   pulseSignal?: number;
   /** Most recently added line key — used for entry animation. */
   recentlyAddedKey?: string | null;
+  /** Bumps when the same line is added again so the land can replay. */
+  landTick?: number;
   /** Renders without the side panel chrome (used inside bottom sheet). */
   compact?: boolean;
   /** Optional close handler shown in compact (bottom sheet) variant. */
@@ -142,6 +144,7 @@ function CartLineItem({
   allowWeighedToggle,
   weighedToggleBusy,
   isRecentlyAdded,
+  landTick = 0,
 }: {
   line: GroceryCartLine;
   currency: string;
@@ -155,7 +158,19 @@ function CartLineItem({
   allowWeighedToggle?: boolean;
   weighedToggleBusy?: boolean;
   isRecentlyAdded?: boolean;
+  landTick?: number;
 }) {
+  const rowRef = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!isRecentlyAdded) return;
+    const row = rowRef.current;
+    if (!row) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    row.animate(
+      [{ transform: "translateY(-6px)" }, { transform: "translateY(0)" }],
+      { duration: 160, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    );
+  }, [isRecentlyAdded, landTick]);
   const weighed = line.isWeighed === true;
   const lineTotal = round2(line.quantity * line.unitPrice);
   const priceLabel = formatShelfPriceLabel(line.unitPrice, currency);
@@ -164,6 +179,7 @@ function CartLineItem({
 
   return (
     <li
+      ref={rowRef}
       className={cn(
         "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 border-b border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)] px-2.5 py-1.5 touch-manipulation select-none dark:border-border/40",
         isRecentlyAdded &&
@@ -273,6 +289,7 @@ export function GroceryInvoiceCart({
   online,
   syncStatus,
   recentlyAddedKey,
+  landTick = 0,
   compact,
   onClose,
   mode = "sell",
@@ -309,24 +326,26 @@ export function GroceryInvoiceCart({
         )}
       >
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-baseline gap-1.5">
-            <h2
-              className="truncate text-[1.35rem] font-normal tracking-[-0.02em] text-[var(--op-ink)]"
-              style={{
-                fontFamily:
-                  'var(--font-georgia-trial), Georgia, "Times New Roman", serif',
-              }}
-            >
-              {title}
-            </h2>
-            {!isEmpty ? (
-              <span className="shrink-0 text-[10px] font-semibold tabular-nums text-muted-foreground">
-                {lineCount} line{lineCount === 1 ? "" : "s"}
-                {Math.abs(cartItemCount - lineCount) > 0.001
-                  ? ` · ${formatCartQtyLabel(cartItemCount)} qty`
-                  : null}
-              </span>
-            ) : null}
+          <div className="flex min-w-0 items-baseline justify-between gap-2">
+            <div className="flex min-w-0 items-baseline gap-1.5">
+              <h2 className="truncate font-heading text-[15px] font-semibold leading-tight tracking-[-0.02em] text-[var(--order-ink,#15231f)]">
+                {title}
+              </h2>
+              {!isEmpty ? (
+                <span className="shrink-0 text-[10px] font-semibold tabular-nums text-muted-foreground">
+                  {lineCount} line{lineCount === 1 ? "" : "s"}
+                  {Math.abs(cartItemCount - lineCount) > 0.001
+                    ? ` · ${formatCartQtyLabel(cartItemCount)} qty`
+                    : null}
+                </span>
+              ) : null}
+            </div>
+            <span className="shrink-0 font-heading text-[15px] font-semibold tabular-nums tracking-[-0.03em] text-[var(--pos-primary,#0f766e)]">
+              {isSpoils
+                ? formatCartQtyLabel(cartItemCount)
+                : (formatShelfPriceLabel(grandTotal, currency) ??
+                  `${currency} ${grandTotal.toFixed(2)}`)}
+            </span>
           </div>
           <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
             <p className="min-w-0 truncate text-[10px] leading-none text-muted-foreground">
@@ -374,17 +393,13 @@ export function GroceryInvoiceCart({
               strokeWidth={1.5}
               aria-hidden
             />
-            <p
-              className="mt-2 text-[1.8rem] font-normal leading-[1.05] tracking-[-0.02em] text-[var(--op-ink)]"
-              style={{
-                fontFamily:
-                  'var(--font-georgia-trial), Georgia, "Times New Roman", serif',
-              }}
-            >
-              Nothing in this sale.
+            <p className="mt-2 font-heading text-[15px] font-semibold leading-tight tracking-[-0.02em] text-[var(--order-ink,#15231f)]">
+              {isSpoils ? "Nothing to write off." : "Nothing in this sale."}
             </p>
             <p className="max-w-[18rem] text-[12px] leading-[1.7] text-[var(--op-muted)]">
-              Tap a product or scan a barcode to begin.
+              {isSpoils
+                ? "Tap a product to write it off."
+                : "Tap a product or scan a barcode."}
             </p>
           </div>
         ) : (
@@ -400,6 +415,7 @@ export function GroceryInvoiceCart({
                 allowWeighedToggle={allowWeighedToggle}
                 weighedToggleBusy={weighedToggleBusyItemId === line.itemId}
                 isRecentlyAdded={recentlyAddedKey === line.key}
+                landTick={recentlyAddedKey === line.key ? landTick : 0}
               />
             ))}
           </ul>

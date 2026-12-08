@@ -5,12 +5,14 @@ import { PencilLine } from "lucide-react";
 type GroceryStockEditPanelProps = {
   lastLabel?: string | null;
   lastQty?: number | null;
+  stampTick?: number;
 };
 
 /** Side rail copy for grocery Edit stock mode. */
 export function GroceryStockEditPanel({
   lastLabel,
   lastQty,
+  stampTick = 0,
 }: GroceryStockEditPanelProps) {
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -31,7 +33,12 @@ export function GroceryStockEditPanel({
             <span className="font-semibold">{lastLabel}</span>
             {" "}
             set to{" "}
-            <span className="font-semibold tabular-nums">{lastQty}</span>
+            <span
+              key={stampTick}
+              className="clerk-stamp font-semibold tabular-nums text-[var(--pos-primary,#0f766e)]"
+            >
+              {lastQty}
+            </span>
           </p>
         ) : (
           <p className="max-w-[14rem] text-[12px] leading-relaxed text-muted-foreground">
