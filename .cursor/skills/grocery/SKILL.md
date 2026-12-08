@@ -12,7 +12,7 @@ description: >-
 ## Architecture
 
 - **Route**: `app/grocery/` — **not** under `(dashboard)`. Uses `AuthenticatedShellGate` + `DashboardProvider`, **no** `AppShell` (no desktop sidebar).
-- **UI**: `components/grocery/grocery-workspace.tsx` — standalone full-viewport POS.
+- **UI**: `components/grocery/grocery-workspace.tsx` — standalone full-viewport POS. The cart can **Sell** (cash or an M-Pesa code, then pay the invoice) or **Forward** to a cashier. Sell needs `grocery.invoices.pay` (granted to `grocery_clerk` in V480; sign in again after that migration).
 - **Role landing**: `grocery_clerk` → `/grocery` via `lib/post-auth-destination.ts`.
 - **API**: Same-origin `/api/v1/*` BFF proxy. Grocery endpoints in `lib/grocery-api.ts`.
 

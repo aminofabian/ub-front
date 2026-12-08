@@ -7,6 +7,8 @@ import {
   Receipt,
   X,
   WifiOff,
+  Banknote,
+  Smartphone,
 } from "lucide-react";
 import {
   CashierQtyControl,
@@ -75,6 +77,20 @@ type GroceryInvoiceCartProps = {
   onClose?: () => void;
   /** Counter mode — changes title / CTA copy. Default sell. */
   mode?: "sell" | "spoils";
+  /**
+   * When the person may take payment, the cart offers Sell or Forward.
+   * Sell records the sale here (cash or an M-Pesa code). Forward is the cashier bill.
+   */
+  canTakePayment?: boolean;
+  settlement?: "sell" | "forward";
+  onSettlementChange?: (next: "sell" | "forward") => void;
+  payMethod?: "cash" | "mpesa_manual";
+  onPayMethodChange?: (next: "cash" | "mpesa_manual") => void;
+  /** Empty means the customer handed over the exact total. */
+  cashTender?: string;
+  onCashTenderChange?: (next: string) => void;
+  mpesaRef?: string;
+  onMpesaRefChange?: (next: string) => void;
   /** Active department label (Butchery, Fresh Produce, …). */
   departmentLabel?: string | null;
   /**
@@ -267,6 +283,24 @@ function CartLineItem({
   );
 }
 
+/** Cash handed over. A blank field is the exact total. */
+export function clerkCashSettlement(
+  tenderRaw: string,
+  grandTotal: number,
+): { received: number; change: number; short: boolean } {
+  const raw = tenderRaw.trim();
+  const received = raw === "" ? grandTotal : Number(raw);
+  if (!Number.isFinite(received) || received < 0) {
+    return { received: 0, change: 0, short: true };
+  }
+  const change = Math.round((received - grandTotal) * 100) / 100;
+  return {
+    received,
+    change: Math.max(0, change),
+    short: received + 0.001 < grandTotal,
+  };
+}
+
 // ── Main Cart Component ────────────────────────────────────────────
 
 export function GroceryInvoiceCart({
@@ -293,6 +327,15 @@ export function GroceryInvoiceCart({
   compact,
   onClose,
   mode = "sell",
+  canTakePayment = false,
+  settlement = "sell",
+  onSettlementChange,
+  payMethod = "cash",
+  onPayMethodChange,
+  cashTender = "",
+  onCashTenderChange,
+  mpesaRef = "",
+  onMpesaRefChange,
   departmentLabel,
   customerNameOnReceipt = false,
   customerName = "",
@@ -305,15 +348,32 @@ export function GroceryInvoiceCart({
   const lineCount = lines.length;
   const hasDiscount = Math.abs(subtotal - grandTotal) > 0.009;
   const isSpoils = mode === "spoils";
+  const takingPayment = !isSpoils && canTakePayment && settlement === "sell";
+  const cash = clerkCashSettlement(cashTender, grandTotal);
   const title = isSpoils
     ? "Spoils"
     : counterNumber != null && counterNumber > 0
       ? `Counter #${counterNumber}`
       : "Current Sale";
-  const ctaLabel = isSpoils ? "Record spoils" : "Forward to cashier";
+  const ctaLabel = isSpoils
+    ? "Record spoils"
+    : takingPayment
+      ? payMethod === "mpesa_manual"
+        ? "Sell · M-Pesa"
+        : "Sell · Cash"
+      : "Forward to cashier";
   const footerHint = isSpoils
     ? "Writes off stock as spoilage"
-    : "Pays at cashier";
+    : takingPayment
+      ? payMethod === "mpesa_manual"
+        ? "Records the sale as M-Pesa"
+        : cash.short
+          ? "Cash received is short of the total"
+          : cash.change > 0.001
+            ? `Change ${formatShelfPriceLabel(cash.change, currency) ?? `${currency} ${cash.change.toFixed(2)}`}`
+            : "Records the sale"
+      : "Pays at cashier";
+  const payBlocked = takingPayment && payMethod === "cash" && cash.short;
 
   return (
     <div className="relative flex h-full min-h-0 flex-col">
@@ -482,10 +542,108 @@ export function GroceryInvoiceCart({
             </div>
           ) : null}
 
+          {!isSpoils && canTakePayment ? (
+            <div className="mb-2 space-y-2">
+              <div
+                role="group"
+                aria-label="Finish this sale"
+                className="grid grid-cols-2 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)]"
+              >
+                {(
+                  [
+                    { id: "sell" as const, label: "Sell" },
+                    { id: "forward" as const, label: "Forward" },
+                  ]
+                ).map((option) => {
+                  const active = settlement === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={active}
+                      disabled={loading}
+                      onClick={() => onSettlementChange?.(option.id)}
+                      className={cn(
+                        "h-8 text-[12px] font-semibold",
+                        active
+                          ? "text-[var(--pos-primary,#0f766e)] shadow-[inset_0_-2px_0_0_var(--pos-primary,#0f766e)]"
+                          : "text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {takingPayment ? (
+                <>
+                  <div
+                    role="group"
+                    aria-label="How the customer pays"
+                    className="grid grid-cols-2 gap-1"
+                  >
+                    {(
+                      [
+                        { id: "cash" as const, label: "Cash", icon: Banknote },
+                        { id: "mpesa_manual" as const, label: "M-Pesa", icon: Smartphone },
+                      ]
+                    ).map((option) => {
+                      const active = payMethod === option.id;
+                      const Icon = option.icon;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          aria-pressed={active}
+                          disabled={loading}
+                          onClick={() => onPayMethodChange?.(option.id)}
+                          className={cn(
+                            "inline-flex h-8 items-center justify-center gap-1.5 border text-[12px] font-semibold",
+                            active
+                              ? "border-[var(--pos-primary,#0f766e)] text-[var(--pos-primary,#0f766e)]"
+                              : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]",
+                          )}
+                        >
+                          <Icon className="size-3.5 shrink-0" aria-hidden />
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {payMethod === "cash" ? (
+                    <label className="block">
+                      <span className="sr-only">Cash received</span>
+                      <input
+                        className="h-8 w-full border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-white px-2 text-[13px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#0f766e)]/35"
+                        inputMode="decimal"
+                        placeholder={`Cash received · exact ${grandTotal.toFixed(2)}`}
+                        value={cashTender}
+                        onChange={(e) => onCashTenderChange?.(e.target.value)}
+                        aria-label="Cash received"
+                      />
+                    </label>
+                  ) : (
+                    <label className="block">
+                      <span className="sr-only">M-Pesa code</span>
+                      <input
+                        className="h-8 w-full border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-white px-2 text-[13px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#0f766e)]/35"
+                        placeholder="M-Pesa code (optional)"
+                        value={mpesaRef}
+                        onChange={(e) => onMpesaRefChange?.(e.target.value)}
+                        autoCapitalize="characters"
+                        aria-label="M-Pesa code"
+                      />
+                    </label>
+                  )}
+                </>
+              ) : null}
+            </div>
+          ) : null}
+
           <button
             type="button"
             onClick={onGenerate}
-            disabled={loading || isEmpty}
+            disabled={loading || isEmpty || payBlocked}
             className={cn(
               "flex w-full items-center justify-center gap-1.5 rounded-none px-3 py-2.5 text-[12px] font-semibold",
               isSpoils

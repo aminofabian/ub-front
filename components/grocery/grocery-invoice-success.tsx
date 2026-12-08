@@ -21,6 +21,12 @@ type GroceryInvoiceSuccessProps = {
   currency?: string;
   /** Thermal print via Till Print Bridge (same as cashier). */
   onPrintReceipt?: () => Promise<boolean> | boolean;
+  /** Set when this counter took the payment, not when the bill was only forwarded. */
+  paidHere?: {
+    saleId: string;
+    change: number | null;
+    method: "cash" | "mpesa_manual";
+  } | null;
 };
 
 // ── Simple SVG Code-128–style barcode renderer ────────────────────
@@ -96,6 +102,7 @@ export function GroceryInvoiceSuccess({
   onClose,
   currency = "KES",
   onPrintReceipt,
+  paidHere = null,
 }: GroceryInvoiceSuccessProps) {
   const barcodeSvg = useMemo(
     () => renderBarcodeSvg(invoice.barcodeCode),
@@ -105,7 +112,11 @@ export function GroceryInvoiceSuccess({
 
   const realtime = useOptionalRealtime();
   const [lifecycle, setLifecycle] = useState<InvoiceLifecycle>(
-    invoice.status === "pending_payment" ? "created" : invoice.status,
+    paidHere || invoice.status === "paid"
+      ? "paid"
+      : invoice.status === "pending_payment"
+        ? "created"
+        : invoice.status,
   );
 
   useEffect(() => {
@@ -148,7 +159,11 @@ export function GroceryInvoiceSuccess({
       tone: "text-primary",
     },
     paid: {
-      text: "Paid ✓",
+      text: paidHere
+        ? paidHere.change != null && paidHere.change > 0.001
+          ? `Sale recorded · change ${paidHere.change.toFixed(2)} ${currency}`
+          : "Sale recorded. Give the customer their receipt."
+        : "Paid ✓",
       icon: <CheckCircle2 className="size-3.5" />,
       tone: "text-emerald-600 dark:text-emerald-400",
     },
@@ -184,7 +199,7 @@ export function GroceryInvoiceSuccess({
           </div>
 
           <h2 className="font-heading text-[22px] font-semibold tracking-[-0.03em] text-[var(--order-ink,#15231f)]">
-            Invoice ready
+            {paidHere ? "Sale recorded" : "Invoice ready"}
           </h2>
           <p
             className={`mt-2 inline-flex max-w-[18rem] items-center justify-center gap-1.5 text-[13.5px] leading-relaxed ${status.tone}`}

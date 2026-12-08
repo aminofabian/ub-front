@@ -122,6 +122,14 @@ import {
   type GroceryCounterMode,
 } from "@/lib/grocery-counter-access";
 import { hasPermission, Permission } from "@/lib/permissions";
+import { fetchCurrentShift } from "@/lib/api";
+import { nextIdempotencyKey } from "@/lib/idempotency-key";
+import { isShiftsDisabled } from "@/lib/shift-settings";
+import {
+  pauseForSetup,
+  setupGapFromShiftProbe,
+} from "@/lib/setup-requirements";
+import { printPosReceipt } from "@/lib/desktop-print";
 import { itemStockQty } from "@/lib/apply-item-on-hand";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 
@@ -129,6 +137,7 @@ import {
   cancelGroceryInvoice,
   createGroceryInvoice,
   fetchGroceryTopProducts,
+  payGroceryInvoice,
   GroceryApiError,
   toastCaughtGroceryError,
   type GroceryInvoiceResponse,
@@ -150,6 +159,7 @@ import {
 import { ALL_DEPARTMENTS_LABEL } from "@/hooks/use-session-scope";
 import {
   GroceryInvoiceCart,
+  clerkCashSettlement,
   type GroceryCartLine,
 } from "./grocery-invoice-cart";
 import { GroceryDepartmentRail } from "./grocery-department-rail";
@@ -679,6 +689,21 @@ export function GroceryWorkspace() {
     effectiveMe?.permissions,
     Permission.GroceryInvoicesCancel,
   );
+  const canTakePayment = hasPermission(
+    effectiveMe?.permissions,
+    Permission.GroceryInvoicesPay,
+  );
+  const [settlement, setSettlement] = useState<"sell" | "forward">("sell");
+  const [clerkPayMethod, setClerkPayMethod] = useState<"cash" | "mpesa_manual">(
+    "cash",
+  );
+  const [cashTenderStr, setCashTenderStr] = useState("");
+  const [clerkMpesaRef, setClerkMpesaRef] = useState("");
+  const [paidSale, setPaidSale] = useState<{
+    saleId: string;
+    change: number | null;
+    method: "cash" | "mpesa_manual";
+  } | null>(null);
 
   // ── Derived ──────────────────────────────────────────────────────
 
@@ -1287,6 +1312,7 @@ export function GroceryWorkspace() {
     }
     setLines([]);
     setGeneratedInvoice(null);
+    setPaidSale(null);
     setError(null);
     setDraftState(createGroceryDraftState());
     setCartPanelTab("sale");
@@ -1304,6 +1330,7 @@ export function GroceryWorkspace() {
   }, []);
 
   const viewForwardedInvoice = useCallback((invoice: GroceryInvoiceResponse) => {
+    setPaidSale(null);
     setGeneratedInvoice(invoice);
   }, []);
 
@@ -1430,6 +1457,36 @@ export function GroceryWorkspace() {
       return;
     }
 
+    const takingPayment =
+      counterMode === "sell" && canTakePayment && settlement === "sell";
+    if (takingPayment && clerkPayMethod === "cash") {
+      const cash = clerkCashSettlement(cashTenderStr, grandTotal);
+      if (cash.short) {
+        setError("Cash received is short of the total.");
+        return;
+      }
+    }
+    if (takingPayment && !isShiftsDisabled(featureFlags)) {
+      try {
+        await fetchCurrentShift(bid, { toast: false });
+      } catch (e) {
+        const gap = setupGapFromShiftProbe(e);
+        if (gap) {
+          setError(null);
+          pauseForSetup(gap, {
+            action: "completing the sale",
+            resume: () => {
+              void onGenerateRef.current();
+            },
+            onBlocked: (message) => setError(message),
+          });
+        } else {
+          setError(e instanceof Error ? e.message : "No open shift.");
+        }
+        return;
+      }
+    }
+
     setLoading(true);
     setError(null);
 
@@ -1496,23 +1553,18 @@ export function GroceryWorkspace() {
       tradeTermsRef.current = null;
       setTradeTerms(null);
 
-      if (draftSyncTimer.current != null) {
-        window.clearTimeout(draftSyncTimer.current);
-        draftSyncTimer.current = null;
-      }
-      setLines([]);
-      setDraftState(createGroceryDraftState());
-      setParkedSell(null);
-      setReceiptCustomerName("");
-      setReceiptCustomerPhone("");
-      setForwardedInvoices((prev) => {
-        if (prev.some((inv) => inv.id === invoice.id)) return prev;
-        return [invoice, ...prev];
-      });
-      setCartPanelTab("forwarded");
-      setGeneratedInvoice(invoice);
-      // Today's tally at this counter. The toast already says it went to the cashier; the tally speaks up only
-      // for a milestone.
+      const forgetLocalCart = () => {
+        if (draftSyncTimer.current != null) {
+          window.clearTimeout(draftSyncTimer.current);
+          draftSyncTimer.current = null;
+        }
+        setLines([]);
+        setDraftState(createGroceryDraftState());
+        setParkedSell(null);
+        setReceiptCustomerName("");
+        setReceiptCustomerPhone("");
+      };
+
       recordWork({
         desk: "clerk",
         businessId: business?.id ?? "",
@@ -1524,23 +1576,100 @@ export function GroceryWorkspace() {
         label: invoice.barcodeCode,
       });
       invoiceStartedAt.current = null;
-      // Nudge the server-aggregated top-products to refresh so newly
-      // popular items climb the list immediately.
       setTopProductsReloadKey((n) => n + 1);
-      toast.success("Forwarded to cashier", {
-        description: [
-          invoiceDepartmentLabel,
-          invoice.barcodeCode,
-        ]
-          .filter(Boolean)
-          .join(" · "),
-        duration: 6_000,
-      });
-      void printForwardedInvoice(invoice, {
-        quiet: true,
-        departmentLabel: invoiceDepartmentLabel,
-      });
-      setShowCartDrawer(false);
+
+      if (takingPayment) {
+        const due = Number(invoice.grandTotal) || grandTotal;
+        const cash =
+          clerkPayMethod === "cash"
+            ? clerkCashSettlement(cashTenderStr, due)
+            : null;
+        try {
+          const paid = await payGroceryInvoice(
+            invoice.id,
+            {
+              payments: [
+                {
+                  method: clerkPayMethod,
+                  amount: due,
+                  reference:
+                    clerkPayMethod === "mpesa_manual"
+                      ? clerkMpesaRef.trim() || undefined
+                      : undefined,
+                },
+              ],
+              ...(cash ? { cashReceived: cash.received } : {}),
+            },
+            nextIdempotencyKey(),
+          );
+          forgetLocalCart();
+          setCashTenderStr("");
+          setClerkMpesaRef("");
+          setPaidSale({
+            saleId: paid.saleId,
+            change: cash && cash.change > 0.001 ? cash.change : null,
+            method: clerkPayMethod,
+          });
+          setGeneratedInvoice({ ...invoice, status: "paid" });
+          const changeLabel =
+            cash && cash.change > 0.001
+              ? `Change ${cash.change.toFixed(2)} ${currency}`
+              : null;
+          toast.success("Sale recorded", {
+            description: [invoice.barcodeCode, changeLabel].filter(Boolean).join(" · "),
+            duration: 6_000,
+          });
+          void printPosReceipt(
+            paid.saleId,
+            80,
+            receiptPrinter,
+            cash ? { received: cash.received, change: cash.change } : null,
+            {
+              openDrawer: clerkPayMethod === "cash",
+              drawerReason: "CASH_SALE",
+              quiet: true,
+            },
+          ).catch(() => false);
+          setShowCartDrawer(false);
+        } catch (payError) {
+          forgetLocalCart();
+          setForwardedInvoices((prev) => {
+            if (prev.some((inv) => inv.id === invoice.id)) return prev;
+            return [invoice, ...prev];
+          });
+          setCartPanelTab("forwarded");
+          setPaidSale(null);
+          setGeneratedInvoice(invoice);
+          const msg =
+            payError instanceof GroceryApiError
+              ? payError.message
+              : payError instanceof Error
+                ? payError.message
+                : "Payment didn't go through";
+          setError(`${msg} The bill is in Forwarded.`);
+          setShowCartDrawer(false);
+        }
+      } else {
+        forgetLocalCart();
+        setPaidSale(null);
+        setForwardedInvoices((prev) => {
+          if (prev.some((inv) => inv.id === invoice.id)) return prev;
+          return [invoice, ...prev];
+        });
+        setCartPanelTab("forwarded");
+        setGeneratedInvoice(invoice);
+        toast.success("Forwarded to cashier", {
+          description: [invoiceDepartmentLabel, invoice.barcodeCode]
+            .filter(Boolean)
+            .join(" · "),
+          duration: 6_000,
+        });
+        void printForwardedInvoice(invoice, {
+          quiet: true,
+          departmentLabel: invoiceDepartmentLabel,
+        });
+        setShowCartDrawer(false);
+      }
     } catch (e) {
       const msg =
         e instanceof GroceryApiError
@@ -1564,7 +1693,19 @@ export function GroceryWorkspace() {
     receiptCustomerName,
     receiptCustomerPhone,
     printForwardedInvoice,
+    canTakePayment,
+    settlement,
+    clerkPayMethod,
+    cashTenderStr,
+    clerkMpesaRef,
+    grandTotal,
+    featureFlags,
+    currency,
+    receiptPrinter,
   ]);
+
+  const onGenerateRef = useRef(onGenerate);
+  onGenerateRef.current = onGenerate;
 
   const onNewInvoice = useCallback(() => {
     beginNewSale();
@@ -2253,6 +2394,15 @@ export function GroceryWorkspace() {
                       : "idle"
                   }
                   mode={counterMode === "spoils" ? "spoils" : "sell"}
+                  canTakePayment={counterMode === "sell" && canTakePayment}
+                  settlement={settlement}
+                  onSettlementChange={setSettlement}
+                  payMethod={clerkPayMethod}
+                  onPayMethodChange={setClerkPayMethod}
+                  cashTender={cashTenderStr}
+                  onCashTenderChange={setCashTenderStr}
+                  mpesaRef={clerkMpesaRef}
+                  onMpesaRefChange={setClerkMpesaRef}
                   departmentLabel={
                     invoiceDepartmentLabel || activeDepartmentLabel || null
                   }
@@ -2497,6 +2647,15 @@ export function GroceryWorkspace() {
                         : "idle"
                     }
                     mode={counterMode === "spoils" ? "spoils" : "sell"}
+                  canTakePayment={counterMode === "sell" && canTakePayment}
+                  settlement={settlement}
+                  onSettlementChange={setSettlement}
+                  payMethod={clerkPayMethod}
+                  onPayMethodChange={setClerkPayMethod}
+                  cashTender={cashTenderStr}
+                  onCashTenderChange={setCashTenderStr}
+                  mpesaRef={clerkMpesaRef}
+                  onMpesaRefChange={setClerkMpesaRef}
                     departmentLabel={
                       invoiceDepartmentLabel || activeDepartmentLabel || null
                     }
@@ -2528,13 +2687,35 @@ export function GroceryWorkspace() {
       {generatedInvoice && (
         <GroceryInvoiceSuccess
           invoice={generatedInvoice}
+          paidHere={paidSale}
           onNewInvoice={onNewInvoice}
-          onClose={() => setGeneratedInvoice(null)}
+          onClose={() => {
+            setGeneratedInvoice(null);
+            setPaidSale(null);
+          }}
           currency={currency}
           onPrintReceipt={() =>
-            printForwardedInvoice(generatedInvoice, {
-              departmentLabel: invoiceDepartmentLabel,
-            })
+            paidSale
+              ? printPosReceipt(
+                  paidSale.saleId,
+                  80,
+                  receiptPrinter,
+                  paidSale.method === "cash"
+                    ? {
+                        received:
+                          Number(generatedInvoice.grandTotal) +
+                          (paidSale.change ?? 0),
+                        change: paidSale.change ?? 0,
+                      }
+                    : null,
+                  {
+                    openDrawer: false,
+                    quiet: false,
+                  },
+                )
+              : printForwardedInvoice(generatedInvoice, {
+                  departmentLabel: invoiceDepartmentLabel,
+                })
           }
         />
       )}
