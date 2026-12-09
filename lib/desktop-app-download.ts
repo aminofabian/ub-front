@@ -47,6 +47,13 @@ export type DesktopAppManifest = {
 
 export const DESKTOP_APP_DOWNLOADS_BASE = "/downloads/desktop";
 
+/**
+ * Live Microsoft Store listing for Kiosk POS (Windows 10/11, Kenya).
+ * The direct installer stays beside this for PCs that cannot use the Store.
+ */
+export const KIOSK_POS_STORE_URL =
+  "https://apps.microsoft.com/detail/9mthwnskcvmm?cid=DevShareMCLPCS&hl=en-US&gl=KE";
+
 export const DESKTOP_APP_MANIFEST_URL = `${DESKTOP_APP_DOWNLOADS_BASE}/manifest.json`;
 
 export function desktopAppInstallerUrl(platform: DesktopAppPlatform): string {

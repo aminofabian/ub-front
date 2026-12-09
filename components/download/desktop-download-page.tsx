@@ -13,6 +13,7 @@ import {
   detectDesktopAppOs,
   fetchDesktopAppManifest,
   formatInstallerSize,
+  KIOSK_POS_STORE_URL,
   type DesktopAppManifest,
   type DesktopAppOs,
   type DesktopAppPlatform,
@@ -59,9 +60,9 @@ const MACOS_STEPS = [
 ] as const;
 
 const WINDOWS_STEPS = [
-  "Run the downloaded installer.",
-  "If Windows SmartScreen appears, choose “More info” → “Run anyway”.",
-  "Launch Kiosk from the Start menu.",
+  "Open Kiosk POS in the Microsoft Store and choose Get.",
+  "When it finishes, launch Kiosk from the Start menu.",
+  "If the Store is not available, use Direct download on this page and run that installer. If SmartScreen appears, choose “More info” → “Run anyway”.",
 ] as const;
 
 const LINUX_STEPS = [
@@ -195,7 +196,9 @@ function DesktopSection({
       </div>
 
       <div className="mt-6">
-        {state.status === "loading" ? (
+        {os === "windows" ? (
+          <WindowsStoreDownload />
+        ) : state.status === "loading" ? (
           <div className={`${ghostCtaClass} pointer-events-none opacity-60`}>
             Checking downloads…
           </div>
@@ -253,14 +256,35 @@ function DesktopSection({
                     v{desktopAppPlatformVersion(manifest, platform)} · {formatInstallerSize(platform.sizeBytes)}
                   </span>
                 </span>
-                <a
-                  href={desktopAppInstallerUrl(platform)}
-                  download
-                  className="inline-flex items-center gap-1.5 text-sm text-[var(--kiosk-gold)] transition-colors hover:text-[var(--kiosk-gold-hover)]"
-                >
-                  <Download className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-                  Download
-                </a>
+                {platform.os === "windows" ? (
+                  <span className="flex items-center gap-4">
+                    <a
+                      href={KIOSK_POS_STORE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 text-sm text-[var(--kiosk-gold)] transition-colors hover:text-[var(--kiosk-gold-hover)]"
+                    >
+                      <Download className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+                      Microsoft Store
+                    </a>
+                    <a
+                      href={desktopAppInstallerUrl(platform)}
+                      download
+                      className="inline-flex items-center gap-1.5 text-sm text-[var(--kiosk-text-dim)] transition-colors hover:text-[var(--kiosk-text)]"
+                    >
+                      Direct download
+                    </a>
+                  </span>
+                ) : (
+                  <a
+                    href={desktopAppInstallerUrl(platform)}
+                    download
+                    className="inline-flex items-center gap-1.5 text-sm text-[var(--kiosk-gold)] transition-colors hover:text-[var(--kiosk-gold-hover)]"
+                  >
+                    <Download className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+                    Download
+                  </a>
+                )}
               </li>
             ));
           })}
@@ -303,6 +327,25 @@ function DesktopSection({
         </div>
       </div>
     </section>
+  );
+}
+
+function WindowsStoreDownload() {
+  return (
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <a
+        href={KIOSK_POS_STORE_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={`${goldCtaClass} justify-center px-6 py-3.5`}
+      >
+        <Download className="h-4 w-4" strokeWidth={2} aria-hidden />
+        Get it from Microsoft Store
+      </a>
+      <span className="font-mono text-[11px] text-[var(--kiosk-text-faint)]">
+        Windows 10 and 11
+      </span>
+    </div>
   );
 }
 

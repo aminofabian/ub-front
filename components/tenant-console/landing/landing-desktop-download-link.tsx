@@ -11,6 +11,7 @@ import {
   detectDesktopAppOs,
   fetchDesktopAppManifest,
   formatInstallerSize,
+  KIOSK_POS_STORE_URL,
 } from "@/lib/desktop-app-download";
 import { detectMobileDeviceOs } from "@/lib/mobile-app-download";
 import { ghostCtaClass } from "./landing-styles";
@@ -19,16 +20,18 @@ type DirectDownload = {
   href: string;
   label: string;
   caption: string;
+  /** Opens the Microsoft Store listing instead of saving an installer. */
+  external?: boolean;
 };
 
 /**
  * "Download" button for the landing hero.
  *
- * Phones/tablets get "Get the mobile app" → /download#mobile. On desktop,
- * when exactly one published installer matches the visitor's OS the button
- * downloads it directly (one click → installer on disk); otherwise it goes
- * to /download where every platform is listed. The manifest is fetched
- * client-side, so the button is a safe link until that resolves.
+ * Phones/tablets get "Get the mobile app" → /download#mobile. Windows opens
+ * the Microsoft Store listing for Kiosk POS. On other desktops, when exactly
+ * one published installer matches the visitor's OS the button downloads it
+ * directly; otherwise it goes to /download. The manifest is fetched
+ * client-side, so the non-Windows button is a safe link until that resolves.
  */
 export function LandingDesktopDownloadLink() {
   const [onPhone, setOnPhone] = useState(false);
@@ -39,10 +42,20 @@ export function LandingDesktopDownloadLink() {
       setOnPhone(true);
       return;
     }
+    const os = detectDesktopAppOs();
+    if (os === "windows") {
+      setDirect({
+        href: KIOSK_POS_STORE_URL,
+        label: "Get it from Microsoft Store",
+        caption: "Windows 10 and 11",
+        external: true,
+      });
+      return;
+    }
     let cancelled = false;
     fetchDesktopAppManifest().then((manifest) => {
       if (cancelled || !manifest) return;
-      const matches = desktopAppPlatformsForOs(manifest, detectDesktopAppOs());
+      const matches = desktopAppPlatformsForOs(manifest, os);
       if (matches.length === 1) {
         setDirect({
           href: desktopAppInstallerUrl(matches[0]),
@@ -76,7 +89,13 @@ export function LandingDesktopDownloadLink() {
   if (direct) {
     return (
       <div className="flex flex-col items-start gap-1.5 sm:flex-row sm:items-center sm:gap-3">
-        <a href={direct.href} download className={buttonClass}>
+        <a
+          href={direct.href}
+          {...(direct.external
+            ? { target: "_blank", rel: "noopener noreferrer" }
+            : { download: true })}
+          className={buttonClass}
+        >
           {icon}
           <span className="font-medium">{direct.label}</span>
         </a>

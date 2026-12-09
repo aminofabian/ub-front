@@ -35,6 +35,7 @@ import {
   Strong,
 } from "@/components/desktop-guide/guide-blocks";
 import { GuideToc, type TocItem } from "@/components/desktop-guide/guide-toc";
+import { KIOSK_POS_STORE_URL } from "@/lib/desktop-app-download";
 import {
   ghostCtaClass,
   landingSectionClass,
@@ -307,39 +308,42 @@ export default function DesktopOnboardingPage() {
                 title="Install the app"
                 id="install"
               >
-                Grab the installer from the download page and run it. The
-                exact clicks differ slightly between Windows and macOS.
+                On Windows, get Kiosk POS from the Microsoft Store. macOS uses
+                the installer on the download page.
               </SectionHeader>
 
               <H3 id="install-windows">Windows</H3>
               <Steps
                 items={[
                   <>
-                    Open the{" "}
+                    On the till PC, open{" "}
+                    <a
+                      href={KIOSK_POS_STORE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[var(--kiosk-gold)] underline-offset-2 hover:underline"
+                    >
+                      Kiosk POS in the Microsoft Store
+                    </a>{" "}
+                    (or the{" "}
                     <Link
                       href="/download"
                       className="text-[var(--kiosk-gold)] underline-offset-2 hover:underline"
                     >
                       download page
-                    </Link>{" "}
-                    on the till PC and download the{" "}
-                    <Strong>Windows 64-bit installer</Strong> (about 400&nbsp;MB).
+                    </Link>
+                    ) and choose <Strong>Get</Strong>.
                   </>,
                   <>
-                    Run the installer. It copies the app, the bundled database,
-                    and the runtimes into place — a couple of minutes, no
-                    decisions needed.
+                    When it finishes, the app, its database, and the runtime are
+                    on this PC. Launch it from the Start menu.
                   </>,
                   <>
-                    If SmartScreen shows{" "}
+                    If that PC cannot use the Microsoft Store, choose{" "}
+                    <Strong>Direct download</Strong> on the download page and
+                    run the installer. If SmartScreen shows{" "}
                     <InlineCode>Windows protected your PC</InlineCode>, click{" "}
-                    <InlineCode>More info → Run anyway</InlineCode>. This is
-                    expected until the installer is code-signed; the file is
-                    the one you just downloaded from the site.
-                  </>,
-                  <>
-                    Launch <Strong>Kiosk Desktop</Strong> from the Start menu
-                    or the desktop shortcut.
+                    <InlineCode>More info → Run anyway</InlineCode>.
                   </>,
                 ]}
               />

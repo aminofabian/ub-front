@@ -34,6 +34,7 @@ import {
   Strong,
 } from "@/components/desktop-guide/guide-blocks";
 import { GuideToc, type TocItem } from "@/components/desktop-guide/guide-toc";
+import { KIOSK_POS_STORE_URL } from "@/lib/desktop-app-download";
 import {
   ghostCtaClass,
   landingSectionClass,
@@ -305,19 +306,29 @@ export default function DesktopGuidePage() {
               <Steps
                 items={[
                   <>
-                    Download the installer for your machine from the{" "}
+                    <Strong>Windows:</Strong> get{" "}
+                    <a
+                      href={KIOSK_POS_STORE_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[var(--kiosk-gold)] underline-offset-2 hover:underline"
+                    >
+                      Kiosk POS from the Microsoft Store
+                    </a>{" "}
+                    and choose Get. <Strong>macOS:</Strong> use the installer on
+                    the{" "}
                     <Link href="/download" className="text-[var(--kiosk-gold)] underline-offset-2 hover:underline">
                       download page
-                    </Link>{" "}
-                    — Windows 64-bit or macOS.
+                    </Link>
+                    .
                   </>,
                   <>
-                    <Strong>Windows:</Strong> run the installer. If SmartScreen
-                    warns about an unknown publisher, choose{" "}
-                    <InlineCode>More info → Run anyway</InlineCode> until the
-                    installer is signed. <Strong>macOS:</Strong> drag the app
-                    into Applications; if Gatekeeper complains, right-click →
-                    Open → Open.
+                    <Strong>Windows, if the Store is not available:</Strong> use
+                    Direct download on the download page and run the installer.
+                    If SmartScreen warns about an unknown publisher, choose{" "}
+                    <InlineCode>More info → Run anyway</InlineCode>.{" "}
+                    <Strong>macOS:</Strong> drag the app into Applications; if
+                    Gatekeeper complains, right-click → Open → Open.
                   </>,
                   <>
                     Launch <Strong>Kiosk Desktop</Strong>. A splash screen
