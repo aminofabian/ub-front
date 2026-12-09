@@ -16,17 +16,20 @@ import {
   Banknote,
   BarChart3,
   Flame,
+  Moon,
   Package,
   Percent,
   RefreshCw,
   Search,
+  Sun,
   Zap,
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard-provider";
 import { useOptionalRealtime } from "@/components/realtime-provider";
 import { getSessionTokens, hasAccessSession } from "@/lib/auth";
-import { fetchItemVelocity, type ItemVelocityRow } from "@/lib/api";
+import { fetchItemVelocity, fetchSalesByHour, type ItemVelocityRow } from "@/lib/api";
+import { presetRange } from "@/lib/analytics-date-range";
 import { APP_ROUTES } from "@/lib/config";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { getRealtimeClient } from "@/lib/realtime";
@@ -34,11 +37,14 @@ import { cn } from "@/lib/utils";
 
 import styles from "./best-sellers-page.module.css";
 
-const LIME = "#c8ff3d";
+const ACCENT = "var(--bs-accent)";
 const LIMIT = 100;
 const FETCH_CAP = 500;
 const POLL_MS = 20_000;
 const FLASH_MS = 2_200;
+const THEME_KEY = "kiosk.best-sellers.theme";
+
+type Theme = "dark" | "light";
 
 type SortKey = "qty" | "revenue" | "marginPct" | "stock";
 type StockFilter = "all" | "ok" | "low" | "out";
@@ -184,10 +190,26 @@ export function BestSellersPage() {
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
   const [search, setSearch] = useState("");
   const [flashIds, setFlashIds] = useState<Set<string>>(new Set());
+  const [theme, setTheme] = useState<Theme>("dark");
+  const [dayRevenue, setDayRevenue] = useState<number | null>(null);
+  const [daySaleCount, setDaySaleCount] = useState<number | null>(null);
 
   const prevQtyRef = useRef<Map<string, number>>(new Map());
   const flashTimerRef = useRef<number | null>(null);
   const requestSeqRef = useRef(0);
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem(THEME_KEY);
+    if (stored === "light" || stored === "dark") setTheme(stored);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next: Theme = prev === "dark" ? "light" : "dark";
+      window.localStorage.setItem(THEME_KEY, next);
+      return next;
+    });
+  }, []);
 
   const load = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -199,12 +221,34 @@ export function BestSellersPage() {
       setError(null);
 
       try {
-        const next = await fetchItemVelocity(
-          branchId.trim() || undefined,
-          itemTypeId.trim() || undefined,
-          FETCH_CAP,
-        );
+        const today = presetRange("today");
+        const [velocityResult, salesResult] = await Promise.allSettled([
+          fetchItemVelocity(
+            branchId.trim() || undefined,
+            itemTypeId.trim() || undefined,
+            FETCH_CAP,
+          ),
+          today
+            ? fetchSalesByHour(
+                today.from,
+                today.to,
+                branchId.trim() || undefined,
+                itemTypeId.trim() || undefined,
+              )
+            : Promise.resolve(null),
+        ]);
         if (seq !== requestSeqRef.current) return;
+        if (velocityResult.status === "rejected") {
+          throw velocityResult.reason;
+        }
+        const next = velocityResult.value;
+        if (salesResult.status === "fulfilled" && salesResult.value) {
+          setDayRevenue(toNum(salesResult.value.revenue));
+          setDaySaleCount(salesResult.value.saleCount);
+        } else {
+          setDayRevenue(null);
+          setDaySaleCount(null);
+        }
 
         const previous = prevQtyRef.current;
         if (previous.size > 0) {
@@ -259,6 +303,8 @@ export function BestSellersPage() {
     prevQtyRef.current = new Map();
     setRaw([]);
     setFlashIds(new Set());
+    setDayRevenue(null);
+    setDaySaleCount(null);
   }, [branchId, itemTypeId]);
 
   useEffect(() => {
@@ -397,25 +443,35 @@ export function BestSellersPage() {
   const scopeLabel = branchId.trim()
     ? "Selected branch"
     : "All branches";
+  const dayTotal = dayRevenue ?? summary.revenue;
+  const dayShare =
+    dayRevenue != null && dayRevenue > 0
+      ? Math.min(100, (summary.revenue / dayRevenue) * 100)
+      : null;
 
   if (!allowed) {
     return (
-      <div className="relative -mx-3 -mt-2 min-h-full bg-[#060a08] px-3 pt-10 pb-10 text-[#e9f6ea] sm:-mx-4 sm:-mt-3 sm:px-4 xl:-m-6 xl:p-10">
-        <div className="mx-auto w-full max-w-xl rounded-2xl border border-[#223026] bg-[#0b120e] p-6 text-center">
-          <Flame className="mx-auto size-8 text-[#c8ff3d]" aria-hidden />
+      <div
+        className={cn(
+          "relative -mx-3 -mt-2 min-h-full bg-[var(--bs-bg)] px-3 pt-10 pb-10 text-[var(--bs-ink)] sm:-mx-4 sm:-mt-3 sm:px-4 xl:-m-6 xl:p-10",
+          theme === "light" ? styles.themeLight : styles.themeDark,
+        )}
+      >
+        <div className="mx-auto w-full max-w-xl rounded-2xl border border-[var(--bs-line-2)] bg-[var(--bs-panel)] p-6 text-center">
+          <Flame className="mx-auto size-8 text-[var(--bs-accent)]" aria-hidden />
           <h1 className="mt-3 text-lg font-black uppercase tracking-[0.04em]">
             Best sellers is restricted
           </h1>
-          <p className="mt-1 text-sm text-[#8ca596]">
+          <p className="mt-1 text-sm text-[var(--bs-muted)]">
             Your role needs{" "}
-            <code className="rounded bg-[#152118] px-1.5 py-0.5 text-[#c8ff3d]">
+            <code className="rounded bg-[var(--bs-line)] px-1.5 py-0.5 text-[var(--bs-accent)]">
               {Permission.SalesIntelligenceRead}
             </code>{" "}
             to open the live sales book.
           </p>
           <Link
             href={APP_ROUTES.sales}
-            className="mt-4 inline-flex h-10 items-center rounded-lg bg-[#c8ff3d] px-4 text-sm font-bold text-[#0a1206]"
+            className="mt-4 inline-flex h-10 items-center rounded-lg bg-[var(--bs-accent)] px-4 text-sm font-bold text-[var(--bs-accent-ink)]"
           >
             Back to sales
           </Link>
@@ -427,7 +483,8 @@ export function BestSellersPage() {
   return (
     <div
       className={cn(
-        "relative -mx-3 -mt-2 min-h-full bg-[#060a08] px-3 pt-2 pb-10 text-[#e9f6ea] sm:-mx-4 sm:-mt-3 sm:px-4 sm:pt-3 xl:-m-6 xl:p-6",
+        "relative -mx-3 -mt-2 min-h-full bg-[var(--bs-bg)] px-3 pt-2 pb-10 text-[var(--bs-ink)] sm:-mx-4 sm:-mt-3 sm:px-4 sm:pt-3 xl:-m-6 xl:p-6",
+        theme === "light" ? styles.themeLight : styles.themeDark,
         styles.gridGlow,
       )}
     >
@@ -436,21 +493,21 @@ export function BestSellersPage() {
         <header className="flex flex-col gap-3 py-1 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div
-              className="grid size-11 shrink-0 place-items-center rounded-xl text-[#0a1206] shadow-[0_0_34px_rgba(200,255,61,0.28)]"
-              style={{ backgroundColor: LIME }}
+              className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--bs-accent-ink)] shadow-[0_0_34px_var(--bs-accent-glow)]"
+              style={{ backgroundColor: ACCENT }}
             >
               <Flame className="size-6" strokeWidth={2.5} aria-hidden />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[18px] font-black uppercase leading-none tracking-[-0.02em] text-[#f2fff2] sm:text-[22px]">
+                <h1 className="text-[18px] font-black uppercase leading-none tracking-[-0.02em] text-[var(--bs-ink-strong)] sm:text-[22px]">
                   Best sellers
                 </h1>
-                <span className="rounded-full bg-[#c8ff3d] px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.16em] text-[#0a1206]">
+                <span className="rounded-full bg-[var(--bs-accent)] px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.16em] text-[var(--bs-accent-ink)]">
                   Top 100
                 </span>
               </div>
-              <p className="mt-1 truncate text-[11px] text-[#8ca596]">
+              <p className="mt-1 truncate text-[11px] text-[var(--bs-muted)]">
                 Units sold today · {scopeLabel} · {currency}
               </p>
             </div>
@@ -461,8 +518,8 @@ export function BestSellersPage() {
               className={cn(
                 "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[10px] font-black uppercase tracking-[0.14em]",
                 liveConnected
-                  ? "border-[#c8ff3d]/40 bg-[#c8ff3d]/10 text-[#d8ff8a]"
-                  : "border-[#2a3a30] bg-[#0b120e] text-[#8ca596]",
+                  ? "border-[var(--bs-accent-line)] bg-[var(--bs-accent-soft)] text-[var(--bs-good)]"
+                  : "border-[var(--bs-line-3)] bg-[var(--bs-panel)] text-[var(--bs-muted)]",
               )}
               title={
                 liveConnected
@@ -473,7 +530,7 @@ export function BestSellersPage() {
               <span
                 className={cn(
                   "size-1.5 rounded-full",
-                  liveConnected ? "bg-[#c8ff3d]" : "bg-[#8ca596]",
+                  liveConnected ? "bg-[var(--bs-accent)]" : "bg-[var(--bs-muted)]",
                   liveConnected && styles.liveDot,
                 )}
               />
@@ -483,13 +540,34 @@ export function BestSellersPage() {
               type="button"
               onClick={() => void load({ silent: true })}
               disabled={refreshing}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[#2a3a30] bg-[#0b120e] px-3 text-[11px] font-bold text-[#cfe4d4] transition-colors hover:border-[#c8ff3d]/50 hover:text-[#c8ff3d] disabled:opacity-60"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--bs-line-3)] bg-[var(--bs-panel)] px-3 text-[11px] font-bold text-[var(--bs-ink-soft)] transition-colors hover:border-[var(--bs-accent)] hover:text-[var(--bs-accent)] disabled:opacity-60"
             >
               <RefreshCw
                 className={cn("size-3.5", refreshing && "animate-spin")}
                 aria-hidden
               />
               Refresh
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={
+                theme === "dark"
+                  ? "Switch to light theme"
+                  : "Switch to dark theme"
+              }
+              title={
+                theme === "dark"
+                  ? "Switch to light theme"
+                  : "Switch to dark theme"
+              }
+              className="inline-flex size-9 items-center justify-center rounded-full border border-[var(--bs-line-3)] bg-[var(--bs-panel)] text-[var(--bs-ink-soft)] transition-colors hover:border-[var(--bs-accent)] hover:text-[var(--bs-accent)]"
+            >
+              {theme === "dark" ? (
+                <Sun className="size-4" aria-hidden />
+              ) : (
+                <Moon className="size-4" aria-hidden />
+              )}
             </button>
           </div>
         </header>
@@ -501,16 +579,21 @@ export function BestSellersPage() {
         >
           <StatTile
             icon={<Banknote className="size-4" aria-hidden />}
-            label="Revenue"
-            value={loading && !lastUpdated ? "—" : fmtMoney(summary.revenue)}
-            hint={`${fmtQty(summary.units)} units across ${ranked.length} sellers`}
+            label="Day revenue"
+            value={loading && !lastUpdated ? "—" : fmtMoney(dayTotal)}
+            hint={
+              dayRevenue != null
+                ? `${fmtQty(daySaleCount ?? 0)} sales · top 100 ${dayShare != null ? Math.round(dayShare) : 0}%`
+                : "Top 100 only · day total unavailable"
+            }
             accent="lime"
+            progress={dayShare ?? undefined}
           />
           <StatTile
             icon={<BarChart3 className="size-4" aria-hidden />}
-            label="Units sold"
+            label="Top-100 units"
             value={loading && !lastUpdated ? "—" : fmtQty(summary.units)}
-            hint="Top 100 by units today"
+            hint={`${ranked.length} sellers · ranked by units`}
             accent="neutral"
           />
           <StatTile
@@ -538,11 +621,11 @@ export function BestSellersPage() {
         </section>
 
         {/* ── Controls ────────────────────────────────────────────────── */}
-        <div className="sticky top-0 z-20 -mx-3 border-y border-[#1b2a20] bg-[#060a08]/95 px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4 xl:-mx-6 xl:px-6">
+        <div className="sticky top-0 z-20 -mx-3 border-y border-[var(--bs-line-strong)] bg-[var(--bs-bg)] px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4 xl:-mx-6 xl:px-6">
           <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative min-w-0 flex-1 lg:max-w-sm">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#5d7768]"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--bs-faint-2)]"
                 aria-hidden
               />
               <input
@@ -550,12 +633,12 @@ export function BestSellersPage() {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Find a product or SKU"
                 aria-label="Search products"
-                className="h-10 w-full rounded-lg border border-[#223026] bg-[#0b120e] pl-9 pr-3 text-[13px] text-[#e9f6ea] outline-none placeholder:text-[#5d7768] focus:border-[#c8ff3d]/70"
+                className="h-10 w-full rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-panel)] pl-9 pr-3 text-[13px] text-[var(--bs-ink)] outline-none placeholder:text-[var(--bs-faint-2)] focus:border-[var(--bs-accent)]"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[#5d7768]">
+              <span className="mr-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--bs-faint-2)]">
                 Rank by
               </span>
               {SORTS.map((sort) => (
@@ -567,15 +650,15 @@ export function BestSellersPage() {
                   className={cn(
                     "h-8 rounded-md border px-2.5 text-[11px] font-bold transition-colors",
                     sortKey === sort.key
-                      ? "border-[#c8ff3d] bg-[#c8ff3d] text-[#0a1206]"
-                      : "border-[#223026] bg-[#0b120e] text-[#9db4a4] hover:border-[#3a5242] hover:text-[#e9f6ea]",
+                      ? "border-[var(--bs-accent)] bg-[var(--bs-accent)] text-[var(--bs-accent-ink)]"
+                      : "border-[var(--bs-line-2)] bg-[var(--bs-panel)] text-[var(--bs-muted-4)] hover:border-[var(--bs-faint)] hover:text-[var(--bs-ink)]",
                   )}
                 >
                   {sort.label}
                 </button>
               ))}
 
-              <span className="mx-1 h-5 w-px bg-[#223026]" aria-hidden />
+              <span className="mx-1 h-5 w-px bg-[var(--bs-line-2)]" aria-hidden />
               {STOCK_FILTERS.map((filter) => (
                 <button
                   key={filter.key}
@@ -585,8 +668,8 @@ export function BestSellersPage() {
                   className={cn(
                     "h-8 rounded-md px-2 text-[10px] font-bold uppercase tracking-[0.08em] transition-colors",
                     stockFilter === filter.key
-                      ? "bg-[#1c2a21] text-[#d8ff8a]"
-                      : "text-[#7d9686] hover:text-[#e9f6ea]",
+                      ? "bg-[var(--bs-chip-bg)] text-[var(--bs-good)]"
+                      : "text-[var(--bs-muted-3)] hover:text-[var(--bs-ink)]",
                   )}
                 >
                   {filter.label}
@@ -597,20 +680,20 @@ export function BestSellersPage() {
         </div>
 
         {/* ── Leader tape ─────────────────────────────────────────────── */}
-        <div className="flex min-h-6 items-center gap-2 overflow-x-auto text-[11px] text-[#8ca596] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <span className="inline-flex shrink-0 items-center gap-1 font-black uppercase tracking-[0.12em] text-[#c8ff3d]">
+        <div className="flex min-h-6 items-center gap-2 overflow-x-auto text-[11px] text-[var(--bs-muted)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <span className="inline-flex shrink-0 items-center gap-1 font-black uppercase tracking-[0.12em] text-[var(--bs-accent)]">
             <Zap className="size-3" aria-hidden />
             Leader
           </span>
           {summary.leader ? (
             <>
-              <span className="shrink-0 font-bold text-[#e9f6ea]">
+              <span className="shrink-0 font-bold text-[var(--bs-ink)]">
                 {summary.leader.name}
               </span>
               <span className="shrink-0">
                 {fmtQty(summary.leader.qty)} sold
               </span>
-              <span className="text-[#3a5242]" aria-hidden>
+              <span className="text-[var(--bs-faint)]" aria-hidden>
                 ·
               </span>
               <span className="shrink-0">
@@ -620,19 +703,19 @@ export function BestSellersPage() {
           ) : (
             <span>No sales yet today.</span>
           )}
-          <span className="ml-auto shrink-0 text-[#5d7768]">
+          <span className="ml-auto shrink-0 text-[var(--bs-faint-2)]">
             Updated {displayTime(lastUpdated)}
           </span>
         </div>
 
         {error ? (
-          <div className="flex items-center gap-3 rounded-xl border border-[#ff5566]/30 bg-[#ff5566]/10 px-4 py-3 text-[12px] text-[#ffb3ba]">
+          <div className="flex items-center gap-3 rounded-xl border border-[var(--bs-bad-line)] bg-[var(--bs-bad-bg)] px-4 py-3 text-[12px] text-[var(--bs-bad-text)]">
             <AlertTriangle className="size-4 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1">{error}</span>
             <button
               type="button"
               onClick={() => void load()}
-              className="shrink-0 rounded-md bg-[#ff5566] px-3 py-1.5 text-[11px] font-bold text-[#1a0508]"
+              className="shrink-0 rounded-md bg-[var(--bs-bad)] px-3 py-1.5 text-[11px] font-bold text-[var(--bs-bad-ink)]"
             >
               Try again
             </button>
@@ -640,7 +723,7 @@ export function BestSellersPage() {
         ) : null}
 
         {/* ── The book ────────────────────────────────────────────────── */}
-        <div className="overflow-hidden rounded-xl border border-[#1b2a20] bg-[#0a110d]">
+        <div className="overflow-hidden rounded-xl border border-[var(--bs-line-strong)] bg-[var(--bs-panel-2)]">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left">
               <caption className="sr-only">
@@ -649,7 +732,7 @@ export function BestSellersPage() {
                 revenue.
               </caption>
               <thead>
-                <tr className="border-b border-[#1b2a20] text-[9px] uppercase tracking-[0.16em] text-[#6f8a79]">
+                <tr className="border-b border-[var(--bs-line-strong)] text-[9px] uppercase tracking-[0.16em] text-[var(--bs-muted-2)]">
                   <th scope="col" className="w-12 px-2 py-2.5 text-center font-bold">
                     #
                   </th>
@@ -698,15 +781,15 @@ export function BestSellersPage() {
                   <tr>
                     <td colSpan={8} className="px-4 py-14 text-center">
                       <Package
-                        className="mx-auto size-7 text-[#3a5242]"
+                        className="mx-auto size-7 text-[var(--bs-faint)]"
                         aria-hidden
                       />
-                      <p className="mt-2 text-[13px] font-semibold text-[#cfe4d4]">
+                      <p className="mt-2 text-[13px] font-semibold text-[var(--bs-ink-soft)]">
                         {ranked.length === 0
                           ? "No sales yet today"
                           : "Nothing matches this view"}
                       </p>
-                      <p className="mt-1 text-[11px] text-[#6f8a79]">
+                      <p className="mt-1 text-[11px] text-[var(--bs-muted-2)]">
                         {ranked.length === 0
                           ? "Ring up a sale on the till and it lands here."
                           : "Clear the search or pick a different stock filter."}
@@ -728,10 +811,10 @@ export function BestSellersPage() {
           </div>
         </div>
 
-        <p className="px-1 text-[10px] leading-relaxed text-[#5d7768]">
-          Ranked by units sold today. Margin is the shelf selling price minus
-          the buying price, before discounts and fees. Stock is branch on-hand
-          when a branch is selected.
+        <p className="px-1 text-[10px] leading-relaxed text-[var(--bs-faint-2)]">
+          Ranked by units sold today. Margin uses the open selling price (branch
+          price first, then shelf price) minus the buying price, before
+          discounts and fees. Stock is branch on-hand when a branch is selected.
         </p>
       </div>
     </div>
@@ -744,38 +827,40 @@ function StatTile({
   value,
   hint,
   accent,
+  progress,
 }: {
   icon: ReactNode;
   label: string;
   value: string;
   hint: string;
   accent: "lime" | "neutral" | "good" | "warn" | "bad" | "muted";
+  progress?: number;
 }) {
   const valueTone =
     accent === "lime" || accent === "good"
-      ? "text-[#d8ff8a]"
+      ? "text-[var(--bs-good)]"
       : accent === "warn"
-        ? "text-[#ffd27a]"
+        ? "text-[var(--bs-warn-text)]"
         : accent === "bad"
-          ? "text-[#ff9aa4]"
-          : "text-[#e9f6ea]";
+          ? "text-[var(--bs-bad-text)]"
+          : "text-[var(--bs-ink)]";
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-[#1b2a20] bg-[#0b120e] px-3 py-2.5">
+    <div className="relative overflow-hidden rounded-xl border border-[var(--bs-line-strong)] bg-[var(--bs-panel)] px-3 py-2.5">
       <div
         className="absolute inset-x-0 top-0 h-px"
         style={{
           background:
             accent === "bad"
-              ? "linear-gradient(90deg, transparent, #ff5566, transparent)"
+              ? "linear-gradient(90deg, transparent, var(--bs-bad), transparent)"
               : accent === "warn"
-                ? "linear-gradient(90deg, transparent, #ffc247, transparent)"
-                : "linear-gradient(90deg, transparent, #c8ff3d, transparent)",
+                ? "linear-gradient(90deg, transparent, var(--bs-warn), transparent)"
+                : "linear-gradient(90deg, transparent, var(--bs-accent), transparent)",
         }}
         aria-hidden
       />
-      <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[#6f8a79]">
-        <span className="text-[#8ca596]">{icon}</span>
+      <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--bs-muted-2)]">
+        <span className="text-[var(--bs-muted)]">{icon}</span>
         {label}
       </div>
       <p
@@ -786,7 +871,21 @@ function StatTile({
       >
         {value}
       </p>
-      <p className="mt-1 truncate text-[10px] text-[#5d7768]">{hint}</p>
+      <p className="mt-1 truncate text-[10px] text-[var(--bs-faint-2)]">{hint}</p>
+      {progress != null ? (
+        <div
+          className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--bs-line)]"
+          aria-hidden
+        >
+          <div
+            className="h-full rounded-full"
+            style={{
+              width: `${Math.min(100, Math.max(0, progress))}%`,
+              backgroundColor: ACCENT,
+            }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -807,10 +906,10 @@ function ProductRow({
   return (
     <tr
       className={cn(
-        "group border-b border-[#152118] align-middle transition-colors last:border-b-0 hover:bg-[#0e1712]",
+        "group border-b border-[var(--bs-line)] align-middle transition-colors last:border-b-0 hover:bg-[var(--bs-hover)]",
         styles.rowIn,
         topThree &&
-          "bg-[linear-gradient(90deg,rgba(200,255,61,0.075),transparent_55%)]",
+        styles.topThree,
         flash && styles.rowFlash,
       )}
       style={
@@ -825,7 +924,7 @@ function ProductRow({
 
       <td className="px-2 py-2.5">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="relative size-9 shrink-0 overflow-hidden rounded-lg border border-[#223026] bg-[#101a14]">
+          <div className="relative size-9 shrink-0 overflow-hidden rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-cell-2)]">
             {row.image ? (
               // Cloudinary URLs are already sized; plain <img> keeps the page
               // free of next/image loader config for tenant uploads.
@@ -839,27 +938,27 @@ function ProductRow({
               />
             ) : (
               <Package
-                className="absolute inset-0 m-auto size-4 text-[#3a5242]"
+                className="absolute inset-0 m-auto size-4 text-[var(--bs-faint)]"
                 aria-hidden
               />
             )}
           </div>
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
-              <p className="truncate text-[12.5px] font-semibold text-[#e9f6ea] sm:text-[13px]">
+              <p className="truncate text-[12.5px] font-semibold text-[var(--bs-ink)] sm:text-[13px]">
                 {row.name}
               </p>
               {topThree ? (
                 <Flame
-                  className="size-3 shrink-0 text-[#c8ff3d]"
+                  className="size-3 shrink-0 text-[var(--bs-accent)]"
                   aria-hidden
                 />
               ) : null}
             </div>
-            <p className="mt-0.5 truncate text-[9.5px] uppercase tracking-[0.08em] text-[#5d7768]">
+            <p className="mt-0.5 truncate text-[9.5px] uppercase tracking-[0.08em] text-[var(--bs-faint-2)]">
               {row.sku ?? "No SKU"}
             </p>
-            <p className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[9.5px] font-semibold tabular-nums text-[#8ca596] lg:hidden">
+            <p className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[9.5px] font-semibold tabular-nums text-[var(--bs-muted)] lg:hidden">
               <span>
                 Sell {row.sell > 0 ? fmtMoney(row.sell) : "—"}
               </span>
@@ -918,8 +1017,8 @@ function ProductRow({
 
       <td className="px-1.5 py-2.5 text-right">
         <span
-          className="inline-flex min-w-[78px] flex-col items-end rounded-md px-2 py-1 tabular-nums text-[#0a1206]"
-          style={{ backgroundColor: LIME }}
+          className="inline-flex min-w-[78px] flex-col items-end rounded-md px-2 py-1 tabular-nums text-[var(--bs-accent-ink)]"
+          style={{ backgroundColor: ACCENT }}
         >
           <span className="text-[13px] font-black leading-tight">
             {fmtQty(row.qty)}
@@ -944,7 +1043,7 @@ function ProductRow({
       </td>
 
       <td className="hidden px-2 py-2.5 text-right tabular-nums lg:table-cell">
-        <span className="text-[12px] font-bold text-[#cfe4d4]">
+        <span className="text-[12px] font-bold text-[var(--bs-ink-soft)]">
           {fmtMoney(row.revenue)}
         </span>
       </td>
@@ -954,7 +1053,7 @@ function ProductRow({
 
 function PriceCell({ value }: { value: string }) {
   return (
-    <span className="inline-flex min-w-[72px] justify-end rounded-md border border-[#223026] bg-[#0d1711] px-2 py-1.5 text-[12px] font-bold tabular-nums text-[#cfe4d4] transition-colors group-hover:border-[#3a5242]">
+    <span className="inline-flex min-w-[72px] justify-end rounded-md border border-[var(--bs-line-2)] bg-[var(--bs-cell)] px-2 py-1.5 text-[12px] font-bold tabular-nums text-[var(--bs-ink-soft)] transition-colors group-hover:border-[var(--bs-faint)]">
       {value}
     </span>
   );
@@ -964,8 +1063,8 @@ function RankBadge({ rank }: { rank: number }) {
   if (rank === 1) {
     return (
       <span
-        className="inline-grid size-7 place-items-center rounded-md text-[12px] font-black text-[#0a1206] shadow-[0_0_18px_rgba(200,255,61,0.45)]"
-        style={{ backgroundColor: LIME }}
+        className="inline-grid size-7 place-items-center rounded-md text-[12px] font-black text-[var(--bs-accent-ink)] shadow-[0_0_18px_var(--bs-accent-glow)]"
+        style={{ backgroundColor: ACCENT }}
       >
         1
       </span>
@@ -977,8 +1076,8 @@ function RankBadge({ rank }: { rank: number }) {
         className={cn(
           "inline-grid size-7 place-items-center rounded-md text-[12px] font-black",
           rank === 2
-            ? "bg-[#2a3a30] text-[#e9f6ea]"
-            : "bg-[#3a2f1a] text-[#ffcf7a]",
+            ? "bg-[var(--bs-line-3)] text-[var(--bs-ink)]"
+            : "bg-[var(--bs-rank3-bg)] text-[var(--bs-rank3-text)]",
         )}
       >
         {rank}
@@ -986,7 +1085,7 @@ function RankBadge({ rank }: { rank: number }) {
     );
   }
   return (
-    <span className="inline-block min-w-7 text-[11px] font-bold tabular-nums text-[#6f8a79]">
+    <span className="inline-block min-w-7 text-[11px] font-bold tabular-nums text-[var(--bs-muted-2)]">
       {rank}
     </span>
   );
@@ -996,36 +1095,36 @@ function SkeletonRows() {
   return (
     <>
       {Array.from({ length: 10 }).map((_, index) => (
-        <tr key={index} className="border-b border-[#152118] last:border-b-0">
+        <tr key={index} className="border-b border-[var(--bs-line)] last:border-b-0">
           <td className="px-2 py-3 text-center">
-            <span className="inline-block size-6 animate-pulse rounded bg-[#152118]" />
+            <span className="inline-block size-6 animate-pulse rounded bg-[var(--bs-line)]" />
           </td>
           <td className="px-2 py-3">
             <div className="flex items-center gap-2.5">
-              <span className="size-9 animate-pulse rounded-lg bg-[#152118]" />
+              <span className="size-9 animate-pulse rounded-lg bg-[var(--bs-line)]" />
               <div className="min-w-0 flex-1">
-                <span className="block h-3 w-40 max-w-full animate-pulse rounded bg-[#152118]" />
-                <span className="mt-1.5 block h-2 w-24 animate-pulse rounded bg-[#101a14]" />
+                <span className="block h-3 w-40 max-w-full animate-pulse rounded bg-[var(--bs-line)]" />
+                <span className="mt-1.5 block h-2 w-24 animate-pulse rounded bg-[var(--bs-cell-2)]" />
               </div>
             </div>
           </td>
           <td className="hidden px-2 py-3 lg:table-cell">
-            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[#152118]" />
+            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[var(--bs-line)]" />
           </td>
           <td className="hidden px-2 py-3 lg:table-cell">
-            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[#152118]" />
+            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[var(--bs-line)]" />
           </td>
           <td className="hidden px-2 py-3 lg:table-cell">
-            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[#152118]" />
+            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[var(--bs-line)]" />
           </td>
           <td className="hidden px-2 py-3 lg:table-cell">
-            <span className="ml-auto block h-6 w-14 animate-pulse rounded bg-[#152118]" />
+            <span className="ml-auto block h-6 w-14 animate-pulse rounded bg-[var(--bs-line)]" />
           </td>
           <td className="px-2 py-3">
-            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[#152118]" />
+            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[var(--bs-line)]" />
           </td>
           <td className="hidden px-2 py-3 lg:table-cell">
-            <span className="ml-auto block h-6 w-20 animate-pulse rounded bg-[#152118]" />
+            <span className="ml-auto block h-6 w-20 animate-pulse rounded bg-[var(--bs-line)]" />
           </td>
         </tr>
       ))}
@@ -1035,13 +1134,13 @@ function SkeletonRows() {
 
 function cellToneClass(tone: "good" | "warn" | "bad" | "muted"): string {
   if (tone === "good") {
-    return "border-[#c8ff3d]/35 bg-[#c8ff3d]/10 text-[#d8ff8a]";
+    return "border-[var(--bs-good-line)] bg-[var(--bs-good-bg)] text-[var(--bs-good)]";
   }
   if (tone === "warn") {
-    return "border-[#ffc247]/35 bg-[#ffc247]/10 text-[#ffd27a]";
+    return "border-[var(--bs-warn-line)] bg-[var(--bs-warn-bg)] text-[var(--bs-warn-text)]";
   }
   if (tone === "bad") {
-    return "border-[#ff5566]/35 bg-[#ff5566]/10 text-[#ff9aa4]";
+    return "border-[var(--bs-bad-line)] bg-[var(--bs-bad-bg)] text-[var(--bs-bad-text)]";
   }
-  return "border-[#223026] bg-[#0d1711] text-[#8ca596]";
+  return "border-[var(--bs-line-2)] bg-[var(--bs-cell)] text-[var(--bs-muted)]";
 }
