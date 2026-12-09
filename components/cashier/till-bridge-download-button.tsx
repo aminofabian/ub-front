@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, Store } from "lucide-react";
+import { Check, Copy, Download } from "lucide-react";
 import { toast } from "sonner";
 
+import { MicrosoftStoreMark } from "@/components/brand/microsoft-store-mark";
 import { Button } from "@/components/ui/button";
 import {
   detectTillBridgeDownloadOs,
@@ -128,7 +129,7 @@ export function TillBridgeDownloadButton({
             size={compact ? "xs" : "sm"}
           >
             <a href={storeUrl} target="_blank" rel="noopener noreferrer" onClick={onStore}>
-              <Store className="size-3.5" aria-hidden />
+              <MicrosoftStoreMark className="size-3.5" />
               Get it from Microsoft Store
             </a>
           </Button>

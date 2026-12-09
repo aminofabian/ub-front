@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 import { KioskLogo } from "@/components/brand/kiosk-logo";
+import { MicrosoftStoreMark } from "@/components/brand/microsoft-store-mark";
 import {
   desktopAppInstallerUrl,
   desktopAppOsLabel,
@@ -264,7 +265,7 @@ function DesktopSection({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 text-sm text-[var(--kiosk-gold)] transition-colors hover:text-[var(--kiosk-gold-hover)]"
                     >
-                      <Download className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+                      <MicrosoftStoreMark className="h-3.5 w-3.5" />
                       Microsoft Store
                     </a>
                     <a
@@ -339,7 +340,7 @@ function WindowsStoreDownload() {
         rel="noopener noreferrer"
         className={`${goldCtaClass} justify-center px-6 py-3.5`}
       >
-        <Download className="h-4 w-4" strokeWidth={2} aria-hidden />
+        <MicrosoftStoreMark className="h-4 w-4" />
         Get it from Microsoft Store
       </a>
       <span className="font-mono text-[11px] text-[var(--kiosk-text-faint)]">

@@ -4,6 +4,7 @@ import { Download, Smartphone } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
+import { MicrosoftStoreMark } from "@/components/brand/microsoft-store-mark";
 import {
   desktopAppInstallerUrl,
   desktopAppOsLabel,
@@ -82,9 +83,10 @@ export function LandingDesktopDownloadLink() {
     );
   }
 
-  const icon = (
+  const downloadIcon = (
     <Download className="h-4 w-4 text-[var(--kiosk-gold)]" strokeWidth={2} aria-hidden />
   );
+  const storeIcon = <MicrosoftStoreMark className="h-4 w-4" />;
 
   if (direct) {
     return (
@@ -96,7 +98,7 @@ export function LandingDesktopDownloadLink() {
             : { download: true })}
           className={buttonClass}
         >
-          {icon}
+          {direct.external ? storeIcon : downloadIcon}
           <span className="font-medium">{direct.label}</span>
         </a>
         <span className="font-mono text-[11px] text-[var(--kiosk-text-faint)]">
@@ -108,7 +110,7 @@ export function LandingDesktopDownloadLink() {
 
   return (
     <Link href="/download" className={buttonClass}>
-      {icon}
+      {downloadIcon}
       <span className="font-medium">Download the desktop app</span>
     </Link>
   );
