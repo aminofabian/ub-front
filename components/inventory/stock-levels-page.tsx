@@ -81,6 +81,13 @@ import { ColumnResizeHandle } from "@/lib/column-resize-handle";
 import { BulkPriceEditor } from "@/app/(dashboard)/products/_components/BulkPriceEditor";
 import { PriceCleanupBar } from "@/app/(dashboard)/products/_components/PriceCleanupBar";
 import { PackagePriceDialog } from "@/components/pricing/package-price-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  PHONE_BOTTOM_SHEET,
+} from "@/components/ui/dialog";
 import { useFullCountProgress } from "@/hooks/use-full-count-progress";
 import { FullCountBanner } from "./full-count-banner";
 import { StockActionHub } from "./stock-action-hub";
@@ -192,6 +199,9 @@ function sortMenuLabel(key: StockSortKey, dir: StockSortDir): string {
       return STOCK_SORT_LABELS[key];
   }
 }
+
+/** Section of the row editor a tap should focus. */
+type StockEditFocus = "stock" | "buy" | "sell" | "catalog";
 
 type StockRow = {
   id: string;
@@ -352,34 +362,11 @@ function priceInputValue(n: number | null): string {
   return n == null ? "" : String(n);
 }
 
-const catalogCellInput = cn(
-  "h-8 w-full rounded-none border-0 bg-transparent px-2 text-[12px] leading-none",
-  "text-[var(--order-ink,#15231f)]",
-  "placeholder:text-[color-mix(in_srgb,var(--order-ink,#15231f)_34%,transparent)]",
-  "caret-[var(--pos-primary,#0f766e)]",
-  "selection:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_18%,transparent)]",
-  "transition-colors duration-150",
-  "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3.5%,transparent)]",
-  "focus-visible:bg-[var(--op-surface)] focus-visible:outline-none",
-  "focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
-  "disabled:cursor-not-allowed disabled:opacity-50",
-);
-
-const catalogCellMoneyInput = cn(
-  catalogCellInput,
-  "text-right tabular-nums",
-);
-
 /** Hide native number spinners so − / + steppers stay usable for large qtys. */
 const stockNumberNoSpinner = cn(
   "[appearance:textfield]",
   "[&::-webkit-inner-spin-button]:appearance-none",
   "[&::-webkit-outer-spin-button]:appearance-none",
-);
-
-const catalogCellSelect = cn(
-  catalogCellInput,
-  "cursor-pointer appearance-none pr-5",
 );
 
 const stockTool = cn(
@@ -564,28 +551,10 @@ type StockRowItemProps = {
   currency: string;
   canWrite: boolean;
   canCatalogWrite: boolean;
-  categories: CategoryRecord[];
-  itemTypes: ItemTypeRecord[];
-  aisles: AisleRecord[];
-  editing: boolean;
-  editQty: string;
-  editCost: string;
-  saving: boolean;
+  /** True while a catalog field on this row is being saved. */
   savingCatalog: boolean;
-  onEditQtyChange: (value: string) => void;
-  onEditCostChange: (value: string) => void;
-  onStartEdit: () => void;
-  onCancelEdit: () => void;
-  onSaveEdit: () => void;
-  onSaveFamily: (value: string) => void;
-  onSaveVariant: (value: string) => void;
-  onSaveCategory: (categoryId: string) => void;
-  onSaveDepartment: (itemTypeId: string) => void;
-  onSaveShelf: (aisleId: string) => void;
-  onSaveBuyPrice: (value: string) => void;
-  onSaveSellPrice: (value: string) => void;
-  /** Opens the package → unit-price calculator for this row's buy price. */
-  onOpenPackage: () => void;
+  /** Opens the row editor, optionally focused on a section. */
+  onOpenEdit: (focus?: StockEditFocus) => void;
 };
 
 function stockStatusMeta(row: StockRow): {
@@ -607,17 +576,20 @@ function stockStatusMeta(row: StockRow): {
   return { out, low, loss, label, className };
 }
 
-const mobileFieldInput = cn(
-  "h-14 w-full rounded-2xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-white md:rounded-xl",
-  "px-3 text-[18px] leading-none text-[var(--order-ink,#15231f)]",
+const dialogField = cn(
+  "h-11 w-full rounded-xl border bg-[var(--op-surface)] px-3 text-[15px] leading-none",
+  "border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)]",
+  "text-[var(--order-ink,#15231f)]",
   "placeholder:text-[color-mix(in_srgb,var(--order-ink,#15231f)_38%,transparent)]",
   "caret-[var(--pos-primary,#0f766e)]",
+  "transition-colors duration-150",
   "focus-visible:border-[var(--pos-primary,#0f766e)] focus-visible:outline-none",
+  "focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#0f766e)]",
   "disabled:cursor-not-allowed disabled:opacity-50",
 );
 
-const mobileStepBtn = cn(
-  "inline-flex size-14 shrink-0 items-center justify-center rounded-2xl border bg-white transition-colors md:rounded-xl",
+const dialogStepBtn = cn(
+  "inline-flex size-12 shrink-0 items-center justify-center rounded-xl border bg-[var(--op-surface)] transition-colors",
   "border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)]",
   "text-[var(--order-ink,#15231f)]",
   "active:scale-[0.96] active:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_12%,var(--op-surface))]",
@@ -625,56 +597,38 @@ const mobileStepBtn = cn(
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
 );
 
+const dialogLabel = cn(
+  "mb-1 block text-[11px] font-semibold uppercase tracking-[0.1em] text-[var(--op-muted)]",
+);
+
+/** Compact tappable cell that opens the row editor. */
+const stockCellButton = cn(
+  "group/cell flex w-full items-center justify-between gap-1 px-2 py-1.5 text-left text-[12px] transition-colors duration-150",
+  "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,transparent)]",
+  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
+);
+
 type StockMobileCardProps = {
   row: StockRow;
   currency: string;
   canWrite: boolean;
-  editing: boolean;
-  editQty: string;
-  editCost: string;
-  saving: boolean;
-  onEditQtyChange: (value: string) => void;
-  onEditCostChange: (value: string) => void;
-  onStartEdit: () => void;
-  onCancelEdit: () => void;
-  onSaveEdit: () => void;
-  /** Opens the package → unit-price calculator for the draft unit cost. */
-  onOpenPackage: () => void;
+  canCatalogWrite: boolean;
+  /** Opens the row editor, optionally focused on a section. */
+  onOpenEdit: (focus?: StockEditFocus) => void;
 };
 
-/** Thumb-first Take stock row — whole row opens qty pad; − / + then Save. */
+/** Thumb-first stock row — the whole card opens the editor dialog. */
 function StockMobileCard({
   row,
   currency,
   canWrite,
-  editing,
-  editQty,
-  editCost,
-  saving,
-  onEditQtyChange,
-  onEditCostChange,
-  onStartEdit,
-  onCancelEdit,
-  onSaveEdit,
-  onOpenPackage,
+  canCatalogWrite,
+  onOpenEdit,
 }: StockMobileCardProps) {
   const { out, low, loss, label, className: statusClass } = stockStatusMeta(row);
-  const target = Number(editQty.trim());
-  const targetOk = editQty.trim() !== "" && Number.isFinite(target) && target >= 0;
-  const showCost = editing && targetOk && target > row.stock;
-  const delta =
-    editing && targetOk
-      ? Math.round((target - row.stock) * 10000) / 10000
-      : 0;
   const metaBits = [row.shelfName, row.barcode || row.sku].filter(Boolean);
-  const canEdit = canWrite && row.editable;
-
-  const bumpQty = (step: number) => {
-    const current = Number(editQty.trim());
-    const base = Number.isFinite(current) ? current : row.stock;
-    const next = Math.max(0, Math.round((base + step) * 10000) / 10000);
-    onEditQtyChange(String(next));
-  };
+  const canEditStock = canWrite && row.editable;
+  const canOpen = canEditStock || canCatalogWrite;
 
   const qtyTone = out
     ? "border-[var(--bs-bad-line,#fecaca)] bg-[var(--bs-bad-bg,#fef2f2)] text-[var(--bs-bad,#b91c1c)]"
@@ -686,262 +640,101 @@ function StockMobileCard({
     <article
       className={cn(
         "transition-colors",
-        editing
-          ? "bg-[var(--bs-accent-soft)]"
-          : loss
-            ? "bg-[var(--bs-warn-bg,#fffbeb)]"
-            : "bg-[var(--op-surface)]",
+        loss ? "bg-[var(--bs-warn-bg,#fffbeb)]" : "bg-[var(--op-surface)]",
       )}
     >
-      {!editing ? (
-        <button
-          type="button"
-          onClick={canEdit ? onStartEdit : undefined}
-          disabled={!canEdit}
-          className={cn(
-            "flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors",
-            canEdit &&
-              "active:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,var(--op-surface))]",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
-            "disabled:cursor-default",
-          )}
-          aria-label={
-            canEdit
-              ? `Set shelf qty for ${row.name}, currently ${row.stock}`
-              : row.name
-          }
-        >
-          <div className="min-w-0 flex-1">
-            <div className="flex items-start gap-2">
-              <p
-                className={cn(
-                  "min-w-0 flex-1 text-[15px] font-semibold leading-snug tracking-[-0.015em]",
-                  stockInk,
-                )}
-              >
-                {row.name}
-              </p>
-              <span
-                className={cn(
-                  "mt-0.5 inline-flex shrink-0 items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-[-0.01em]",
-                  statusClass,
-                )}
-              >
-                {label}
-              </span>
-            </div>
-            {metaBits.length > 0 ? (
-              <p className={cn("mt-1 truncate text-[12px] tabular-nums", stockMute)}>
-                {metaBits.join(" · ")}
-              </p>
-            ) : null}
-            <p className={cn("mt-1 text-[12px] tabular-nums", stockMute)}>
-              Sell{" "}
-              <span className={cn("font-semibold", stockInk)}>
-                {fmtMoney(row.sellPrice, currency)}
-              </span>
-              {row.buyPrice != null ? (
-                <>
-                  <span className="mx-1.5 opacity-40">·</span>
-                  Buy{" "}
-                  <span className={cn("font-semibold", stockInk)}>
-                    {fmtMoney(row.buyPrice, currency)}
-                  </span>
-                </>
-              ) : null}
-              {loss ? (
-                <span className="ml-1.5 font-semibold text-[var(--bs-warn,#a16207)]">
-                  Loss
-                </span>
-              ) : null}
-            </p>
-            {!canEdit && !row.editable ? (
-              <p className={cn("mt-1 text-[12px]", stockMute)}>Stock on parent SKU</p>
-            ) : null}
-          </div>
-
-          <div
-            className={cn(
-              "flex min-h-[3.75rem] min-w-[5.25rem] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-2.5",
-              qtyTone,
-            )}
-          >
-            <span className="font-heading text-[1.7rem] font-semibold tabular-nums leading-none tracking-[-0.02em]">
-              {row.stock.toLocaleString("en-KE")}
-            </span>
-            <span
-              className={cn(
-                "text-[10px] font-semibold uppercase tracking-[0.08em]",
-                canEdit
-                  ? "text-[var(--pos-primary,#0f766e)]"
-                  : "opacity-60",
-              )}
-            >
-              {canEdit ? "Tap to set" : "Qty"}
-            </span>
-          </div>
-        </button>
-      ) : (
-        <div className="space-y-3.5 px-3 py-3.5">
-          <div className="min-w-0">
+      <button
+        type="button"
+        onClick={
+          canOpen
+            ? () => onOpenEdit(canEditStock ? "stock" : "catalog")
+            : undefined
+        }
+        disabled={!canOpen}
+        className={cn(
+          "flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors",
+          canOpen &&
+            "active:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,var(--op-surface))]",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
+          "disabled:cursor-default",
+        )}
+        aria-label={canOpen ? `Edit ${row.name}` : row.name}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start gap-2">
             <p
               className={cn(
-                "text-[15px] font-semibold leading-snug tracking-[-0.015em]",
+                "min-w-0 flex-1 text-[15px] font-semibold leading-snug tracking-[-0.015em]",
                 stockInk,
               )}
             >
               {row.name}
             </p>
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
-              <span className={stockMute}>
-                System{" "}
-                <span className={cn("font-semibold tabular-nums", stockInk)}>
-                  {row.stock.toLocaleString("en-KE")}
-                </span>
-              </span>
-              {targetOk && Math.abs(delta) >= 0.0001 ? (
-                <span
-                  className={cn(
-                    "font-semibold tabular-nums",
-                    delta > 0
-                      ? "text-[var(--bs-good,#15803d)]"
-                      : "text-[var(--bs-bad,#b91c1c)]",
-                  )}
-                >
-                  → {delta > 0 ? "+" : ""}
-                  {delta.toLocaleString("en-KE")}
-                </span>
-              ) : (
-                <span className={stockMute}>· type or tap − / +</span>
-              )}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => bumpQty(-1)}
-              disabled={saving || (targetOk && target <= 0)}
-              className={mobileStepBtn}
-              aria-label="Decrease by 1"
-            >
-              <Minus className="size-6" strokeWidth={2.25} aria-hidden />
-            </button>
-            <label className="min-w-0 flex-1">
-              <span className="sr-only">On shelf now</span>
-              <input
-                type="number"
-                inputMode="decimal"
-                min={0}
-                step="any"
-                autoFocus
-                value={editQty}
-                disabled={saving}
-                onChange={(e) => onEditQtyChange(e.target.value)}
-                onFocus={(e) => e.currentTarget.select()}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") onSaveEdit();
-                  if (e.key === "Escape") onCancelEdit();
-                }}
-                className={cn(
-                  mobileFieldInput,
-                  stockNumberNoSpinner,
-                  "text-center text-[1.6rem] font-semibold tabular-nums",
-                )}
-                placeholder="0"
-                aria-label={`New stock for ${row.name}`}
-              />
-            </label>
-            <button
-              type="button"
-              onClick={() => bumpQty(1)}
-              disabled={saving}
-              className={mobileStepBtn}
-              aria-label="Increase by 1"
-            >
-              <Plus className="size-6" strokeWidth={2.25} aria-hidden />
-            </button>
-          </div>
-
-          {showCost ? (
-            <div className="block min-w-0">
-              <span
-                className={cn(
-                  "mb-1.5 block text-[12px] font-semibold",
-                  stockMute,
-                )}
-              >
-                Cost per unit for +{delta.toLocaleString("en-KE")}
-                {row.buyPrice != null ? (
-                  <span className="ml-1 font-normal">
-                    (buy {fmtMoney(row.buyPrice, currency)})
-                  </span>
-                ) : null}
-              </span>
-              <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  inputMode="decimal"
-                  min={0}
-                  step="any"
-                  value={editCost}
-                  disabled={saving}
-                  onChange={(e) => onEditCostChange(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") onSaveEdit();
-                    if (e.key === "Escape") onCancelEdit();
-                  }}
-                  className={cn(
-                    mobileFieldInput,
-                    "min-w-0 flex-1 tabular-nums",
-                  )}
-                  placeholder="0"
-                  aria-label={`Unit cost for ${row.name}`}
-                />
-                <button
-                  type="button"
-                  onClick={onOpenPackage}
-                  disabled={saving}
-                  title={`Buy ${row.name} in a package`}
-                  aria-label={`Buy ${row.name} in a package`}
-                  className={mobileStepBtn}
-                >
-                  <Package className="size-6" strokeWidth={2.25} aria-hidden />
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          <div className="flex gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onSaveEdit}
-              disabled={saving || !targetOk || Math.abs(delta) < 0.0001}
-              className="inline-flex h-14 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[var(--pos-primary,#0f766e)] text-[15px] font-semibold text-white transition-[opacity,transform] active:scale-[0.99] active:opacity-90 disabled:opacity-40"
-            >
-              <Check className="size-5" aria-hidden />
-              {saving
-                ? "Saving…"
-                : targetOk && Math.abs(delta) >= 0.0001
-                  ? `Save ${target.toLocaleString("en-KE")}`
-                  : "Save"}
-            </button>
-            <button
-              type="button"
-              onClick={onCancelEdit}
-              disabled={saving}
+            <span
               className={cn(
-                "inline-flex h-14 items-center justify-center gap-1.5 rounded-2xl border px-5 text-[15px] font-medium transition-colors disabled:opacity-40",
-                stockHair,
-                stockMute,
-                "bg-white active:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,transparent)]",
+                "mt-0.5 inline-flex shrink-0 items-center justify-center rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-[-0.01em]",
+                statusClass,
               )}
             >
-              Cancel
-            </button>
+              {label}
+            </span>
           </div>
+          {metaBits.length > 0 ? (
+            <p
+              className={cn(
+                "mt-1 truncate text-[12px] tabular-nums",
+                stockMute,
+              )}
+            >
+              {metaBits.join(" · ")}
+            </p>
+          ) : null}
+          <p className={cn("mt-1 text-[12px] tabular-nums", stockMute)}>
+            Sell{" "}
+            <span className={cn("font-semibold", stockInk)}>
+              {fmtMoney(row.sellPrice, currency)}
+            </span>
+            {row.buyPrice != null ? (
+              <>
+                <span className="mx-1.5 opacity-40">·</span>
+                Buy{" "}
+                <span className={cn("font-semibold", stockInk)}>
+                  {fmtMoney(row.buyPrice, currency)}
+                </span>
+              </>
+            ) : null}
+            {loss ? (
+              <span className="ml-1.5 font-semibold text-[var(--bs-warn,#a16207)]">
+                Loss
+              </span>
+            ) : null}
+          </p>
+          {!row.editable ? (
+            <p className={cn("mt-1 text-[12px]", stockMute)}>
+              Stock on parent SKU
+            </p>
+          ) : null}
         </div>
-      )}
+
+        <div
+          className={cn(
+            "flex min-h-[3.75rem] min-w-[5.25rem] shrink-0 flex-col items-center justify-center gap-1 rounded-2xl border px-2.5",
+            qtyTone,
+          )}
+        >
+          <span className="font-heading text-[1.7rem] font-semibold tabular-nums leading-none tracking-[-0.02em]">
+            {row.stock.toLocaleString("en-KE")}
+          </span>
+          <span
+            className={cn(
+              "text-[10px] font-semibold uppercase tracking-[0.08em]",
+              canOpen ? "text-[var(--pos-primary,#0f766e)]" : "opacity-60",
+            )}
+          >
+            {canEditStock ? "Tap to edit" : canOpen ? "Edit" : "Qty"}
+          </span>
+        </div>
+      </button>
     </article>
   );
 }
@@ -951,58 +744,85 @@ function StockRowItem({
   currency,
   canWrite,
   canCatalogWrite,
-  categories,
-  itemTypes,
-  aisles,
-  editing,
-  editQty,
-  editCost,
-  saving,
   savingCatalog,
-  onEditQtyChange,
-  onEditCostChange,
-  onStartEdit,
-  onCancelEdit,
-  onSaveEdit,
-  onSaveFamily,
-  onSaveVariant,
-  onSaveCategory,
-  onSaveDepartment,
-  onSaveShelf,
-  onSaveBuyPrice,
-  onSaveSellPrice,
-  onOpenPackage,
+  onOpenEdit,
 }: StockRowItemProps) {
-  const { out, low, loss, label: statusLabel, className: statusClass } =
-    stockStatusMeta(row);
-
-  const target = Number(editQty.trim());
-  const targetOk =
-    editQty.trim() !== "" && Number.isFinite(target) && target >= 0;
-  const showCost = editing && targetOk && target > row.stock;
-  const delta =
-    editing && targetOk
-      ? Math.round((target - row.stock) * 10000) / 10000
-      : 0;
+  const {
+    out,
+    low,
+    loss,
+    label: statusLabel,
+    className: statusClass,
+  } = stockStatusMeta(row);
   const canEditQty = canWrite && row.editable;
 
-  const bumpQty = (step: number) => {
-    const current = Number(editQty.trim());
-    const base = Number.isFinite(current) ? current : row.stock;
-    const next = Math.max(0, Math.round((base + step) * 10000) / 10000);
-    onEditQtyChange(String(next));
-  };
+  const textCell = (value: string | null, label: string) =>
+    canCatalogWrite ? (
+      <button
+        type="button"
+        onClick={() => onOpenEdit("catalog")}
+        disabled={savingCatalog}
+        className={cn(
+          stockCellButton,
+          stockMute,
+          "hover:text-[var(--order-ink,#15231f)]",
+        )}
+        aria-label={label}
+      >
+        <span className="truncate">{value?.trim() ? value : "—"}</span>
+        <Pencil
+          className="size-2.5 shrink-0 opacity-40 group-hover/cell:opacity-80"
+          aria-hidden
+        />
+      </button>
+    ) : (
+      <span
+        className={cn("block truncate px-2 py-1.5 text-[12px]", stockMute)}
+      >
+        {value?.trim() ? value : "—"}
+      </span>
+    );
+
+  const moneyCell = (
+    value: number | null,
+    label: string,
+    focus: StockEditFocus,
+  ) =>
+    canCatalogWrite ? (
+      <button
+        type="button"
+        onClick={() => onOpenEdit(focus)}
+        disabled={savingCatalog}
+        className={cn(
+          stockCellButton,
+          "justify-end gap-1 tabular-nums",
+          loss ? "font-semibold text-[var(--bs-warn,#a16207)]" : stockInk,
+        )}
+        aria-label={label}
+      >
+        <span>{fmtMoney(value, currency)}</span>
+        <Pencil
+          className="size-2.5 shrink-0 opacity-40 group-hover/cell:opacity-80"
+          aria-hidden
+        />
+      </button>
+    ) : (
+      <span
+        className={cn(
+          "block px-2 py-1.5 text-right text-[12px] tabular-nums",
+          loss ? "font-semibold text-[var(--bs-warn,#a16207)]" : stockInk,
+        )}
+      >
+        {fmtMoney(value, currency)}
+      </span>
+    );
 
   return (
     <tr
       className={cn(
         "transition-colors duration-150",
-        editing
-          ? "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,var(--op-surface))]"
-          : "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3%,transparent)]",
-        !editing &&
-          loss &&
-          "bg-[var(--bs-warn-bg,#fffbeb)]",
+        "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3%,transparent)]",
+        loss && "bg-[var(--bs-warn-bg,#fffbeb)]",
       )}
     >
       <td className={stockCell}>
@@ -1028,180 +848,25 @@ function StockRowItem({
         ) : null}
       </td>
       <td className={cn(stockCell, "p-0")}>
-        {canCatalogWrite ? (
-          <input
-            key={`family-${row.id}-${row.familyName ?? ""}`}
-            type="text"
-            defaultValue={row.familyName ?? ""}
-            disabled={savingCatalog}
-            onBlur={(e) => onSaveFamily(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") {
-                e.currentTarget.value = row.familyName ?? "";
-                e.currentTarget.blur();
-              }
-            }}
-            className={catalogCellInput}
-            placeholder="Family"
-            aria-label={`Family name for ${row.name}`}
-          />
-        ) : (
-          <span className={cn("block truncate px-2 py-1.5 text-[12px]", stockMute)}>
-            {row.familyName ?? "—"}
-          </span>
-        )}
+        {textCell(row.familyName, `Family name for ${row.name}`)}
       </td>
       <td className={cn(stockCell, "p-0")}>
-        {canCatalogWrite ? (
-          <input
-            key={`variant-${row.id}-${row.variantName ?? ""}`}
-            type="text"
-            defaultValue={row.variantName ?? ""}
-            disabled={savingCatalog}
-            onBlur={(e) => onSaveVariant(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") {
-                e.currentTarget.value = row.variantName ?? "";
-                e.currentTarget.blur();
-              }
-            }}
-            className={catalogCellInput}
-            placeholder="Variant"
-            aria-label={`Variant name for ${row.name}`}
-          />
-        ) : (
-          <span className={cn("block truncate px-2 py-1.5 text-[12px]", stockMute)}>
-            {row.variantName ?? "—"}
-          </span>
-        )}
+        {textCell(row.variantName, `Variant name for ${row.name}`)}
       </td>
       <td className={cn(stockCell, "p-0")}>
-        {canCatalogWrite ? (
-          <select
-            value={row.categoryId ?? ""}
-            disabled={savingCatalog}
-            onChange={(e) => onSaveCategory(e.target.value)}
-            className={catalogCellSelect}
-            aria-label={`Category for ${row.name}`}
-          >
-            <option value="">—</option>
-            {categories.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className={cn("block truncate px-2 py-1.5 text-[12px]", stockMute)}>
-            {row.categoryName ?? "—"}
-          </span>
-        )}
+        {textCell(row.categoryName, `Category for ${row.name}`)}
       </td>
       <td className={cn(stockCell, "p-0")}>
-        {canCatalogWrite ? (
-          <select
-            value={row.itemTypeId ?? ""}
-            disabled={savingCatalog}
-            onChange={(e) => onSaveDepartment(e.target.value)}
-            className={catalogCellSelect}
-            aria-label={`Department for ${row.name}`}
-          >
-            <option value="">—</option>
-            {itemTypes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className={cn("block truncate px-2 py-1.5 text-[12px]", stockMute)}>
-            {row.departmentName ?? "—"}
-          </span>
-        )}
+        {textCell(row.departmentName, `Department for ${row.name}`)}
       </td>
       <td className={cn(stockCell, "p-0")}>
-        {canCatalogWrite ? (
-          <select
-            value={row.aisleId ?? ""}
-            disabled={savingCatalog}
-            onChange={(e) => onSaveShelf(e.target.value)}
-            className={catalogCellSelect}
-            aria-label={`Shelf for ${row.name}`}
-          >
-            <option value="">—</option>
-            {aisles.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.code?.trim() ? `${a.code} · ${a.name}` : a.name}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className={cn("block truncate px-2 py-1.5 text-[12px]", stockMute)}>
-            {row.shelfName ?? "—"}
-          </span>
-        )}
+        {textCell(row.shelfName, `Shelf for ${row.name}`)}
       </td>
       <td className={cn(stockCell, "p-1")}>
-        {editing ? (
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => bumpQty(-1)}
-              disabled={saving || (targetOk && target <= 0)}
-              className={cn(
-                "inline-flex size-8 shrink-0 items-center justify-center rounded-md border bg-white transition-colors disabled:opacity-40",
-                stockHair,
-                stockMute,
-                "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,var(--op-surface))] hover:text-[var(--order-ink,#15231f)]",
-              )}
-              aria-label="Decrease by 1"
-            >
-              <Minus className="size-3.5" strokeWidth={2.25} aria-hidden />
-            </button>
-            <input
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="any"
-              autoFocus
-              value={editQty}
-              disabled={saving}
-              onChange={(e) => onEditQtyChange(e.target.value)}
-              onFocus={(e) => e.currentTarget.select()}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") onSaveEdit();
-                if (e.key === "Escape") onCancelEdit();
-              }}
-              className={cn(
-                catalogCellMoneyInput,
-                stockNumberNoSpinner,
-                "h-8 min-w-[5.5rem] flex-1 rounded-md border bg-white px-1.5 text-center text-[14px] font-semibold disabled:opacity-60",
-                stockHair,
-              )}
-              placeholder="0"
-              aria-label={`New stock for ${row.name}`}
-            />
-            <button
-              type="button"
-              onClick={() => bumpQty(1)}
-              disabled={saving}
-              className={cn(
-                "inline-flex size-8 shrink-0 items-center justify-center rounded-md border bg-white transition-colors disabled:opacity-40",
-                stockHair,
-                stockMute,
-                "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,var(--op-surface))] hover:text-[var(--order-ink,#15231f)]",
-              )}
-              aria-label="Increase by 1"
-            >
-              <Plus className="size-3.5" strokeWidth={2.25} aria-hidden />
-            </button>
-          </div>
-        ) : canEditQty ? (
+        {canEditQty ? (
           <button
             type="button"
-            onClick={onStartEdit}
+            onClick={() => onOpenEdit("stock")}
             className={cn(
               "group flex w-full flex-col items-end gap-0.5 rounded-md border px-2 py-1 text-right transition-colors",
               out || low
@@ -1242,133 +907,27 @@ function StockRowItem({
           </span>
         )}
       </td>
-      <td className={cn(stockCell, "text-right text-[12px] tabular-nums", stockMute)}>
+      <td
+        className={cn(
+          stockCell,
+          "text-right text-[12px] tabular-nums",
+          stockMute,
+        )}
+      >
         {row.reorderLevel != null && row.reorderLevel > 0
           ? row.reorderLevel.toLocaleString("en-KE")
           : "—"}
       </td>
       <td className={cn(stockCell, "p-0")}>
-        {canCatalogWrite ? (
-          <div className="flex items-center gap-0.5 pr-0.5">
-            <input
-              key={`buy-${row.id}-${row.buyPrice ?? ""}`}
-              type="number"
-              inputMode="decimal"
-              min={0}
-              step="any"
-              defaultValue={priceInputValue(row.buyPrice)}
-              disabled={savingCatalog}
-              onBlur={(e) => onSaveBuyPrice(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-                if (e.key === "Escape") {
-                  e.currentTarget.value = priceInputValue(row.buyPrice);
-                  e.currentTarget.blur();
-                }
-              }}
-              className={cn(
-                catalogCellMoneyInput,
-                "min-w-0 flex-1",
-                loss && "font-semibold text-[var(--bs-warn,#a16207)]",
-              )}
-              placeholder="Buy"
-              aria-label={`Buy price for ${row.name}`}
-            />
-            <button
-              type="button"
-              onClick={onOpenPackage}
-              disabled={savingCatalog}
-              title={`Buy ${row.name} in a package`}
-              aria-label={`Buy ${row.name} in a package`}
-              className={cn(
-                "inline-flex size-6 shrink-0 items-center justify-center transition-colors disabled:opacity-40",
-                stockMute,
-                "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_6%,transparent)] hover:text-[var(--pos-primary,#0f766e)]",
-              )}
-            >
-              <Package className="size-3" aria-hidden />
-            </button>
-          </div>
-        ) : (
-          <span
-            className={cn(
-              "block px-2 py-1.5 text-right text-[12px] tabular-nums",
-              loss
-                ? "font-semibold text-[var(--bs-warn,#a16207)]"
-                : stockInk,
-            )}
-          >
-            {fmtMoney(row.buyPrice, currency)}
-          </span>
-        )}
+        {moneyCell(row.buyPrice, `Buy price for ${row.name}`, "buy")}
       </td>
       <td className={cn(stockCell, "p-0")}>
-        {canCatalogWrite ? (
-          <input
-            key={`sell-${row.id}-${row.sellPrice ?? ""}`}
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="any"
-            defaultValue={priceInputValue(row.sellPrice)}
-            disabled={savingCatalog}
-            onBlur={(e) => onSaveSellPrice(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") e.currentTarget.blur();
-              if (e.key === "Escape") {
-                e.currentTarget.value = priceInputValue(row.sellPrice);
-                e.currentTarget.blur();
-              }
-            }}
-            className={cn(
-              catalogCellMoneyInput,
-              loss && "font-semibold text-[var(--bs-warn,#a16207)]",
-            )}
-            placeholder="Sell"
-            aria-label={`Sell price for ${row.name}`}
-          />
-        ) : (
-          <span
-            className={cn(
-              "block px-2 py-1.5 text-right text-[12px] tabular-nums",
-              loss
-                ? "font-semibold text-[var(--bs-warn,#a16207)]"
-                : stockInk,
-            )}
-          >
-            {fmtMoney(row.sellPrice, currency)}
-          </span>
-        )}
+        {moneyCell(row.sellPrice, `Sell price for ${row.name}`, "sell")}
       </td>
       <td className={cn(stockCell, "p-1")}>
-        {showCost ? (
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step="any"
-            value={editCost}
-            disabled={saving}
-            onChange={(e) => onEditCostChange(e.target.value)}
-            onFocus={(e) => e.currentTarget.select()}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") onSaveEdit();
-              if (e.key === "Escape") onCancelEdit();
-            }}
-            className={cn(
-              catalogCellMoneyInput,
-              "h-8 rounded-md border bg-white disabled:opacity-60",
-              stockHair,
-            )}
-            placeholder="Buy cost"
-            title={`Cost per unit for the +${delta.toLocaleString("en-KE")} you are adding`}
-            aria-label={`Unit cost for ${row.name}`}
-          />
-        ) : (
-          <span className={cn("block px-2 py-1.5 text-right text-[12px]", stockMute)}>
-            —
-          </span>
-        )}
+        <span className={cn("block px-2 py-1.5 text-right text-[12px]", stockMute)}>
+          —
+        </span>
       </td>
       <td className={stockCell}>
         <span
@@ -1381,52 +940,41 @@ function StockRowItem({
         </span>
       </td>
       <td className={cn(stockCell, "p-1 text-right")}>
-        {editing ? (
-          <div className="flex items-center justify-end gap-1">
-            <button
-              type="button"
-              onClick={onSaveEdit}
-              disabled={saving || !targetOk || Math.abs(delta) < 0.0001}
-              className="inline-flex h-8 items-center justify-center gap-1 rounded-md bg-[var(--pos-primary,#0f766e)] px-2.5 text-[11px] font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-40"
-            >
-              <Check className="size-3.5" aria-hidden />
-              {saving
-                ? "…"
-                : targetOk && Math.abs(delta) >= 0.0001
-                  ? `Save ${target.toLocaleString("en-KE")}`
-                  : "Save"}
-            </button>
-            <button
-              type="button"
-              onClick={onCancelEdit}
-              disabled={saving}
-              className={cn(
-                "inline-flex h-8 items-center justify-center rounded-md border px-2 text-[11px] font-medium transition-colors disabled:opacity-40",
-                stockHair,
-                stockMute,
-                "bg-white hover:text-[var(--order-ink,#15231f)]",
-              )}
-            >
-              Cancel
-            </button>
-          </div>
-        ) : canEditQty ? (
+        {canEditQty ? (
           <button
             type="button"
-            onClick={onStartEdit}
+            onClick={() => onOpenEdit("stock")}
             className={cn(
               "inline-flex h-8 items-center justify-center gap-1 rounded-md border px-2.5 text-[11px] font-semibold transition-colors",
               stockHair,
               "bg-white text-[var(--pos-primary,#0f766e)]",
               "hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,var(--op-surface))]",
             )}
-            aria-label={`Set stock for ${row.name}`}
+            aria-label={`Edit ${row.name}`}
           >
             <Pencil className="size-3" aria-hidden />
-            Set
+            Edit
+          </button>
+        ) : canCatalogWrite ? (
+          <button
+            type="button"
+            onClick={() => onOpenEdit("catalog")}
+            className={cn(
+              "inline-flex h-8 items-center justify-center gap-1 rounded-md border px-2.5 text-[11px] font-semibold transition-colors",
+              stockHair,
+              "bg-white text-[var(--pos-primary,#0f766e)]",
+              "hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,var(--op-surface))]",
+            )}
+            aria-label={`Edit ${row.name}`}
+          >
+            <Pencil className="size-3" aria-hidden />
+            Edit
           </button>
         ) : !row.editable ? (
-          <span className={cn("block px-2 text-[10px]", stockMute)} title="Stock lives on the parent SKU">
+          <span
+            className={cn("block px-2 text-[10px]", stockMute)}
+            title="Stock lives on the parent SKU"
+          >
             Parent
           </span>
         ) : (
@@ -1434,6 +982,529 @@ function StockRowItem({
         )}
       </td>
     </tr>
+  );
+}
+
+type StockRowDialogProps = {
+  row: StockRow | null;
+  open: boolean;
+  focus: StockEditFocus;
+  theme: "light" | "dark";
+  currency: string;
+  canWrite: boolean;
+  canCatalogWrite: boolean;
+  categories: CategoryRecord[];
+  itemTypes: ItemTypeRecord[];
+  aisles: AisleRecord[];
+  editQty: string;
+  editCost: string;
+  savingStock: boolean;
+  savingCatalog: boolean;
+  onEditQtyChange: (value: string) => void;
+  onEditCostChange: (value: string) => void;
+  onOpenChange: (open: boolean) => void;
+  onSaveStock: () => void;
+  onSaveFamily: (value: string) => void;
+  onSaveVariant: (value: string) => void;
+  onSaveCategory: (categoryId: string) => void;
+  onSaveDepartment: (itemTypeId: string) => void;
+  onSaveShelf: (aisleId: string) => void;
+  onSaveBuyPrice: (value: string) => void;
+  onSaveSellPrice: (value: string) => void;
+  onOpenPackage: (kind: "buyPrice" | "editCost") => void;
+};
+
+/**
+ * One dialog for every row action: shelf quantity, sell/buy price and catalog
+ * fields. Tapping a cell in the board opens it focused on that section.
+ */
+function StockRowDialog({
+  row,
+  open,
+  focus,
+  theme,
+  currency,
+  canWrite,
+  canCatalogWrite,
+  categories,
+  itemTypes,
+  aisles,
+  editQty,
+  editCost,
+  savingStock,
+  savingCatalog,
+  onEditQtyChange,
+  onEditCostChange,
+  onOpenChange,
+  onSaveStock,
+  onSaveFamily,
+  onSaveVariant,
+  onSaveCategory,
+  onSaveDepartment,
+  onSaveShelf,
+  onSaveBuyPrice,
+  onSaveSellPrice,
+  onOpenPackage,
+}: StockRowDialogProps) {
+  const stockInputRef = useRef<HTMLInputElement>(null);
+  const buyInputRef = useRef<HTMLInputElement>(null);
+  const sellInputRef = useRef<HTMLInputElement>(null);
+  const familyInputRef = useRef<HTMLInputElement>(null);
+
+  const target = Number(editQty.trim());
+  const targetOk =
+    editQty.trim() !== "" && Number.isFinite(target) && target >= 0;
+  const delta =
+    row && targetOk ? Math.round((target - row.stock) * 10000) / 10000 : 0;
+  const showCost = row != null && targetOk && target > row.stock;
+  const canEditStock = canWrite && row?.editable === true;
+  const loss = row ? isPriceLoss(row.buyPrice, row.sellPrice) : false;
+  const marginPct =
+    row && row.buyPrice != null && row.sellPrice != null && row.sellPrice > 0
+      ? ((row.sellPrice - row.buyPrice) / row.sellPrice) * 100
+      : null;
+
+  const bumpQty = (step: number) => {
+    if (!row) return;
+    const current = Number(editQty.trim());
+    const base = Number.isFinite(current) ? current : row.stock;
+    const next = Math.max(0, Math.round((base + step) * 10000) / 10000);
+    onEditQtyChange(String(next));
+  };
+
+  return (
+    <Dialog open={open && row != null} onOpenChange={onOpenChange}>
+      <DialogContent
+        side="center"
+        onOpenAutoFocus={(event) => {
+          event.preventDefault();
+          const el =
+            (focus === "sell" ? sellInputRef.current : null) ??
+            (focus === "buy" ? buyInputRef.current : null) ??
+            (focus === "catalog" ? familyInputRef.current : null) ??
+            stockInputRef.current ??
+            sellInputRef.current ??
+            buyInputRef.current ??
+            familyInputRef.current;
+          if (el) {
+            el.focus();
+            el.select?.();
+          }
+        }}
+        className={cn(
+          "max-h-[min(90dvh,46rem)] max-w-lg !gap-0 !p-0",
+          PHONE_BOTTOM_SHEET,
+          theme === "light" ? themeStyles.themeLight : themeStyles.themeDark,
+        )}
+      >
+        {row ? (
+          <>
+            <div className="shrink-0 border-b border-[var(--op-rule)] px-5 pb-3 pt-4 pr-12">
+              <DialogTitle
+                className="text-[19px] font-semibold leading-tight tracking-[-0.015em]"
+                style={{ fontFamily: "inherit" }}
+              >
+                {row.name}
+              </DialogTitle>
+              <DialogDescription className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+                <span>
+                  Sell{" "}
+                  <span className="font-semibold text-[var(--op-ink)]">
+                    {fmtMoney(row.sellPrice, currency)}
+                  </span>
+                </span>
+                <span className="opacity-40">·</span>
+                <span>
+                  Buy{" "}
+                  <span className="font-semibold text-[var(--op-ink)]">
+                    {fmtMoney(row.buyPrice, currency)}
+                  </span>
+                </span>
+                {marginPct != null ? (
+                  <>
+                    <span className="opacity-40">·</span>
+                    <span
+                      className={cn(
+                        "font-semibold",
+                        loss
+                          ? "text-[var(--bs-bad,#b91c1c)]"
+                          : "text-[var(--bs-good,#15803d)]",
+                      )}
+                    >
+                      {marginPct.toFixed(0)}% margin
+                    </span>
+                  </>
+                ) : null}
+              </DialogDescription>
+            </div>
+
+            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+              {canEditStock ? (
+                <DialogSection
+                  title="On the shelf"
+                  hint={`system ${row.stock.toLocaleString("en-KE")}`}
+                >
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => bumpQty(-1)}
+                      disabled={savingStock || (targetOk && target <= 0)}
+                      className={dialogStepBtn}
+                      aria-label="Decrease by 1"
+                    >
+                      <Minus className="size-5" strokeWidth={2.25} aria-hidden />
+                    </button>
+                    <label className="min-w-0 flex-1">
+                      <span className="sr-only">On shelf now</span>
+                      <input
+                        ref={stockInputRef}
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step="any"
+                        value={editQty}
+                        disabled={savingStock}
+                        onChange={(e) => onEditQtyChange(e.target.value)}
+                        onFocus={(e) => e.currentTarget.select()}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") onSaveStock();
+                        }}
+                        className={cn(
+                          dialogField,
+                          stockNumberNoSpinner,
+                          "h-12 text-center text-[1.5rem] font-semibold tabular-nums",
+                        )}
+                        placeholder="0"
+                        aria-label={`New stock for ${row.name}`}
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => bumpQty(1)}
+                      disabled={savingStock}
+                      className={dialogStepBtn}
+                      aria-label="Increase by 1"
+                    >
+                      <Plus className="size-5" strokeWidth={2.25} aria-hidden />
+                    </button>
+                  </div>
+
+                  <p className="text-[12px] text-[var(--op-muted)]">
+                    {targetOk && Math.abs(delta) >= 0.0001 ? (
+                      <>
+                        New total{" "}
+                        <span className="font-semibold text-[var(--op-ink)]">
+                          {target.toLocaleString("en-KE")}
+                        </span>{" "}
+                        <span
+                          className={cn(
+                            "font-semibold tabular-nums",
+                            delta > 0
+                              ? "text-[var(--bs-good,#15803d)]"
+                              : "text-[var(--bs-bad,#b91c1c)]",
+                          )}
+                        >
+                          ({delta > 0 ? "+" : ""}
+                          {delta.toLocaleString("en-KE")})
+                        </span>
+                      </>
+                    ) : (
+                      "Type the count on the shelf."
+                    )}
+                  </p>
+
+                  {showCost ? (
+                    <label className="block">
+                      <span className={dialogLabel}>
+                        Unit cost for the +{delta.toLocaleString("en-KE")}
+                        {row.buyPrice != null ? (
+                          <span className="ml-1 font-normal normal-case tracking-normal">
+                            (buy {fmtMoney(row.buyPrice, currency)})
+                          </span>
+                        ) : null}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step="any"
+                          value={editCost}
+                          disabled={savingStock}
+                          onChange={(e) => onEditCostChange(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") onSaveStock();
+                          }}
+                          className={cn(
+                            dialogField,
+                            "min-w-0 flex-1 tabular-nums",
+                          )}
+                          placeholder="0"
+                          aria-label={`Unit cost for ${row.name}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onOpenPackage("editCost")}
+                          disabled={savingStock}
+                          title={`Buy ${row.name} in a package`}
+                          aria-label={`Buy ${row.name} in a package`}
+                          className={dialogStepBtn}
+                        >
+                          <Package
+                            className="size-5"
+                            strokeWidth={2.1}
+                            aria-hidden
+                          />
+                        </button>
+                      </div>
+                    </label>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={onSaveStock}
+                    disabled={
+                      savingStock || !targetOk || Math.abs(delta) < 0.0001
+                    }
+                    className="inline-flex h-12 w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--pos-primary,#0f766e)] text-[15px] font-semibold text-[var(--bs-on-accent,#fff)] transition-[opacity,transform] active:scale-[0.99] active:opacity-90 disabled:opacity-40"
+                  >
+                    <Check className="size-5" aria-hidden />
+                    {savingStock
+                      ? "Saving…"
+                      : targetOk && Math.abs(delta) >= 0.0001
+                        ? `Save ${target.toLocaleString("en-KE")}`
+                        : "Save stock"}
+                  </button>
+                </DialogSection>
+              ) : (
+                <DialogSection title="On the shelf">
+                  <p className="text-[13px] text-[var(--op-muted)]">
+                    {row.editable
+                      ? "You need stock edit access to change this quantity."
+                      : "Stock is managed on the parent SKU."}
+                  </p>
+                </DialogSection>
+              )}
+
+              {canCatalogWrite ? (
+                <DialogSection
+                  title="Pricing"
+                  hint={loss ? "selling below buy" : undefined}
+                >
+                  <div className="grid grid-cols-2 gap-2">
+                    <label className="block">
+                      <span className={dialogLabel}>
+                        Buy price ({currency})
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          ref={buyInputRef}
+                          key={`buy-${row.id}-${row.buyPrice ?? ""}`}
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step="any"
+                          defaultValue={priceInputValue(row.buyPrice)}
+                          disabled={savingCatalog}
+                          onBlur={(e) => onSaveBuyPrice(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                            if (e.key === "Escape") {
+                              e.currentTarget.value = priceInputValue(
+                                row.buyPrice,
+                              );
+                              e.currentTarget.blur();
+                            }
+                          }}
+                          className={cn(dialogField, "tabular-nums")}
+                          placeholder="Buy"
+                          aria-label={`Buy price for ${row.name}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onOpenPackage("buyPrice")}
+                          disabled={savingCatalog}
+                          title={`Buy ${row.name} in a package`}
+                          aria-label={`Buy ${row.name} in a package`}
+                          className={cn(dialogStepBtn, "size-11")}
+                        >
+                          <Package className="size-4" aria-hidden />
+                        </button>
+                      </div>
+                    </label>
+                    <label className="block">
+                      <span className={dialogLabel}>
+                        Sell price ({currency})
+                      </span>
+                      <input
+                        ref={sellInputRef}
+                        key={`sell-${row.id}-${row.sellPrice ?? ""}`}
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step="any"
+                        defaultValue={priceInputValue(row.sellPrice)}
+                        disabled={savingCatalog}
+                        onBlur={(e) => onSaveSellPrice(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                          if (e.key === "Escape") {
+                            e.currentTarget.value = priceInputValue(
+                              row.sellPrice,
+                            );
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        className={cn(
+                          dialogField,
+                          "tabular-nums",
+                          loss &&
+                            "font-semibold text-[var(--bs-warn,#a16207)]",
+                        )}
+                        placeholder="Sell"
+                        aria-label={`Sell price for ${row.name}`}
+                      />
+                    </label>
+                  </div>
+                  <p className="text-[11px] text-[var(--op-muted)]">
+                    Saved when you leave a field.
+                  </p>
+                </DialogSection>
+              ) : null}
+
+              {canCatalogWrite ? (
+                <DialogSection title="Catalog">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    <label className="block">
+                      <span className={dialogLabel}>Family</span>
+                      <input
+                        ref={familyInputRef}
+                        key={`family-${row.id}-${row.familyName ?? ""}`}
+                        type="text"
+                        defaultValue={row.familyName ?? ""}
+                        disabled={savingCatalog}
+                        onBlur={(e) => onSaveFamily(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                          if (e.key === "Escape") {
+                            e.currentTarget.value = row.familyName ?? "";
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        className={dialogField}
+                        placeholder="Family name"
+                        aria-label={`Family name for ${row.name}`}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={dialogLabel}>Variant</span>
+                      <input
+                        key={`variant-${row.id}-${row.variantName ?? ""}`}
+                        type="text"
+                        defaultValue={row.variantName ?? ""}
+                        disabled={savingCatalog}
+                        onBlur={(e) => onSaveVariant(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.currentTarget.blur();
+                          if (e.key === "Escape") {
+                            e.currentTarget.value = row.variantName ?? "";
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        className={dialogField}
+                        placeholder="Variant"
+                        aria-label={`Variant name for ${row.name}`}
+                      />
+                    </label>
+                    <label className="block">
+                      <span className={dialogLabel}>Category</span>
+                      <select
+                        value={row.categoryId ?? ""}
+                        disabled={savingCatalog}
+                        onChange={(e) => onSaveCategory(e.target.value)}
+                        className={cn(dialogField, "cursor-pointer")}
+                        aria-label={`Category for ${row.name}`}
+                      >
+                        <option value="">—</option>
+                        {categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block">
+                      <span className={dialogLabel}>Department</span>
+                      <select
+                        value={row.itemTypeId ?? ""}
+                        disabled={savingCatalog}
+                        onChange={(e) => onSaveDepartment(e.target.value)}
+                        className={cn(dialogField, "cursor-pointer")}
+                        aria-label={`Department for ${row.name}`}
+                      >
+                        <option value="">—</option>
+                        {itemTypes.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block sm:col-span-2">
+                      <span className={dialogLabel}>Shelf</span>
+                      <select
+                        value={row.aisleId ?? ""}
+                        disabled={savingCatalog}
+                        onChange={(e) => onSaveShelf(e.target.value)}
+                        className={cn(dialogField, "cursor-pointer")}
+                        aria-label={`Shelf for ${row.name}`}
+                      >
+                        <option value="">—</option>
+                        {aisles.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {a.code?.trim() ? `${a.code} · ${a.name}` : a.name}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                </DialogSection>
+              ) : null}
+
+              {!canCatalogWrite && !canEditStock ? (
+                <p className="rounded-xl border border-[var(--op-rule)] bg-[var(--op-accent-soft)] px-3 py-2 text-[12px] text-[var(--op-muted)]">
+                  View-only — ask an admin for stock or catalog edit access.
+                </p>
+              ) : null}
+            </div>
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function DialogSection({
+  title,
+  hint,
+  children,
+}: {
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="space-y-2">
+      <div className="flex items-baseline justify-between gap-2">
+        <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--op-muted)]">
+          {title}
+        </h3>
+        {hint ? (
+          <span className="text-[11px] text-[var(--op-muted)]">· {hint}</span>
+        ) : null}
+      </div>
+      {children}
+    </section>
   );
 }
 
@@ -1601,6 +1672,7 @@ export function StockLevelsPage() {
   const [error, setError] = useState<string | null>(null);
 
   const [editId, setEditId] = useState<string | null>(null);
+  const [editFocus, setEditFocus] = useState<StockEditFocus>("stock");
   const [editQty, setEditQty] = useState("");
   const [editCost, setEditCost] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
@@ -1612,7 +1684,6 @@ export function StockLevelsPage() {
   const hasMoreRef = useRef(false);
   const loadingMoreRef = useRef(false);
   const loadMoreRef = useRef<() => void>(() => {});
-  const scrollRef = useRef<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const { guideRef, beginResize, resetColumn } =
@@ -1654,18 +1725,27 @@ export function StockLevelsPage() {
     return map;
   }, [categories]);
 
-  const startEdit = useCallback((row: StockRow) => {
-    setEditId(row.id);
-    setEditQty(String(row.stock));
-    // Prefill catalog buy price so increasing stock rarely needs retyping cost.
-    setEditCost(row.buyPrice != null ? String(row.buyPrice) : "");
-  }, []);
+  const startEdit = useCallback(
+    (row: StockRow, focus: StockEditFocus = "stock") => {
+      setEditFocus(focus);
+      setEditId(row.id);
+      setEditQty(String(row.stock));
+      // Prefill catalog buy price so increasing stock rarely needs retyping cost.
+      setEditCost(row.buyPrice != null ? String(row.buyPrice) : "");
+    },
+    [],
+  );
 
   const cancelEdit = useCallback(() => {
     setEditId(null);
     setEditQty("");
     setEditCost("");
   }, []);
+
+  const editRow = useMemo(
+    () => (editId ? rows.find((r) => r.id === editId) ?? null : null),
+    [editId, rows],
+  );
 
   const saveFamily = useCallback(
     async (row: StockRow, raw: string) => {
@@ -2291,7 +2371,6 @@ export function StockLevelsPage() {
 
   useEffect(() => {
     if (loading || !hasMore) return;
-    const root = scrollRef.current;
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
 
@@ -2302,7 +2381,7 @@ export function StockLevelsPage() {
         }
       },
       {
-        root: root ?? null,
+        root: null,
         rootMargin: "240px 0px",
         threshold: 0,
       },
@@ -2606,8 +2685,8 @@ export function StockLevelsPage() {
 
   return (
     <div className={cn("premium-stock-levels relative min-h-full bg-[var(--op-bg)]", theme === "light" ? themeStyles.themeLight : themeStyles.themeDark)}>
-      <div className={cn(DASHBOARD_MAX, "gap-2 pb-[calc(var(--shell-bottom-inset)+1.5rem)] sm:pb-8 flex min-h-0 flex-1 flex-col", themeStyles.gridGlow)}>
-      <div className="flex min-h-0 flex-1 flex-col gap-2">
+      <div className={cn(DASHBOARD_MAX, "gap-2 pb-[calc(var(--shell-bottom-inset)+1.5rem)] sm:pb-8", themeStyles.gridGlow)}>
+      <div className="flex flex-col gap-2">
         <header className="sticky top-0 z-20 shrink-0 -mx-3 bg-[color-mix(in_srgb,var(--op-bg)_94%,transparent)] backdrop-blur-md sm:mx-0">
           <DashboardPageHero
             icon={Package}
@@ -2616,7 +2695,7 @@ export function StockLevelsPage() {
               [
                 activeBranchName,
                 itemTypeLabel,
-                canWrite ? "Tap a qty to update" : null,
+                canWrite ? "Tap a row to edit" : null,
               ]
                 .filter(Boolean)
                 .join(" · ") || "Choose a branch to see in-store stock"
@@ -2655,7 +2734,7 @@ export function StockLevelsPage() {
           </DashboardPageHero>
         </header>
 
-        <div className={cn(salesSurface, themeStyles.boardPanel, "flex min-h-0 flex-1 flex-col overflow-hidden border border-[var(--op-rule)]")}>
+        <div className={cn(salesSurface, themeStyles.boardPanel, "overflow-hidden border border-[var(--op-rule)]")}>
           {departmentRail}
 
           {fullCountProgress ? <FullCountBanner progress={fullCountProgress} /> : null}
@@ -3038,11 +3117,11 @@ export function StockLevelsPage() {
               )}
             >
               <span className="font-semibold text-[var(--pos-primary,#0f766e)]">
-                Tap any Stock number
+                Tap any row to edit
               </span>
               <span className={stockMute}>
                 {" "}
-                · type the count on the shelf · Save
+                · stock, selling price, buying price and catalog
               </span>
             </p>
           ) : !canWrite && !canCatalogWrite && rows.length > 0 ? (
@@ -3104,10 +3183,7 @@ export function StockLevelsPage() {
               <div ref={sentinelRef} className="h-1 w-full" aria-hidden />
             </div>
           ) : (
-            <div
-              ref={scrollRef}
-              className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-4 selection:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_16%,transparent)] [scrollbar-width:thin] [scrollbar-color:color-mix(in_srgb,var(--order-ink,#15231f)_35%,transparent)_transparent]"
-            >
+            <div className="pb-4 selection:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_16%,transparent)]">
               {/* Mobile / tablet: stacked cards — edit stock without horizontal scroll */}
               <div
                 className={cn(
@@ -3121,18 +3197,8 @@ export function StockLevelsPage() {
                     row={row}
                     currency={currency}
                     canWrite={canWrite}
-                    editing={editId === row.id}
-                    editQty={editId === row.id ? editQty : ""}
-                    editCost={editId === row.id ? editCost : ""}
-                    saving={savingEdit && editId === row.id}
-                    onEditQtyChange={setEditQty}
-                    onEditCostChange={setEditCost}
-                    onStartEdit={() => startEdit(row)}
-                    onCancelEdit={cancelEdit}
-                    onSaveEdit={() => void saveEdit(row)}
-                    onOpenPackage={() =>
-                      setPackageTarget({ kind: "editCost", row })
-                    }
+                    canCatalogWrite={canCatalogWrite}
+                    onOpenEdit={(focus) => startEdit(row, focus)}
                   />
                 ))}
               </div>
@@ -3140,7 +3206,7 @@ export function StockLevelsPage() {
               {/* Desktop: full spreadsheet */}
               <div
                 ref={shellRef}
-                className={cn(sheetStyles.shell, "hidden md:block")}
+                className={cn(sheetStyles.shell, "hidden md:block overflow-x-auto")}
               >
                 <div
                   ref={guideRef}
@@ -3263,31 +3329,8 @@ export function StockLevelsPage() {
                         currency={currency}
                         canWrite={canWrite}
                         canCatalogWrite={canCatalogWrite}
-                        categories={categories}
-                        itemTypes={itemTypes}
-                        aisles={aisles}
-                        editing={editId === row.id}
-                        editQty={editId === row.id ? editQty : ""}
-                        editCost={editId === row.id ? editCost : ""}
-                        saving={savingEdit && editId === row.id}
                         savingCatalog={savingCatalogId === row.id}
-                        onEditQtyChange={setEditQty}
-                        onEditCostChange={setEditCost}
-                        onStartEdit={() => startEdit(row)}
-                        onCancelEdit={cancelEdit}
-                        onSaveEdit={() => void saveEdit(row)}
-                        onSaveFamily={(value) => void saveFamily(row, value)}
-                        onSaveVariant={(value) => void saveVariant(row, value)}
-                        onSaveCategory={(value) => void saveCategory(row, value)}
-                        onSaveDepartment={(value) =>
-                          void saveDepartment(row, value)
-                        }
-                        onSaveShelf={(value) => void saveShelf(row, value)}
-                        onSaveBuyPrice={(value) => void saveBuyPrice(row, value)}
-                        onSaveSellPrice={(value) =>
-                          void saveSellPrice(row, value)
-                        }
-                        onOpenPackage={() => setPackageTarget({ kind: "buyPrice", row })}
+                        onOpenEdit={(focus) => startEdit(row, focus)}
                       />
                     ))}
                   </tbody>
@@ -3321,6 +3364,54 @@ export function StockLevelsPage() {
           )}
         </div>
       </div>
+      <StockRowDialog
+        row={editRow}
+        open={editId != null}
+        focus={editFocus}
+        theme={theme}
+        currency={currency}
+        canWrite={canWrite}
+        canCatalogWrite={canCatalogWrite}
+        categories={categories}
+        itemTypes={itemTypes}
+        aisles={aisles}
+        editQty={editQty}
+        editCost={editCost}
+        savingStock={savingEdit}
+        savingCatalog={savingCatalogId === editRow?.id}
+        onEditQtyChange={setEditQty}
+        onEditCostChange={setEditCost}
+        onOpenChange={(next) => {
+          if (!next) cancelEdit();
+        }}
+        onSaveStock={() => {
+          if (editRow) void saveEdit(editRow);
+        }}
+        onSaveFamily={(value) => {
+          if (editRow) void saveFamily(editRow, value);
+        }}
+        onSaveVariant={(value) => {
+          if (editRow) void saveVariant(editRow, value);
+        }}
+        onSaveCategory={(value) => {
+          if (editRow) void saveCategory(editRow, value);
+        }}
+        onSaveDepartment={(value) => {
+          if (editRow) void saveDepartment(editRow, value);
+        }}
+        onSaveShelf={(value) => {
+          if (editRow) void saveShelf(editRow, value);
+        }}
+        onSaveBuyPrice={(value) => {
+          if (editRow) void saveBuyPrice(editRow, value);
+        }}
+        onSaveSellPrice={(value) => {
+          if (editRow) void saveSellPrice(editRow, value);
+        }}
+        onOpenPackage={(kind) => {
+          if (editRow) setPackageTarget({ kind, row: editRow });
+        }}
+      />
       <BulkPriceEditor
         open={priceEditorOpen}
         onOpenChange={setPriceEditorOpen}
