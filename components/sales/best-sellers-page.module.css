@@ -1,110 +1,33 @@
-/* Dark and light palettes for the best-sellers "live book". */
+/* Optional dark variant for the stock-levels-style best-sellers page.
+   Light is the default and uses the dashboard's global --op-* tokens. */
 
 .themeDark {
-  --bs-bg: #060a08;
-  --bs-panel: #0b120e;
-  --bs-panel-2: #0a110d;
-  --bs-cell: #0d1711;
-  --bs-cell-2: #101a14;
-  --bs-hover: #0e1712;
-  --bs-line: #152118;
-  --bs-line-strong: #1b2a20;
-  --bs-line-2: #223026;
-  --bs-line-3: #2a3a30;
-  --bs-faint: #3a5242;
-  --bs-faint-2: #5d7768;
-  --bs-muted: #8ca596;
-  --bs-muted-2: #6f8a79;
-  --bs-muted-3: #7d9686;
-  --bs-muted-4: #9db4a4;
-  --bs-ink-soft: #cfe4d4;
-  --bs-ink: #e9f6ea;
-  --bs-ink-strong: #f2fff2;
-  --bs-accent: #c8ff3d;
-  --bs-accent-ink: #0a1206;
-  --bs-accent-soft: rgba(200, 255, 61, 0.1);
-  --bs-accent-line: rgba(200, 255, 61, 0.4);
-  --bs-accent-glow: rgba(200, 255, 61, 0.55);
-  --bs-flash: rgba(200, 255, 61, 0.26);
-  --bs-top3: rgba(200, 255, 61, 0.075);
-  --bs-grid: rgba(200, 255, 61, 0.035);
-  --bs-good: #d8ff8a;
-  --bs-good-bg: rgba(200, 255, 61, 0.1);
-  --bs-good-line: rgba(200, 255, 61, 0.35);
-  --bs-warn: #ffc247;
-  --bs-warn-text: #ffd27a;
-  --bs-warn-bg: rgba(255, 194, 71, 0.1);
-  --bs-warn-line: rgba(255, 194, 71, 0.35);
-  --bs-bad: #ff5566;
-  --bs-bad-text: #ff9aa4;
-  --bs-bad-bg: rgba(255, 85, 102, 0.1);
-  --bs-bad-line: rgba(255, 85, 102, 0.35);
-  --bs-bad-ink: #1a0508;
-  --bs-rank3-bg: #3a2f1a;
-  --bs-rank3-text: #ffcf7a;
-  --bs-chip-bg: #1c2a21;
-}
-
-.themeLight {
-  --bs-bg: #f4f6f0;
-  --bs-panel: #ffffff;
-  --bs-panel-2: #fbfcf7;
-  --bs-cell: #f6f8f2;
-  --bs-cell-2: #eef2e8;
-  --bs-hover: #eef4e6;
-  --bs-line: #e3e9dd;
-  --bs-line-strong: #d8e0d2;
-  --bs-line-2: #d0dac9;
-  --bs-line-3: #c6d2bf;
-  --bs-faint: #a9b6ad;
-  --bs-faint-2: #7c8e80;
-  --bs-muted: #5d7063;
-  --bs-muted-2: #6b7d70;
-  --bs-muted-3: #7a8c7f;
-  --bs-muted-4: #4f6255;
-  --bs-ink-soft: #2b3d31;
-  --bs-ink: #16241b;
-  --bs-ink-strong: #0b140e;
-  --bs-accent: #3f7d00;
-  --bs-accent-ink: #ffffff;
-  --bs-accent-soft: rgba(63, 125, 0, 0.1);
-  --bs-accent-line: rgba(63, 125, 0, 0.35);
-  --bs-accent-glow: rgba(63, 125, 0, 0.3);
-  --bs-flash: rgba(63, 125, 0, 0.16);
-  --bs-top3: rgba(63, 125, 0, 0.07);
-  --bs-grid: rgba(20, 32, 24, 0.04);
-  --bs-good: #267a2e;
-  --bs-good-bg: rgba(38, 122, 46, 0.08);
-  --bs-good-line: rgba(38, 122, 46, 0.25);
-  --bs-warn: #a66a00;
-  --bs-warn-text: #8a5a00;
-  --bs-warn-bg: rgba(255, 177, 0, 0.12);
-  --bs-warn-line: rgba(255, 177, 0, 0.3);
-  --bs-bad: #c62835;
-  --bs-bad-text: #a51f2b;
-  --bs-bad-bg: rgba(198, 40, 53, 0.08);
-  --bs-bad-line: rgba(198, 40, 53, 0.22);
-  --bs-bad-ink: #ffffff;
-  --bs-rank3-bg: #f3e3c3;
-  --bs-rank3-text: #8a5a00;
-  --bs-chip-bg: #e8efdf;
-}
-
-.gridGlow {
-  background-image:
-    linear-gradient(var(--bs-grid) 1px, transparent 1px),
-    linear-gradient(90deg, var(--bs-grid) 1px, transparent 1px);
-  background-size: 32px 32px;
-  background-position: -1px -1px;
-}
-
-.topThree {
-  background: linear-gradient(90deg, var(--bs-top3), transparent 55%);
+  --op-bg: #0d1411;
+  --op-surface: #151f1a;
+  --op-ink: #e9f6ea;
+  --op-muted: #9db4a4;
+  --op-rule: rgba(233, 246, 234, 0.12);
+  --op-accent: #2f8f4e;
+  --op-highlight: #f87171;
+  --order-ink: #e9f6ea;
+  --pos-primary: #c8ff3d;
+  --bs-on-accent: #0a1206;
+  --bs-good: #4ade80;
+  --bs-good-bg: rgba(74, 222, 128, 0.12);
+  --bs-good-line: rgba(74, 222, 128, 0.3);
+  --bs-warn: #fbbf24;
+  --bs-warn-bg: rgba(251, 191, 36, 0.12);
+  --bs-warn-line: rgba(251, 191, 36, 0.3);
+  --bs-bad: #f87171;
+  --bs-bad-bg: rgba(248, 113, 113, 0.12);
+  --bs-bad-line: rgba(248, 113, 113, 0.3);
+  --bs-flash: rgba(200, 255, 61, 0.16);
+  --bs-live-glow: rgba(200, 255, 61, 0.55);
 }
 
 @keyframes bsFlash {
   0% {
-    background-color: var(--bs-flash);
+    background-color: var(--bs-flash, rgba(29, 75, 59, 0.12));
   }
   100% {
     background-color: transparent;
@@ -125,16 +48,16 @@
 }
 
 .rowIn {
-  animation: bsRise 0.35s ease-out both;
+  animation: bsRise 0.3s ease-out both;
 }
 
 @keyframes bsLive {
   0%,
   100% {
-    box-shadow: 0 0 0 0 var(--bs-accent-glow);
+    box-shadow: 0 0 0 0 var(--bs-live-glow, rgba(29, 75, 59, 0.45));
   }
   50% {
-    box-shadow: 0 0 0 5px transparent;
+    box-shadow: 0 0 0 4px transparent;
   }
 }
 
