@@ -593,6 +593,8 @@ function isNavItemVisible(item: NavItem, gate: NavGate): boolean {
   }
   if (item.href === APP_ROUTES.analyticsCustomers) return gate.canViewAnalytics;
   if (item.href === APP_ROUTES.sales) return gate.canViewSalesIntelligence;
+  if (item.href === APP_ROUTES.salesBestSellers)
+    return gate.canViewSalesIntelligence;
   if (item.href === APP_ROUTES.paymentsSettings)
     return gate.canViewPaymentGateways;
   if (item.href === APP_ROUTES.paymentsKioskPay)

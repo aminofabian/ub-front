@@ -216,6 +216,11 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     entryHref: APP_ROUTES.sales,
     items: [
       { href: APP_ROUTES.sales, label: "Sales", group: "Sales" },
+      {
+        href: APP_ROUTES.salesBestSellers,
+        label: "Best sellers",
+        group: "Sales",
+      },
       { href: APP_ROUTES.salesTransactions, label: "Receipts", group: "Sales" },
       { href: APP_ROUTES.salesByHour, label: "By the hour", group: "Sales" },
       { href: APP_ROUTES.analytics, label: "Trends", group: "Reports" },

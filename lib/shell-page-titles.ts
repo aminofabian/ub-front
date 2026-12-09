@@ -47,6 +47,7 @@ export function shellPageTitle(pathname: string): string {
     [APP_ROUTES.shifts]: "Shifts",
     [APP_ROUTES.drawerOpens]: "Drawer log",
     [APP_ROUTES.sales]: "Sales",
+    [APP_ROUTES.salesBestSellers]: "Best sellers",
     [APP_ROUTES.salesByHour]: "By the hour",
     [APP_ROUTES.salesTransactions]: "Receipts",
     [APP_ROUTES.salesReports]: "Sales reports",

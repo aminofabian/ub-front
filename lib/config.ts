@@ -245,6 +245,7 @@ export const APP_ROUTES = {
   analyticsActivity: "/analytics/activity",
   analyticsCustomers: "/analytics/customers",
   sales: "/sales",
+  salesBestSellers: "/sales/best-sellers",
   salesByHour: "/sales/by-hour",
   salesTransactions: "/sales/transactions",
   salesPendingCarts: "/sales/pending-carts",

@@ -16,6 +16,7 @@ import {
   ChevronDown,
   Clock,
   Download,
+  Flame,
   List,
   Pencil,
   Plus,
@@ -1539,6 +1540,12 @@ export function SalesOverviewPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {hasPermission(me?.permissions, Permission.SalesIntelligenceRead) ? (
+            <Link href={APP_ROUTES.salesBestSellers} className={toolBtn}>
+              <Flame className="size-3.5" aria-hidden />
+              Best sellers
+            </Link>
+          ) : null}
           {hasPermission(me?.permissions, Permission.SalesIntelligenceRead) ? (
             <Link href={APP_ROUTES.salesByHour} className={toolBtn}>
               <Clock className="size-3.5" aria-hidden />
