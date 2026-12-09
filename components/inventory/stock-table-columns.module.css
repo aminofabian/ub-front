@@ -5,16 +5,13 @@
   --stock-col-family: 112px;
   --stock-col-variant: 96px;
   --stock-col-category: 104px;
-  --stock-col-department: 104px;
   --stock-col-shelf: 104px;
   --stock-col-in-store: 84px;
-  --stock-col-reorder: 68px;
   --stock-col-buy: 84px;
   --stock-col-sell: 84px;
-  --stock-col-unit-cost: 76px;
   --stock-col-status: 68px;
   --stock-col-edit: 84px;
-  --stock-table-min-width: 1244px;
+  --stock-table-min-width: 1108px;
   position: relative;
 }
 

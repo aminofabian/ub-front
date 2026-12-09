@@ -857,9 +857,6 @@ function StockRowItem({
         {textCell(row.categoryName, `Category for ${row.name}`)}
       </td>
       <td className={cn(stockCell, "p-0")}>
-        {textCell(row.departmentName, `Department for ${row.name}`)}
-      </td>
-      <td className={cn(stockCell, "p-0")}>
         {textCell(row.shelfName, `Shelf for ${row.name}`)}
       </td>
       <td className={cn(stockCell, "p-1")}>
@@ -907,27 +904,11 @@ function StockRowItem({
           </span>
         )}
       </td>
-      <td
-        className={cn(
-          stockCell,
-          "text-right text-[12px] tabular-nums",
-          stockMute,
-        )}
-      >
-        {row.reorderLevel != null && row.reorderLevel > 0
-          ? row.reorderLevel.toLocaleString("en-KE")
-          : "—"}
-      </td>
       <td className={cn(stockCell, "p-0")}>
         {moneyCell(row.buyPrice, `Buy price for ${row.name}`, "buy")}
       </td>
       <td className={cn(stockCell, "p-0")}>
         {moneyCell(row.sellPrice, `Sell price for ${row.name}`, "sell")}
-      </td>
-      <td className={cn(stockCell, "p-1")}>
-        <span className={cn("block px-2 py-1.5 text-right text-[12px]", stockMute)}>
-          —
-        </span>
       </td>
       <td className={stockCell}>
         <span
@@ -1508,22 +1489,94 @@ function DialogSection({
   );
 }
 
-function StockListSkeleton() {
+function StockSkeletonBlock({ rows }: { rows: number }) {
+  const bar =
+    "animate-pulse rounded-sm bg-[color-mix(in_srgb,var(--order-ink,#15231f)_7%,transparent)]";
   return (
-    <div className="divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]">
-      {Array.from({ length: 8 }).map((_, i) => (
-        <div
-          key={i}
-          className="flex items-start justify-between gap-3 px-3 py-3.5"
-        >
-          <div className="min-w-0 flex-1 space-y-2">
-            <div className="h-3.5 w-[70%] animate-pulse rounded-sm bg-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]" />
-            <div className="h-2.5 w-[45%] animate-pulse rounded-sm bg-[color-mix(in_srgb,var(--order-ink,#15231f)_6%,transparent)]" />
-            <div className="h-2.5 w-[55%] animate-pulse rounded-sm bg-[color-mix(in_srgb,var(--order-ink,#15231f)_5%,transparent)]" />
+    <div aria-hidden>
+      <div className="divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)] md:hidden">
+        {Array.from({ length: Math.min(rows, 6) }).map((_, i) => (
+          <div
+            key={i}
+            className="flex items-start justify-between gap-3 px-3 py-3.5"
+          >
+            <div className="min-w-0 flex-1 space-y-2">
+              <div className={cn(bar, "h-3.5 w-[70%]")} />
+              <div className={cn(bar, "h-2.5 w-[45%]")} />
+              <div className={cn(bar, "h-2.5 w-[55%]")} />
+            </div>
+            <div className={cn(bar, "h-12 w-[4.5rem] shrink-0 rounded-2xl")} />
           </div>
-          <div className="h-12 w-[4.5rem] shrink-0 animate-pulse border border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_5%,transparent)]" />
-        </div>
-      ))}
+        ))}
+      </div>
+
+      <div className={cn(sheetStyles.shell, "hidden md:block overflow-x-auto")}>
+        <table
+          className="table-fixed border-collapse"
+          style={{ width: "var(--stock-table-min-width)" }}
+        >
+          <colgroup>
+            {STOCK_COLUMN_ORDER.map((col) => (
+              <col
+                key={col}
+                style={{ width: `var(${STOCK_COL_CSS_VARS[col]})` }}
+              />
+            ))}
+          </colgroup>
+          <tbody>
+            {Array.from({ length: rows }).map((_, i) => (
+              <tr
+                key={i}
+                className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_7%,transparent)]"
+              >
+                <td className="px-2.5 py-2">
+                  <div className={cn(bar, "h-3 w-[80%]")} />
+                  <div className={cn(bar, "mt-1 h-2 w-[45%]")} />
+                </td>
+                <td className="px-2.5 py-2">
+                  <div className={cn(bar, "h-2.5 w-[75%]")} />
+                </td>
+                <td className="px-2.5 py-2">
+                  <div className={cn(bar, "h-2.5 w-[60%]")} />
+                </td>
+                <td className="px-2.5 py-2">
+                  <div className={cn(bar, "h-2.5 w-[70%]")} />
+                </td>
+                <td className="px-2.5 py-2">
+                  <div className={cn(bar, "h-2.5 w-[55%]")} />
+                </td>
+                <td className="px-2.5 py-2">
+                  <div className={cn(bar, "ml-auto h-6 w-14")} />
+                </td>
+                <td className="px-2.5 py-2">
+                  <div className={cn(bar, "ml-auto h-2.5 w-10")} />
+                </td>
+                <td className="px-2.5 py-2">
+                  <div className={cn(bar, "ml-auto h-2.5 w-10")} />
+                </td>
+                <td className="px-2.5 py-2">
+                  <div className={cn(bar, "h-4 w-9")} />
+                </td>
+                <td className="px-2.5 py-2">
+                  <div className={cn(bar, "ml-auto h-6 w-12")} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function StockListSkeleton() {
+  return <StockSkeletonBlock rows={8} />;
+}
+
+function StockMoreSkeleton() {
+  return (
+    <div className="border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_7%,transparent)]">
+      <StockSkeletonBlock rows={5} />
     </div>
   );
 }
@@ -2382,7 +2435,9 @@ export function StockLevelsPage() {
       },
       {
         root: null,
-        rootMargin: "240px 0px",
+        // Prefetch well before the bottom so new rows are ready by the time
+        // the user reaches them — keeps momentum scrolling smooth.
+        rootMargin: "1600px 0px",
         threshold: 0,
       },
     );
@@ -3249,10 +3304,6 @@ export function StockLevelsPage() {
                         {renderColHandle("category")}
                       </th>
                       <th className={cn(stockHeadCell, "group/stock-col")}>
-                        Department
-                        {renderColHandle("department")}
-                      </th>
-                      <th className={cn(stockHeadCell, "group/stock-col")}>
                         Shelf
                         {renderColHandle("shelf")}
                       </th>
@@ -3269,15 +3320,6 @@ export function StockLevelsPage() {
                           </span>
                         ) : null}
                         {renderColHandle("inStore")}
-                      </th>
-                      <th
-                        className={cn(
-                          stockHeadCell,
-                          "group/stock-col text-right",
-                        )}
-                      >
-                        Reorder
-                        {renderColHandle("reorder")}
                       </th>
                       <StockSortHeader
                         col="buy"
@@ -3297,15 +3339,6 @@ export function StockLevelsPage() {
                         align="right"
                         resizeHandle={renderColHandle("sell")}
                       />
-                      <th
-                        className={cn(
-                          stockHeadCell,
-                          "group/stock-col text-right",
-                        )}
-                      >
-                        Unit cost
-                        {renderColHandle("unitCost")}
-                      </th>
                       <th className={cn(stockHeadCell, "group/stock-col")}>
                         Status
                         {renderColHandle("status")}
@@ -3337,18 +3370,8 @@ export function StockLevelsPage() {
                 </table>
               </div>
 
+              {loadingMore ? <StockMoreSkeleton /> : null}
               <div ref={sentinelRef} className="h-8 w-full" aria-hidden />
-              {loadingMore ? (
-                <p
-                  className={cn(
-                    "border-t px-3 py-1.5 text-center text-[11px]",
-                    stockHair,
-                    stockMute,
-                  )}
-                >
-                  Loading more…
-                </p>
-              ) : null}
               {!hasMore && rows.length > 0 ? (
                 <p
                   className={cn(

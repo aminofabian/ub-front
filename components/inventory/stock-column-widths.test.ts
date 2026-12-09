@@ -33,11 +33,11 @@ describe("stock-column-widths", () => {
   });
 
   it("sums table min width", () => {
-    expect(stockTableMinWidthPx(STOCK_COL_WIDTH_DEFAULTS)).toBe(1356);
+    expect(stockTableMinWidthPx(STOCK_COL_WIDTH_DEFAULTS)).toBe(1108);
   });
 
   it("covers every column in table order", () => {
-    expect(STOCK_COLUMN_ORDER).toHaveLength(13);
+    expect(STOCK_COLUMN_ORDER).toHaveLength(10);
     for (const col of STOCK_COLUMN_ORDER) {
       expect(STOCK_COL_WIDTH_DEFAULTS[col]).toBeGreaterThan(0);
     }
@@ -62,7 +62,7 @@ describe("stock-column-widths", () => {
         localStorage: {
           getItem: (key: string) =>
             key === STOCK_COL_WIDTHS_STORAGE_KEY
-              ? JSON.stringify({ product: 400, reorder: 9999, junk: "x" })
+              ? JSON.stringify({ product: 400, status: 9999, junk: "x" })
               : null,
         },
         matchMedia: () => ({ matches: true }),
@@ -70,23 +70,20 @@ describe("stock-column-widths", () => {
       { currentScript: { parentElement: shell } },
     );
 
-    // Stored product kept, reorder clamped to max, junk key falls back to
+    // Stored product kept, status clamped to max, junk key falls back to
     // default, min-width sums every track.
     expect(painted).toEqual([
       ["--stock-col-product", "400px"],
       ["--stock-col-family", "112px"],
       ["--stock-col-variant", "96px"],
       ["--stock-col-category", "104px"],
-      ["--stock-col-department", "104px"],
       ["--stock-col-shelf", "104px"],
       ["--stock-col-in-store", "168px"],
-      ["--stock-col-reorder", "140px"],
       ["--stock-col-buy", "84px"],
       ["--stock-col-sell", "84px"],
-      ["--stock-col-unit-cost", "76px"],
-      ["--stock-col-status", "68px"],
+      ["--stock-col-status", "120px"],
       ["--stock-col-edit", "112px"],
-      ["--stock-table-min-width", "1652px"],
+      ["--stock-table-min-width", "1384px"],
     ]);
   });
 
