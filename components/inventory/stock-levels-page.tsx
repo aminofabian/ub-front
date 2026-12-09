@@ -18,14 +18,15 @@ import {
   Check,
   Lock,
   Minus,
+  Moon,
   Package,
   Pencil,
   Plus,
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Sun,
   Warehouse,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -101,10 +102,9 @@ import { useStockColumnWidths } from "./use-stock-column-widths";
 import { StockPriceListDownload } from "./stock-price-list-download";
 import {
   SalesPeriodChip,
-  salesPaper,
   salesSurface,
-  salesToolBtnClass,
 } from "@/components/sales/sales-surface";
+import themeStyles from "./stock-board-theme.module.css";
 
 const PAGE_SIZE = 50;
 
@@ -360,7 +360,7 @@ const catalogCellInput = cn(
   "selection:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_18%,transparent)]",
   "transition-colors duration-150",
   "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3.5%,transparent)]",
-  "focus-visible:bg-white focus-visible:outline-none",
+  "focus-visible:bg-[var(--op-surface)] focus-visible:outline-none",
   "focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
   "disabled:cursor-not-allowed disabled:opacity-50",
 );
@@ -399,7 +399,7 @@ const stockCell = cn(
 
 const stockHeadCell = cn(
   "sticky top-0 z-[1] whitespace-nowrap bg-white px-2.5 py-1.5 text-left",
-  "text-[10px] font-semibold tracking-[-0.02em]",
+  "text-[10px] font-semibold uppercase tracking-[0.12em]",
   "text-[color-mix(in_srgb,var(--order-ink,#15231f)_50%,transparent)]",
   "shadow-[inset_0_-1px_0_0_color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)]",
 );
@@ -600,9 +600,9 @@ function stockStatusMeta(row: StockRow): {
   const loss = isPriceLoss(row.buyPrice, row.sellPrice);
   const label = out ? "Out" : low ? "Low" : "OK";
   const className = out
-    ? "bg-[color-mix(in_srgb,var(--op-highlight,#a55237)_5%,transparent)] text-[#8f3f2f]"
+    ? "bg-[var(--bs-bad-bg,#fef2f2)] text-[var(--bs-bad,#b91c1c)]"
     : low
-      ? "bg-transparent text-[#8f3f2f]"
+      ? "bg-transparent text-[var(--bs-warn,#a16207)]"
       : "bg-transparent text-[var(--op-muted)]";
   return { out, low, loss, label, className };
 }
@@ -620,7 +620,7 @@ const mobileStepBtn = cn(
   "inline-flex size-14 shrink-0 items-center justify-center rounded-2xl border bg-white transition-colors md:rounded-xl",
   "border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)]",
   "text-[var(--order-ink,#15231f)]",
-  "active:scale-[0.96] active:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_12%,white)]",
+  "active:scale-[0.96] active:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_12%,var(--op-surface))]",
   "disabled:cursor-not-allowed disabled:opacity-40",
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
 );
@@ -677,20 +677,20 @@ function StockMobileCard({
   };
 
   const qtyTone = out
-    ? "border-rose-300/70 bg-rose-50 text-rose-800 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-200"
+    ? "border-[var(--bs-bad-line,#fecaca)] bg-[var(--bs-bad-bg,#fef2f2)] text-[var(--bs-bad,#b91c1c)]"
     : low
-      ? "border-amber-300/70 bg-amber-50 text-amber-900 dark:border-amber-500/35 dark:bg-amber-500/15 dark:text-amber-100"
-      : "border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_28%,transparent)] bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,white)] text-[var(--order-ink,#15231f)]";
+      ? "border-[var(--bs-warn-line,#fde68a)] bg-[var(--bs-warn-bg,#fffbeb)] text-[var(--bs-warn,#a16207)]"
+      : "border-[var(--bs-accent-line,#a7f3d0)] bg-[var(--bs-accent-soft,#ecfdf5)] text-[var(--op-ink)]";
 
   return (
     <article
       className={cn(
         "transition-colors",
         editing
-          ? "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_9%,white)]"
+          ? "bg-[var(--bs-accent-soft)]"
           : loss
-            ? "bg-orange-500/[0.05]"
-            : "bg-white",
+            ? "bg-[var(--bs-warn-bg,#fffbeb)]"
+            : "bg-[var(--op-surface)]",
       )}
     >
       {!editing ? (
@@ -701,7 +701,7 @@ function StockMobileCard({
           className={cn(
             "flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors",
             canEdit &&
-              "active:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,white)]",
+              "active:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,var(--op-surface))]",
             "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
             "disabled:cursor-default",
           )}
@@ -750,7 +750,7 @@ function StockMobileCard({
                 </>
               ) : null}
               {loss ? (
-                <span className="ml-1.5 font-semibold text-orange-700 dark:text-orange-300">
+                <span className="ml-1.5 font-semibold text-[var(--bs-warn,#a16207)]">
                   Loss
                 </span>
               ) : null}
@@ -804,8 +804,8 @@ function StockMobileCard({
                   className={cn(
                     "font-semibold tabular-nums",
                     delta > 0
-                      ? "text-emerald-700 dark:text-emerald-400"
-                      : "text-rose-700 dark:text-rose-300",
+                      ? "text-[var(--bs-good,#15803d)]"
+                      : "text-[var(--bs-bad,#b91c1c)]",
                   )}
                 >
                   → {delta > 0 ? "+" : ""}
@@ -998,11 +998,11 @@ function StockRowItem({
       className={cn(
         "transition-colors duration-150",
         editing
-          ? "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,white)]"
+          ? "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,var(--op-surface))]"
           : "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3%,transparent)]",
         !editing &&
           loss &&
-          "bg-orange-500/[0.06] hover:bg-orange-500/[0.1] dark:bg-orange-400/[0.09] dark:hover:bg-orange-400/[0.14]",
+          "bg-[var(--bs-warn-bg,#fffbeb)]",
       )}
     >
       <td className={stockCell}>
@@ -1154,7 +1154,7 @@ function StockRowItem({
                 "inline-flex size-8 shrink-0 items-center justify-center rounded-md border bg-white transition-colors disabled:opacity-40",
                 stockHair,
                 stockMute,
-                "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)] hover:text-[var(--order-ink,#15231f)]",
+                "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,var(--op-surface))] hover:text-[var(--order-ink,#15231f)]",
               )}
               aria-label="Decrease by 1"
             >
@@ -1191,7 +1191,7 @@ function StockRowItem({
                 "inline-flex size-8 shrink-0 items-center justify-center rounded-md border bg-white transition-colors disabled:opacity-40",
                 stockHair,
                 stockMute,
-                "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)] hover:text-[var(--order-ink,#15231f)]",
+                "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,var(--op-surface))] hover:text-[var(--order-ink,#15231f)]",
               )}
               aria-label="Increase by 1"
             >
@@ -1205,12 +1205,12 @@ function StockRowItem({
             className={cn(
               "group flex w-full flex-col items-end gap-0.5 rounded-md border px-2 py-1 text-right transition-colors",
               out || low
-                ? "border-rose-300/70 bg-rose-50 hover:bg-rose-100/80"
+                ? "border-[var(--bs-bad-line,#fecaca)] bg-[var(--bs-bad-bg,#fef2f2)]"
                 : cn(
                     stockHair,
-                    "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_6%,white)]",
+                    "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_6%,var(--op-surface))]",
                     "hover:border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_35%,transparent)]",
-                    "hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_11%,white)]",
+                    "hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_11%,var(--op-surface))]",
                   ),
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#0f766e)]",
             )}
@@ -1219,7 +1219,7 @@ function StockRowItem({
             <span
               className={cn(
                 "text-[14px] font-semibold tabular-nums leading-none tracking-[-0.02em]",
-                out || low ? "text-rose-800" : stockInk,
+                out || low ? "text-[var(--bs-bad,#b91c1c)]" : stockInk,
               )}
             >
               {row.stock.toLocaleString("en-KE")}
@@ -1234,7 +1234,7 @@ function StockRowItem({
             className={cn(
               "block px-2 py-1.5 text-right text-[12px] tabular-nums",
               out || low
-                ? "font-semibold text-rose-700 dark:text-rose-300"
+                ? "font-semibold text-[var(--bs-bad,#b91c1c)]"
                 : stockInk,
             )}
           >
@@ -1269,7 +1269,7 @@ function StockRowItem({
               className={cn(
                 catalogCellMoneyInput,
                 "min-w-0 flex-1",
-                loss && "font-semibold text-orange-800 dark:text-orange-300",
+                loss && "font-semibold text-[var(--bs-warn,#a16207)]",
               )}
               placeholder="Buy"
               aria-label={`Buy price for ${row.name}`}
@@ -1294,7 +1294,7 @@ function StockRowItem({
             className={cn(
               "block px-2 py-1.5 text-right text-[12px] tabular-nums",
               loss
-                ? "font-semibold text-orange-800 dark:text-orange-300"
+                ? "font-semibold text-[var(--bs-warn,#a16207)]"
                 : stockInk,
             )}
           >
@@ -1322,7 +1322,7 @@ function StockRowItem({
             }}
             className={cn(
               catalogCellMoneyInput,
-              loss && "font-semibold text-orange-800 dark:text-orange-300",
+              loss && "font-semibold text-[var(--bs-warn,#a16207)]",
             )}
             placeholder="Sell"
             aria-label={`Sell price for ${row.name}`}
@@ -1332,7 +1332,7 @@ function StockRowItem({
             className={cn(
               "block px-2 py-1.5 text-right text-[12px] tabular-nums",
               loss
-                ? "font-semibold text-orange-800 dark:text-orange-300"
+                ? "font-semibold text-[var(--bs-warn,#a16207)]"
                 : stockInk,
             )}
           >
@@ -1418,7 +1418,7 @@ function StockRowItem({
               "inline-flex h-8 items-center justify-center gap-1 rounded-md border px-2.5 text-[11px] font-semibold transition-colors",
               stockHair,
               "bg-white text-[var(--pos-primary,#0f766e)]",
-              "hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,white)]",
+              "hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,var(--op-surface))]",
             )}
             aria-label={`Set stock for ${row.name}`}
           >
@@ -1462,6 +1462,21 @@ export function StockLevelsPage() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const isLevelsView = searchParams.get("view") === "levels";
+  const themeKey = "kiosk.stock-levels.theme";
+  const [theme, setTheme] = useState<"light" | "dark">("light");
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem(themeKey);
+    if (stored === "dark" || stored === "light") setTheme(stored);
+  }, []);
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next = prev === "dark" ? "light" : "dark";
+      window.localStorage.setItem(themeKey, next);
+      return next;
+    });
+  }, []);
 
   const { me, business, setBranchId: setHeaderBranchId } = useDashboard();
   const {
@@ -2436,7 +2451,7 @@ export function StockLevelsPage() {
     <div
       className={cn(
         "flex items-center gap-1 border-b px-2 py-1 sm:px-1.5 sm:py-1",
-        "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,white)]",
+        "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,var(--op-surface))]",
         "border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_22%,transparent)]",
       )}
     >
@@ -2531,8 +2546,8 @@ export function StockLevelsPage() {
 
   if (!isLevelsView) {
     return (
-      <div className="premium-stock-levels relative min-h-full bg-[var(--op-bg)]">
-        <div className={cn(DASHBOARD_MAX, salesPaper)}>
+      <div className={cn("premium-stock-levels relative min-h-full bg-[var(--op-bg)]", theme === "light" ? themeStyles.themeLight : themeStyles.themeDark)}>
+        <div className={cn(DASHBOARD_MAX, "gap-2 pb-[calc(var(--shell-bottom-inset)+1.5rem)] sm:pb-8", themeStyles.gridGlow)}>
           <DashboardPageHero
             icon={Warehouse}
             title="Stock"
@@ -2540,10 +2555,34 @@ export function StockLevelsPage() {
               [activeBranchName, itemTypeLabel].filter(Boolean).join(" · ") ||
               "Choose a branch to see in-store stock"
             }
-          />
+          >
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className={themeStyles.heroTool}
+              aria-label={
+                theme === "light"
+                  ? "Switch to dark theme"
+                  : "Switch to light theme"
+              }
+              title={
+                theme === "light"
+                  ? "Switch to dark theme"
+                  : "Switch to light theme"
+              }
+            >
+              {theme === "light" ? (
+                <Moon className="size-3.5" aria-hidden />
+              ) : (
+                <Sun className="size-3.5" aria-hidden />
+              )}
+              {theme === "light" ? "Dark" : "Light"}
+            </button>
+          </DashboardPageHero>
           <div
             className={cn(
               salesSurface,
+              themeStyles.boardPanel,
               "overflow-hidden border border-[var(--op-rule)] bg-[var(--op-surface)] shadow-none ring-0",
             )}
           >
@@ -2566,8 +2605,8 @@ export function StockLevelsPage() {
   }
 
   return (
-    <div className="premium-stock-levels relative min-h-full bg-[var(--op-bg)]">
-      <div className={cn(DASHBOARD_MAX, salesPaper, "flex min-h-0 flex-1 flex-col")}>
+    <div className={cn("premium-stock-levels relative min-h-full bg-[var(--op-bg)]", theme === "light" ? themeStyles.themeLight : themeStyles.themeDark)}>
+      <div className={cn(DASHBOARD_MAX, "gap-2 pb-[calc(var(--shell-bottom-inset)+1.5rem)] sm:pb-8 flex min-h-0 flex-1 flex-col", themeStyles.gridGlow)}>
       <div className="flex min-h-0 flex-1 flex-col gap-2">
         <header className="sticky top-0 z-20 shrink-0 -mx-3 bg-[color-mix(in_srgb,var(--op-bg)_94%,transparent)] backdrop-blur-md sm:mx-0">
           <DashboardPageHero
@@ -2586,15 +2625,37 @@ export function StockLevelsPage() {
             <button
               type="button"
               onClick={closeLevels}
-              className={salesToolBtnClass()}
+              className={themeStyles.heroTool}
             >
               <ArrowLeft className="size-3.5" aria-hidden />
               Stock
             </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className={themeStyles.heroTool}
+              aria-label={
+                theme === "light"
+                  ? "Switch to dark theme"
+                  : "Switch to light theme"
+              }
+              title={
+                theme === "light"
+                  ? "Switch to dark theme"
+                  : "Switch to light theme"
+              }
+            >
+              {theme === "light" ? (
+                <Moon className="size-3.5" aria-hidden />
+              ) : (
+                <Sun className="size-3.5" aria-hidden />
+              )}
+              {theme === "light" ? "Dark" : "Light"}
+            </button>
           </DashboardPageHero>
         </header>
 
-        <div className={cn(salesSurface, "flex min-h-0 flex-1 flex-col overflow-hidden")}>
+        <div className={cn(salesSurface, themeStyles.boardPanel, "flex min-h-0 flex-1 flex-col overflow-hidden border border-[var(--op-rule)]")}>
           {departmentRail}
 
           {fullCountProgress ? <FullCountBanner progress={fullCountProgress} /> : null}
@@ -2602,7 +2663,7 @@ export function StockLevelsPage() {
           {/* Search + status + filters — always above the list on mobile */}
           <div
             className={cn(
-              "shrink-0 border-b bg-white md:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2%,white)]",
+              "shrink-0 border-b bg-[var(--op-surface)]",
               stockHair,
             )}
           >
@@ -2619,8 +2680,8 @@ export function StockLevelsPage() {
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search name, barcode, SKU…"
                   className={cn(
-                    "h-12 w-full rounded-xl border-0 bg-[color-mix(in_srgb,var(--order-ink,#15231f)_5%,white)] pl-10 pr-3 text-[16px] transition-shadow",
-                    "focus:bg-white focus:shadow-[0_0_0_2px_var(--pos-primary,#0f766e)]",
+                    "h-12 w-full rounded-xl border-0 bg-[color-mix(in_srgb,var(--order-ink,#15231f)_5%,var(--op-surface))] pl-10 pr-3 text-[16px] transition-shadow",
+                    "focus:bg-[var(--op-surface)] focus:shadow-[0_0_0_2px_var(--pos-primary,#0f766e)]",
                     stockInk,
                     "placeholder:text-[color-mix(in_srgb,var(--order-ink,#15231f)_38%,transparent)]",
                     "caret-[var(--pos-primary,#0f766e)]",
@@ -2636,7 +2697,7 @@ export function StockLevelsPage() {
                   "relative inline-flex size-12 shrink-0 items-center justify-center rounded-xl transition-colors",
                   mobileFiltersOpen
                     ? "bg-[var(--order-ink,#15231f)] text-white"
-                    : cn("bg-[color-mix(in_srgb,var(--order-ink,#15231f)_5%,white)]", stockInk),
+                    : cn("bg-[color-mix(in_srgb,var(--order-ink,#15231f)_5%,var(--op-surface))]", stockInk),
                 )}
                 aria-expanded={mobileFiltersOpen}
                 aria-label="More filters"
@@ -2658,7 +2719,7 @@ export function StockLevelsPage() {
                 onClick={() => void load()}
                 disabled={loading || !branchId}
                 className={cn(
-                  "inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--order-ink,#15231f)_5%,white)] transition-colors",
+                  "inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--order-ink,#15231f)_5%,var(--op-surface))] transition-colors",
                   stockInk,
                   "disabled:opacity-50",
                 )}
@@ -2691,7 +2752,7 @@ export function StockLevelsPage() {
                   className={cn(
                     "inline-flex h-9 flex-1 items-center justify-between rounded-2xl border px-3 text-[12px] font-semibold",
                     stockHair,
-                    "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,white)]",
+                    "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,var(--op-surface))]",
                     stockInk,
                   )}
                 >
@@ -2928,7 +2989,7 @@ export function StockLevelsPage() {
               className={cn(
                 "flex flex-wrap items-center justify-between gap-2 border-b px-3 py-2 md:py-1.5",
                 stockHair,
-                "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,white)]",
+                "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,var(--op-surface))]",
               )}
             >
               <span className={cn("text-[13px] font-semibold tabular-nums md:text-[12px]", stockInk)}>
@@ -2963,7 +3024,7 @@ export function StockLevelsPage() {
           ) : null}
 
           {error ? (
-            <p className="border-b border-rose-600/20 bg-rose-500/5 px-3 py-1.5 text-xs text-rose-800 dark:text-rose-300">
+            <p className="border-b border-[var(--bs-bad-line,#fecaca)] bg-[var(--bs-bad-bg,#fef2f2)] px-3 py-1.5 text-xs text-[var(--bs-bad,#b91c1c)]">
               {error}
             </p>
           ) : null}
@@ -2973,7 +3034,7 @@ export function StockLevelsPage() {
               className={cn(
                 "border-b px-3 py-2 text-[12px] sm:text-[11px]",
                 stockHair,
-                "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_5%,white)] text-[var(--order-ink,#15231f)]",
+                "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_5%,var(--op-surface))] text-[var(--order-ink,#15231f)]",
               )}
             >
               <span className="font-semibold text-[var(--pos-primary,#0f766e)]">

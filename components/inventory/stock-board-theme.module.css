@@ -1,0 +1,101 @@
+/* Best-sellers board palette applied to the stock-levels page. */
+
+.themeLight {
+  --bs-bg: #f4f6f0;
+  --bs-panel: #ffffff;
+  --bs-ink: #16241b;
+  --bs-ink-strong: #0b140e;
+  --bs-muted: #5d7063;
+  --bs-line: #e3e9dd;
+  --bs-grid: rgba(20, 32, 24, 0.04);
+  --bs-accent: #3f7d00;
+  --bs-accent-soft: rgba(63, 125, 0, 0.1);
+  --bs-accent-line: rgba(63, 125, 0, 0.35);
+  --bs-good: #267a2e;
+  --bs-good-bg: rgba(38, 122, 46, 0.08);
+  --bs-good-line: rgba(38, 122, 46, 0.25);
+  --bs-warn: #a66a00;
+  --bs-warn-bg: rgba(255, 177, 0, 0.12);
+  --bs-warn-line: rgba(255, 177, 0, 0.3);
+  --bs-bad: #c62835;
+  --bs-bad-bg: rgba(198, 40, 53, 0.08);
+  --bs-bad-line: rgba(198, 40, 53, 0.22);
+  --bs-on-accent: #ffffff;
+  --op-bg: #f4f6f0;
+  --op-surface: #ffffff;
+  --op-ink: #16241b;
+  --op-muted: #5d7063;
+  --op-rule: #e3e9dd;
+  --op-accent: #3f7d00;
+  --op-accent-soft: rgba(63, 125, 0, 0.1);
+  --op-highlight: #a55237;
+  --order-ink: #16241b;
+  --pos-primary: #3f7d00;
+}
+
+.themeDark {
+  --bs-bg: #060a08;
+  --bs-panel: #0b120e;
+  --bs-ink: #e9f6ea;
+  --bs-ink-strong: #f2fff2;
+  --bs-muted: #8ca596;
+  --bs-line: #1b2a20;
+  --bs-grid: rgba(200, 255, 61, 0.035);
+  --bs-accent: #c8ff3d;
+  --bs-accent-soft: rgba(200, 255, 61, 0.1);
+  --bs-accent-line: rgba(200, 255, 61, 0.35);
+  --bs-good: #d8ff8a;
+  --bs-good-bg: rgba(200, 255, 61, 0.1);
+  --bs-good-line: rgba(200, 255, 61, 0.35);
+  --bs-warn: #ffc247;
+  --bs-warn-bg: rgba(255, 194, 71, 0.1);
+  --bs-warn-line: rgba(255, 194, 71, 0.35);
+  --bs-bad: #ff5566;
+  --bs-bad-bg: rgba(255, 85, 102, 0.1);
+  --bs-bad-line: rgba(255, 85, 102, 0.35);
+  --bs-on-accent: #0a1206;
+  --op-bg: #060a08;
+  --op-surface: #0b120e;
+  --op-ink: #e9f6ea;
+  --op-muted: #8ca596;
+  --op-rule: #1b2a20;
+  --op-accent: #4ade80;
+  --op-accent-soft: rgba(74, 222, 128, 0.12);
+  --op-highlight: #f87171;
+  --order-ink: #e9f6ea;
+  --pos-primary: #c8ff3d;
+}
+
+.gridGlow {
+  background-image:
+    linear-gradient(var(--bs-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--bs-grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+}
+
+.boardPanel {
+  border-radius: 1rem !important;
+}
+
+.heroTool {
+  display: inline-flex;
+  height: 2rem;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--op-rule);
+  background: var(--op-surface);
+  padding: 0 0.625rem;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--op-muted);
+  transition:
+    color 150ms ease,
+    border-color 150ms ease;
+}
+
+.heroTool:hover {
+  color: var(--pos-primary);
+  border-color: var(--pos-primary);
+}

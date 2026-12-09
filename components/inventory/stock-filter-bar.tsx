@@ -155,7 +155,7 @@ function FilterSegment({
         touch ? "h-9 gap-1.5 px-3.5 text-[13px]" : "h-7 px-2.5 text-[11px]",
         "tracking-[-0.01em] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
         active
-          ? cn("font-semibold text-white", TONE_FILL[option.tone])
+          ? cn("font-semibold text-[var(--bs-on-accent,#fff)]", TONE_FILL[option.tone])
           : cn(
               "bg-[var(--op-surface)] font-medium ring-1 ring-[var(--op-rule)] hover:bg-[color-mix(in_srgb,var(--op-ink)_5%,transparent)]",
               quiet ? cn("opacity-45", MUTE) : cn(TONE_TEXT[option.tone]),
@@ -164,7 +164,7 @@ function FilterSegment({
     >
       <span className="whitespace-nowrap">{option.label}</span>
       <span
-        className={cn("tabular-nums", active ? "text-white/90" : "font-semibold")}
+        className={cn("tabular-nums", active ? "text-[var(--bs-on-accent,#fff)] opacity-80" : "font-semibold")}
       >
         {count.toLocaleString("en-KE")}
       </span>
@@ -193,7 +193,7 @@ function FilterChip({
         "inline-flex min-h-11 items-center gap-2 rounded-[2px] border px-3 text-[13px] transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
         active
-          ? cn("border-transparent font-semibold text-white", TONE_FILL[option.tone])
+          ? cn("border-transparent font-semibold text-[var(--bs-on-accent,#fff)]", TONE_FILL[option.tone])
           : cn(
               "bg-[var(--op-surface)]",
               HAIRLINE,
@@ -205,7 +205,7 @@ function FilterChip({
     >
       <span className="whitespace-nowrap">{option.label}</span>
       <span
-        className={cn("tabular-nums", active ? "text-white/90" : "font-semibold")}
+        className={cn("tabular-nums", active ? "text-[var(--bs-on-accent,#fff)] opacity-80" : "font-semibold")}
       >
         {count.toLocaleString("en-KE")}
       </span>

@@ -80,7 +80,7 @@ export function StockFilterMenu<T extends string>({
         onClick={() => setOpen((v) => !v)}
         className={cn(
           "inline-flex h-7 w-full min-w-0 items-center justify-between gap-1",
-          "rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white",
+          "rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-[var(--op-surface)]",
           "px-2 text-left text-[11px] tracking-[-0.01em] text-[var(--order-ink,#15231f)]",
           "transition-[border-color,background-color] duration-150",
           "hover:border-[color-mix(in_srgb,var(--order-ink,#15231f)_22%,transparent)]",
@@ -110,7 +110,7 @@ export function StockFilterMenu<T extends string>({
         <div
           className={cn(
             "absolute top-[calc(100%+4px)] z-40 overflow-hidden",
-            "rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-white",
+            "rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-[var(--op-surface)]",
             "shadow-[0_12px_32px_-8px_color-mix(in_srgb,var(--order-ink,#15231f)_28%,transparent)]",
             wide ? "w-[min(18rem,calc(100vw-1.5rem))]" : "min-w-full w-[12.5rem]",
             align === "end" ? "right-0" : "left-0",
@@ -119,7 +119,7 @@ export function StockFilterMenu<T extends string>({
           <p
             className={cn(
               "border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)]",
-              "bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3%,white)] px-3 py-1.5",
+              "bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3%,var(--op-surface))] px-3 py-1.5",
               "text-[9px] font-bold uppercase tracking-[0.14em]",
               "text-[color-mix(in_srgb,var(--order-ink,#15231f)_48%,transparent)]",
             )}
@@ -142,10 +142,10 @@ export function StockFilterMenu<T extends string>({
                     className={cn(
                       "flex min-h-10 w-full items-center gap-2.5 px-3 py-2 text-left text-[13px] tracking-[-0.01em]",
                       "text-[var(--order-ink,#15231f)] transition-colors",
-                      "hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,white)]",
-                      "focus-visible:outline-none focus-visible:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_10%,white)]",
+                      "hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,var(--op-surface))]",
+                      "focus-visible:outline-none focus-visible:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_10%,var(--op-surface))]",
                       isSelected &&
-                        "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_12%,white)] font-semibold",
+                        "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_12%,var(--op-surface))] font-semibold",
                     )}
                   >
                     <span
