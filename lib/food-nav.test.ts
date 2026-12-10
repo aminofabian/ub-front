@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 
 import { APP_ROUTES } from "./config";
-import { trimNavForFoodOnly } from "./food-nav";
+import { trimNavForBarHouse, trimNavForFoodOnly } from "./food-nav";
 
 const section = (id: string, hrefs: string[], entryHref = hrefs[0]!) => ({
   id,
@@ -95,5 +95,47 @@ describe("trimNavForFoodOnly", () => {
     const waiter = [section("restaurant", [APP_ROUTES.restaurantFloor, APP_ROUTES.restaurantKitchen], APP_ROUTES.restaurantCounter)];
     const trimmed = trimNavForFoodOnly(waiter, true, false);
     expect(trimmed[0]!.entryHref).toBe(APP_ROUTES.restaurantFloor);
+  });
+});
+
+describe("trimNavForBarHouse", () => {
+  const titled = (id: string, title: string, hrefs: string[]) => ({
+    ...section(id, hrefs),
+    title,
+    shortLabel: title,
+    blurb: `${title} things`,
+  });
+  const NAV = [
+    titled("overview", "Business", [APP_ROUTES.business]),
+    titled("restaurant", "Restaurant", RESTAURANT.concat(APP_ROUTES.products)),
+  ];
+
+  test("a restaurant keeps its section as it is", () => {
+    expect(trimNavForBarHouse(NAV, false, true)).toEqual(NAV);
+  });
+
+  test("a bar says Bar, calls the floor Tables, and drops the menu it does not keep", () => {
+    const bar = trimNavForBarHouse(NAV, true, true).find((s) => s.id === "restaurant")!;
+    expect(bar.title).toBe("Bar");
+    expect(bar.shortLabel).toBe("Bar");
+    expect(bar.entryHref).toBe(APP_ROUTES.restaurantFloor);
+    expect(bar.items.map((i) => i.href)).toEqual([
+      APP_ROUTES.restaurantFloor,
+      APP_ROUTES.restaurantCounter,
+      APP_ROUTES.restaurantKitchen,
+      APP_ROUTES.products,
+    ]);
+    const labels = Object.fromEntries(bar.items.map((i) => [i.href, i.label]));
+    expect(labels[APP_ROUTES.restaurantFloor]).toBe("Tables");
+    expect(labels[APP_ROUTES.restaurantCounter]).toBe("Bar");
+  });
+
+  test("a bar still building its list keeps the drinks list and its product page", () => {
+    const bar = trimNavForBarHouse(NAV, true, false).find((s) => s.id === "restaurant")!;
+    const labels = Object.fromEntries(bar.items.map((i) => [i.href, i.label]));
+    expect(labels[APP_ROUTES.restaurantMenu]).toBe("Drinks list");
+    expect(labels[APP_ROUTES.products]).toBe("Products");
+    // Nothing is removed while the shop has no product list to sell from.
+    expect(bar.items).toHaveLength(RESTAURANT.length + 1);
   });
 });

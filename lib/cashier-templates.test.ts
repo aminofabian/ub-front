@@ -92,7 +92,12 @@ describe("the floor till", () => {
   const { cashierScreenFor, cashierTemplatesFor } = require("./cashier-templates") as typeof import("./cashier-templates");
 
   it("is only offered to shops that sell services", () => {
-    expect(cashierTemplatesFor(false).map((t) => t.id)).toEqual(["shelf", "ledger", "counter"]);
+    expect(cashierTemplatesFor(false).map((t) => t.id)).toEqual([
+      "shelf",
+      "ledger",
+      "counter",
+      "tables",
+    ]);
     expect(cashierTemplatesFor(true).map((t) => t.id)).toContain("floor");
   });
 

@@ -526,6 +526,8 @@ export type RestaurantTableRecord = {
   /** The waiter who looks after the table: a new order there is theirs unless another is named. */
   waiterStaffProfileId?: string | null;
   waiterName?: string | null;
+  /** The table's picture, shown on the floor and in the till's table rail. */
+  imageUrl?: string | null;
 };
 
 export type OrderChannel = "COUNTER" | "DINE_IN" | "TAKEAWAY" | "DELIVERY" | "LODGING";
@@ -693,6 +695,16 @@ export async function updateTable(
 
 export async function fetchFloor(branchId: string): Promise<FloorRecord> {
   return apiRequest<FloorRecord>(`${base}/floor?branchId=${encodeURIComponent(branchId)}`, { toast: false });
+}
+
+/** Gives a table its one picture (JPEG, PNG or WebP), replacing any it had. */
+export async function setTablePicture(id: string, file: File): Promise<RestaurantTableRecord> {
+  return apiUploadFile<RestaurantTableRecord>(`${base}/tables/${id}/picture`, file);
+}
+
+/** Takes a table's picture away; the tile falls back to the table's name. */
+export async function removeTablePicture(id: string): Promise<RestaurantTableRecord> {
+  return apiRequest<RestaurantTableRecord>(`${base}/tables/${id}/picture`, { method: "DELETE" });
 }
 
 export type OpenOrderPayload = {

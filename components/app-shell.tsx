@@ -123,11 +123,13 @@ import {
   isServiceBusiness,
   isTableServiceBusiness,
   isServiceOnlyBusiness,
+  getBusinessStoreTypes,
   sellsGoodsBusiness,
 } from "@/lib/business-store-type";
 import { AddProductLineButton } from "@/components/shell/add-product-line-button";
 import { isServiceCashier, serviceCashierMayOpen, SERVICE_CASHIER_ROUTES, trimNavForServiceOnly } from "@/lib/service-nav";
-import { trimNavForFoodOnly } from "@/lib/food-nav";
+import { trimNavForBarHouse, trimNavForFoodOnly } from "@/lib/food-nav";
+import { foodTillKind } from "@/lib/food-till";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { resolveActiveNavSectionId } from "@/lib/nav-active-section";
@@ -1157,7 +1159,14 @@ export function AppShell({ children }: AppShellProps) {
     // A shop that only sells services has no shelves: leave the shelf pages out of its menu.
     // A food-led shop (a bar or restaurant, rooms or not) keeps buying and stock, loses the shelf
     // pages, and keeps its front desk — lodging is an add-on, not a reason to show the retail shelf.
-    const trimmed = trimNavForFoodOnly(trimNavForServiceOnly(permitted, serviceOnlyShop), foodLedShop, foodTableService);
+    const foodTrimmed = trimNavForFoodOnly(trimNavForServiceOnly(permitted, serviceOnlyShop), foodLedShop, foodTableService);
+    // A tenant that picked bar and not restaurant is a bar: its section says Bar, its floor is
+    // Tables, and once products are on it sells from the product list instead of a menu.
+    const trimmed = trimNavForBarHouse(
+      foodTrimmed,
+      foodTillKind(getBusinessStoreTypes(business)) === "bar",
+      productSidebar,
+    );
     // A shop that only sells wholesale has no till, no shifts and no customer tabs: its buyers have
     // trade accounts under Trade. Leaving those sections out is what stops it reading as a mini mart.
     if (IS_DESKTOP) {

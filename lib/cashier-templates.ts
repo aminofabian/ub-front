@@ -1,10 +1,17 @@
 /**
  * Cashier chrome templates. Shelf is the tile POS, ledger is the spreadsheet
- * till, counter is the three-column till for size- and flavour-heavy catalogs.
+ * till, counter is the three-column till for size- and flavour-heavy catalogs,
+ * tables is the bar till that keeps an open bill per table in a side rail.
  * Preference is per device: registered till_devices row wins, else localStorage.
  */
 
-export const CASHIER_TEMPLATE_IDS = ["shelf", "ledger", "counter", "floor"] as const;
+export const CASHIER_TEMPLATE_IDS = [
+  "shelf",
+  "ledger",
+  "counter",
+  "tables",
+  "floor",
+] as const;
 
 export type CashierTemplateId = (typeof CASHIER_TEMPLATE_IDS)[number];
 
@@ -37,6 +44,11 @@ export const CASHIER_TEMPLATES: readonly CashierTemplateMeta[] = [
     id: "counter",
     name: "Counter",
     blurb: "Menu, sizes, and the sale",
+  },
+  {
+    id: "tables",
+    name: "Tables",
+    blurb: "Bar tables down the side",
   },
   {
     id: "floor",

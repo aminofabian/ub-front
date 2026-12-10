@@ -14,7 +14,12 @@ import { DashboardProvider, useDashboard } from "@/components/dashboard-provider
 import { DashboardToaster } from "@/components/dashboard-sonner";
 import { RealtimeProvider } from "@/components/realtime-provider";
 import { FoodTill } from "@/components/restaurant/food-till";
-import { isFoodOnlyBusiness } from "@/lib/business-store-type";
+import {
+  getBusinessStoreTypes,
+  isFoodOnlyBusiness,
+  sellsGoodsBusiness,
+} from "@/lib/business-store-type";
+import { foodTillKind } from "@/lib/food-till";
 
 type CashierLayoutProps = {
   children: ReactNode;
@@ -46,13 +51,18 @@ function CashierLayoutInner({ children }: CashierLayoutProps) {
  * A shop with shelves gets the barcode till and its listeners. A house that only cooks or pours
  * (restaurant, bar, café, takeaway) gets its own till: the counter, in its own shell. Until the
  * business is known neither is drawn, so a restaurant never sees the barcode till flash by.
+ *
+ * A bar that also keeps products is the exception on purpose: its drinks are products, not
+ * dishes, so it sells on the shelf till and works its tables from the Tables template.
  */
 function CashierForThisShop({ children }: CashierLayoutProps) {
   const { business } = useDashboard();
   if (!business) {
     return null;
   }
-  if (isFoodOnlyBusiness(business)) {
+  const barHouse = foodTillKind(getBusinessStoreTypes(business)) === "bar";
+  const sellsFromTheShelf = barHouse && sellsGoodsBusiness(business);
+  if (isFoodOnlyBusiness(business) && !sellsFromTheShelf) {
     return <FoodTill />;
   }
   return (

@@ -25,6 +25,7 @@ import {
   PlusCircle,
   Receipt,
   RotateCcw,
+  Rows3,
   ScanLine,
   Settings2,
   ShieldCheck,
@@ -1935,7 +1936,9 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
                           ? Table2
                           : t.id === "counter"
                             ? Columns3
-                            : LayoutGrid
+                            : t.id === "tables"
+                              ? Rows3
+                              : LayoutGrid
                       }
                       hint={t.blurb}
                       onClick={() => {

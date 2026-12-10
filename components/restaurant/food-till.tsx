@@ -1,6 +1,6 @@
 "use client";
 
-import { ChefHat, LayoutGrid, Lock, LogOut, Moon, Store, Sun, UtensilsCrossed, BookOpenText } from "lucide-react";
+import { ChefHat, LayoutGrid, Lock, LogOut, Moon, PackageSearch, Store, Sun, UtensilsCrossed, BookOpenText } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -47,6 +47,8 @@ export function FoodTill() {
   const house = foodTillKind(getBusinessStoreTypes(business));
   const voice = COUNTER_VOICES[house];
   const tables = isTableServiceBusiness(business);
+  /** A bar and not a restaurant: it pours from products, and its list is not a menu. */
+  const barHouse = house === "bar";
   const lightsKey = `kiosk.food-till.lights.${business?.id ?? "shop"}`;
 
   // Until the device is asked, draw the lights a server would guess: day. The real choice
@@ -115,8 +117,13 @@ export function FoodTill() {
               <ChefHat className="size-4" aria-hidden /> Kitchen
             </Link>
             <Link href={APP_ROUTES.restaurantMenu} className={RAIL_LINK}>
-              <BookOpenText className="size-4" aria-hidden /> Menu
+              <BookOpenText className="size-4" aria-hidden /> {barHouse ? "Drinks list" : "Menu"}
             </Link>
+            {barHouse ? (
+              <Link href={APP_ROUTES.products} className={RAIL_LINK}>
+                <PackageSearch className="size-4" aria-hidden /> Products
+              </Link>
+            ) : null}
           </nav>
 
           <div className="flex shrink-0 items-center">

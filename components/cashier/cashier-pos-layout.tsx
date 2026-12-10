@@ -124,6 +124,8 @@ import {
 } from "./cashier-cart-drawer";
 import { CashierCartSidePanel } from "./cashier-cart-side-panel";
 import { CashierCounterStage } from "./cashier-counter-stage";
+import { CashierTables } from "./cashier-tables";
+import { tableRailRows, type CashierTableRailTab } from "./cashier-table-rail";
 import {
   CashierCurrencySuffix,
   CashierDottedLeader,
@@ -333,10 +335,11 @@ export type CashierPosLayoutProps = {
   /** Brand CSS variables on the layout root (POS primary colors). */
   brandTheme?: CSSProperties;
   /**
-   * Shelf is the picture till. Counter is the three-column till:
-   * products, sizes, and the sale.
+   * Shelf is the picture till. Counter is the three-column till: products,
+   * sizes, and the sale. Tables is the shelf with the open sales as a column of
+   * bar tables down the left (from `xl`; narrower screens keep the strip).
    */
-  presentation?: "shelf" | "counter";
+  presentation?: "shelf" | "counter" | "tables";
   /** Compact pending-invoice / draft controls (ledger header). */
   toolbarExtras?: ReactNode;
   online: boolean;
@@ -400,26 +403,19 @@ export type CashierPosLayoutProps = {
   /** Shift / drawer shortcuts (cashier); opens modals in-place via {@link CashierPosShiftLinksProps.onShortcut}. */
   posShiftLinks: CashierPosShiftLinksProps | null;
 
-  /** Multi-cart tab strip data. */
-  cartTabs: {
-    id: string;
-    label: string;
-    itemCount: number;
-    grandTotal: number;
-    /** held = parked ticket, empty = blank lane, open = local cart with lines */
-    kind: "held" | "empty" | "open";
-    /** Age in ms for stale held-sale cues. */
-    ageMs: number;
-    /** Server-sync status for the active cart (idle = synced). */
-    syncStatus?: string;
-    /** M-Pesa on this tab: waiting for a till payment, or paid and ready to finish. */
-    mpesa?: "listening" | "paid";
-  }[];
+  /** Multi-cart tab strip data. The tables till renders these as its table rail. */
+  cartTabs: CashierTableRailTab[];
   activeCartId: string;
   canCreateCart: boolean;
   onCreateCart: () => void;
   onSwitchCart: (id: string) => void;
   onRemoveCart: (id: string) => void;
+  /** The shop seats people (a restaurant or bar): the tables till lists its floor tables. */
+  tableService?: boolean;
+  /** `restaurant.menu.manage`: may add a table, rename it or give it a picture. */
+  canManageTables?: boolean;
+  /** Open (or find) the bill for a floor table. */
+  onOpenTable?: (table: { id: string; name: string }) => void;
   /** When true, cart quantity is not capped by on-hand stock. */
   allowNegativeStock?: boolean;
   /** Override shelf unit prices (permission or admin flag). */
@@ -1881,6 +1877,9 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     onCreateCart,
     onSwitchCart,
     onRemoveCart,
+    tableService = false,
+    canManageTables = false,
+    onOpenTable,
     allowNegativeStock = false,
     allowPriceEdit = false,
     allowMpesaCode = false,
@@ -2660,6 +2659,21 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
   ]);
 
   const mobilePhone = !isLg;
+  /**
+   * Bar till: the open sales become a column of tables beside the shelf. Below
+   * `xl` the rail has no room, so the horizontal strip takes over again.
+   */
+  const tablesTill = presentation === "tables";
+  /** The table on screen, so the receipt rail can carry its name (or its lane). */
+  const activeSaleTab = cartTabs.find((t) => t.id === activeCartId) ?? null;
+  const activeTableNo = tablesTill
+    ? (tableRailRows(cartTabs).find((r) => r.tab.id === activeCartId)?.no ?? null)
+    : null;
+  const saleHeading = activeSaleTab?.tableName?.trim()
+    ? activeSaleTab.tableName.trim()
+    : tablesTill && activeTableNo != null
+      ? `Table ${String(activeTableNo).padStart(2, "0")}`
+      : undefined;
   /** A 14-inch laptop is short in landscape; tighten the vertical rhythm while keeping every shelf row visible. */
   const tillFit = !mobilePhone && viewportHeight > 0 && viewportHeight < 980;
   const tileCompact = compactShelf && !mobilePhone;
@@ -2889,6 +2903,22 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             : "h-full min-h-0 flex-1 items-stretch overflow-hidden",
         )}
       >
+        {tablesTill ? (
+          <CashierTables
+            branchId={branchId}
+            tableService={tableService}
+            canManageTables={canManageTables}
+            brandTheme={dialogBrandTheme}
+            tabs={cartTabs}
+            activeCartId={activeCartId}
+            currency={currency}
+            canCreateCart={canCreateCart}
+            onCreateCart={onCreateCart}
+            onSwitchCart={onSwitchCart}
+            onRemoveCart={onRemoveCart}
+            onOpenTable={(table) => onOpenTable?.(table)}
+          />
+        ) : null}
         <div
           className={cn(
             "min-w-0 flex-1",
@@ -3194,6 +3224,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
               "supports-[backdrop-filter]:bg-[color-mix(in_srgb,#f4f7f5_82%,transparent)] supports-[backdrop-filter]:backdrop-blur-sm",
               "border-b dark:border-border/40 dark:bg-background/85",
               salesHair,
+              // The tables till trades this strip for its rail on wide screens.
+              tablesTill && "xl:hidden",
               !embeddedInDashboard &&
                 "lg:order-2 lg:max-w-[50%] lg:shrink-0 lg:border-b-0 pos-tabs-inline lg:bg-transparent lg:px-0 lg:py-0.5 lg:backdrop-blur-none lg:supports-[backdrop-filter]:bg-transparent dark:lg:bg-transparent",
             )}
@@ -4133,6 +4165,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
 
         <CashierCartSidePanel
           currency={currency}
+          heading={saleHeading}
           lines={cart.lines}
           grandTotal={cart.grandTotal}
           pulse={pulseCart}

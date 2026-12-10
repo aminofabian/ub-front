@@ -379,6 +379,26 @@ export function isTableServiceBusiness(
   return isTableServiceStoreTypes(getBusinessStoreTypes(source));
 }
 
+/**
+ * True when the shop seats people at a table, whatever else it also sells. A bar that keeps a
+ * shelf of bottles is bar &amp; goods — {@link isTableServiceStoreTypes} says no because it wants a
+ * food-only shop — but it still has a floor, and its till still works from tables.
+ */
+export function hasTableServiceStoreTypes(
+  storeTypes: readonly string[] | null | undefined,
+): boolean {
+  return (storeTypes ?? []).some((type) =>
+    (TABLE_SERVICE_STORE_TYPES as readonly string[]).includes(type),
+  );
+}
+
+/** Business form of {@link hasTableServiceStoreTypes}. */
+export function hasTableServiceBusiness(
+  source: StoreTypeSource | null | undefined,
+): boolean {
+  return hasTableServiceStoreTypes(getBusinessStoreTypes(source));
+}
+
 /** Store-type list form of {@link isFoodOnlyBusiness} — for answers before they are saved. */
 export function isFoodOnlyStoreTypes(
   storeTypes: readonly string[] | null | undefined,

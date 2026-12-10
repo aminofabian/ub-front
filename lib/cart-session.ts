@@ -23,6 +23,12 @@ export type CartSession = {
   lastSyncError?: string | null;
   lastSyncedAt: string | null;
   label: string;
+  /**
+   * The floor table this bill is for, when the bar till binds a tab to a table. Client-side only:
+   * the table itself lives on the restaurant floor, which is where it is named and pictured.
+   */
+  tableId?: string | null;
+  tableName?: string | null;
   createdAt: number;
   /** Server line IDs removed locally that still need DELETE on next sync. */
   removedServerLineIds: string[];
@@ -111,6 +117,9 @@ export function resetCartSessionKeepingTab(cart: CartSession): CartSession {
     ...createEmptyCartSession(),
     id: cart.id,
     label: cart.label,
+    // Table 4 stays Table 4 when its bill is cleared; only the lines go.
+    tableId: cart.tableId ?? null,
+    tableName: cart.tableName ?? null,
     createdAt: cart.createdAt,
   };
 }
@@ -333,6 +342,21 @@ export function cartSessionLabel(cart: CartSession): string {
     return raw.replace(/^#(\d+)/, "#$1");
   }
   return raw;
+}
+
+/**
+ * The bar table this cart belongs to, carried in its label since the tab opened
+ * ("Cart 4" → table 4). A table that is cleared and re-opened keeps its number,
+ * so money does not move to a different row mid-shift. Null when the label was
+ * replaced by something else (a renamed tab, a restored draft without a number).
+ */
+export function cartSessionTableNumber(
+  cart: Pick<CartSession, "label">,
+): number | null {
+  const match = /^cart\s*(\d+)$/i.exec(cart.label?.trim() ?? "");
+  if (!match) return null;
+  const n = Number(match[1]);
+  return Number.isInteger(n) && n > 0 ? n : null;
 }
 
 /** Tab role for cashiers: which sale is live vs parked. */

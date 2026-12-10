@@ -1,8 +1,9 @@
 "use client";
 
+import Image from "next/image";
 import { Bike, BookPlus, CalendarClock, LayoutGrid, NotebookPen, ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
   DASHBOARD_MAX_WIDE,
@@ -30,6 +31,8 @@ import {
   fetchServers,
   fetchTableTakings,
   openOrder,
+  removeTablePicture,
+  setTablePicture,
   setTableQr,
   takeBookingDeposit,
   updateTable,
@@ -540,8 +543,15 @@ export function FloorScreen(rights: FloorRights) {
                         onClick={() => (first ? setOpenId(first.orderId) : setSeating(table))}
                       >
                         <span className="flex items-center justify-between gap-1.5">
-                          <span className="min-w-0 truncate text-sm font-semibold leading-none text-[var(--op-ink,#121A16)]">
-                            {table.name}
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            {table.imageUrl ? (
+                              <span className="relative size-6 shrink-0 overflow-hidden rounded-[2px] border border-[color-mix(in_srgb,var(--order-ink,#121A16)_12%,transparent)]">
+                                <Image src={table.imageUrl} alt="" fill sizes="24px" unoptimized className="object-cover" />
+                              </span>
+                            ) : null}
+                            <span className="min-w-0 truncate text-sm font-semibold leading-none text-[var(--op-ink,#121A16)]">
+                              {table.name}
+                            </span>
                           </span>
                           {table.capacity ? (
                             <TableSeats
@@ -1031,6 +1041,46 @@ function TablesDialog({
   const [area, setArea] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Which table's picture the hidden picker is choosing for (or a new table's). */
+  const [photoFor, setPhotoFor] = useState<{ kind: "row"; tableId: string } | { kind: "new" } | null>(null);
+  const [newPhoto, setNewPhoto] = useState<File | null>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  function pickPhoto(target: { kind: "row"; tableId: string } | { kind: "new" }) {
+    setPhotoFor(target);
+    if (photoInputRef.current) {
+      photoInputRef.current.value = "";
+      photoInputRef.current.click();
+    }
+  }
+
+  async function uploadPhoto(table: RestaurantTableRecord, file: File) {
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await setTablePicture(table.id, file);
+      setRows((prev) => prev.map((t) => (t.id === table.id ? updated : t)));
+      onChanged();
+    } catch (e) {
+      setError(e instanceof ApiRequestError && e.message ? e.message : "Could not save the picture. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function clearPhoto(table: RestaurantTableRecord) {
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await removeTablePicture(table.id);
+      setRows((prev) => prev.map((t) => (t.id === table.id ? updated : t)));
+      onChanged();
+    } catch (e) {
+      setError(e instanceof ApiRequestError && e.message ? e.message : "Could not remove the picture. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function add() {
     if (!name.trim()) return setError("Give the table a name or number");
@@ -1043,9 +1093,11 @@ function TablesDialog({
         capacity: seats ? Number(seats) : undefined,
         area: area.trim() || undefined,
       });
-      setRows((prev) => [...prev, created]);
+      const withPhoto = newPhoto ? await setTablePicture(created.id, newPhoto).catch(() => created) : created;
+      setRows((prev) => [...prev, withPhoto]);
       setName("");
       setSeats("");
+      setNewPhoto(null);
       onChanged();
     } catch (e) {
       setError(e instanceof ApiRequestError && e.message ? e.message : "Could not add the table. Try again.");
@@ -1106,9 +1158,44 @@ function TablesDialog({
             tables is switched on under Menu.
           </DialogDescription>
         </DialogHeader>
+        <input
+          ref={photoInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          aria-hidden
+          onChange={(e) => {
+            const file = e.target.files?.[0] ?? null;
+            e.currentTarget.value = "";
+            if (!file) return;
+            if (photoFor?.kind === "row") {
+              const target = rows.find((t) => t.id === photoFor.tableId);
+              if (target) void uploadPhoto(target, file);
+            } else if (photoFor?.kind === "new") {
+              setNewPhoto(file);
+              setError(null);
+            }
+          }}
+        />
         <ul className="divide-y">
           {rows.map((t) => (
             <li key={t.id} className="flex flex-wrap items-center gap-2 py-2">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => pickPhoto({ kind: "row", tableId: t.id })}
+                title={t.imageUrl ? "Change the table's picture" : "Add a picture of the table"}
+                aria-label={t.imageUrl ? `Change the picture for ${t.name}` : `Add a picture for ${t.name}`}
+                className="relative size-9 shrink-0 overflow-hidden rounded-[2px] border border-[color-mix(in_srgb,var(--order-ink,#121A16)_12%,transparent)] bg-[var(--op-surface,#FCFAF5)] disabled:opacity-60"
+              >
+                {t.imageUrl ? (
+                  <Image src={t.imageUrl} alt="" fill sizes="36px" unoptimized className="object-cover" />
+                ) : (
+                  <span className="flex size-full items-center justify-center text-[10px] font-semibold uppercase tracking-wide text-[color-mix(in_srgb,var(--op-ink,#121A16)_45%,transparent)]">
+                    Photo
+                  </span>
+                )}
+              </button>
               <span className={cn("min-w-0 flex-1 text-sm font-medium", !t.active && "line-through opacity-60")}>
                 {t.name}
                 <span className={dashboardHintClass()}>
@@ -1116,6 +1203,11 @@ function TablesDialog({
                   {t.area ? ` · ${t.area}` : ""}
                 </span>
               </span>
+              {t.imageUrl ? (
+                <Button variant="ghost" size="sm" disabled={busy} onClick={() => void clearPhoto(t)}>
+                  No picture
+                </Button>
+              ) : null}
               {servers.length > 0 || t.waiterStaffProfileId ? (
                 <select
                   className={dashboardSelectClass(false, "h-9 w-36 text-sm")}
@@ -1173,6 +1265,15 @@ function TablesDialog({
             onChange={(e) => setSeats(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
           />
           <input className={dashboardInputClass(false)} aria-label="Area (optional)" placeholder="Area, e.g. Terrace (optional)" maxLength={60} value={area} onChange={(e) => setArea(e.target.value)} />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => pickPhoto({ kind: "new" })}
+            className={cn(dashboardInputClass(false), "truncate text-left text-muted-foreground")}
+            title="Optional: a picture of the new table"
+          >
+            {newPhoto ? newPhoto.name : "Picture (optional)"}
+          </button>
           <Button type="submit" variant="outline" disabled={busy}>
             Add
           </Button>

@@ -52,6 +52,12 @@ import {
 } from "@/lib/till-devices-api";
 import { cn } from "@/lib/utils";
 
+/** Human name for a till's stored template, so the toast can say what changed. */
+function tillTemplateName(raw: string): string {
+  const id = parseCashierTemplateId(raw);
+  return cashierTemplatesFor(true).find((t) => t.id === id)?.name ?? "Shelf";
+}
+
 type ManageTillsDrawerProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -335,9 +341,7 @@ export function ManageTillsDrawer({
                         writeLocalCashierTemplate(row.cashierTemplate);
                       }
                       toast.success(
-                        row.cashierTemplate === "ledger"
-                          ? "This till will use Ledger"
-                          : "This till will use Shelf",
+                        `This till will use ${tillTemplateName(row.cashierTemplate)}`,
                       );
                     })
                   }

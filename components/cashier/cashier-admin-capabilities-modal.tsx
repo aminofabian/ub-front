@@ -624,7 +624,7 @@ export function CashierAdminCapabilitiesModal({
               <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
                 {pharmacy
                   ? "Pharmacy cashier for the dispensary, patients and the counter book. Ledger for a spreadsheet till."
-                  : "Shelf for picture tiles. Counter for sizes and flavours in three columns. Ledger for a spreadsheet till."}
+                  : "Shelf for picture tiles. Counter for sizes and flavours in three columns. Tables for a bar's open bills down the side. Ledger for a spreadsheet till."}
               </p>
               <ChoicePair
                 className="mt-3 grid-cols-3"

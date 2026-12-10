@@ -47,6 +47,8 @@ type CashierCartSidePanelProps = {
   currency: string;
   lines: CartLineLike[];
   grandTotal: number;
+  /** Heading for the receipt; the tables till names the table here. */
+  heading?: string;
   pulse?: boolean;
   loading: boolean;
   branchSelected: boolean;
@@ -223,6 +225,7 @@ export function CashierCartSidePanel({
   currency,
   lines,
   grandTotal,
+  heading,
   pulse = false,
   loading,
   branchSelected,
@@ -369,7 +372,7 @@ export function CashierCartSidePanel({
                   'var(--font-cormorant), Georgia, "Times New Roman", serif',
               }}
             >
-              {pharmacy ? "Dispensary sale" : "Current cart"}
+              {heading ?? (pharmacy ? "Dispensary sale" : "Current cart")}
             </h2>
             <p
               key={`${lines.length}-${itemCount}`}

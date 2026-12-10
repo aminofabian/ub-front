@@ -21,6 +21,7 @@ import {
   PackagePlus,
   Printer,
   Receipt,
+  Rows3,
   Settings2,
   ShoppingBag,
   Sparkles,
@@ -240,10 +241,10 @@ export function CashierShell({ children }: CashierShellProps) {
   }, []);
 
   /**
-   * Template picker — shelf (tiles), ledger (spreadsheet), or counter
-   * (menu, sizes, and the sale). Saved against the registered till and this
-   * browser, so an owner can set a counter till from their phone and it lands
-   * the next time it opens wide.
+   * Template picker — shelf (tiles), ledger (spreadsheet), counter (menu,
+   * sizes, and the sale), tables (a bar's open bills in a side rail). Saved
+   * against the registered till and this browser, so an owner can set a
+   * counter till from their phone and it lands the next time it opens wide.
    */
   const templateMore = (
     <MoreSection label="Template">
@@ -255,7 +256,15 @@ export function CashierShell({ children }: CashierShellProps) {
           const label = pharmacyShelf ? "Pharmacy cashier" : t.name;
           const blurb = pharmacyShelf ? "Dispensary, patients and the counter book" : t.blurb;
           const Icon =
-            t.id === "ledger" ? Table2 : t.id === "counter" ? Columns3 : t.id === "floor" ? Armchair : LayoutGrid;
+            t.id === "ledger"
+              ? Table2
+              : t.id === "counter"
+                ? Columns3
+                : t.id === "tables"
+                  ? Rows3
+                  : t.id === "floor"
+                    ? Armchair
+                    : LayoutGrid;
           return (
             <button
               key={t.id}

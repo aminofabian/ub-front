@@ -321,9 +321,20 @@ with the “Preview my shop” draft URL.
 
 - `premium-cashier` gives the whole till (shelf and ledger templates) forest
   actions, ivory paper, 2px edges, and Manrope/Cormorant hierarchy.
-- Both templates verified: Shelf (tile grid + cart rail) and Ledger
-  (spreadsheet + keypad). Cart empty state is serif; totals and keypad stay
-  dense.
+- Templates: Shelf (tile grid + cart rail), Ledger (spreadsheet + keypad), and
+  Tables (the same shelf with the open sales as a column of bar tables down the
+  left). The table rail reads the shop's own floor tables — the rows
+  `/restaurant/floor` names, seats and pictures (ADR 0083) — with the table's
+  picture (or its name in Cormorant) in a 36px tile, the till's bill amount,
+  item count, how long it has sat, and M-Pesa state; a bill can be cleared from
+  the row, and an owner with `restaurant.menu.manage` adds, renames, seats,
+  pictures and takes tables out of use from the rail's paper dialog. The rail
+  only appears from `xl`; narrower screens keep the horizontal sale strip, and a
+  house with no floor keeps numbered sale lanes. A bar-and-not-restaurant
+  tenant reads **Bar** in the sidebar, Tables for its floor, and loses the menu
+  pages once products are on: its list is the product list. Cart empty state is
+  serif; totals and keypad stay dense. Shelf and Ledger were verified before the
+  Tables template was added; Tables is not yet reviewed in a browser.
 - Cashier dialogs are auto-tagged `cashier-premium-modal` from the route so
   legacy cashier tools inherit paper chrome without per-component edits.
 - Shift open/close modal: paper header, Cormorant title, forest denomination

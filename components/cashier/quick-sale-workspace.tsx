@@ -151,7 +151,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PharmacyTillProvider, usePharmacyTillStore } from "@/components/pharmacy/pharmacy-till";
-import { isClinicBusiness, isPharmacyBusiness } from "@/lib/business-store-type";
+import { isClinicBusiness, isPharmacyBusiness, hasTableServiceBusiness } from "@/lib/business-store-type";
 import { fetchGenericHits, tillBlockedReason, tillMedicineBlocked, offlineDispensingCheck } from "@/lib/pharmacy-till";
 import {
   OFFLINE_DISPENSING_MESSAGE,
@@ -190,6 +190,7 @@ import {
   resetCartSessionKeepingTab,
   resolveCartTargetForAdd,
   cartSessionLabel,
+  cartSessionTableNumber,
   cartWithMpesaConfirmed,
   isCartAwaitingTill,
   isTillAwaitLapsed,
@@ -452,7 +453,11 @@ export function QuickSaleWorkspace({
     useCashierTemplate(branchId);
   const isLedger = variant === "cashier" && tillWantsLedger;
   const cashierPresentation =
-    variant === "cashier" && tillTemplate === "counter" ? "counter" : "shelf";
+    variant === "cashier" && tillTemplate === "counter"
+      ? "counter"
+      : variant === "cashier" && tillTemplate === "tables"
+        ? "tables"
+        : "shelf";
   /** Shell Sell drawer uses the same till chrome as `/cashier` (bottom nav, shifts). */
   const useTillChrome = variant === "cashier" || inShellDrawer;
   const isCashier = variant === "cashier";
@@ -1471,6 +1476,59 @@ export function QuickSaleWorkspace({
 
   const switchCart = useCallback((id: string) => {
     setActiveCartId(id);
+    setError("");
+    setNotice("");
+  }, []);
+
+  /**
+   * Open a table's bill from the bar till. A table that already has one is just
+   * switched to. Otherwise the blank sale on screen becomes that table's (so the
+   * next product tap lands on it); failing that, a spare or a new one takes it.
+   */
+  const openTable = useCallback((table: { id: string; name: string }) => {
+    const now = cartsRef.current;
+    const bound = now.find((c) => c.tableId === table.id);
+    if (bound) {
+      setActiveCartId(bound.id);
+      setError("");
+      setNotice("");
+      return;
+    }
+    const isFree = (c: CartSession) => c.lines.length === 0 && !c.tableId;
+    const onScreen = now.find((c) => c.id === activeCartIdRef.current);
+    const target = onScreen && isFree(onScreen) ? onScreen : now.find(isFree);
+    if (target) {
+      setCarts((prev) =>
+        prev.map((c) =>
+          c.id === target.id
+            ? {
+                ...c,
+                tableId: table.id,
+                tableName: table.name,
+                label: table.name,
+              }
+            : c,
+        ),
+      );
+      setActiveCartId(target.id);
+      setError("");
+      setNotice("");
+      return;
+    }
+    if (now.length >= MAX_CARTS) {
+      toast.error(
+        `${MAX_CARTS} bills are open. Settle or clear one to open ${table.name}.`,
+      );
+      return;
+    }
+    const fresh: CartSession = {
+      ...createEmptyCartSession(),
+      tableId: table.id,
+      tableName: table.name,
+      label: table.name,
+    };
+    setCarts((prev) => [...prev, fresh]);
+    setActiveCartId(fresh.id);
     setError("");
     setNotice("");
   }, []);
@@ -6151,6 +6209,9 @@ export function QuickSaleWorkspace({
           itemCount: cartSessionItemCount(c),
           kind: cartSessionTabKind(c),
           ageMs: cartSessionAgeMs(c),
+          tableNo: cartSessionTableNumber(c),
+          tableId: c.tableId ?? null,
+          tableName: c.tableName ?? null,
           syncStatus: c.syncStatus,
           mpesa:
             c.stkPushStatus === "confirmed"
@@ -6164,6 +6225,12 @@ export function QuickSaleWorkspace({
         onCreateCart={createCart}
         onSwitchCart={switchCart}
         onRemoveCart={removeCart}
+        onOpenTable={openTable}
+        tableService={hasTableServiceBusiness(business)}
+        canManageTables={hasPermission(
+          me?.permissions,
+          Permission.RestaurantMenuManage,
+        )}
         allowNegativeStock={allowNegativeStock}
         allowPriceEdit={allowPriceEdit}
         allowMpesaCode={allowMpesaCode}

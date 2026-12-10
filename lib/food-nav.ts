@@ -15,6 +15,71 @@ import { APP_ROUTES } from "./config";
 type NavItemLike = { href: string; label: string; group?: string };
 type NavSectionLike<I extends NavItemLike> = { id: string; entryHref: string; items: readonly I[] };
 
+/** Pages a bar does not run: a bar's list is its products, not dishes with recipes. */
+const BAR_HIDDEN_ROUTES_WITH_PRODUCTS: readonly string[] = [
+  APP_ROUTES.restaurantMenu,
+  APP_ROUTES.restaurantPantry,
+  APP_ROUTES.restaurantReports,
+];
+
+/** How a bar's section reads: it seats people at tables and pours from a list. */
+const BAR_LABELS: Record<string, string> = {
+  [APP_ROUTES.restaurantFloor]: "Tables",
+  [APP_ROUTES.restaurantCounter]: "Bar",
+  [APP_ROUTES.restaurantMenu]: "Drinks list",
+};
+
+/**
+ * A bar is not a restaurant (ADR 0031 is the same distinction). When a tenant picked bar
+ * and not restaurant, its food section says so, its floor is called Tables, and — once the
+ * shop sells products — the menu pages give way to the product list it already keeps.
+ *
+ * @param productsOn the shop sells goods off a shelf, so drinks are products with prices and
+ *     stock rather than dishes on a menu
+ */
+export function trimNavForBarHouse<I extends NavItemLike, S extends NavSectionLike<I>>(
+  sections: readonly S[],
+  barHouse: boolean,
+  productsOn: boolean,
+): S[] {
+  if (!barHouse) return [...sections];
+  return sections.map((section) => {
+    if (section.id !== "restaurant") return section;
+    let items: NavItemLike[] = section.items
+      .filter(
+        (item) => !productsOn || !BAR_HIDDEN_ROUTES_WITH_PRODUCTS.includes(item.href),
+      )
+      .map((item) => ({
+        ...item,
+        label: BAR_LABELS[item.href] ?? item.label,
+        // The list is the shop's products once a bar has no menu of its own.
+        group: item.group === "Your menu" ? "Your list" : item.group,
+      }));
+    // A bar-only shop gets its product list in this section (the food trim put it
+    // here as "Ingredients"); with products on it already lives in its own one.
+    items = items.map((item) =>
+      item.href === APP_ROUTES.products
+        ? { ...item, label: "Products", group: "Your list" }
+        : item,
+    );
+    const entryHref = items.some((i) => i.href === APP_ROUTES.restaurantFloor)
+      ? APP_ROUTES.restaurantFloor
+      : items.some((i) => i.href === section.entryHref)
+        ? section.entryHref
+        : (items[0]?.href ?? section.entryHref);
+    return {
+      ...section,
+      title: "Bar",
+      shortLabel: "Bar",
+      blurb: productsOn
+        ? "Tables, the bar and what you sell"
+        : "Tables, the bar and your list",
+      items: items as unknown as readonly I[],
+      entryHref,
+    };
+  });
+}
+
 /** Whole sections with nothing in them for a food-only shop. */
 export const FOOD_ONLY_HIDDEN_SECTIONS: readonly string[] = [
   "catalog", // price tags, departments, shelf zones, categories; the product list moves under Restaurant

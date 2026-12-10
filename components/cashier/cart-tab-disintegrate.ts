@@ -127,7 +127,12 @@ export function disintegrateCartTab(cartId: string): void {
       typeof CSS !== "undefined" && typeof CSS.escape === "function"
         ? CSS.escape(cartId)
         : cartId.replace(/"/g, "");
-    el = document.querySelector<HTMLElement>(`[data-cart-tab="${escaped}"]`);
+    // The tables till can show the same sale twice (rail on wide screens, strip
+    // below xl); blow away the copy that is actually on screen.
+    el =
+      Array.from(
+        document.querySelectorAll<HTMLElement>(`[data-cart-tab="${escaped}"]`),
+      ).find((node) => node.getBoundingClientRect().width > 0) ?? null;
   } catch {
     return;
   }

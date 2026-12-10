@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   cartsAfterCompletedSale,
+  cartSessionTableNumber,
   createEmptyCartSession,
   type CartSession,
 } from "@/lib/cart-session";
@@ -59,5 +60,23 @@ describe("cartsAfterCompletedSale", () => {
     expect(carts).toHaveLength(1);
     expect(carts[0]!.lines).toHaveLength(0);
     expect(activeCartId).toBe(carts[0]!.id);
+  });
+});
+
+describe("cartSessionTableNumber", () => {
+  it("keeps the table number a tab opened with", () => {
+    const cart = { ...createEmptyCartSession(), label: "Cart 4" };
+    expect(cartSessionTableNumber(cart)).toBe(4);
+    // The label survives a reset, so a cleared table keeps its row.
+    expect(cartSessionTableNumber({ ...cart, lines: [] })).toBe(4);
+  });
+
+  it("ignores labels that are not cart numbers", () => {
+    expect(
+      cartSessionTableNumber({ ...createEmptyCartSession(), label: "Njeri" }),
+    ).toBeNull();
+    expect(
+      cartSessionTableNumber({ ...createEmptyCartSession(), label: "Cart" }),
+    ).toBeNull();
   });
 });
