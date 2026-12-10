@@ -274,12 +274,15 @@ export function TillPrinterStatus({
   const printerConfigured = Boolean(
     effectiveName || (IS_DESKTOP && desktopNetworkReady),
   );
-  const showInstallGuide = !IS_DESKTOP && isOwnerOrAdmin && !printerConfigured;
   const winEngineStale =
     !IS_DESKTOP &&
     health?.platform === "win32" &&
     (health.printEngine !== REQUIRED_WIN_PRINT_ENGINE ||
       (health.win7 !== true && health.listEngine !== REQUIRED_WIN_LIST_ENGINE));
+  const showInstallGuide =
+    !IS_DESKTOP &&
+    isOwnerOrAdmin &&
+    (!printerConfigured || bridgeUp === false || winEngineStale);
   /** The helper is running but refuses this site until it is allowed on this PC (ADR 0075). */
   const needsApproval = !IS_DESKTOP && tillBridgeNeedsApproval(health);
   const printerReady = Boolean(
@@ -655,6 +658,23 @@ export function TillPrinterStatus({
             After checkout, the receipt stays on this screen. Show the customer,
             or print later if you connect a printer.
           </p>
+          {!setupOpen &&
+          !IS_DESKTOP &&
+          (!bridgeUp || winEngineStale) &&
+          !needsApproval ? (
+            <TillBridgeDownloadButton
+              compact={compact}
+              update={Boolean(winEngineStale)}
+              onDownloadStarted={(os, via) => {
+                setInstallWait({
+                  os,
+                  startedAt: Date.now(),
+                  via: via ?? "download",
+                });
+                setSetupOpen(true);
+              }}
+            />
+          ) : null}
           {!setupOpen ? (
             <div className="flex flex-col items-start gap-1">
               <button

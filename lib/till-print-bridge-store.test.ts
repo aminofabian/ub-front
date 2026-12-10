@@ -6,13 +6,13 @@ describe("tillBridgeStoreUrl", () => {
   it("links this Windows PC to the live Store page", () => {
     expect(KIOSK_PRINT_BRIDGE_STORE_ID).toBe("9NZBBZP8X77N");
     expect(tillBridgeStoreUrl("windows")).toBe(
-      "https://apps.microsoft.com/detail/9NZBBZP8X77N",
+      "https://apps.microsoft.com/detail/9NZBBZP8X77N?hl=en-US&gl=KE",
     );
   });
 
   it("links Windows 10/11 to the Store page", () => {
     expect(tillBridgeStoreUrl("windows", "9ABCDEFGHJKL")).toBe(
-      "https://apps.microsoft.com/detail/9ABCDEFGHJKL",
+      "https://apps.microsoft.com/detail/9ABCDEFGHJKL?hl=en-US&gl=KE",
     );
   });
 

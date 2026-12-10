@@ -9,6 +9,7 @@ import {
   ChevronRight,
 } from "lucide-react";
 
+import { TillBridgeDownloadButton } from "@/components/cashier/till-bridge-download-button";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,7 +44,7 @@ const STEPS = [
   },
   {
     title: "Download the helper from Cashier",
-    body: "The Print Bridge lives on this till chip — not Settings, not WhatsApp. Tap Receipts on screen → Connect a printer → Download, then run it on this PC.",
+    body: "The Print Bridge lives on this till chip — not Settings, not WhatsApp. Tap Receipts on screen → Connect a printer → Download, then run it on this PC. On Windows 10/11 you can also install Kiosk Print Bridge from the Microsoft Store.",
     src: "/help/printer-cashier-connect.svg",
     alt: "Cashier till strip showing Download for Windows as the only Print Bridge doorway",
   },
@@ -146,6 +147,21 @@ export function CashierPrinterGuideDrawer({
           <p className="mt-1 text-[12px] leading-relaxed text-muted-foreground">
             {step.body}
           </p>
+
+          {index === 3 ? (
+            <div className="mt-4 border border-border bg-muted/30 p-3">
+              <p className="text-[12px] font-semibold text-foreground">
+                Get Kiosk Print Bridge
+              </p>
+              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                Windows 10/11 can install it from the Microsoft Store; other
+                systems download the helper.
+              </p>
+              <div className="mt-2">
+                <TillBridgeDownloadButton compact />
+              </div>
+            </div>
+          ) : null}
 
           <div className="mt-5 flex items-center justify-between gap-2">
             <Button

@@ -94,7 +94,7 @@ export function tillBridgeStoreUrl(
 ): string | null {
   const id = storeId?.trim();
   if (os !== "windows" || !id || !/^[A-Za-z0-9]{12}$/.test(id)) return null;
-  return `https://apps.microsoft.com/detail/${id}`;
+  return `https://apps.microsoft.com/detail/${id}?hl=en-US&gl=KE`;
 }
 
 /** How the person is installing the helper, for the progress steps. */
