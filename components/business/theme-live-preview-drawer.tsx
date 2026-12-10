@@ -8,7 +8,11 @@ import {
   type ReactNode,
 } from "react";
 import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
   ExternalLink,
+  LayoutGrid,
   Loader2,
   Monitor,
   Smartphone,
@@ -17,6 +21,7 @@ import {
 } from "lucide-react";
 
 import { FormDrawer } from "@/components/form-drawer";
+import type { StorefrontTemplateMeta } from "@/lib/storefront-templates";
 import { cn } from "@/lib/utils";
 
 type DeviceId = "phone" | "tablet" | "desktop";
@@ -213,6 +218,12 @@ export function ThemeLivePreviewDrawer({
   status,
   url,
   footer,
+  looks,
+  selectedId,
+  liveId,
+  liveLabel = "Live",
+  onSelectLook,
+  renderLookThumb,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -224,6 +235,14 @@ export function ThemeLivePreviewDrawer({
   url: string | null;
   /** Save / cancel actions from the studio. */
   footer?: ReactNode;
+  /** The looks the merchant can flip through without leaving the preview. */
+  looks?: readonly StorefrontTemplateMeta[];
+  selectedId?: string;
+  liveId?: string;
+  liveLabel?: string;
+  onSelectLook?: (id: string) => void;
+  /** Thumbnail for a look card — the studio owns the branding. */
+  renderLookThumb?: (look: StorefrontTemplateMeta) => ReactNode;
 }) {
   const [device, setDevice] = useState<DeviceId>("phone");
   const [visited, setVisited] = useState<ReadonlySet<DeviceId>>(
@@ -234,6 +253,46 @@ export function ThemeLivePreviewDrawer({
   const tabRefs = useRef<Partial<Record<DeviceId, HTMLButtonElement | null>>>(
     {},
   );
+  const [trayOpen, setTrayOpen] = useState(false);
+  const trayRef = useRef<HTMLDivElement | null>(null);
+  const cardRefs = useRef<Partial<Record<string, HTMLButtonElement | null>>>({});
+
+  const canSwitch = Boolean(
+    url && looks && looks.length > 1 && onSelectLook && renderLookThumb,
+  );
+  const lookIndex = looks?.findIndex((look) => look.id === selectedId) ?? -1;
+
+  const neighbourId = (delta: number): string | null => {
+    if (!looks?.length) return null;
+    const count = looks.length;
+    const from = lookIndex >= 0 ? lookIndex : 0;
+    return looks[(from + delta + count) % count]?.id ?? null;
+  };
+
+  const goTo = (id: string | null) => {
+    if (id && onSelectLook) onSelectLook(id);
+  };
+
+  // Keep the chosen look centred in the strip as it changes.
+  useEffect(() => {
+    if (!trayOpen || !selectedId) return;
+    const tray = trayRef.current;
+    const card = cardRefs.current[selectedId];
+    if (!tray || !card) return;
+    const target = card.offsetLeft - (tray.clientWidth - card.clientWidth) / 2;
+    tray.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
+  }, [trayOpen, selectedId]);
+
+  const onTrayKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!canSwitch) return;
+    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+    event.preventDefault();
+    const id = neighbourId(event.key === "ArrowRight" ? 1 : -1);
+    goTo(id);
+    if (id) {
+      requestAnimationFrame(() => cardRefs.current[id]?.focus());
+    }
+  };
 
   const show = (next: DeviceId) => {
     setDevice(next);
@@ -291,71 +350,186 @@ export function ThemeLivePreviewDrawer({
       width="extraWide"
       footer={footer}
     >
-      <div className="flex h-[min(76dvh,44rem)] flex-col overflow-hidden bg-[#1a211d] sm:h-full">
-        <div className="relative z-[2] flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/10 px-3 py-2">
-          <div
-            role="tablist"
-            aria-label="Preview size"
-            className="relative grid grid-cols-3 border border-white/15 bg-white/[0.04] p-0.5"
-            onKeyDown={onTabKeyDown}
-          >
-            <span
-              className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/3)] bg-[#f1ece2] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
-              style={{ transform: `translateX(${index * 100}%)` }}
-              aria-hidden
-            />
-            {DEVICES.map((d) => {
-              const Icon = d.icon;
-              const selected = d.id === device;
-              return (
-                <button
-                  key={d.id}
-                  ref={(node) => {
-                    tabRefs.current[d.id] = node;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`look-preview-tab-${d.id}`}
-                  aria-selected={selected}
-                  aria-controls={`look-preview-pane-${d.id}`}
-                  tabIndex={selected ? 0 : -1}
-                  onClick={() => show(d.id)}
-                  className={cn(
-                    "relative z-[1] inline-flex h-10 min-w-[5.75rem] items-center justify-center gap-1.5 px-3 text-[12px] font-semibold transition-colors duration-200",
-                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]",
-                    selected
-                      ? "text-[#15231f]"
-                      : "text-white/65 hover:text-white",
-                  )}
+      <div className="flex h-[min(70dvh,42rem)] flex-col overflow-hidden bg-[#1a211d] sm:h-full">
+        <div className="relative z-[2] shrink-0 border-b border-white/10">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+            <div
+              role="tablist"
+              aria-label="Preview size"
+              className="relative grid grid-cols-3 border border-white/15 bg-white/[0.04] p-0.5"
+              onKeyDown={onTabKeyDown}
+            >
+              <span
+                className="pointer-events-none absolute inset-y-0.5 left-0.5 w-[calc((100%-0.25rem)/3)] bg-[#f1ece2] transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none"
+                style={{ transform: `translateX(${index * 100}%)` }}
+                aria-hidden
+              />
+              {DEVICES.map((d) => {
+                const Icon = d.icon;
+                const selected = d.id === device;
+                return (
+                  <button
+                    key={d.id}
+                    ref={(node) => {
+                      tabRefs.current[d.id] = node;
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`look-preview-tab-${d.id}`}
+                    aria-selected={selected}
+                    aria-controls={`look-preview-pane-${d.id}`}
+                    tabIndex={selected ? 0 : -1}
+                    onClick={() => show(d.id)}
+                    className={cn(
+                      "relative z-[1] inline-flex h-10 min-w-[5.75rem] items-center justify-center gap-1.5 px-3 text-[12px] font-semibold transition-colors duration-200",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]",
+                      selected
+                        ? "text-[#15231f]"
+                        : "text-white/65 hover:text-white",
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden />
+                    {d.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/55 tabular-nums">
+                {current.width} × {current.height}
+                {stage.w > 0 && currentScale < 1 ? (
+                  <span className="ml-2 text-white/35">
+                    {Math.round(currentScale * 100)}%
+                  </span>
+                ) : null}
+              </p>
+              {url ? (
+                <a
+                  href={url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-10 items-center gap-1.5 border border-white/15 px-3 text-[12px] font-semibold text-white/80 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]"
                 >
-                  <Icon className="size-4" aria-hidden />
-                  {d.label}
-                </button>
-              );
-            })}
+                  <ExternalLink className="size-3.5" aria-hidden />
+                  New tab
+                </a>
+              ) : null}
+            </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-white/55 tabular-nums">
-              {current.width} × {current.height}
-              {stage.w > 0 && currentScale < 1 ? (
-                <span className="ml-2 text-white/35">
-                  {Math.round(currentScale * 100)}%
-                </span>
-              ) : null}
-            </p>
-            {url ? (
-              <a
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-10 items-center gap-1.5 border border-white/15 px-3 text-[12px] font-semibold text-white/80 transition-colors hover:border-white/35 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]"
+          {canSwitch ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 px-3 py-1.5">
+              <button
+                type="button"
+                aria-expanded={trayOpen}
+                aria-controls="look-preview-tray"
+                onClick={() => setTrayOpen((next) => !next)}
+                className={cn(
+                  "inline-flex h-9 items-center gap-1.5 border px-2.5 text-[11.5px] font-semibold transition-colors",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]",
+                  trayOpen
+                    ? "border-[#5eead4]/60 bg-[#5eead4]/10 text-[#5eead4]"
+                    : "border-white/30 bg-white/[0.07] text-white hover:border-white/50 hover:bg-white/[0.12]",
+                )}
               >
-                <ExternalLink className="size-3.5" aria-hidden />
-                New tab
-              </a>
-            ) : null}
-          </div>
+                <LayoutGrid className="size-3.5" aria-hidden />
+                {trayOpen ? "Hide looks" : "Choose a look"}
+                <ChevronRight
+                  className={cn(
+                    "size-3.5 transition-transform",
+                    trayOpen && "rotate-90",
+                  )}
+                  aria-hidden
+                />
+              </button>
+
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  aria-label="Previous look"
+                  onClick={() => goTo(neighbourId(-1))}
+                  className="inline-flex size-9 items-center justify-center border border-white/20 text-white/70 transition-colors hover:border-white/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]"
+                >
+                  <ChevronLeft className="size-4" aria-hidden />
+                </button>
+                <p className="min-w-[4.5rem] text-center font-mono text-[10px] uppercase tracking-[0.12em] text-white/55 tabular-nums">
+                  {lookIndex >= 0
+                    ? String(lookIndex + 1).padStart(2, "0")
+                    : "—"}{" "}
+                  <span className="text-white/30">/ {looks!.length}</span>
+                </p>
+                <button
+                  type="button"
+                  aria-label="Next look"
+                  onClick={() => goTo(neighbourId(1))}
+                  className="inline-flex size-9 items-center justify-center border border-white/20 text-white/70 transition-colors hover:border-white/45 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]"
+                >
+                  <ChevronRight className="size-4" aria-hidden />
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          {canSwitch && trayOpen ? (
+            <div
+              ref={trayRef}
+              id="look-preview-tray"
+              role="group"
+              aria-label="Choose a look"
+              onKeyDown={onTrayKeyDown}
+              className="flex snap-x gap-2 overflow-x-auto border-t border-white/10 px-3 py-2 [scrollbar-color:rgba(255,255,255,0.25)_transparent] [scrollbar-width:thin]"
+            >
+              {looks!.map((look) => {
+                const selected = look.id === selectedId;
+                const live = look.id === liveId;
+                return (
+                  <button
+                    key={look.id}
+                    ref={(node) => {
+                      cardRefs.current[look.id] = node;
+                    }}
+                    type="button"
+                    aria-pressed={selected}
+                    aria-label={`Preview ${look.name}${live ? ` (${liveLabel.toLowerCase()})` : ""}`}
+                    onClick={() => goTo(look.id)}
+                    className={cn(
+                      "group flex w-[5.75rem] shrink-0 snap-start flex-col gap-1 border p-1 text-left transition-colors",
+                      "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#5eead4]",
+                      selected
+                        ? "border-[#5eead4] bg-white/[0.08]"
+                        : "border-white/12 hover:border-white/35 hover:bg-white/[0.04]",
+                    )}
+                  >
+                    <span className="block overflow-hidden border border-black/25">
+                      {renderLookThumb!(look)}
+                    </span>
+                    <span className="flex items-center gap-1 px-0.5">
+                      <span
+                        className={cn(
+                          "min-w-0 flex-1 truncate text-[10.5px] font-semibold",
+                          selected ? "text-white" : "text-white/65",
+                        )}
+                      >
+                        {look.name}
+                      </span>
+                      {live ? (
+                        <span
+                          className="size-1 shrink-0 bg-[#5eead4]"
+                          aria-hidden
+                        />
+                      ) : selected ? (
+                        <Check
+                          className="size-3 shrink-0 text-[#5eead4]"
+                          aria-hidden
+                        />
+                      ) : null}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
 
         <div ref={setStageEl} className="relative min-h-0 flex-1 overflow-hidden">

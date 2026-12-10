@@ -95,7 +95,7 @@ function ThemesPageHeader() {
       compact
       icon={LayoutTemplate}
       title="How your shop looks online"
-      description="Tap a look. Save it when you want customers to see it."
+      description="Pick a look, check it with your products, then save. Customers see no change until you save."
     >
       <Button
         asChild
