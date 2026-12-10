@@ -57,6 +57,8 @@ type CashierTableRailProps = {
   onOpenTable?: (table: { id: string; name: string }) => void;
   onNewTable?: () => void;
   onEditTable?: (table: RestaurantTableRecord) => void;
+  /** `column` is the wide till's rail; `sheet` fills a phone's picker. */
+  variant?: "column" | "sheet";
   className?: string;
 };
 
@@ -147,6 +149,7 @@ export function CashierTableRail({
   onOpenTable,
   onNewTable,
   onEditTable,
+  variant = "column",
   className,
 }: CashierTableRailProps) {
   const activeTables = (tables ?? []).filter((t) => t.active);
@@ -447,11 +450,18 @@ export function CashierTableRail({
     <aside
       aria-label={floorMode ? "Bar tables" : "Sale tabs"}
       className={cn(
-        "hidden min-h-0 shrink-0 self-stretch xl:flex xl:w-[11.75rem] 2xl:w-[12.75rem]",
+        variant === "sheet"
+          ? "flex w-full"
+          : "hidden min-h-0 shrink-0 self-stretch xl:flex xl:w-[11.75rem] 2xl:w-[12.75rem]",
         className,
       )}
     >
-      <div className="pos-market-receipt flex h-full max-h-full min-h-0 flex-col overflow-hidden border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)] dark:border-border/40">
+      <div
+        className={cn(
+          "pos-market-receipt flex min-h-0 flex-col overflow-hidden border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)] dark:border-border/40",
+          variant === "sheet" ? "max-h-[72dvh] w-full" : "h-full max-h-full",
+        )}
+      >
         <div className="shrink-0 px-2 pb-1.5 pt-2">
           <div className="flex items-baseline justify-between gap-1">
             <h2 className="pos-market-section-label text-[0.95rem] leading-none">

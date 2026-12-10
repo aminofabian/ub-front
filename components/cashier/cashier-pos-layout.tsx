@@ -37,6 +37,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   SlidersHorizontal,
+  Table2,
   Trash2,
   Truck,
   Users,
@@ -48,18 +49,22 @@ import { toast } from "sonner";
 
 import { useOptionalPosTillLock } from "@/components/auth/pos-till-lock";
 import { CashierFirstSaleDrawer } from "@/components/cashier/cashier-first-sale-drawer";
-import { CountUpMoney } from "@/components/cashier/count-up-money";
+import { CountUpMoney, formatMoneyAmount } from "@/components/cashier/count-up-money";
 import { CashierShelfSkeleton } from "@/components/cashier/cashier-shelf-skeleton";
 import { CART_QTY_PORTIONS } from "./cashier-qty-control";
 import { KioskWave, KioskWaveLine } from "@/components/ui/kiosk-wave";
 import { flyToCart } from "./pos-fly-to-cart";
 import { CashierOrderConfirmDrawer } from "@/components/cashier/cashier-order-confirm-drawer";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { PosBarcodeEditDialog } from "@/components/cashier/pos-barcode-edit-dialog";
 import { useOptionalDashboard } from "@/components/dashboard-provider";
 import { hasPermission, Permission } from "@/lib/permissions";
-import {
-  fetchItemById,
+import { fetchItemById,
   fetchItems,
   itemListThumbnailUrl,
   uploadItemImageFile,
@@ -69,6 +74,7 @@ import {
   type ItemTypeRecord,
 } from "@/lib/api";
 import { fetchPosShelfPrice, fetchPosShelfPrices } from "@/lib/pos-shelf-price";
+import type { RestaurantTableRecord } from "@/lib/restaurant-api";
 import type { CashierPosUiCopy } from "@/lib/cashier-pos-copy";
 import {
   cashierItemPrimaryLabel,
@@ -88,6 +94,7 @@ import {
 import { posTileThumbUrl } from "@/lib/pos-tile-thumb";
 import { CART_STALE_MS, CART_VERY_STALE_MS } from "@/lib/cart-session";
 import { useMediaLg } from "@/hooks/use-media-lg";
+import { useCashierTables } from "@/hooks/use-cashier-tables";
 import { usePosBarcodeWedge } from "@/hooks/use-pos-barcode-wedge";
 import { usePosEvents } from "@/hooks/use-pos-events";
 import { type TopProductRecord } from "@/lib/top-products";
@@ -124,8 +131,12 @@ import {
 } from "./cashier-cart-drawer";
 import { CashierCartSidePanel } from "./cashier-cart-side-panel";
 import { CashierCounterStage } from "./cashier-counter-stage";
-import { CashierTables } from "./cashier-tables";
-import { tableRailRows, type CashierTableRailTab } from "./cashier-table-rail";
+import { CashierTableDialog } from "./cashier-table-dialog";
+import {
+  CashierTableRail,
+  tableRailRows,
+  type CashierTableRailTab,
+} from "./cashier-table-rail";
 import {
   CashierCurrencySuffix,
   CashierDottedLeader,
@@ -2664,6 +2675,19 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
    * `xl` the rail has no room, so the horizontal strip takes over again.
    */
   const tablesTill = presentation === "tables";
+  /** The floor's tables: the wide column lists them, the phone picker opens them. */
+  const tablesEnabled = tablesTill && tableService;
+  const {
+    tables: floorTables,
+    unavailable: floorUnavailable,
+    reload: reloadFloorTables,
+  } = useCashierTables(branchId, tablesEnabled);
+  const railTables =
+    tablesEnabled && !floorUnavailable ? (floorTables ?? []) : undefined;
+  const [tableDraft, setTableDraft] = useState<{
+    table: RestaurantTableRecord | null;
+  } | null>(null);
+  const [tablesSheetOpen, setTablesSheetOpen] = useState(false);
   /** The table on screen, so the receipt rail can carry its name (or its lane). */
   const activeSaleTab = cartTabs.find((t) => t.id === activeCartId) ?? null;
   const activeTableNo = tablesTill
@@ -2674,6 +2698,47 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     : tablesTill && activeTableNo != null
       ? `Table ${String(activeTableNo).padStart(2, "0")}`
       : undefined;
+
+  /** Open bills across the rail, for the phone's compact tables bar. */
+  const openBillTabs = cartTabs.filter((t) => t.kind !== "empty");
+  const openBillMoney = openBillTabs.reduce(
+    (sum, t) => sum + (Number.isFinite(t.grandTotal) ? t.grandTotal : 0),
+    0,
+  );
+
+  /**
+   * The same column in two shapes: the wide rail beside the shelf, and the phone's
+   * bottom sheet. One renderer, so the two can never disagree about a table.
+   */
+  const renderTableRail = (variant: "column" | "sheet") => (
+    <CashierTableRail
+      variant={variant}
+      tabs={cartTabs}
+      activeCartId={activeCartId}
+      currency={currency}
+      canCreateCart={canCreateCart}
+      onCreateCart={onCreateCart}
+      onSwitchCart={(id) => {
+        onSwitchCart(id);
+        if (variant === "sheet") setTablesSheetOpen(false);
+      }}
+      tables={railTables}
+      tablesLoading={tablesEnabled && !floorUnavailable && floorTables === null}
+      canManageTables={canManageTables}
+      onOpenTable={(table) => {
+        onOpenTable?.(table);
+        if (variant === "sheet") setTablesSheetOpen(false);
+      }}
+      onNewTable={() => {
+        setTablesSheetOpen(false);
+        setTableDraft({ table: null });
+      }}
+      onEditTable={(table) => {
+        setTablesSheetOpen(false);
+        setTableDraft({ table });
+      }}
+    />
+  );
   /** A 14-inch laptop is short in landscape; tighten the vertical rhythm while keeping every shelf row visible. */
   const tillFit = !mobilePhone && viewportHeight > 0 && viewportHeight < 980;
   const tileCompact = compactShelf && !mobilePhone;
@@ -2903,21 +2968,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             : "h-full min-h-0 flex-1 items-stretch overflow-hidden",
         )}
       >
-        {tablesTill ? (
-          <CashierTables
-            branchId={branchId}
-            tableService={tableService}
-            canManageTables={canManageTables}
-            brandTheme={dialogBrandTheme}
-            tabs={cartTabs}
-            activeCartId={activeCartId}
-            currency={currency}
-            canCreateCart={canCreateCart}
-            onCreateCart={onCreateCart}
-            onSwitchCart={onSwitchCart}
-            onOpenTable={(table) => onOpenTable?.(table)}
-          />
-        ) : null}
+        {tablesTill ? renderTableRail("column") : null}
         <div
           className={cn(
             "min-w-0 flex-1",
@@ -3213,7 +3264,51 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           inDrawer || !embeddedInDashboard ? "top-0" : "top-[3.5rem]",
         )}
       >
-      {cartTabs.length > 0 && !showPhoneExtrasOnly ? (
+      {tablesTill ? (
+        <div
+          className={cn(
+            "flex items-center gap-1.5 px-1 py-1 lg:shrink-0 xl:hidden",
+            "bg-[color-mix(in_srgb,#f4f7f5_92%,transparent)]",
+            "supports-[backdrop-filter]:bg-[color-mix(in_srgb,#f4f7f5_82%,transparent)] supports-[backdrop-filter]:backdrop-blur-sm",
+            "border-b dark:border-border/40 dark:bg-background/85",
+            salesHair,
+          )}
+        >
+          <button
+            type="button"
+            onClick={() => setTablesSheetOpen(true)}
+            aria-haspopup="dialog"
+            aria-label="Open the tables"
+            className={cn(
+              POS_TOOL_CHIP(),
+              "h-9 min-w-0 flex-1 justify-between gap-2 border px-2 text-xs",
+            )}
+          >
+            <span className="flex min-w-0 items-center gap-1.5">
+              <Table2 className="size-3.5 shrink-0" aria-hidden />
+              <span className="truncate font-semibold">Tables</span>
+              <span className="shrink-0 text-[10px] font-medium uppercase tracking-[0.08em] tabular-nums text-muted-foreground">
+                {openBillTabs.length > 0
+                  ? `${openBillTabs.length} open`
+                  : "None open"}
+              </span>
+            </span>
+            {openBillMoney > 0 ? (
+              <span className="shrink-0 font-heading text-[13px] font-semibold tabular-nums">
+                {formatMoneyAmount(openBillMoney)}
+                <span className="ml-1 text-[9px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                  {currency}
+                </span>
+              </span>
+            ) : null}
+          </button>
+          {toolbarExtras ? (
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              {toolbarExtras}
+            </div>
+          ) : null}
+        </div>
+      ) : cartTabs.length > 0 && !showPhoneExtrasOnly ? (
           <div
             role="tablist"
             aria-label="Open sales"
@@ -3223,8 +3318,6 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
               "supports-[backdrop-filter]:bg-[color-mix(in_srgb,#f4f7f5_82%,transparent)] supports-[backdrop-filter]:backdrop-blur-sm",
               "border-b dark:border-border/40 dark:bg-background/85",
               salesHair,
-              // The tables till trades this strip for its rail on wide screens.
-              tablesTill && "xl:hidden",
               !embeddedInDashboard &&
                 "lg:order-2 lg:max-w-[50%] lg:shrink-0 lg:border-b-0 pos-tabs-inline lg:bg-transparent lg:px-0 lg:py-0.5 lg:backdrop-blur-none lg:supports-[backdrop-filter]:bg-transparent dark:lg:bg-transparent",
             )}
@@ -4492,6 +4585,36 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           }));
         }}
       />
+
+      <CashierTableDialog
+        open={tableDraft != null}
+        onOpenChange={(open) => {
+          if (!open) setTableDraft(null);
+        }}
+        branchId={branchId}
+        table={tableDraft?.table ?? null}
+        brandTheme={dialogBrandTheme}
+        onSaved={(saved, created) => {
+          setTableDraft(null);
+          reloadFloorTables();
+          // A new table opens its bill at once: name it, then ring.
+          if (created) onOpenTable?.({ id: saved.id, name: saved.name });
+        }}
+      />
+
+      {tablesTill ? (
+        <Dialog open={tablesSheetOpen} onOpenChange={setTablesSheetOpen}>
+          <DialogContent
+            side="bottom"
+            sheetDrag
+            showCloseButton={false}
+            className="max-h-[85dvh] gap-0 overflow-hidden border-0 bg-transparent p-0 shadow-none"
+          >
+            <DialogTitle className="sr-only">Tables</DialogTitle>
+            {renderTableRail("sheet")}
+          </DialogContent>
+        </Dialog>
+      ) : null}
 
       <CashierCartDrawer
         open={drawerOpen}

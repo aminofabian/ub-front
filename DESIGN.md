@@ -331,13 +331,15 @@ with the “Preview my shop” draft URL.
   table (a customer at the bar) sits under them as a Tab, and until the floor has
   a table every open tab is drawn as one, so the column always reads as the room.
   Rows carry M-Pesa state and a stale cue; an owner with
-  `restaurant.menu.manage` edits a table from the row's pencil and adds a floor
-  table from the column's foot. The rail only appears from `xl`; narrower screens
-  keep the horizontal sale strip. A bar-and-not-restaurant tenant reads **Bar** in
-  the sidebar, Tables for its floor, and loses the menu pages once products are
-  on: its list is the product list. Cart empty state is serif; totals and keypad
-  stay dense. Shelf and Ledger were verified before the Tables template was added;
-  Tables is not yet reviewed in a browser.
+  `restaurant.menu.manage` or `restaurant.orders.write` edits a table from the
+  row's pencil and adds a floor table from the column's foot. The column sits
+  beside the shelf from `xl`; below it a compact **Tables** bar (with the
+  pending/invoice tools beside it) opens the same column as a bottom sheet, so a
+  phone or an iPad still works the room. A bar-and-not-restaurant tenant reads
+  **Bar** in the sidebar, Tables for its floor, and loses the menu pages once
+  products are on: its list is the product list. Cart empty state is serif;
+  totals and keypad stay dense. Shelf and Ledger were verified before the Tables
+  template was added; Tables is not yet reviewed in a browser.
 - Cashier dialogs are auto-tagged `cashier-premium-modal` from the route so
   legacy cashier tools inherit paper chrome without per-component edits.
 - Shift open/close modal: paper header, Cormorant title, forest denomination
