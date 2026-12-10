@@ -58,6 +58,35 @@ const COUNTRIES = WORLD_REGION_DEFAULTS.map((r) => ({
 const COUNTRY_DEFAULTS = WORLD_COUNTRY_DEFAULTS;
 const CLOUD_API = REMOTE_API_ORIGIN.replace(/\/$/, "");
 
+/**
+ * Formats offered when a shop starts fresh on this PC. Only goods formats: the desktop SKU
+ * shows the full retail till, and the food, service, lodging and clinic workspaces are off
+ * there. A chemist still gets the dispensary till and the counter book from `pharmacy`.
+ */
+const SHOP_TYPES: readonly { value: string; label: string; hint: string }[] = [
+  {
+    value: "mini-mart",
+    label: "Mini mart / shop",
+    hint: "Everyday goods, drinks and snacks.",
+  },
+  { value: "mixed-shop", label: "Mixed shop", hint: "A bit of everything." },
+  { value: "full-grocery", label: "Full grocery", hint: "Aisles, produce and dry goods." },
+  { value: "fresh-market", label: "Fresh market", hint: "Produce, meat and dairy." },
+  { value: "butchery", label: "Butchery", hint: "Meat, cut and weighed at the counter." },
+  {
+    value: "pharmacy",
+    label: "Pharmacy / chemist",
+    hint: "The dispensary till, patients and the counter book.",
+  },
+  { value: "cosmetics", label: "Cosmetics", hint: "Beauty and personal care." },
+  {
+    value: "wines-spirits",
+    label: "Wines & spirits",
+    hint: "Bottles and cans, with age checks.",
+  },
+  { value: "other", label: "Other", hint: "A general shop." },
+];
+
 const inputClass =
   "h-11 w-full rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[13.5px] text-[var(--op-ink)] outline-none transition placeholder:text-[var(--op-faint)] focus:border-[var(--op-accent)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--op-accent)_16%,transparent)]";
 
@@ -138,6 +167,7 @@ export function DesktopSetupWizard() {
   const [submitState, setSubmitState] = useState<SubmitState>({ kind: "idle" });
 
   const [businessName, setBusinessName] = useState("");
+  const [storeType, setStoreType] = useState("mini-mart");
   const [currency, setCurrency] = useState("KES");
   const [countryCode, setCountryCode] = useState("KE");
   const [timezone, setTimezone] = useState("Africa/Nairobi");
@@ -370,6 +400,7 @@ export function DesktopSetupWizard() {
         },
         body: JSON.stringify({
           businessName: businessName.trim(),
+          storeTypes: [storeType],
           currency,
           countryCode,
           timezone,
@@ -847,6 +878,23 @@ export function DesktopSetupWizard() {
                   required
                   maxLength={191}
                 />
+              </label>
+              <label className="block space-y-1">
+                <span className="text-sm font-medium">What kind of shop?</span>
+                <select
+                  className={inputClass}
+                  value={storeType}
+                  onChange={(e) => setStoreType(e.target.value)}
+                >
+                  {SHOP_TYPES.map((shop) => (
+                    <option key={shop.value} value={shop.value}>
+                      {shop.label}
+                    </option>
+                  ))}
+                </select>
+                <span className="block text-[12px] text-[var(--op-faint)]">
+                  {SHOP_TYPES.find((shop) => shop.value === storeType)?.hint}
+                </span>
               </label>
               <div className="grid grid-cols-2 gap-3">
                 <label className="block space-y-1">

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { ArrowRight, Banknote, MoreHorizontal, Smartphone, Trash2, UserRound } from "lucide-react";
+import { ArrowRight, Banknote, MoreHorizontal, Pill, Smartphone, Trash2, UserRound } from "lucide-react";
 
 import { CountUpMoney, formatMoneyAmount } from "@/components/cashier/count-up-money";
 import { KioskWaveLine } from "@/components/ui/kiosk-wave";
@@ -17,7 +17,12 @@ import {
 } from "@/lib/cashier-item-display";
 import { isSellBelowCost } from "@/lib/margin-guard";
 import { isPackSellSku } from "@/lib/pack-sell-sku";
-import { PharmacyTillCartStrip, TillMedicineLine } from "@/components/pharmacy/pharmacy-till";
+import {
+  PharmacyTillCartStrip,
+  TillMedicineLine,
+  usePharmacyCartSummary,
+  usePharmacyTill,
+} from "@/components/pharmacy/pharmacy-till";
 import { cn } from "@/lib/utils";
 
 import { CashierDottedLeader } from "./cashier-currency-inline";
@@ -237,6 +242,8 @@ export function CashierCartSidePanel({
   onToggleWeighed,
   tender,
 }: CashierCartSidePanelProps) {
+  const pharmacy = usePharmacyTill().enabled;
+  const pharmacySummary = usePharmacyCartSummary(lines.map((line) => line.itemId));
   const itemCount = lines.reduce((sum, line) => {
     const q = Number(line.quantity);
     return sum + (Number.isFinite(q) && q > 0 ? q : 0);
@@ -353,24 +360,38 @@ export function CashierCartSidePanel({
           pulse && "outline outline-1 outline-[color-mix(in_srgb,var(--pos-primary)_45%,transparent)]",
         )}
       >
-        <div className="relative flex shrink-0 items-baseline justify-between gap-2 px-3 pb-2 pt-2.5">
-          <h2
-            className="min-w-0 truncate text-[1.25rem] font-normal leading-none tracking-[-0.02em] text-[var(--op-ink)]"
-            style={{
-              fontFamily:
-                'var(--font-cormorant), Georgia, "Times New Roman", serif',
-            }}
-          >
-            Current cart
-          </h2>
-          <p
-            key={`${lines.length}-${itemCount}`}
-            className="animate-pos-scale-tick shrink-0 text-[11px] tabular-nums text-muted-foreground"
-          >
-            {lines.length === 0
-              ? "No items yet"
-              : `${lines.length} line${lines.length === 1 ? "" : "s"} · ${formatCartQtyLabel(itemCount)} qty`}
-          </p>
+        <div className="relative shrink-0 px-3 pb-2 pt-2.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2
+              className="min-w-0 truncate text-[1.25rem] font-normal leading-none tracking-[-0.02em] text-[var(--op-ink)]"
+              style={{
+                fontFamily:
+                  'var(--font-cormorant), Georgia, "Times New Roman", serif',
+              }}
+            >
+              {pharmacy ? "Dispensary sale" : "Current cart"}
+            </h2>
+            <p
+              key={`${lines.length}-${itemCount}`}
+              className="animate-pos-scale-tick shrink-0 text-[11px] tabular-nums text-muted-foreground"
+            >
+              {lines.length === 0
+                ? "No items yet"
+                : `${lines.length} line${lines.length === 1 ? "" : "s"} · ${formatCartQtyLabel(itemCount)} qty`}
+            </p>
+          </div>
+          {pharmacy && lines.length > 0 ? (
+            <p className="mt-1 text-[11px] leading-snug text-[var(--op-muted)]">
+              {pharmacySummary.rx > 0
+                ? `${pharmacySummary.rx} prescription line${pharmacySummary.rx === 1 ? "" : "s"}`
+                : pharmacySummary.otc > 0
+                  ? "Front shop sale"
+                  : "No medicine yet"}
+              {pharmacySummary.rx > 0 && pharmacySummary.otc > 0
+                ? ` · ${pharmacySummary.otc} over the counter`
+                : ""}
+            </p>
+          ) : null}
           <KioskWaveLine className="absolute inset-x-3 -bottom-[3px] h-[5px] text-[var(--pos-primary)] opacity-35" />
         </div>
 
@@ -378,6 +399,14 @@ export function CashierCartSidePanel({
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 py-1">
           {lines.length === 0 ? (
             <div className="flex h-full min-h-0 flex-col items-center justify-center px-4 py-6 text-center">
+              {pharmacy ? (
+                <span
+                  className="mb-2 inline-flex size-9 items-center justify-center border border-[#1D4B3B]/20 bg-[#F2F7F4] text-[#1D4B3B] dark:border-emerald-300/30 dark:bg-emerald-950/30 dark:text-emerald-300"
+                  aria-hidden
+                >
+                  <Pill className="size-4" strokeWidth={1.75} />
+                </span>
+              ) : null}
               <p
                 className="text-[1.8rem] font-normal leading-[1.05] tracking-[-0.02em] text-[var(--op-ink)]"
                 style={{
@@ -385,10 +414,12 @@ export function CashierCartSidePanel({
                     'var(--font-cormorant), Georgia, "Times New Roman", serif',
                 }}
               >
-                Nothing in this sale.
+                {pharmacy ? "No medicine or front-shop item yet." : "Nothing in this sale."}
               </p>
               <p className="mt-2 max-w-[18rem] text-[12px] leading-[1.7] text-[var(--op-muted)]">
-                Search, scan, or tap a shelf item to start a line.
+                {pharmacy
+                  ? "Search a medicine, a generic name, or scan a pack to start a line."
+                  : "Search, scan, or tap a shelf item to start a line."}
               </p>
             </div>
           ) : (
@@ -609,8 +640,10 @@ export function CashierCartSidePanel({
                 {loading
                   ? "Recording…"
                   : tender
-                    ? `Checkout · ${tenderLabel(tender.payMethod, tender.splitPay)}`
-                    : "Checkout / Pay"}
+                    ? `${pharmacy && pharmacySummary.rx > 0 ? "Dispense" : "Checkout"} · ${tenderLabel(tender.payMethod, tender.splitPay)}`
+                    : pharmacy && pharmacySummary.rx > 0
+                      ? "Dispense & pay"
+                      : "Checkout / Pay"}
               </span>
               <ArrowRight className="pos-checkout__arrow size-4 shrink-0" aria-hidden />
             </Button>

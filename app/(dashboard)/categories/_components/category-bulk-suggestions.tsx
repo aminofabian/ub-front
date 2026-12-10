@@ -5,11 +5,10 @@ import { Check, ChevronDown, Minus, Search, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
-  CATEGORY_STARTER_KITS,
-  SUGGESTED_DEPARTMENT_EMOJI,
   filterSuggestedDepartments,
   filterSuggestionPickKeys,
   keysForSuggestedGroups,
+  suggestedCategoriesForStoreTypes,
   suggestionKeysForDepartment,
   suggestionSubKey,
 } from "@/lib/category-suggestions";
@@ -25,6 +24,8 @@ type Props = {
   onClearPicks: () => void;
   onAddPicksToQueue: () => void;
   catalogNameLowerSet: Set<string>;
+  /** The shop's formats. A chemist gets the dispensary tree, not the grocery aisles. */
+  storeTypes?: readonly string[] | null;
   onboardingHighlight?: boolean;
   /** Tighter layout when embedded in the create drawer */
   compact?: boolean;
@@ -52,15 +53,21 @@ export function CategoryBulkSuggestions({
   onClearPicks,
   onAddPicksToQueue,
   catalogNameLowerSet,
+  storeTypes,
   onboardingHighlight = false,
   compact = false,
 }: Props) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
+  const suggestionSet = useMemo(
+    () => suggestedCategoriesForStoreTypes(storeTypes),
+    [storeTypes],
+  );
+
   const availableDepartments = useMemo(
-    () => filterSuggestedDepartments(catalogNameLowerSet),
-    [catalogNameLowerSet],
+    () => filterSuggestedDepartments(catalogNameLowerSet, suggestionSet.departments),
+    [catalogNameLowerSet, suggestionSet.departments],
   );
 
   const filteredDepartments = useMemo(() => {
@@ -80,7 +87,7 @@ export function CategoryBulkSuggestions({
 
   const applyKit = (groupNames: readonly string[]) => {
     const keys = filterSuggestionPickKeys(
-      keysForSuggestedGroups(groupNames),
+      keysForSuggestedGroups(groupNames, suggestionSet.departments),
       catalogNameLowerSet,
     );
     onSetPickKeys([...new Set([...pickKeys, ...keys])]);
@@ -169,7 +176,7 @@ export function CategoryBulkSuggestions({
         )}
       >
         <div className="flex flex-wrap gap-1.5">
-          {CATEGORY_STARTER_KITS.map((kit) => (
+          {suggestionSet.kits.map((kit) => (
             <button
               key={kit.id}
               type="button"
@@ -246,7 +253,7 @@ export function CategoryBulkSuggestions({
               pickKeys,
             );
             const expandedRow = isExpanded(parent);
-            const emoji = SUGGESTED_DEPARTMENT_EMOJI[parent] ?? "📦";
+            const emoji = suggestionSet.emoji[parent] ?? "📦";
 
             return (
               <div

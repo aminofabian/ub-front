@@ -71,6 +71,49 @@ export function tillGenericLine(m: TillMedicine): string | null {
   return parts.length > 0 ? parts.join(" ") : null;
 }
 
+/**
+ * The counter categories a chemist reaches for most. The till puts them in one row so a
+ * prescription sale does not start with a scroll through every aisle.
+ */
+export const PHARMACY_TILL_QUICK_PICKS = [
+  "Pain & fever",
+  "Analgesics",
+  "Antibiotics",
+  "Antimalarials",
+  "Cough & cold",
+  "Allergy",
+  "Gastro",
+  "Vitamins & supplements",
+  "First aid",
+] as const;
+
+/**
+ * The quick-pick row for this shop: its own categories, in the order above, then whatever
+ * else it has, never more than `limit`. Names are matched case-insensitively because a
+ * chemist may have typed "Antibiotics" or "antibiotics".
+ */
+export function pharmacyTillQuickPicks<T extends { id: string; name: string }>(
+  roots: readonly T[],
+  limit = 8,
+): T[] {
+  const byName = new Map(roots.map((node) => [node.name.trim().toLowerCase(), node]));
+  const out: T[] = [];
+  const seen = new Set<string>();
+  for (const name of PHARMACY_TILL_QUICK_PICKS) {
+    const node = byName.get(name.toLowerCase());
+    if (!node || seen.has(node.id)) continue;
+    out.push(node);
+    seen.add(node.id);
+  }
+  for (const node of roots) {
+    if (out.length >= limit) break;
+    if (seen.has(node.id)) continue;
+    out.push(node);
+    seen.add(node.id);
+  }
+  return out.slice(0, limit);
+}
+
 const FRESH_MS = 60_000;
 const MAX_BATCH = 150;
 

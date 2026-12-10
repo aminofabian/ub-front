@@ -14,7 +14,9 @@ import {
 } from "react";
 import Image from "next/image";
 import {
+  AlertTriangle,
   ArrowRight,
+  BookUser,
   Camera,
   ChevronLeft,
   ClipboardCheck,
@@ -24,6 +26,7 @@ import {
   LogOut,
   Minus,
   Package,
+  Pill,
   Plus,
   PlusCircle,
   PackagePlus,
@@ -31,11 +34,13 @@ import {
   ScanLine,
   Info,
   Search,
+  ShieldCheck,
   ShoppingCart,
   SlidersHorizontal,
   Trash2,
   Truck,
   Users,
+  UserRound,
   Wallet,
   X,
 } from "lucide-react";
@@ -97,7 +102,15 @@ import {
   salesMute,
   salesToolBtnClass,
 } from "@/components/sales/sales-surface";
-import { TillMedicineLine, useTillBlocked } from "@/components/pharmacy/pharmacy-till";
+import {
+  TillMedicineLine,
+  usePharmacyCartSummary,
+  usePharmacyTill,
+  useTillBlocked,
+  useTillMedicine,
+  useTillPatient,
+} from "@/components/pharmacy/pharmacy-till";
+import { pharmacyTillQuickPicks } from "@/lib/pharmacy-till";
 import cartTabMotion from "@/components/cashier/cart-tab-motion.module.css";
 import { fullRowsCount } from "@/lib/full-rows";
 import { cn } from "@/lib/utils";
@@ -180,6 +193,102 @@ const KIOSK_TILE_SHELL = cn(
   "dark:border-border/40 dark:bg-card",
 );
 
+/**
+ * The one line a chemist reads before touching the shelf: is this a prescription sale, is
+ * anyone attached to it, and will payment need the pharmacist. A front-shop sale stays quiet.
+ */
+function PharmacyCounterStrip({
+  patient,
+  rx,
+  otc,
+  needs,
+  blocked,
+  mayDispense,
+  online,
+  onOpenDesk,
+}: {
+  patient: { name: string; phone?: string | null; allergies?: string | null } | null;
+  rx: number;
+  otc: number;
+  needs: number;
+  blocked: number;
+  mayDispense: boolean;
+  online: boolean;
+  onOpenDesk?: () => void;
+}) {
+  const quiet = "text-[11px] leading-snug text-muted-foreground";
+  return (
+    <div
+      role="group"
+      aria-label="Dispensary status"
+      className={cn(
+        "flex flex-wrap items-center gap-x-4 gap-y-1 border-b px-3 py-1.5",
+        salesHair,
+        "bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_55%,transparent)] dark:bg-background/60",
+      )}
+    >
+      <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#1D4B3B] dark:text-emerald-300">
+        <Pill className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+        {rx > 0
+          ? `${rx} prescription line${rx === 1 ? "" : "s"}`
+          : otc > 0
+            ? "Front shop sale"
+            : "No medicine yet"}
+      </span>
+      {rx > 0 && otc > 0 ? (
+        <span className={cn(quiet, "tabular-nums")}>{otc} over the counter</span>
+      ) : null}
+      <span className={cn(quiet, "inline-flex min-w-0 items-center gap-1")}>
+        <UserRound className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+        {patient ? (
+          <>
+            <span className="truncate font-medium text-foreground">{patient.name}</span>
+            {patient.phone ? <span className="truncate">· {patient.phone}</span> : null}
+            {patient.allergies?.trim() ? (
+              <span
+                className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-rose-700 dark:text-rose-300"
+                title={`Allergy on record: ${patient.allergies.trim()}`}
+              >
+                <AlertTriangle className="size-3" aria-hidden />
+                Allergy
+              </span>
+            ) : null}
+          </>
+        ) : (
+          "No patient yet"
+        )}
+      </span>
+      {blocked > 0 ? (
+        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-rose-700 dark:text-rose-300">
+          {blocked === 1 ? "One medicine cannot be sold" : `${blocked} medicines cannot be sold`}
+        </span>
+      ) : needs > 0 ? (
+        <span className={cn(quiet, "inline-flex items-center gap-1")}>
+          <ShieldCheck className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+          {mayDispense ? "Record the dispensing at payment" : "Pharmacist approval at payment"}
+        </span>
+      ) : null}
+      {onOpenDesk ? (
+        <button
+          type="button"
+          onClick={onOpenDesk}
+          disabled={!online}
+          title={online ? "Open the counter book" : "Go online to open the counter book"}
+          className={cn(
+            "ml-auto inline-flex h-9 shrink-0 items-center gap-1.5 border border-[#1D4B3B]/25 px-2.5 text-[11px] font-semibold text-[#1D4B3B] transition-colors sm:h-7 sm:px-2",
+            "hover:border-[#1D4B3B]/50 hover:bg-[#1D4B3B]/5 disabled:opacity-40 disabled:hover:border-[#1D4B3B]/25 disabled:hover:bg-transparent",
+            "focus-visible:outline-none focus-visible:border-[#1D4B3B]",
+            "dark:border-emerald-300/30 dark:text-emerald-300 dark:hover:border-emerald-300/60 dark:hover:bg-emerald-300/10",
+          )}
+        >
+          <BookUser className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+          Counter book
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 /** Match HID wedge MIN_CODE_LEN — skip plain name searches like "milk". */
 function looksLikeScannedCode(raw: string): boolean {
   const t = raw.trim();
@@ -247,6 +356,8 @@ export type CashierPosLayoutProps = {
   onStalePosItem?: (itemId: string) => void;
   /** Brand CSS variables for portaled dialogs (must be set on each modal root). */
   dialogBrandTheme: CSSProperties;
+  /** Pharmacy: open the counter book (people, refills and bookings). */
+  onOpenPharmacyDesk?: () => void;
 
   search: string;
   setSearch: (v: string) => void;
@@ -856,6 +967,9 @@ function PosTileFrame({
   children: ReactNode;
 }) {
   const medicineBlocked = useTillBlocked(itemId);
+  const medicine = useTillMedicine(itemId);
+  const prescriptionBadge =
+    medicine?.dispensingClass === "PRESCRIPTION_ONLY" || medicine?.dispensingClass === "CONTROLLED";
   const rootRef = useRef<HTMLDivElement>(null);
   const [flipped, setFlipped] = useState(false);
   const [mode, setMode] = useState<"add" | "remove" | "custom">("add");
@@ -973,6 +1087,15 @@ function PosTileFrame({
         title={title}
         disabled={medicineBlocked || flipped}
       />
+      {prescriptionBadge ? (
+        <span
+          className="pointer-events-none absolute bottom-1.5 right-1.5 z-[2] rounded-[2px] bg-[#1D4B3B] px-1 py-px text-[8px] font-semibold uppercase tracking-wide text-[#F7F3EB] dark:bg-emerald-300 dark:text-emerald-950"
+          aria-label="Prescription medicine"
+          title="Prescription medicine"
+        >
+          Rx
+        </span>
+      ) : null}
       <div className="pointer-events-none relative z-[1] flex h-full min-h-0 flex-col">
         {children}
       </div>
@@ -1314,6 +1437,9 @@ function KioskTileMedia({
   qtyStepper?: ReactNode;
   onOpenPhotoPicker?: () => void;
 }) {
+  const pharmacy = usePharmacyTill().enabled;
+  const medicine = useTillMedicine(itemId);
+  const showPill = pharmacy && medicine != null;
   const showAddPhoto =
     canAddPhoto && Boolean(itemId) && Boolean(onOpenPhotoPicker);
 
@@ -1343,18 +1469,30 @@ function KioskTileMedia({
       ) : (
         <span
           className={cn(
-            "flex h-full w-full flex-col items-center justify-center gap-1 bg-gradient-to-br",
-            kioskPlaceholderWashClass(title),
+            "flex h-full w-full flex-col items-center justify-center gap-1",
+            pharmacy
+              ? "bg-[#F2F7F4] dark:bg-emerald-950/20"
+              : cn("bg-gradient-to-br", kioskPlaceholderWashClass(title)),
           )}
           aria-hidden
         >
-          <Package
-            className={cn(
-              "opacity-55",
-              compact ? "size-5" : "size-7 sm:size-8",
-            )}
-            strokeWidth={1.5}
-          />
+          {showPill ? (
+            <Pill
+              className={cn(
+                "text-[#1D4B3B]/60 dark:text-emerald-300/70",
+                compact ? "size-5" : "size-7 sm:size-8",
+              )}
+              strokeWidth={1.75}
+            />
+          ) : (
+            <Package
+              className={cn(
+                "opacity-55",
+                compact ? "size-5" : "size-7 sm:size-8",
+              )}
+              strokeWidth={1.5}
+            />
+          )}
         </span>
       )}
       {qtyStepper ?? (
@@ -1708,6 +1846,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     businessId,
     onStalePosItem,
     dialogBrandTheme,
+    onOpenPharmacyDesk,
     search,
     setSearch,
     hits,
@@ -1720,6 +1859,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     addLine,
     onAddAirtimeToCart,
     canBrowseCategories,
+    categoryRoots,
     visibleCategoryTiles,
     categoryBrowseStack,
     setCategoryBrowseStack,
@@ -1767,6 +1907,17 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     preferredItemTypeId = null,
     cart,
   } = props;
+
+  // Pharmacy is switched on by the provider the till already wraps around every shelf and row.
+  const pharmacy = usePharmacyTill().enabled;
+  const pharmacyPatient = useTillPatient();
+  const pharmacySummary = usePharmacyCartSummary(cart.lines.map((line) => line.itemId));
+  const pharmacyQuickPickRoots =
+    categoryRoots.length > 0 ? categoryRoots : visibleCategoryTiles;
+  const pharmacyQuickPicks = useMemo(
+    () => (pharmacy ? pharmacyTillQuickPicks(pharmacyQuickPickRoots) : []),
+    [pharmacy, pharmacyQuickPickRoots],
+  );
 
   const [pickedItem, setPickedItem] = useState<ItemSummaryRecord | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -2774,6 +2925,13 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           <div className="min-w-0">
             {compactShelf ? (
               <div className="flex flex-wrap items-center gap-2">
+                {pharmacy ? (
+                  <Pill
+                    className="size-4 shrink-0 text-[#1D4B3B] dark:text-emerald-300"
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
+                ) : null}
                 <h2
                   className={cn(
                     "font-heading text-[0.95rem] font-semibold leading-none tracking-[-0.02em] dark:text-foreground",
@@ -2810,11 +2968,21 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     salesInk,
                   )}
                 >
+                  {pharmacy ? (
+                    <span
+                      className="inline-flex size-6 shrink-0 items-center justify-center border border-[#1D4B3B]/20 bg-[#F2F7F4] text-[#1D4B3B] dark:border-emerald-300/30 dark:bg-emerald-950/30 dark:text-emerald-300"
+                      aria-hidden
+                    >
+                      <Pill className="size-3.5" strokeWidth={1.75} />
+                    </span>
+                  ) : null}
                   <span>{pageTitle}</span>
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--pos-primary,#0f766e)] opacity-80"
-                    aria-hidden
-                  />
+                  {pharmacy ? null : (
+                    <span
+                      className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--pos-primary,#0f766e)] opacity-80"
+                      aria-hidden
+                    />
+                  )}
                 </h2>
                 <p
                   className={cn(
@@ -2825,12 +2993,22 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                   {branchesLoading ? (
                     "Loading branches…"
                   ) : activeBranchName ? (
-                    <>
-                      Selling at{" "}
-                      <span className="font-semibold text-foreground">
-                        {activeBranchName}
-                      </span>
-                    </>
+                    pharmacy ? (
+                      <>
+                        <span className="font-medium text-foreground">Pharmacy cashier theme</span>
+                        {" · "}Front shop and prescriptions at{" "}
+                        <span className="font-semibold text-foreground">
+                          {activeBranchName}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        Selling at{" "}
+                        <span className="font-semibold text-foreground">
+                          {activeBranchName}
+                        </span>
+                      </>
+                    )
                   ) : (
                     <span className="text-amber-800 dark:text-amber-200">
                       Pick a branch in the top nav to start.
@@ -2982,6 +3160,19 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           <div className={cn("print:hidden", mobilePhone && "hidden")}>{tillPrinterStatus}</div>
         ) : null}
       </section>
+
+      {pharmacy ? (
+        <PharmacyCounterStrip
+          patient={pharmacyPatient}
+          rx={pharmacySummary.rx}
+          otc={pharmacySummary.otc}
+          needs={pharmacySummary.needs}
+          blocked={pharmacySummary.blocked}
+          mayDispense={pharmacySummary.mayDispense}
+          online={online}
+          onOpenDesk={onOpenPharmacyDesk}
+        />
+      ) : null}
 
       {/* ── Sticky cart tabs + search ───────────────────────────── */}
       <div
@@ -3270,15 +3461,19 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                 window.requestAnimationFrame(() => focusSearch(true));
               }}
               placeholder={
-                categoryFilterId
-                  ? "Search this aisle…"
-                  : typeFilterId
-                    ? "Search this type…"
-                    : catalogHybrid
-                      ? "Search product, SKU or barcode…"
-                      : mobilePhone
-                        ? "Search or scan…"
-                        : "Search name, SKU, or scan barcode…"
+                pharmacy
+                  ? categoryFilterId
+                    ? "Search this aisle…"
+                    : "Search a medicine, generic, strength or scan…"
+                  : categoryFilterId
+                    ? "Search this aisle…"
+                    : typeFilterId
+                      ? "Search this type…"
+                      : catalogHybrid
+                        ? "Search product, SKU or barcode…"
+                        : mobilePhone
+                          ? "Search or scan…"
+                          : "Search name, SKU, or scan barcode…"
               }
               className={cn(
                 "flex-1 bg-transparent outline-none placeholder:text-muted-foreground/55",
@@ -3290,7 +3485,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
               )}
               autoComplete="off"
               enterKeyHint="search"
-              aria-label="Search products"
+              aria-label={pharmacy ? "Search medicines" : "Search products"}
             />
             {search ? (
               <Button
@@ -3378,6 +3573,35 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             </div>
           ) : null}
         </section>
+
+        {pharmacy && !hasSearch && !categoryFilterId && pharmacyQuickPicks.length > 0 ? (
+          <section
+            aria-label="Quick picks"
+            className={cn(
+              "flex items-center gap-1.5 overflow-x-auto border-b px-0.5 py-2",
+              salesHair,
+              "bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_38%,transparent)] dark:bg-background/50",
+            )}
+          >
+            <span className={cn(POS_MICRO_LABEL, "shrink-0 pr-1")}>Quick picks</span>
+            {pharmacyQuickPicks.map((node) => (
+              <button
+                key={node.id}
+                type="button"
+                disabled={!online}
+                onClick={() => applySubtreeFilter(node.id, node.name)}
+                className={cn(
+                  "h-9 shrink-0 border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-transparent px-2.5 text-[11px] font-semibold text-foreground transition-colors sm:h-8",
+                  "hover:border-[#1D4B3B]/40 hover:text-[#1D4B3B] dark:hover:border-emerald-300/40 dark:hover:text-emerald-300",
+                  "focus-visible:outline-none focus-visible:border-[#1D4B3B]",
+                  "disabled:opacity-40",
+                )}
+              >
+                {node.name}
+              </button>
+            ))}
+          </section>
+        ) : null}
 
         {mobilePhone && canBrowseCategories ? (
           <div className="flex items-center gap-1 border-b border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)] bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_92%,transparent)] py-1 dark:border-border/40 dark:bg-background/90">
@@ -3485,12 +3709,18 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                 {sharedCategoryLabel
                   ? `${sharedCategoryLabel} — ${hits.length} result${hits.length === 1 ? "" : "s"}`
                   : search.trim()
-                    ? "Search results"
+                    ? pharmacy
+                      ? "Medicine matches"
+                      : "Search results"
                     : categoryFilterId
-                      ? "Aisle items"
+                      ? pharmacy
+                        ? "Category items"
+                        : "Aisle items"
                       : typeFilterId
                         ? "Type items"
-                        : "Items"}
+                        : pharmacy
+                          ? "Medicines and front shop"
+                          : "Items"}
               </h3>
               {!sharedCategoryLabel && hits.length > 0 ? (
                 <span className={cn(POS_MICRO_LABEL, "shrink-0 tabular-nums")}>
@@ -3502,12 +3732,18 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             <div className="space-y-2">
               <p className="border border-dashed border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-[color-mix(in_srgb,var(--card)_50%,transparent)] py-5 text-center text-xs text-muted-foreground sm:py-8">
                 {search.trim()
-                  ? "No items match your search."
+                  ? pharmacy
+                    ? "No medicine matches that search. Try the generic name, or scan the pack."
+                    : "No items match your search."
                   : categoryFilterId
-                    ? "No items in this aisle."
+                    ? pharmacy
+                      ? "Nothing in this category."
+                      : "No items in this aisle."
                     : typeFilterId
                       ? "No items for this type."
-                      : "No items."}
+                      : pharmacy
+                        ? "No medicines or front-shop items yet."
+                        : "No items."}
               </p>
               {!search.trim() && !categoryFilterId && !typeFilterId ? (
                 <CashierFirstSaleDrawer
@@ -3680,10 +3916,12 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       ) : showCatalog && mobilePhone ? (
         <section className="space-y-3 px-1 pt-6 pb-4 text-center">
           <p className="text-[15px] font-semibold tracking-tight text-foreground">
-            Ready to sell
+            {pharmacy ? "Dispensary is ready" : "Ready to sell"}
           </p>
           <p className="mx-auto max-w-[16rem] text-[13px] leading-snug text-muted-foreground">
-            Search a product, scan a barcode, or tap an aisle above to fill the shelf.
+            {pharmacy
+              ? "Search a medicine, scan a pack, or tap a category above to fill the shelf."
+              : "Search a product, scan a barcode, or tap an aisle above to fill the shelf."}
           </p>
           <button
             type="button"
@@ -3707,15 +3945,15 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             <div className="min-w-0">
               {compactShelf ? (
                 <h3 className="pos-market-section-label text-[0.95rem] leading-none text-[var(--pos-ink,#1c1915)] dark:text-foreground">
-                  Browse aisles
+                  {pharmacy ? "Counter categories" : "Browse aisles"}
                 </h3>
               ) : (
                 <>
                   <h3 className="pos-market-section-label mt-0.5 text-lg leading-none text-[var(--pos-ink,#1c1915)] dark:text-foreground sm:text-xl">
-                    Browse aisles
+                    {pharmacy ? "Counter categories" : "Browse aisles"}
                   </h3>
                   <p className="mt-1 text-[11px] leading-tight text-muted-foreground">
-                    A–Z
+                    {pharmacy ? "By what it treats" : "A–Z"}
                   </p>
                 </>
               )}
@@ -3817,7 +4055,10 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                       <span
                         className={cn(
                           "absolute inset-0 flex items-center justify-center overflow-hidden",
-                          !thumb && `bg-gradient-to-br ${kioskPlaceholderWashClass(node.name)}`,
+                          !thumb &&
+                            (pharmacy
+                              ? "bg-[#F2F7F4] dark:bg-emerald-950/20"
+                              : `bg-gradient-to-br ${kioskPlaceholderWashClass(node.name)}`),
                         )}
                       >
                         {thumb ? (
@@ -3828,6 +4069,15 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                             height={48}
                             className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                             unoptimized
+                          />
+                        ) : pharmacy ? (
+                          <Pill
+                            className={cn(
+                              "text-[#1D4B3B]/60 dark:text-emerald-300/70",
+                              compactShelf ? "size-4" : "size-5",
+                            )}
+                            strokeWidth={1.75}
+                            aria-hidden
                           />
                         ) : (
                           <Package
@@ -3841,7 +4091,12 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                         )}
                       </span>
                       <span
-                        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent"
+                        className={cn(
+                          "pointer-events-none absolute inset-0 bg-gradient-to-t to-transparent",
+                          pharmacy
+                            ? "from-[#1D4B3B]/90 via-[#1D4B3B]/25"
+                            : "from-black/85 via-black/15",
+                        )}
                         aria-hidden
                       />
                       <span

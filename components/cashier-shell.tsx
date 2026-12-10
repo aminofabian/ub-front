@@ -54,7 +54,7 @@ import {
   cashierTemplatesFor,
   type CashierTemplateId,
 } from "@/lib/cashier-templates";
-import { isServiceBusiness } from "@/lib/business-store-type";
+import { isPharmacyBusiness, isServiceBusiness } from "@/lib/business-store-type";
 import { APP_ROUTES } from "@/lib/config";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { useOnlineStatus } from "@/hooks/use-online-status";
@@ -114,7 +114,9 @@ export function CashierShell({ children }: CashierShellProps) {
     followTill,
   } = useCashierTemplate(branchId);
   const templateName = (id: CashierTemplateId | null) =>
-    CASHIER_TEMPLATES.find((t) => t.id === id)?.name ?? "";
+    id === "shelf" && isPharmacyBusiness(business)
+      ? "Pharmacy cashier"
+      : (CASHIER_TEMPLATES.find((t) => t.id === id)?.name ?? "");
   const featureFlags = useFeatureFlags();
   const [capsOpen, setCapsOpen] = useState(false);
   const [receiptShopOpen, setReceiptShopOpen] = useState(false);
@@ -249,6 +251,9 @@ export function CashierShell({ children }: CashierShellProps) {
         {cashierTemplatesFor(!IS_DESKTOP && isServiceBusiness(business)).map((t) => {
           const saved = preferred === t.id;
           const live = effective === t.id;
+          const pharmacyShelf = t.id === "shelf" && isPharmacyBusiness(business);
+          const label = pharmacyShelf ? "Pharmacy cashier" : t.name;
+          const blurb = pharmacyShelf ? "Dispensary, patients and the counter book" : t.blurb;
           const Icon =
             t.id === "ledger" ? Table2 : t.id === "counter" ? Columns3 : t.id === "floor" ? Armchair : LayoutGrid;
           return (
@@ -256,7 +261,7 @@ export function CashierShell({ children }: CashierShellProps) {
               key={t.id}
               type="button"
               aria-pressed={saved}
-              title={`${t.name} — ${t.blurb}`}
+              title={`${label} — ${blurb}`}
               onClick={() => void setTemplate(t.id as CashierTemplateId)}
               className={cn(
                 "flex min-h-[4.75rem] flex-col items-start gap-1 border p-2 text-left transition-colors",
@@ -279,10 +284,10 @@ export function CashierShell({ children }: CashierShellProps) {
                 <Icon className="size-4" />
               </span>
               <span className="w-full text-[11px] font-semibold leading-tight tracking-tight text-[color-mix(in_srgb,var(--pos-ink,#1c1915)_92%,transparent)]">
-                {t.name}
+                {label}
               </span>
               <span className="w-full text-[9px] leading-snug text-muted-foreground">
-                {t.blurb}
+                {blurb}
               </span>
               {live ? (
                 <span className="mt-auto text-[9px] font-semibold uppercase tracking-[0.14em] text-[var(--pos-primary)]">

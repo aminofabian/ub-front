@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   DISPENSING_CLASS_LABEL,
@@ -75,11 +75,11 @@ export function useTillBlocked(itemId: string | null | undefined): boolean {
 const WARN = "text-red-700 dark:text-red-400";
 const CAUTION = "font-semibold text-amber-800 dark:text-amber-300";
 
-/** Prescription medicines stand out; over the counter is the ordinary case and stays quiet. */
+/** Prescription medicines stand out in the counter's forest; over the counter stays quiet. */
 const CLASS_TEXT: Record<TillMedicine["dispensingClass"], string> = {
   OTC: "text-muted-foreground",
-  PRESCRIPTION_ONLY: "font-semibold text-[var(--pos-primary,#0f766e)]",
-  CONTROLLED: "font-semibold text-[var(--pos-primary,#0f766e)]",
+  PRESCRIPTION_ONLY: "font-semibold text-[#1D4B3B] dark:text-emerald-300",
+  CONTROLLED: "font-semibold text-[#1D4B3B] dark:text-emerald-300",
   UNCLASSIFIED: cn("font-semibold", WARN),
 };
 
@@ -168,19 +168,35 @@ function useCartStanding(itemIds: string[]) {
       let medicines = 0;
       let needs = 0;
       let blocked = 0;
+      let rx = 0;
+      let otc = 0;
       for (const id of key ? key.split(",") : []) {
         const m = store.get(id);
         if (!m) continue;
         medicines++;
+        if (m.dispensingClass === "OTC") otc++;
+        else if (m.dispensingClass === "PRESCRIPTION_ONLY" || m.dispensingClass === "CONTROLLED") rx++;
         if (tillMedicineBlocked(m)) blocked++;
         else if (m.status === "needs_record") needs++;
       }
-      return `${medicines}|${needs}|${blocked}|${store.mayDispense() ? 1 : 0}`;
+      return `${medicines}|${needs}|${blocked}|${store.mayDispense() ? 1 : 0}|${rx}|${otc}`;
     },
-    () => "0|0|0|0",
+    () => "0|0|0|0|0|0",
   );
-  const [medicines, needs, blocked, may] = snapshot.split("|").map(Number);
-  return { medicines: medicines ?? 0, needs: needs ?? 0, blocked: blocked ?? 0, mayDispense: may === 1 };
+  const [medicines, needs, blocked, may, rx, otc] = snapshot.split("|").map(Number);
+  return {
+    medicines: medicines ?? 0,
+    needs: needs ?? 0,
+    blocked: blocked ?? 0,
+    mayDispense: may === 1,
+    rx: rx ?? 0,
+    otc: otc ?? 0,
+  };
+}
+
+/** What the till knows about the medicines in a cart: how many are gated and how many are OTC. */
+export function usePharmacyCartSummary(itemIds: string[]) {
+  return useCartStanding(itemIds);
 }
 
 /**
@@ -199,12 +215,20 @@ export function PharmacyTillCartStrip({ itemIds, className }: { itemIds: string[
   const [shortNumber, setShortNumber] = useState(false);
 
   const empty = itemIds.length === 0;
+  const hadItems = useRef(false);
   useEffect(() => {
-    // A finished or cleared sale must not hand its patient to the next customer.
-    if (!empty) return;
+    // A person may be put on the cart from the counter book before the first item is added.
+    // Only a cart that held items and is now empty is a finished or cleared sale, and only then
+    // may the patient be forgotten.
+    if (!empty) {
+      hadItems.current = true;
+      return;
+    }
+    if (!hadItems.current) return;
     if (store.patient()) store.setPatient(null);
     // The sale that just finished may have used up a lot.
     store.refreshAll();
+    hadItems.current = false;
   }, [empty, store]);
 
   if (!store.enabled) return null;
@@ -239,7 +263,7 @@ export function PharmacyTillCartStrip({ itemIds, className }: { itemIds: string[
   };
 
   const linkClass =
-    "inline-flex min-h-9 shrink-0 items-center text-[12px] font-semibold text-[var(--pos-primary,#0f766e)] underline underline-offset-4";
+    "inline-flex min-h-9 shrink-0 items-center text-[12px] font-semibold text-[#1D4B3B] underline underline-offset-4 dark:text-emerald-300";
 
   return (
     <div

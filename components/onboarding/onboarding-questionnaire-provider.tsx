@@ -67,6 +67,8 @@ import {
   type GlobalProductRecord,
 } from "@/lib/api";
 import { isGlobalCatalogShellEmpty } from "@/lib/global-catalog-empty";
+import { getBusinessStoreTypes } from "@/lib/business-store-type";
+import { IS_DESKTOP } from "@/lib/runtime";
 import { pickSuggestedOnboardingPack } from "@/lib/onboarding-suggested-pack";
 import type { OnboardingSuggestedPackPreview } from "@/lib/onboarding-suggested-pack";
 import {
@@ -88,6 +90,7 @@ import {
   QUESTIONNAIRE_STOCK_STEP,
   QUESTIONNAIRE_STEP_COUNT,
   type OnboardingQuestionnaireAnswers,
+  type StoreTypeChoice,
   type OnboardingQuestionnaireFinishExtras,
   type ProductSourceChoice,
 } from "@/lib/onboarding-questionnaire";
@@ -306,12 +309,30 @@ export function OnboardingQuestionnaireProvider({
 
   /** The walkthrough opens itself once per page load; a refreshed business must not restart it mid-answer. */
   const autoStartedRef = useRef(false);
+  /** The profile format, kept in a ref so the hydration effect does not re-run on every business refresh. */
+  const profileStoreTypesRef = useRef<StoreTypeChoice[]>([]);
+  useEffect(() => {
+    profileStoreTypesRef.current = getBusinessStoreTypes(business);
+  }, [business]);
 
-  const startQuestionnaire = useCallback(() => {
+  const startQuestionnaire = useCallback((profileStoreTypes: readonly StoreTypeChoice[] = []) => {
     const stored = getOnboardingQuestionnaireState();
+    // A desktop install picks its format before this walkthrough exists, so seed the store-type
+    // step from the profile instead of asking the same question twice (and risking a re-pick
+    // that would drop the chemist's dispensary till). Saved answers always win.
+    const answers =
+      IS_DESKTOP &&
+      (stored.answers.storeTypes?.length ?? 0) === 0 &&
+      profileStoreTypes.length > 0
+        ? {
+            ...stored.answers,
+            storeTypes: [...profileStoreTypes],
+            storeType: profileStoreTypes[0],
+          }
+        : stored.answers;
     activateOnboardingQuestionnaire();
-    setStep(resumeStep(stored.step, stored.answers));
-    setAnswers(stored.answers);
+    setStep(resumeStep(stored.step, answers));
+    setAnswers(answers);
     setActive(true);
     setErrorMessage("");
     setCelebrate(false);
@@ -342,12 +363,21 @@ export function OnboardingQuestionnaireProvider({
         return;
       }
 
+      const hasOnboardingAnswers = Object.keys(
+        business?.onboarding?.answers ?? {},
+      ).length > 0;
+
       const configured = shopLooksAlreadyConfigured({
         onboardingStatus: business?.onboarding?.status,
         onboardingStep: business?.onboarding?.step ?? null,
         onboardingAnswers: business?.onboarding?.answers ?? null,
-        storeTypes: business?.profile?.storeTypes ?? null,
-        storeType: business?.profile?.storeType ?? null,
+        // The desktop first-run wizard sets the format before the walkthrough, so the profile
+        // type alone must not make the shop look configured there — the walkthrough still has
+        // counters, sections and branding to plant. Saved answers keep their usual meaning.
+        storeTypes:
+          IS_DESKTOP && !hasOnboardingAnswers ? null : business?.profile?.storeTypes ?? null,
+        storeType:
+          IS_DESKTOP && !hasOnboardingAnswers ? null : business?.profile?.storeType ?? null,
       });
 
       // A shop that already finished onboarding does not need a catalog
@@ -407,7 +437,7 @@ export function OnboardingQuestionnaireProvider({
           shouldStartOnboardingQuestionnaire())
       ) {
         autoStartedRef.current = true;
-        startQuestionnaire();
+        startQuestionnaire(profileStoreTypesRef.current);
       }
     })();
     return () => {

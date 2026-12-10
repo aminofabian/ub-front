@@ -1042,8 +1042,11 @@ export function AppShell({ children }: AppShellProps) {
       // screens stay off on the desktop app for the same reason.
       isFoodBusiness: isFoodBusiness(business) && !IS_DESKTOP,
       isLodgingBusiness: isLodgingBusiness(business) && !IS_DESKTOP,
-      // The desktop till does not carry batch or dispensing data to the cloud yet.
-      isPharmacyBusiness: isPharmacyBusiness(business) && !IS_DESKTOP,
+      // A local-only chemist now gets the Pharmacy workspace on desktop. Its batches, dispensing
+      // and controlled-register rows stay on this PC: a shop with marked medicines is still refused
+      // a cloud connect (`DesktopTillPolicy`), so these pages cannot strand unsynced rows in the
+      // cloud (ADR 0082). The till itself already ran the dispensary theme and counter book.
+      isPharmacyBusiness: isPharmacyBusiness(business),
       isSupplierBusiness: isSupplierBusiness(business),
       // Visits are held tickets with a patient; the desktop till carries neither.
       clinicNav: {
@@ -1696,13 +1699,14 @@ export function AppShell({ children }: AppShellProps) {
                   ? { id: "kitchen", label: "Kitchen", icon: ChefHat, href: APP_ROUTES.restaurantKitchen, matchSectionIds: ["restaurant"] }
                   : tab,
             )
-          : !IS_DESKTOP && (isClinicBusiness(business) || isPharmacyBusiness(business))
+          : isPharmacyBusiness(business) || (!IS_DESKTOP && isClinicBusiness(business))
             ? // A chemist's daily work is Pharmacy, a clinic's is Today: each takes the place of a
               // tab that is one tap away inside it (stock safety covers Stock; Products stays in More).
               BOTTOM_TABS.map((tab) =>
                 tab.id === "inventory" && isPharmacyBusiness(business) && hasPermission(me?.permissions, Permission.CatalogItemsRead)
                   ? { id: "pharmacy", label: "Pharmacy", icon: Pill, href: APP_ROUTES.pharmacy, matchSectionIds: ["pharmacy"] }
                   : tab.id === "catalog" &&
+                      !IS_DESKTOP &&
                       isClinicBusiness(business) &&
                       (hasPermission(me?.permissions, Permission.ClinicReception) ||
                         hasPermission(me?.permissions, Permission.ClinicConsult) ||
@@ -2034,7 +2038,7 @@ export function AppShell({ children }: AppShellProps) {
                         ? isPharmacyBusiness(business)
                           ? CLINIC_AND_PHARMACY_LEAD_SECTIONS
                           : CLINIC_LEAD_SECTIONS
-                        : isPharmacyBusiness(business) && !IS_DESKTOP
+                        : isPharmacyBusiness(business)
                           ? PHARMACY_LEAD_SECTIONS
                           : undefined
             }

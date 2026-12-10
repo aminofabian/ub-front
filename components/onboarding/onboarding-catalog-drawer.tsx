@@ -15,11 +15,13 @@ import {
   type CatalogParentFilter,
 } from "@/components/onboarding/onboarding-catalog-shelf";
 import {
+  fetchCategories,
   fetchGlobalCatalogMeta,
   fetchGlobalCatalogPack,
   fetchAllGlobalCatalogProducts,
   globalCatalogAdopt,
   previewGlobalCatalogAdopt,
+  type CategoryRecord,
   type GlobalCatalogAdoptLine,
   type GlobalCatalogAdoptProgress,
   type GlobalCatalogMetaRecord,
@@ -27,6 +29,7 @@ import {
 } from "@/lib/api";
 import { selectIncomingShelfProducts } from "@/lib/catalog-shelf-load";
 import { pickSuggestedOnboardingPack } from "@/lib/onboarding-suggested-pack";
+import { suggestedTenantCategoryId } from "@/lib/category-suggestions";
 import {
   adoptOpeningUnitCost,
   adoptShelfMoney,
@@ -61,10 +64,12 @@ function useDebouncedValue<T>(value: T, delayMs: number): T {
 function buildAdoptLines(
   products: GlobalProductRecord[],
   webPublished: boolean,
+  categoryIdFor: (product: GlobalProductRecord) => string | undefined,
 ): GlobalCatalogAdoptLine[] {
   return products.map((p) => ({
     globalProductId: p.id,
     sku: p.skuTemplate ?? undefined,
+    categoryId: categoryIdFor(p),
     sellingPrice: adoptShelfMoney(p.recommendedSellingPrice),
     buyingPrice: adoptShelfMoney(p.recommendedBuyingPrice),
     openingUnitCost: adoptOpeningUnitCost(p.recommendedBuyingPrice),
@@ -89,6 +94,7 @@ export function OnboardingCatalogDrawer({
   onSuccess,
 }: Props) {
   const [meta, setMeta] = useState<GlobalCatalogMetaRecord | null>(null);
+  const [tenantCategories, setTenantCategories] = useState<CategoryRecord[]>([]);
   const [packProducts, setPackProducts] = useState<GlobalProductRecord[]>([]);
   const [packFilter, setPackFilter] = useState<{
     packId: string;
@@ -205,6 +211,25 @@ export function OnboardingCatalogDrawer({
       cancelled = true;
     };
   }, [open, suggestedPackId, storeTypes, onManifestOpenChange]);
+
+  // The shop's own categories decide where a product lands. A chemist's therapeutic tree is
+  // what the generic suggestion looks up; a fetch failure only means no suggestion.
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    void fetchCategories()
+      .then((rows) => {
+        if (!cancelled) setTenantCategories(rows.filter((category) => category.active));
+      })
+      .catch(() => {
+        if (!cancelled) setTenantCategories([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open]);
+
+  const isPharmacy = storeTypes.includes("pharmacy");
 
   // Browse products for All / category (+ search overrides pack view)
   useEffect(() => {
@@ -419,7 +444,20 @@ export function OnboardingCatalogDrawer({
 
     importLockRef.current = true;
     const products = [...selected.values()];
-    const lines = buildAdoptLines(products, storefrontVisible);
+    const lines = buildAdoptLines(products, storefrontVisible, (product) => {
+      const hint = meta?.categories.find(
+        (category) => category.id === product.globalCategoryId,
+      )?.tenantCategorySlugHint;
+      return suggestedTenantCategoryId(
+        product.name,
+        hint,
+        tenantCategories,
+        isPharmacy,
+      );
+    });
+    // A chemist files into the therapeutic tree it already has. Unmatched rows are left for the
+    // catalog page's bulk setter instead of being poured into three coarse catalog buckets.
+    const createMissingCategories = !isPharmacy;
     setImporting(true);
     setErrorMessage(null);
     setImportNotice(null);
@@ -434,7 +472,7 @@ export function OnboardingCatalogDrawer({
     let holdBusy = false;
     try {
       const preview = await previewGlobalCatalogAdopt(lines, {
-        createMissingCategories: true,
+        createMissingCategories,
       });
       const blocking = preview.lines.filter(
         (line) =>
@@ -476,7 +514,7 @@ export function OnboardingCatalogDrawer({
         message: `Importing 0 of ${importLines.length}…`,
       });
       const result = await globalCatalogAdopt(openingBranchId, importLines, {
-        createMissingCategories: true,
+        createMissingCategories,
         packId: parentFilter.kind === "pack" ? packFilter?.packId : undefined,
         onProgress: (progress) => {
           setImportProgress(progress);
@@ -531,6 +569,9 @@ export function OnboardingCatalogDrawer({
     packFilter,
     onSuccess,
     onOpenChange,
+    meta?.categories,
+    tenantCategories,
+    isPharmacy,
   ]);
 
   // Focus the dialog on open and restore focus to the opener when it closes.

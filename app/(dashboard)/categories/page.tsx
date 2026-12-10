@@ -61,11 +61,10 @@ import {
   type SupplierRecord,
   type TaxRateRecord,
 } from "@/lib/api";
+import { getBusinessStoreTypes } from "@/lib/business-store-type";
 import {
   filterSuggestionPickKeys,
   parseSuggestionSubKey,
-  suggestionSubKey,
-  suggestionTopKey,
 } from "@/lib/category-suggestions";
 import { ONBOARDING_TARGETS } from "@/lib/onboarding-tour";
 import { CategoryBulkSuggestions } from "./_components/category-bulk-suggestions";
@@ -433,8 +432,10 @@ function isCategoryRowExpandedVisible(
 
 export default function CategoriesPage() {
   const searchParams = useSearchParams();
-  const { loading, canViewCategories, canManageCategories, canViewSuppliers } =
+  const { loading, canViewCategories, canManageCategories, canViewSuppliers, business } =
     useDashboard();
+  // The quick-pick follows the shop's formats: a chemist gets the dispensary tree, not groceries.
+  const storeTypes = useMemo(() => getBusinessStoreTypes(business), [business]);
   const [rows, setRows] = useState<CategoryRecord[]>([]);
   const [createDraft, setCreateDraft] = useState<CreateDraft>(EMPTY_CREATE);
   const [edits, setEdits] = useState<Record<string, EditDraft>>({});
@@ -2820,6 +2821,7 @@ export default function CategoriesPage() {
             onClearPicks={clearSuggestionPickKeys}
             onAddPicksToQueue={addSuggestionPicksToQueue}
             catalogNameLowerSet={catalogNameLowerSet}
+            storeTypes={storeTypes}
             onboardingHighlight={
               searchParams.get("onboarding") === "create-category"
             }

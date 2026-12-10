@@ -79,6 +79,7 @@ import {
   isButcheryOnlyBusiness,
 } from "@/lib/business-store-type";
 import { scopePacksForStoreTypes } from "@/lib/onboarding-suggested-pack";
+import { suggestedTenantCategoryId } from "@/lib/category-suggestions";
 import {
   adoptOpeningUnitCost,
   adoptShelfMoney,
@@ -200,6 +201,8 @@ export default function GlobalCatalogPage() {
   const [actionPhase, setActionPhase] = useState<CatalogActionPhase>("ready");
   const adoptLockRef = useRef(false);
   const reviewLockRef = useRef(false);
+  /** A shop that turns the review toggle on/off keeps that choice for this visit. */
+  const createMissingCategoriesTouchedRef = useRef(false);
 
   const fromOnboarding = searchParams.get("from") === "onboarding";
   /** A starter pack arriving in slices: what has landed, out of how many, and since when. */
@@ -284,6 +287,24 @@ export default function GlobalCatalogPage() {
   }, []);
 
   const storeTypes = useMemo(() => getBusinessStoreTypes(business), [business]);
+  const pharmacyStore = storeTypes.includes("pharmacy");
+
+  /**
+   * A chemist's real taxonomy is the therapeutic tree; the catalog's three coarse buckets
+   * (Pharmaceuticals, Vital Therapeutics, Medical Supplies) are not classes a counter uses.
+   * Leave unmatched medicines uncategorized for the generic suggestion and the bulk setter,
+   * unless the shop deliberately turns category creation back on in the review dialog.
+   */
+  useEffect(() => {
+    if (pharmacyStore && !createMissingCategoriesTouchedRef.current) {
+      setCreateMissingCategories(false);
+    }
+  }, [pharmacyStore]);
+
+  const changeCreateMissingCategories = useCallback((next: boolean) => {
+    createMissingCategoriesTouchedRef.current = true;
+    setCreateMissingCategories(next);
+  }, []);
 
   const orderedPacks = useMemo(() => {
     const packs = meta?.packs ?? [];
@@ -923,22 +944,36 @@ export default function GlobalCatalogPage() {
     });
   };
 
+  /**
+   * The shop category a catalog product should land in. A tenant category matching the global
+   * category's slug hint wins; a chemist's pack otherwise falls back to the therapeutic class
+   * its generic name names. The import and the row picker use this same answer, so what the
+   * cashier sees is what gets saved.
+   */
+  const suggestedDepartmentId = useCallback(
+    (product: GlobalProductRecord): string | undefined => {
+      const globalCategory = meta?.categories.find(
+        (category) => category.id === product.globalCategoryId,
+      );
+      return suggestedTenantCategoryId(
+        product.name,
+        globalCategory?.tenantCategorySlugHint,
+        tenantCategories,
+        storeTypes.includes("pharmacy"),
+      );
+    },
+    [meta?.categories, tenantCategories, storeTypes],
+  );
+
   const buildLines = useCallback((): GlobalCatalogAdoptLine[] => {
     return selectedImportable
       .filter((p) => !skippedProductIds.has(p.id))
       .map((p) => {
         const override = lineOverrides.get(p.id);
-        const globalCategory = meta?.categories.find(
-          (c) => c.id === p.globalCategoryId,
-        );
-        const slugHint = globalCategory?.tenantCategorySlugHint?.trim();
-        const suggestedCategoryId = slugHint
-          ? tenantCategories.find((category) => category.slug === slugHint)?.id
-          : undefined;
         return {
           globalProductId: p.id,
           sku: override?.sku ?? p.skuTemplate ?? undefined,
-          categoryId: override?.categoryId ?? suggestedCategoryId ?? undefined,
+          categoryId: override?.categoryId ?? suggestedDepartmentId(p) ?? undefined,
           sellingPrice: adoptShelfMoney(
             override?.sellingPrice ?? p.recommendedSellingPrice,
           ),
@@ -964,8 +999,7 @@ export default function GlobalCatalogPage() {
     selectedImportable,
     skippedProductIds,
     lineOverrides,
-    meta?.categories,
-    tenantCategories,
+    suggestedDepartmentId,
   ]);
 
   const runPreview = useCallback(async () => {
@@ -1347,18 +1381,11 @@ export default function GlobalCatalogPage() {
       return rows
         .filter((p) => !p.alreadyImported)
         .map((p) => {
-          const globalCategory = meta?.categories.find(
-            (c) => c.id === p.globalCategoryId,
-          );
-          const slugHint = globalCategory?.tenantCategorySlugHint?.trim();
-          const suggestedCategoryId = slugHint
-            ? tenantCategories.find((category) => category.slug === slugHint)?.id
-            : undefined;
           const override = lineOverrides.get(p.id);
           return {
             globalProductId: p.id,
             sku: override?.sku ?? p.skuTemplate ?? undefined,
-            categoryId: override?.categoryId ?? suggestedCategoryId,
+            categoryId: override?.categoryId ?? suggestedDepartmentId(p) ?? undefined,
             sellingPrice: adoptShelfMoney(
               override?.sellingPrice ?? p.recommendedSellingPrice,
             ),
@@ -1377,7 +1404,7 @@ export default function GlobalCatalogPage() {
           };
         });
     },
-    [lineOverrides, meta?.categories, tenantCategories],
+    [lineOverrides, suggestedDepartmentId],
   );
 
   const handleImportAll = () => {
@@ -1461,7 +1488,9 @@ export default function GlobalCatalogPage() {
               message: "Importing…",
             });
             const result = await globalCatalogAdopt(defaultBranchId, lines, {
-              createMissingCategories: true,
+              // A chemist imports into the therapeutic tree it already has. Unmatched rows stay
+              // uncategorized for the bulk setter instead of refilling three coarse buckets.
+              createMissingCategories: pharmacyStore ? createMissingCategories : true,
               packId: selectedPackId,
               onProgress: setImportProgress,
             });
@@ -2279,6 +2308,35 @@ export default function GlobalCatalogPage() {
                 />
                 Hide items you already have
               </label>
+              {selectedImportable.length > 0 && shopDepartments.length > 0 ? (
+                <label className="hidden shrink-0 items-center gap-1.5 sm:flex">
+                  <span className="sr-only">Set category for selected products</span>
+                  <select
+                    className="h-8 max-w-[12rem] rounded-lg border border-input bg-background px-2 text-xs"
+                    value=""
+                    onChange={(event) => {
+                      const categoryId = event.target.value;
+                      if (!categoryId) return;
+                      applyBulkDefaults({
+                        categoryId:
+                          categoryId === "__uncategorized__" ? "" : categoryId,
+                      });
+                    }}
+                    title={`Set a counter category for the ${selectedImportable.length} selected products`}
+                  >
+                    <option value="">
+                      Set category for {selectedImportable.length}…
+                    </option>
+                    <option value="__uncategorized__">Uncategorized</option>
+                    {shopDepartments.map((department) => (
+                      <option key={department.id} value={department.id}>
+                        {"\u00a0".repeat(department.depth * 2)}
+                        {department.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : null}
               {selected.size > 0 && (
                 <Button variant="ghost" size="sm" onClick={clearSelection}>
                   Clear
@@ -2389,16 +2447,7 @@ export default function GlobalCatalogPage() {
                   meta?.categories.find((c) => c.id === categoryId)?.name ?? "—"
                 }
                 departments={shopDepartments}
-                suggestedDepartmentId={(product) => {
-                  const globalCategory = meta?.categories.find(
-                    (category) => category.id === product.globalCategoryId,
-                  );
-                  const slug = globalCategory?.tenantCategorySlugHint?.trim();
-                  if (!slug) return undefined;
-                  return tenantCategories.find(
-                    (category) => category.slug === slug,
-                  )?.id;
-                }}
+                suggestedDepartmentId={suggestedDepartmentId}
                 currency={currency}
                 imageSrc={globalCatalogImageSrc}
                 onToggle={toggleProduct}
@@ -2746,7 +2795,7 @@ export default function GlobalCatalogPage() {
         previewLoading={previewLoading}
         readyImportCount={readyImportCount}
         createMissingCategories={createMissingCategories}
-        onCreateMissingCategoriesChange={setCreateMissingCategories}
+        onCreateMissingCategoriesChange={changeCreateMissingCategories}
         includeVariants={includeVariants}
         onIncludeVariantsChange={setIncludeVariants}
         adopting={adopting}

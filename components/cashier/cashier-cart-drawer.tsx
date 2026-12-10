@@ -61,7 +61,12 @@ import { buildStkPhoneNumber, isStkPhoneValid } from "@/lib/stk-phone";
 import type { LocalReceiptPrinterTarget } from "@/lib/desktop-print";
 import type { PosReceiptSnapshot } from "@/lib/pos-receipt";
 import { settleSplitTender, type SplitSettlement } from "@/lib/split-tender";
-import { PharmacyTillCartStrip, TillMedicineLine } from "@/components/pharmacy/pharmacy-till";
+import {
+  PharmacyTillCartStrip,
+  TillMedicineLine,
+  usePharmacyCartSummary,
+  usePharmacyTill,
+} from "@/components/pharmacy/pharmacy-till";
 import { cn } from "@/lib/utils";
 
 const fieldClass = (extra?: string) =>
@@ -534,6 +539,8 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
     whatsappReceiptEnabled = false,
   } = props;
 
+  const pharmacy = usePharmacyTill().enabled;
+  const pharmacySummary = usePharmacyCartSummary(lines.map((line) => line.itemId));
   const [linesOpen, setLinesOpen] = useState(false);
   const autoOpenedLines = useRef(false);
   const [optionalFinderOpen, setOptionalFinderOpen] = useState(false);
@@ -862,7 +869,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                           }
                     }
                   >
-                    Checkout
+                    {pharmacy ? "Dispense & pay" : "Checkout"}
                   </DialogTitle>
                   <span className="ml-auto flex shrink-0 items-center gap-0.5">
                   {lines.length > 0 ? (
@@ -897,7 +904,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                   </span>
                 </div>
                 <DialogDescription className="sr-only">
-                  Pay for this cart and complete the sale
+                  {pharmacy ? "Dispense this sale and take payment" : "Pay for this cart and complete the sale"}
                 </DialogDescription>
               </DialogHeader>
               <div className="relative mt-1 flex items-end justify-between gap-3">
@@ -1175,7 +1182,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                         </p>
                       ) : billPhone.trim() ? (
                         <p className="text-[10px] text-sky-800 dark:text-sky-200">
-                          We'll listen on this number. You can still clear the
+                          We&apos;ll listen on this number. You can still clear the
                           bill by hand.
                         </p>
                       ) : (
@@ -2040,10 +2047,12 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                           'var(--font-cormorant), Georgia, "Times New Roman", serif',
                       }}
                     >
-                      Nothing in this sale.
+                      {pharmacy ? "No medicine or front-shop item yet." : "Nothing in this sale."}
                     </p>
                     <p className="max-w-[18rem] text-[12px] leading-[1.7] text-[var(--op-muted)]">
-                      Tap a product or scan a barcode to build the cart.
+                      {pharmacy
+                        ? "Search a medicine, a generic name, or scan a pack to build the cart."
+                        : "Tap a product or scan a barcode to build the cart."}
                     </p>
                   </div>
                 ) : null}
@@ -2188,7 +2197,9 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                     ? billPhone.trim() && isValidCustomerPhone(billPhone)
                       ? `Send bill · ${formatMoneyAmount(grandTotal)} ${currency.trim()} · prompt`
                       : `Send bill · ${formatMoneyAmount(grandTotal)} ${currency.trim()} unpaid`
-                    : `Complete · ${formatMoneyAmount(grandTotal)} ${currency.trim()}`}
+                    : pharmacy && pharmacySummary.rx > 0
+                      ? `Dispense · ${formatMoneyAmount(grandTotal)} ${currency.trim()}`
+                      : `Complete · ${formatMoneyAmount(grandTotal)} ${currency.trim()}`}
               </Button>
               </div>
             </div>

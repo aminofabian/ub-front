@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { preloadWhenIdle, WhenOpened } from "@/components/when-opened";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { BookUser } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 
@@ -150,7 +151,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { PharmacyTillProvider, usePharmacyTillStore } from "@/components/pharmacy/pharmacy-till";
-import { isPharmacyBusiness } from "@/lib/business-store-type";
+import { isClinicBusiness, isPharmacyBusiness } from "@/lib/business-store-type";
 import { fetchGenericHits, tillBlockedReason, tillMedicineBlocked, offlineDispensingCheck } from "@/lib/pharmacy-till";
 import {
   OFFLINE_DISPENSING_MESSAGE,
@@ -283,6 +284,9 @@ const IncomingHandoverGate = dynamic(
 const loadDispensingDialog = () =>
   import("@/components/pharmacy/dispensing-dialog").then((m) => m.DispensingDialog);
 const DispensingDialog = dynamic(loadDispensingDialog, { ssr: false });
+const loadPharmacyDesk = () =>
+  import("@/components/pharmacy/pharmacy-desk").then((m) => m.PharmacyDesk);
+const PharmacyDesk = dynamic(loadPharmacyDesk, { ssr: false });
 
 function payMethodNeedsCustomer(
   method: SalePaymentMethod | "remote_bill" | "kiosk_pay",
@@ -428,7 +432,7 @@ export function QuickSaleWorkspace({
   onRequestClose,
 }: QuickSaleWorkspaceProps) {
   useEffect(
-    () => preloadWhenIdle([loadShiftModals, loadDispensingDialog]),
+    () => preloadWhenIdle([loadShiftModals, loadDispensingDialog, loadPharmacyDesk]),
     [],
   );
   const router = useRouter();
@@ -2711,6 +2715,17 @@ export function QuickSaleWorkspace({
   }, [lastSale?.customerId, online, canLookupCustomers]);
 
   const genericSearchOn = isPharmacyBusiness(business);
+  const pharmacyDeskAllowed =
+    genericSearchOn &&
+    (hasPermission(me?.permissions, Permission.PharmacyRecordsRead) ||
+      hasPermission(me?.permissions, Permission.PharmacyDispense) ||
+      hasPermission(me?.permissions, Permission.PharmacyManage) ||
+      (isClinicBusiness(business) &&
+        (hasPermission(me?.permissions, Permission.ClinicReception) ||
+          hasPermission(me?.permissions, Permission.ClinicConsult) ||
+          hasPermission(me?.permissions, Permission.ClinicPerform) ||
+          hasPermission(me?.permissions, Permission.ClinicManage))));
+  const [pharmacyDeskOpen, setPharmacyDeskOpen] = useState(false);
   const tillStore = usePharmacyTillStore(genericSearchOn);
   // The patient belongs to the cart on screen; switching carts must not carry them over.
   useEffect(() => {
@@ -5456,7 +5471,8 @@ export function QuickSaleWorkspace({
     }
   }, [lastSale]);
 
-  const heading = useTillChrome ? "Sell" : "Quick sale";
+  // A chemist's till is a dispensary: the heading, the shelf wording and the cart all say so.
+  const heading = genericSearchOn ? "Dispensary" : useTillChrome ? "Sell" : "Quick sale";
   const activeBranchName = useMemo(
     () => branches.find((b) => b.id === branchId)?.name ?? "",
     [branches, branchId],
@@ -5905,6 +5921,19 @@ export function QuickSaleWorkspace({
     );
   }
 
+  const pharmacyDeskChip =
+    pharmacyDeskAllowed && (isLedger || cashierPresentation === "counter") ? (
+      <button
+        type="button"
+        onClick={() => setPharmacyDeskOpen(true)}
+        disabled={!online}
+        title={online ? "Open the counter book" : "Go online to open the counter book"}
+        className="inline-flex h-8 shrink-0 items-center gap-1.5 border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] px-2 text-[11px] font-semibold text-[#1D4B3B] transition-colors hover:border-[#1D4B3B]/40 disabled:opacity-40 dark:text-emerald-300"
+      >
+        <BookUser className="size-3.5 shrink-0" strokeWidth={1.75} aria-hidden />
+        Counter book
+      </button>
+    ) : null;
   const pendingExtras = (
     <>
       {(posDraftsUi || posDraftsEnabled) && (
@@ -5931,6 +5960,13 @@ export function QuickSaleWorkspace({
         activeCartHasItems={activeCart.lines.length > 0}
         refreshKey={invoiceRefreshKey}
       />
+    </>
+  );
+
+  const toolbarExtras = (
+    <>
+      {pendingExtras}
+      {pharmacyDeskChip}
     </>
   );
 
@@ -5966,6 +6002,14 @@ export function QuickSaleWorkspace({
           }}
         />
       ) : null}
+      <WhenOpened open={pharmacyDeskOpen}>
+        <PharmacyDesk
+          open={pharmacyDeskOpen}
+          onOpenChange={setPharmacyDeskOpen}
+          branchId={branchId}
+          addLine={addLine}
+        />
+      </WhenOpened>
       {!isLedger && cashierPresentation !== "counter" ? (
         <div
           className={cn(
@@ -6001,9 +6045,12 @@ export function QuickSaleWorkspace({
         embeddedInDashboard={!useTillChrome}
         inDrawer={false}
         checkoutCompletedKey={checkoutCompletedKey}
+        onOpenPharmacyDesk={
+          pharmacyDeskAllowed ? () => setPharmacyDeskOpen(true) : undefined
+        }
         brandTheme={dialogBrandTheme}
         // Fold Pending / Invoices into the phone strip for every host.
-        toolbarExtras={pendingExtras}
+        toolbarExtras={toolbarExtras}
         online={online}
         offlineBanner={posDraftOfflineBanner}
         currency={currency}
@@ -6024,16 +6071,20 @@ export function QuickSaleWorkspace({
         topProducts={isLedger ? topProducts.slice(0, 24) : topProducts}
         topProductsLoading={topProductsLoading}
         topProductsTitle={
-          variant !== "cashier"
-            ? "Best sellers"
-            : isLedger
-              ? "Top 24 best sellers"
-              : "Top {n} best sellers"
+          genericSearchOn
+            ? "Fast movers"
+            : variant !== "cashier"
+              ? "Best sellers"
+              : isLedger
+                ? "Top 24 best sellers"
+                : "Top {n} best sellers"
         }
         topProductsSubtitle={
-          variant === "cashier"
-            ? "Ranked by units sold at this branch"
-            : "Tap to add · popular at this branch"
+          genericSearchOn
+            ? "Most dispensed at this branch · tap to add"
+            : variant === "cashier"
+              ? "Ranked by units sold at this branch"
+              : "Tap to add · popular at this branch"
         }
         alwaysShowTopProducts
         addLine={addLine}

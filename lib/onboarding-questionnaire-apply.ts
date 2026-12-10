@@ -1,7 +1,9 @@
 import {
   createBranch,
+  createCategory,
   createItemType,
   fetchBranches,
+  fetchCategories,
   fetchItemTypes,
   patchBranch,
   patchOnboardingState,
@@ -40,6 +42,10 @@ import {
   labelToItemTypeKey,
 } from "@/lib/item-type-suggestions";
 import {
+  categoryNameToSlug,
+  PHARMACY_CATALOG_CATEGORIES,
+} from "@/lib/category-suggestions";
+import {
   isButcheryBusiness,
   isFoodOnlyStoreTypes,
   isTableServiceStoreTypes,
@@ -55,6 +61,7 @@ export type OnboardingApplyPhaseId =
   | "branches"
   | "storefront"
   | "item-types"
+  | "categories"
   | "restaurant"
   | "branding"
   | "logo"
@@ -91,6 +98,7 @@ export const ONBOARDING_APPLY_PHASE_LABELS: Record<
   branches: "Your shop locations",
   storefront: "Your online shop settings",
   "item-types": "Your product sections",
+  categories: "Your pharmacy counters",
   restaurant: "Your kitchen and first dishes",
   branding: "Your branding",
   logo: "Your logo",
@@ -176,7 +184,8 @@ async function attachFoodDishPictures(
  * remaining phases (each phase is idempotent — it re-reads current state
  * before creating entities).
  *
- * Phases: branches → storefront (+ butcher flag) → item types → branding → logo → phone.
+ * Phases: branches → storefront (+ butcher flag) → item types → pharmacy categories →
+ * branding → logo → phone.
  */
 export async function applyOnboardingQuestionnaire(
   answers: OnboardingQuestionnaireAnswers,
@@ -286,6 +295,67 @@ export async function applyOnboardingQuestionnaire(
           await createItemType({ key: row.key, label: row.label });
         }
         return { phase: "item-types", status: "done" };
+      },
+    },
+    {
+      id: "categories",
+      run: async () => {
+        // Only a chemist trades by therapeutic class. Parents are enough for the counter:
+        // the till groups stock by these 35 counters, and the sub-levels are one tap away
+        // in Categories when the shop wants them. Creating all 180 rows here would stall
+        // setup on a slow connection for no benefit the counter can see.
+        if (!answers.storeTypes.includes("pharmacy")) {
+          return { phase: "categories", status: "skipped" };
+        }
+        try {
+          // Re-read so a retry does not duplicate a counter. Match on slug as well as name:
+          // the API derives the slug, so an existing "Cough & cold" is the same row.
+          const existing = await fetchCategories();
+          const existingNames = new Set(
+            existing.map((category) => category.name.trim().toLowerCase()),
+          );
+          const existingSlugs = new Set(
+            existing.map((category) => category.slug.trim().toLowerCase()),
+          );
+          const allCounters = Object.keys(PHARMACY_CATALOG_CATEGORIES);
+          const pending = allCounters.filter(
+            (name) =>
+              !existingNames.has(name.trim().toLowerCase()) &&
+              !existingSlugs.has(categoryNameToSlug(name)),
+          );
+          let refused = 0;
+          for (const name of pending) {
+            try {
+              // The tree's own order is the order a chemist reads the counter in.
+              await createCategory({
+                name,
+                position: allCounters.indexOf(name),
+              });
+            } catch {
+              // One refused counter must not strand a new shop mid-setup. Add the rest.
+              refused += 1;
+            }
+          }
+          if (refused > 0) {
+            warnings.push(
+              `${refused} pharmacy ${
+                refused === 1 ? "counter was" : "counters were"
+              } not added. Add them from Categories.`,
+            );
+          }
+          return {
+            phase: "categories",
+            status:
+              pending.length > 0 && refused === pending.length ? "skipped" : "done",
+          };
+        } catch {
+          // Reading or writing the catalogue is optional setup, never a reason to leave a
+          // new shop stuck at the last step. The counters can be added from Categories.
+          warnings.push(
+            "Your pharmacy counters could not be set up. Add them from Categories.",
+          );
+          return { phase: "categories", status: "skipped" };
+        }
       },
     },
     {

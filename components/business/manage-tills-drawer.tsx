@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptionalDashboard } from "@/components/dashboard-provider";
-import { isServiceBusiness } from "@/lib/business-store-type";
+import { isPharmacyBusiness, isServiceBusiness } from "@/lib/business-store-type";
 import { IS_DESKTOP } from "@/lib/runtime";
 import {
   useCallback,
@@ -517,6 +517,11 @@ function useSellsServices(): boolean {
   return !IS_DESKTOP && isServiceBusiness(dashboard?.business ?? null);
 }
 
+function useIsPharmacy(): boolean {
+  const dashboard = useOptionalDashboard();
+  return isPharmacyBusiness(dashboard?.business ?? null);
+}
+
 function DeviceTillRow({
   device,
   localDeviceKey,
@@ -533,6 +538,7 @@ function DeviceTillRow({
   onTemplateChange?: (next: CashierTemplateId) => void;
 }) {
   const sellsServices = useSellsServices();
+  const pharmacy = useIsPharmacy();
   const isThis = localDeviceKey && device.deviceKey === localDeviceKey;
   return (
     <li className="flex flex-col gap-2.5 px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -565,7 +571,7 @@ function DeviceTillRow({
           >
             {cashierTemplatesFor(sellsServices).map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name}
+                {pharmacy && t.id === "shelf" ? "Pharmacy cashier" : t.name}
               </option>
             ))}
           </select>

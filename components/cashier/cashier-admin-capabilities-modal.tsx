@@ -3,7 +3,7 @@
 import { useOptionalDashboard } from "@/components/dashboard-provider";
 import { useFeatureFlags } from "@/components/providers/tenant-provider";
 import { tillListenFromFlags } from "@/lib/till-listen-settings";
-import { isServiceBusiness } from "@/lib/business-store-type";
+import { isPharmacyBusiness, isServiceBusiness } from "@/lib/business-store-type";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Settings2, X } from "lucide-react";
@@ -59,6 +59,11 @@ type CashierAdminCapabilitiesModalProps = {
 function useSellsServices(): boolean {
   const dashboard = useOptionalDashboard();
   return !IS_DESKTOP && isServiceBusiness(dashboard?.business ?? null);
+}
+
+function useIsPharmacy(): boolean {
+  const dashboard = useOptionalDashboard();
+  return isPharmacyBusiness(dashboard?.business ?? null);
 }
 
 function samePaybills(a: ReceiptPaybill[], b: ReceiptPaybill[]): boolean {
@@ -121,6 +126,7 @@ export function CashierAdminCapabilitiesModal({
     branchReceipt?.paybills ?? [],
   );
   // Same flag as "On open cart tab" in Business configuration; off unless a shop turns it on.
+  const pharmacy = useIsPharmacy();
   const listenOpenTabEnabled = tillListenFromFlags(useFeatureFlags()).openCart;
   const [listenOpenTab, setListenOpenTab] = useState(listenOpenTabEnabled);
   const [saving, setSaving] = useState(false);
@@ -616,8 +622,9 @@ export function CashierAdminCapabilitiesModal({
                 Till layout
               </p>
               <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">
-                Shelf for picture tiles. Counter for sizes and flavours in three
-                columns. Ledger for a spreadsheet till.
+                {pharmacy
+                  ? "Pharmacy cashier for the dispensary, patients and the counter book. Ledger for a spreadsheet till."
+                  : "Shelf for picture tiles. Counter for sizes and flavours in three columns. Ledger for a spreadsheet till."}
               </p>
               <ChoicePair
                 className="mt-3 grid-cols-3"
@@ -627,8 +634,12 @@ export function CashierAdminCapabilitiesModal({
                   <Choice
                     key={t.id}
                     selected={preferred === t.id}
-                    title={t.name}
-                    hint={t.blurb}
+                    title={pharmacy && t.id === "shelf" ? "Pharmacy cashier" : t.name}
+                    hint={
+                      pharmacy && t.id === "shelf"
+                        ? "Dispensary, patients and the counter book"
+                        : t.blurb
+                    }
                     onSelect={() => void setTemplate(t.id as CashierTemplateId)}
                   />
                 ))}

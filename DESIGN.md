@@ -278,6 +278,18 @@ with the “Preview my shop” draft URL.
 - The first-run `DesktopSetupWizard` uses paper cards, 2px edges, forest
   inputs and buttons, forest tabs, and a Cormorant step title. No `#1f7a3a`
   green remains.
+- **A fresh shop picks its format in the wizard**, beside the business name:
+  a plain select (mini mart, mixed shop, butcher, pharmacy/chemist, …) with
+  one muted line saying what that format changes. A chemist therefore lands
+  on the dispensary till and the counter book without hunting through
+  Settings. The walkthrough still opens afterwards, seeded with that format,
+  so the pharmacy counters and sections are planted; a shop that dismisses it
+  keeps the format it chose.
+- **The Pharmacy workspace runs on desktop for a local-only shop** (ADR 0082):
+  the same `/pharmacy` pages, in the same operator shell, with the Pharmacy
+  lead sections in the rail and the Pharmacy tab in place of Stock. The rows
+  it writes stay on this PC; a shop with medicines still cannot connect to the
+  cloud, so nothing is half-synced. The clinic stays off on desktop.
 - Main dashboard drawers on desktop inherit the same `FormDrawer`, `Dialog`,
   and `premium-portal` changes as cloud.
 - Desktop setup was previewed at 1440 through a temporary harness (removed
@@ -514,6 +526,38 @@ the running app.
 - Till colours are the till's own (forest, amber, red as used for stock and
   below-cost), not the operator shell's terracotta.
 
+- **The counter itself, the Pharmacy cashier theme.** A chemist's till says **Dispensary**, not "Sell":
+  a forest pill stamp beside the title, the branch line "Front shop and
+  prescriptions at …", and one hairline strip under it with the prescription
+  and over-the-counter counts, the patient (or "No patient yet") and whether
+  payment will need the pharmacist. The strip is a status line, not a card.
+- **Quick picks** are the shop's own therapeutic categories, matched by name
+  (Pain & fever, Antibiotics, Antimalarials, …). They sit above the shelf as
+  quiet text chips, never a second navigation. The aisle shelf is renamed
+  "Counter categories · By what it treats", its empty placeholders are a pale
+  paper tile with a pill instead of a parcel, and a gated medicine carries a
+  small forest **Rx** corner. "Fast movers" replaces "best sellers".
+- In the cart the heading is "Dispensary sale", the patient strip is the
+  same one described above, and the pay button says **Dispense** when a
+  prescription line is in the cart ("Dispense & pay" on the phone sheet).
+  Front-shop-only sales keep the ordinary labels.
+- **The Counter book** is the till's small back office, opened from the
+  dispensary strip: People (find or add a patient and put them on the open
+  sale), Refills (refills due and balances owed, each able to add the medicine
+  or the person), and Bookings (today's clinic appointments when the shop also
+  runs a clinic). Adding a person creates the profile and attaches them to the
+  cart; a person may be attached before the first medicine is added, and is
+  forgotten only when a cart that held medicines is cleared or finished.
+  A chemist that has not added the clinic format is not shown an empty
+  Bookings tab: at the foot of Refills one quiet line says an appointment
+  book needs the clinic format, with a link to Business formats.
+- **Onboarding plants the counters.** A new pharmacy gets the 35 therapeutic
+  counters at setup, not after someone remembers the Categories quick-pick.
+  The sub-levels stay one tap away in Categories; setup does not fire 180
+  creates at a chemist on a slow line.
+- Only a pharmacy sees any of this. The same components render the grocery,
+  butchery, food and service tills unchanged.
+
 - **Outside the till.** The side menu's Pharmacy section lists the page's
   sections under the same names as the page's tabs (grouped Stock, Dispensing,
   Records). The new-product form gains one checkbox, "This is a medicine";
@@ -538,6 +582,21 @@ motion itself, and the page with a real 5,000-product pack, were not seen.
 - Onboarding ticks each slice as it lands. The aisles appear as buttons to
   keep or skip a whole aisle in one tap; a running tally shows what is
   ticked and what is left out.
+- **A pharmacist's pack is filed by what it treats.** When the catalog category
+  has no tenant match, a chemist's rows fall back to the therapeutic class
+  named by the product's generic ("ABRICET-10 (CETIRIZINE)" → Allergy), then
+  to a brand map built from the pack's own "BRAND (GENERIC)" rows plus a
+  curated set of well-known chemist brands (Augmentin, Candid, Durex, …).
+  A brand the map does not know, and a name with no recognisable generic, stay
+  unclassified rather than being guessed. The row picker, the review preview,
+  the saved import, the fast "Import all" path and the first-run pack drawer
+  all read the same suggestion, and the toolbar offers "Set category for N…"
+  to file a whole selection at once.
+- **A pharmacy import does not refill the coarse buckets.** The catalog's
+  `Pharmaceuticals` / `Vital Therapeutics` / `Medical Supplies` categories are
+  not counter classes, so a chemist's unmatched rows stay uncategorized for the
+  suggestion and the bulk setter. The review dialog's "Create missing
+  categories" still turns that creation back on deliberately.
 - Motion: onboarding is a first-time moment, so it has the delight budget.
   Boxes drop onto the shelf (260ms, 50ms stagger), the bay in progress
   breathes at a constant pace, the sentence settles in when it changes,

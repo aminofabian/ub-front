@@ -46,6 +46,7 @@ const {
   tillGenericLine,
   tillMedicineBlocked,
   offlineDispensingCheck,
+  pharmacyTillQuickPicks,
 } = await import("./pharmacy-till");
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -71,6 +72,31 @@ describe("till medicine display", () => {
     expect(tillMedicineBlocked({ ...base, status: "needs_record" })).toBe(false);
     expect(tillMedicineBlocked({ ...base, status: "unclassified" })).toBe(true);
     expect(tillMedicineBlocked({ ...base, status: "controlled_blocked" })).toBe(true);
+  });
+});
+
+describe("pharmacy quick picks", () => {
+  test("puts the chemist's everyday categories first", () => {
+    const roots = [
+      { id: "1", name: "Vitamins & supplements" },
+      { id: "2", name: "Beverages" },
+      { id: "3", name: "Antibiotics" },
+      { id: "4", name: "Pain & fever" },
+    ];
+    expect(pharmacyTillQuickPicks(roots, 3).map((node) => node.name)).toEqual([
+      "Pain & fever",
+      "Antibiotics",
+      "Vitamins & supplements",
+    ]);
+  });
+
+  test("falls back to the shop's own categories and caps the row", () => {
+    const roots = Array.from({ length: 10 }, (_, i) => ({ id: String(i), name: `Cat ${i}` }));
+    expect(pharmacyTillQuickPicks(roots, 4)).toHaveLength(4);
+  });
+
+  test("matches a category name without case", () => {
+    expect(pharmacyTillQuickPicks([{ id: "a", name: "ANTIBIOTICS" }], 8)[0]?.id).toBe("a");
   });
 });
 

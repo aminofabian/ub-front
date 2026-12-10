@@ -20,6 +20,8 @@ const shop = {
   failTables: false,
   pictures: [] as { id: string; name: string }[],
   failPictures: false,
+  categories: [] as { id: string; name: string; slug: string; active: boolean }[],
+  failCategory: false,
 };
 
 mock.module("@/lib/api", () => ({
@@ -31,6 +33,24 @@ mock.module("@/lib/api", () => ({
   updateBusiness: async () => undefined,
   fetchItemTypes: async () => [],
   createItemType: async () => undefined,
+  fetchCategories: async () => shop.categories,
+  createCategory: async ({ name }: { name: string }) => {
+    if (shop.failCategory) {
+      throw new Error("Categories are not available.");
+    }
+    const category = {
+      id: `cat-${shop.categories.length + 1}`,
+      name,
+      slug: name
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, ""),
+      active: true,
+    };
+    shop.categories.push(category);
+    return category;
+  },
   updateMyBranding: async () => undefined,
   updateMe: async () => undefined,
   fetchOnboardingState: async () => ({ status: "pending", step: 1 }),
@@ -136,10 +156,8 @@ describe("food setup writes the kitchen and first dishes", () => {
     shop.failTables = false;
     shop.pictures.length = 0;
     shop.failPictures = false;
-  });
-
-  afterAll(() => {
-    mock.restore();
+    shop.categories.length = 0;
+    shop.failCategory = false;
   });
 
   it("creates the stations and dishes, priced and sent to the first station", async () => {
@@ -337,4 +355,85 @@ describe("food setup writes the kitchen and first dishes", () => {
     expect(shop.stations).toHaveLength(0);
     expect(shop.items).toHaveLength(0);
   });
+});
+
+const pharmacyAnswers: OnboardingQuestionnaireAnswers = {
+  ...foodAnswers,
+  storeTypes: ["pharmacy"],
+  foodStations: [],
+  foodMenuItems: [],
+};
+
+describe("pharmacy setup plants the counter categories", () => {
+  beforeEach(() => {
+    shop.categories.length = 0;
+    shop.failCategory = false;
+  });
+
+  it("creates the therapeutic counters once, so a retry adds nothing", async () => {
+    shop.categories.push({
+      id: "cat-existing",
+      name: "Antibiotics",
+      slug: "antibiotics",
+      active: true,
+    });
+
+    const first = await applyOnboardingQuestionnaire(pharmacyAnswers, {
+      business: null,
+    });
+    expect(first.completed).toBe(true);
+    expect(
+      first.phases.some(
+        (phase) => phase.phase === "categories" && phase.status === "done",
+      ),
+    ).toBe(true);
+    // The existing counter is kept, not duplicated.
+    expect(
+      shop.categories.filter((category) => category.slug === "antibiotics"),
+    ).toHaveLength(1);
+    expect(shop.categories.map((category) => category.name)).toContain(
+      "Analgesics",
+    );
+    expect(shop.categories.map((category) => category.name)).toContain(
+      "Vitamins & supplements",
+    );
+
+    const count = shop.categories.length;
+    const again = await applyOnboardingQuestionnaire(pharmacyAnswers, {
+      business: null,
+    });
+    expect(again.completed).toBe(true);
+    expect(shop.categories).toHaveLength(count);
+  });
+
+  it("does not tree a shop that is only a mini-mart", async () => {
+    const result = await applyOnboardingQuestionnaire(
+      { ...pharmacyAnswers, storeTypes: ["mini-mart"] },
+      { business: null },
+    );
+
+    expect(result.completed).toBe(true);
+    expect(
+      result.phases.some(
+        (phase) => phase.phase === "categories" && phase.status === "skipped",
+      ),
+    ).toBe(true);
+    expect(shop.categories).toHaveLength(0);
+  });
+
+  it("a refused counter becomes a warning, not a failed setup", async () => {
+    shop.failCategory = true;
+
+    const result = await applyOnboardingQuestionnaire(pharmacyAnswers, {
+      business: null,
+    });
+
+    expect(result.completed).toBe(true);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain("Categories");
+  });
+});
+
+afterAll(() => {
+  mock.restore();
 });
