@@ -1,13 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { Pencil, Plus, X } from "lucide-react";
+import { Pencil, Plus, Table2 } from "lucide-react";
 
 import { formatMoneyAmount } from "@/components/cashier/count-up-money";
-import { KioskWaveLine } from "@/components/ui/kiosk-wave";
 import {
   CART_STALE_MS,
-  CART_VERY_STALE_MS,
   MAX_CARTS,
 } from "@/lib/cart-session";
 import type { RestaurantTableRecord } from "@/lib/restaurant-api";
@@ -46,11 +44,10 @@ type CashierTableRailProps = {
   canCreateCart: boolean;
   onCreateCart: () => void;
   onSwitchCart: (id: string) => void;
-  onRemoveCart: (id: string) => void;
   /**
-   * The branch's real tables, from the restaurant floor. When this is a list —
-   * even an empty one — the rail works in tables mode; when it is undefined the
-   * house has no floor and the open sales are shown as numbered lanes.
+   * The branch's real tables, from the restaurant floor. A non-empty list puts
+   * the rail in tables mode; an empty one (or none at all) keeps sale tabs,
+   * each drawn as a table until the floor's tables exist.
    */
   tables?: RestaurantTableRecord[] | null;
   tablesLoading?: boolean;
@@ -66,21 +63,13 @@ type CashierTableRailProps = {
 /** Labels the till generates for a tab with no customer and no ticket yet. */
 const GENERIC_TAB_LABEL = /^(sale|new sale)$/i;
 
-/** Under three quarters of an hour a table is just busy, not sitting. */
-const TABLE_AGE_QUIET_MS = 45 * 60 * 1000;
-
-function tableAgeLabel(ageMs: number): string | null {
-  if (!Number.isFinite(ageMs) || ageMs < TABLE_AGE_QUIET_MS) return null;
-  const minutes = Math.round(ageMs / 60000);
-  if (minutes < 60) return `${minutes}m`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
-}
+/** The active tab wears the counter's colour and a pointed right edge. */
+const ACTIVE_TAB_CLIP =
+  "[clip-path:polygon(0_0,calc(100%_-_8px)_0,100%_50%,calc(100%_-_8px)_100%,0_100%)]";
 
 function laneTitle(tab: CashierTableRailTab): string {
   if (tab.tableName?.trim()) return tab.tableName.trim();
-  if (tab.kind === "empty") return "Free table";
+  if (tab.kind === "empty") return "New tab";
   const label = tab.label?.trim() ?? "";
   if (!label || GENERIC_TAB_LABEL.test(label)) return "Walk-in";
   return label;
@@ -92,11 +81,7 @@ function tabRole(tab: CashierTableRailTab | null, isActive: boolean): string {
   if (isActive) return "On screen";
   if (!tab || tab.kind === "empty") return "Free";
   if (tab.kind === "held") {
-    return tab.ageMs >= CART_VERY_STALE_MS
-      ? "Stale"
-      : tab.ageMs >= CART_STALE_MS
-        ? "Sitting a while"
-        : "Parked";
+    return tab.ageMs >= CART_STALE_MS ? "Sitting a while" : "Parked";
   }
   return "Open";
 }
@@ -141,12 +126,13 @@ export function tableRailRows(
 }
 
 /**
- * The bar till: one row per table, in a column down the shelf.
+ * The bar till's first column: a thin list of tables, or of sale tabs while the
+ * floor has no tables yet.
  *
- * With a floor (`tables` passed) the rows are the shop's own tables — the same
- * ones the restaurant floor names, seats, pictures and takes out of use — and
- * each row carries the till's bill for that table. A house with no floor keeps
- * the same rail as numbered sale lanes, so the template still works anywhere.
+ * A tenant with tables on its floor lists those — the same rows the restaurant
+ * floor names, seats and pictures — and any bill that is not at a table (a
+ * customer standing at the bar) sits under them as a tab. Until a table exists,
+ * every open bill is drawn as one, so the column still reads as the room.
  */
 export function CashierTableRail({
   tabs,
@@ -155,7 +141,6 @@ export function CashierTableRail({
   canCreateCart,
   onCreateCart,
   onSwitchCart,
-  onRemoveCart,
   tables,
   tablesLoading = false,
   canManageTables = false,
@@ -164,18 +149,31 @@ export function CashierTableRail({
   onEditTable,
   className,
 }: CashierTableRailProps) {
-  const floorMode = Array.isArray(tables);
   const activeTables = (tables ?? []).filter((t) => t.active);
+  // Tables mode only once the floor actually has tables; until then a sale tab
+  // is what a table looks like.
+  const floorMode = activeTables.length > 0;
   const laneRows = tableRailRows(tabs);
-  // One bill per table. If a restored draft brought a second, it is shown rather
-  // than swallowed: money never disappears from the rail.
+
+  // One bill per table. A second bill that also names it (a restored draft) is
+  // listed rather than swallowed: money never disappears from the rail.
   const firstTabByTable = new Map<string, string>();
   for (const t of tabs) {
     if (t.tableId && !firstTabByTable.has(t.tableId)) {
       firstTabByTable.set(t.tableId, t.id);
     }
   }
-  const orphanTabs = floorMode
+  const tabAt = (tableId: string) =>
+    tabs.find((t) => t.id === firstTabByTable.get(tableId)) ?? null;
+
+  /** Bills not at a table: a tab at the bar, or a table that left the floor. */
+  const tabBills = floorMode
+    ? tabs.filter(
+        (t) =>
+          !t.tableId && (t.kind !== "empty" || t.id === activeCartId),
+      )
+    : [];
+  const orphans = floorMode
     ? tabs.filter(
         (t) =>
           t.tableId &&
@@ -184,87 +182,114 @@ export function CashierTableRail({
       )
     : [];
 
-  const tabAt = (tableId: string) =>
-    tabs.find((t) => t.id === firstTabByTable.get(tableId)) ?? null;
-  const openTabs = floorMode
-    ? activeTables
-        .map((t) => tabAt(t.id))
-        .filter(
-          (t): t is CashierTableRailTab => t != null && t.kind !== "empty",
-        )
-    : laneRows.filter((r) => r.tab.kind !== "empty").map((r) => r.tab);
-  const total = floorMode ? activeTables.length + orphanTabs.length : laneRows.length;
-  const onTables = openTabs.reduce(
-    (sum, t) => sum + (Number.isFinite(t.grandTotal) ? t.grandTotal : 0),
-    0,
-  );
+  const openCount = floorMode
+    ? activeTables.filter((t) => {
+        const tab = tabAt(t.id);
+        return tab != null && tab.kind !== "empty";
+      }).length +
+      tabBills.filter((t) => t.kind !== "empty").length +
+      orphans.filter((t) => t.kind !== "empty").length
+    : laneRows.filter((r) => r.tab.kind !== "empty").length;
+  const total = floorMode
+    ? activeTables.length + tabBills.length + orphans.length
+    : laneRows.length;
 
-  // Areas are the floor's own grouping ("Terrace", "Bar counter"); unset last.
-  const groups: { area: string; entries: RestaurantTableRecord[] }[] = [];
-  for (const table of activeTables) {
-    const area = (table.area ?? "").trim();
-    const group = groups.find((g) => g.area === area);
-    if (group) group.entries.push(table);
-    else groups.push({ area, entries: [table] });
-  }
-
-  const billLine = (tab: CashierTableRailTab) => {
-    const age = tableAgeLabel(tab.ageMs);
-    if (tab.mpesa === "paid") return "Paid";
-    if (tab.mpesa === "listening") return "M-Pesa…";
-    if (tab.kind === "empty") return "Tap to open";
-    return `${tab.itemCount} ${tab.itemCount === 1 ? "item" : "items"}${
-      age ? ` · ${age}` : ""
-    }`;
-  };
+  const onTables = floorMode
+    ? [
+        ...activeTables.map((t) => tabAt(t.id)),
+        ...tabBills,
+        ...orphans,
+      ].reduce(
+        (sum, t) =>
+          sum +
+          (t && t.kind !== "empty" && Number.isFinite(t.grandTotal)
+            ? t.grandTotal
+            : 0),
+        0,
+      )
+    : laneRows.reduce(
+        (sum, r) =>
+          sum +
+          (r.tab.kind !== "empty" && Number.isFinite(r.tab.grandTotal)
+            ? r.tab.grandTotal
+            : 0),
+        0,
+      );
 
   const amountFor = (tab: CashierTableRailTab | null) =>
     tab && Number.isFinite(tab.grandTotal) ? tab.grandTotal : 0;
 
-  /** One row of the floor: the table's own name, picture and seats. */
-  const renderTableRow = (
-    table: RestaurantTableRecord,
+  /** A floor exists even when it has no tables: the column says Tables either way. */
+  const hasFloor = Array.isArray(tables);
+
+  const rowChrome = (isActive: boolean, empty: boolean) =>
+    cn(
+      "pos-market-ticket group relative flex items-center gap-1 border transition-colors",
+      isActive
+        ? cn(
+            "border-transparent bg-[var(--pos-primary)] pr-3 text-[var(--pos-primary-ink)]",
+            ACTIVE_TAB_CLIP,
+          )
+        : cn(
+            "pr-1.5",
+            empty
+              ? "border-dashed border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-transparent hover:border-[color-mix(in_srgb,var(--pos-primary)_40%,transparent)]"
+              : "border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_9%,transparent)] bg-[color-mix(in_srgb,var(--card)_66%,transparent)] hover:border-[color-mix(in_srgb,var(--pos-primary)_38%,transparent)]",
+          ),
+    );
+
+  const secondLine = (
     tab: CashierTableRailTab | null,
+    label: string,
+    isActive: boolean,
   ) => {
+    const hasBill = tab != null && tab.kind !== "empty";
+    const paid = tab?.mpesa === "paid";
+    const listening = tab?.mpesa === "listening";
+    return (
+      <span className="mt-0.5 flex items-baseline justify-between gap-1">
+        <span className="shrink-0 font-heading text-[13px] font-semibold leading-none tabular-nums">
+          {hasBill ? formatMoneyAmount(amountFor(tab)) : "—"}
+        </span>
+        <span
+          className={cn(
+            "truncate text-[9px] font-semibold uppercase tracking-[0.05em] tabular-nums",
+            isActive
+              ? "opacity-75"
+              : paid || listening
+                ? "text-[var(--pos-primary)]"
+                : "text-muted-foreground",
+          )}
+        >
+          {hasBill ? `\u00d7${tab!.itemCount}` : label}
+        </span>
+      </span>
+    );
+  };
+
+  const tableRow = (table: RestaurantTableRecord) => {
+    const tab = tabAt(table.id);
     const isActive = Boolean(tab) && tab!.id === activeCartId;
     const hasBill = tab != null && tab.kind !== "empty";
-    const role = tabRole(tab, isActive);
-    const amount = amountFor(tab);
-    const customer =
-      tab && !GENERIC_TAB_LABEL.test(tab.label ?? "") && tab.label !== table.name
-        ? tab.label
-        : null;
-    const seats = table.capacity
-      ? `${table.capacity} seat${table.capacity === 1 ? "" : "s"}`
-      : null;
-    const facts = [customer, seats].filter(Boolean).join(" · ");
-    const aside = hasBill ? billLine(tab!) : tab ? "Tap to open" : "Free";
     return (
       <div
+        key={table.id}
         data-active={isActive ? "true" : "false"}
         data-cart-tab={tab?.id}
         data-table-id={table.id}
-        className={cn(
-          "pos-market-ticket group relative flex items-center gap-1.5 border py-1.5 pl-1.5 pr-1 transition-colors",
-          isActive
-            ? "border-[var(--pos-primary)] bg-[var(--pos-primary)] text-[var(--pos-primary-ink)] shadow-[0_10px_22px_-16px_color-mix(in_srgb,var(--pos-primary)_85%,transparent)]"
-            : "border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)] bg-[color-mix(in_srgb,var(--card)_68%,transparent)] hover:border-[color-mix(in_srgb,var(--pos-primary)_38%,transparent)]",
-          tab?.mpesa === "paid" && !isActive && cartTabMotion.paid,
-        )}
+        className={cn(rowChrome(isActive, false), "py-1 pl-1")}
       >
         <button
           type="button"
           aria-current={isActive ? "true" : undefined}
           aria-label={
             hasBill
-              ? `${table.name} · ${role} · ${tab!.itemCount} ${
-                  tab!.itemCount === 1 ? "item" : "items"
-                } · ${formatMoneyAmount(amount)} ${currency}`
+              ? `${table.name} · ${tabRole(tab, isActive)} · ${formatMoneyAmount(amountFor(tab))} ${currency}`
               : `${table.name} · Free`
           }
           title={
             hasBill
-              ? `${table.name} · ${formatMoneyAmount(amount)} ${currency}`
+              ? `${table.name} · ${formatMoneyAmount(amountFor(tab))} ${currency}`
               : `${table.name} · Tap to open a bill`
           }
           onClick={() =>
@@ -272,12 +297,12 @@ export function CashierTableRail({
               ? onSwitchCart(tab.id)
               : onOpenTable?.({ id: table.id, name: table.name })
           }
-          className="pos-press flex min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none"
+          className="pos-press flex min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline-none"
         >
           <span
             aria-hidden
             className={cn(
-              "relative flex size-9 shrink-0 items-center justify-center overflow-hidden border",
+              "relative flex size-7 shrink-0 items-center justify-center overflow-hidden border",
               isActive
                 ? "border-[color-mix(in_srgb,var(--pos-primary-ink)_30%,transparent)] bg-[color-mix(in_srgb,var(--pos-primary-ink)_14%,transparent)]"
                 : "border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-[color-mix(in_srgb,var(--pos-ink,#1c1915)_4%,transparent)]",
@@ -288,14 +313,14 @@ export function CashierTableRail({
                 src={table.imageUrl}
                 alt=""
                 fill
-                sizes="36px"
+                sizes="28px"
                 unoptimized
                 className="object-cover"
               />
             ) : (
               <span
                 className={cn(
-                  "text-[14px] leading-none",
+                  "text-[13px] leading-none",
                   isActive
                     ? "text-[var(--pos-primary-ink)]"
                     : "text-[var(--pos-primary)]",
@@ -314,123 +339,73 @@ export function CashierTableRail({
               <span
                 aria-hidden
                 className={cn(
-                  "size-1.5 shrink-0 rounded-full",
+                  "size-1 shrink-0 rounded-full",
                   statusDotClass(tab, isActive),
                 )}
               />
-              <span className="truncate text-[12px] font-semibold leading-tight">
+              <span className="truncate text-[11.5px] font-semibold leading-tight">
                 {table.name}
               </span>
-              {hasBill &&
-              (tab!.syncStatus === "error" || tab!.syncStatus === "conflict") ? (
-                <span
-                  aria-label="Not synced"
-                  title="This bill is not synced to the server"
-                  className="size-1.5 shrink-0 bg-red-500"
-                />
-              ) : null}
             </span>
-            <span className="mt-0.5 flex items-baseline justify-between gap-1">
-              <span
-                className={cn(
-                  "min-w-0 flex-1 truncate text-[10px] leading-tight",
-                  isActive ? "opacity-75" : "text-muted-foreground",
-                )}
-              >
-                {hasBill && facts ? facts : aside}
-              </span>
-              {hasBill ? (
-                <span className="shrink-0 font-heading text-[14px] font-semibold leading-none tabular-nums">
-                  {formatMoneyAmount(amount)}
-                </span>
-              ) : null}
-            </span>
+            {secondLine(
+              tab,
+              table.capacity
+                ? `${table.capacity} seat${table.capacity === 1 ? "" : "s"}`
+                : "Free",
+              isActive,
+            )}
           </span>
         </button>
-        <span className="flex shrink-0 flex-col items-center">
-          {canManageTables ? (
-            <button
-              type="button"
-              onClick={() => onEditTable?.(table)}
-              aria-label={`Change ${table.name}`}
-              title={`Name, seats, picture or use for ${table.name}`}
-              className={cn(
-                "flex size-5 items-center justify-center transition-opacity focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--pos-primary)]",
-                isActive
-                  ? "text-[var(--pos-primary-ink)] opacity-55 hover:opacity-100"
-                  : "text-muted-foreground opacity-0 group-hover:opacity-80 group-focus-within:opacity-80 hover:opacity-100",
-              )}
-            >
-              <Pencil className="size-3" />
-            </button>
-          ) : null}
-          {tab && tabs.length > 1 ? (
-            <button
-              type="button"
-              onClick={() => onRemoveCart(tab.id)}
-              aria-label={`Clear ${table.name}`}
-              title={`Clear ${table.name} and its bill`}
-              className={cn(
-                "flex size-5 items-center justify-center transition-opacity focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--pos-primary)]",
-                isActive
-                  ? "text-[var(--pos-primary-ink)] opacity-55 hover:opacity-100"
-                  : "text-muted-foreground opacity-0 group-hover:opacity-80 group-focus-within:opacity-80 hover:opacity-100",
-              )}
-            >
-              <X className="size-3" />
-            </button>
-          ) : null}
-        </span>
-        {isActive ? (
-          <KioskWaveLine className="pointer-events-none absolute inset-x-2 bottom-[2px] h-[4px] text-[var(--pos-primary-ink)] opacity-30" />
+        {canManageTables ? (
+          <button
+            type="button"
+            onClick={() => onEditTable?.(table)}
+            aria-label={`Change ${table.name}`}
+            title={`Name, seats, picture or use for ${table.name}`}
+            className={cn(
+              "flex size-4 shrink-0 items-center justify-center opacity-0 transition-opacity group-hover:opacity-80 group-focus-within:opacity-80 focus-visible:opacity-100 focus-visible:outline-none",
+              isActive ? "text-[var(--pos-primary-ink)]" : "text-muted-foreground",
+            )}
+          >
+            <Pencil className="size-3" />
+          </button>
         ) : null}
       </div>
     );
   };
 
-  /** One row of a till with no floor: a numbered sale lane. */
-  const renderLaneRow = (tab: CashierTableRailTab, no: number) => {
+  const tabRow = (tab: CashierTableRailTab, label: string, no?: number) => {
     const isActive = tab.id === activeCartId;
     const hasBill = tab.kind !== "empty";
-    const role = tabRole(tab, isActive);
-    const amount = amountFor(tab);
-    const name = laneTitle(tab);
-    const aside = billLine(tab);
+    const name = label;
     return (
       <div
+        key={tab.id}
         data-active={isActive ? "true" : "false"}
         data-cart-tab={tab.id}
         data-table-no={no}
-        className={cn(
-          "pos-market-ticket group relative border transition-colors",
-          isActive
-            ? "border-[var(--pos-primary)] bg-[var(--pos-primary)] text-[var(--pos-primary-ink)] shadow-[0_10px_22px_-16px_color-mix(in_srgb,var(--pos-primary)_85%,transparent)]"
-            : tab.kind === "empty"
-              ? "border-dashed border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-transparent hover:border-[color-mix(in_srgb,var(--pos-primary)_40%,transparent)]"
-              : "border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)] bg-[color-mix(in_srgb,var(--card)_68%,transparent)] hover:border-[color-mix(in_srgb,var(--pos-primary)_38%,transparent)]",
-          tab.mpesa === "paid" && !isActive && cartTabMotion.paid,
-        )}
+        className={cn(rowChrome(isActive, tab.kind === "empty"), "py-1 pl-1")}
       >
         <button
           type="button"
           aria-current={isActive ? "true" : undefined}
           aria-label={
             hasBill
-              ? `${name} · ${role} · ${tab.itemCount} items · ${formatMoneyAmount(amount)} ${currency}`
-              : `${name} · ${role}`
+              ? `${name} · ${tabRole(tab, isActive)} · ${formatMoneyAmount(amountFor(tab))} ${currency}`
+              : `${name} · ${tabRole(tab, isActive)}`
           }
           title={
             hasBill
-              ? `${name} · ${formatMoneyAmount(amount)} ${currency}`
-              : `${name} · ${role}`
+              ? `${name} · ${formatMoneyAmount(amountFor(tab))} ${currency}`
+              : `${name} · ${tabRole(tab, isActive)}`
           }
           onClick={() => onSwitchCart(tab.id)}
-          className="pos-press flex w-full items-start gap-2 py-2 pl-1.5 pr-6 text-left focus-visible:outline-none"
+          className="pos-press flex min-w-0 flex-1 items-center gap-1.5 text-left focus-visible:outline-none"
         >
           <span
             aria-hidden
             className={cn(
-              "flex h-7 w-7 shrink-0 items-center justify-center border text-[11px] font-semibold leading-none tabular-nums",
+              "flex size-7 shrink-0 items-center justify-center border text-[10px] font-semibold leading-none tabular-nums",
               isActive
                 ? "border-[color-mix(in_srgb,var(--pos-primary-ink)_32%,transparent)] bg-[color-mix(in_srgb,var(--pos-primary-ink)_15%,transparent)]"
                 : "border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-[color-mix(in_srgb,var(--pos-ink,#1c1915)_4%,transparent)] text-muted-foreground",
@@ -439,224 +414,154 @@ export function CashierTableRail({
               fontFamily: "var(--font-geist-mono), ui-monospace, monospace",
             }}
           >
-            {String(no).padStart(2, "0")}
+            {String(no ?? 1).padStart(2, "0")}
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex items-center gap-1">
               <span
                 aria-hidden
                 className={cn(
-                  "size-1.5 shrink-0 rounded-full",
+                  "size-1 shrink-0 rounded-full",
                   statusDotClass(tab, isActive),
                 )}
               />
               <span
                 className={cn(
-                  "truncate text-[12px] font-semibold leading-tight",
+                  "truncate text-[11.5px] font-semibold leading-tight",
                   tab.kind === "empty" && !isActive && "text-muted-foreground",
                 )}
               >
                 {name}
               </span>
-              {hasBill &&
-              (tab.syncStatus === "error" || tab.syncStatus === "conflict") ? (
-                <span
-                  aria-label="Not synced"
-                  title="This sale is not synced to the server"
-                  className="size-1.5 shrink-0 bg-red-500"
-                />
-              ) : null}
             </span>
-            {hasBill ? (
-              <span className="mt-1 flex items-baseline justify-between gap-1">
-                <span className="font-heading text-[15px] font-semibold leading-none tabular-nums">
-                  {formatMoneyAmount(amount)}
-                </span>
-                <span
-                  className={cn(
-                    "shrink-0 text-[9px] font-semibold uppercase tracking-[0.06em] tabular-nums",
-                    isActive
-                      ? "opacity-70"
-                      : tab.kind === "held" && tab.ageMs >= CART_STALE_MS
-                        ? "text-rose-600"
-                        : "text-muted-foreground",
-                  )}
-                >
-                  {aside}
-                </span>
-              </span>
-            ) : (
-              <span
-                className={cn(
-                  "mt-1 block truncate text-[10px] leading-tight",
-                  isActive ? "opacity-70" : "text-muted-foreground",
-                )}
-              >
-                {aside}
-              </span>
-            )}
+            {secondLine(tab, "Free", isActive)}
           </span>
         </button>
-        {tabs.length > 1 ? (
-          <button
-            type="button"
-            onClick={() => onRemoveCart(tab.id)}
-            aria-label={`Clear ${name}`}
-            title={`Clear ${name} and its bill`}
-            className={cn(
-              "absolute right-0.5 top-0.5 flex size-5 items-center justify-center transition-opacity focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--pos-primary)]",
-              isActive
-                ? "text-[var(--pos-primary-ink)] opacity-60 hover:opacity-100"
-                : "text-muted-foreground opacity-0 group-hover:opacity-80 group-focus-within:opacity-80 hover:opacity-100",
-            )}
-          >
-            <X className="size-3" />
-          </button>
-        ) : null}
-        {isActive ? (
-          <KioskWaveLine className="pointer-events-none absolute inset-x-2 bottom-[2px] h-[4px] text-[var(--pos-primary-ink)] opacity-30" />
-        ) : null}
       </div>
     );
   };
 
-  const footerButton = (
-    onClick: (() => void) | undefined,
-    disabled: boolean,
-    label: string,
-    title: string,
-  ) => (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      title={title}
-      className={cn(
-        "pos-press flex h-9 w-full items-center justify-center gap-1.5 border border-dashed px-2 text-[11px] font-semibold transition-colors",
-        "focus-visible:outline-none focus-visible:border-[var(--pos-primary)]",
-        disabled
-          ? "cursor-not-allowed border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)] text-muted-foreground/60"
-          : "border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_16%,transparent)] text-[var(--pos-ink,#1c1915)] hover:border-[var(--pos-primary)] hover:text-[var(--pos-primary)] dark:text-foreground",
-      )}
-    >
-      <Plus className="size-3.5 shrink-0" aria-hidden />
-      <span className="truncate">{label}</span>
-    </button>
-  );
+  const freshBillLabel = floorMode ? "New tab" : "New table";
 
   return (
     <aside
-      aria-label={floorMode ? "Bar tables" : "Open sales"}
+      aria-label={floorMode ? "Bar tables" : "Sale tabs"}
       className={cn(
-        "hidden min-h-0 shrink-0 self-stretch xl:flex xl:w-[15.5rem] 2xl:w-[16.5rem]",
+        "hidden min-h-0 shrink-0 self-stretch xl:flex xl:w-[11.75rem] 2xl:w-[12.75rem]",
         className,
       )}
     >
       <div className="pos-market-receipt flex h-full max-h-full min-h-0 flex-col overflow-hidden border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)] dark:border-border/40">
-        <div className="shrink-0 px-3 pb-2 pt-2.5">
+        <div className="shrink-0 px-2 pb-1.5 pt-2">
           <div className="flex items-baseline justify-between gap-1">
-            <h2 className="pos-market-section-label text-[1.05rem] leading-none">
-              {floorMode ? "Tables" : "Sales"}
+            <h2 className="pos-market-section-label text-[0.95rem] leading-none">
+              {hasFloor ? "Tables" : "Sales"}
             </h2>
-            <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.12em] tabular-nums text-muted-foreground">
-              {floorMode && tablesLoading ? "Loading…" : `${openTabs.length}/${total} in use`}
+            <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.08em] tabular-nums text-muted-foreground">
+              {tablesLoading && floorMode
+                ? "…"
+                : `${openCount}/${total}`}
             </span>
           </div>
-          {openTabs.length > 0 ? (
-            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1">
-              <span className="font-heading text-[1.15rem] font-semibold leading-none tabular-nums text-[var(--pos-ink,#1c1915)] dark:text-foreground">
+          {onTables > 0 ? (
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-1">
+              <span className="font-heading text-[1rem] font-semibold leading-none tabular-nums text-[var(--pos-ink,#1c1915)] dark:text-foreground">
                 {formatMoneyAmount(onTables)}
               </span>
-              <span className="text-[9px] font-semibold uppercase tracking-[0.1em] text-muted-foreground">
-                {currency} {floorMode ? "on tables" : "on sales"}
+              <span className="text-[8.5px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                {currency}
               </span>
             </p>
           ) : (
-            <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-              {floorMode
-                ? activeTables.length === 0 && !tablesLoading
-                  ? "No tables yet. Add the first one below."
-                  : "Every table is free. Tap one to open a bill."
-                : "Nothing is open. Tap a product to start a sale."}
+            <p className="mt-1 text-[10px] leading-snug text-muted-foreground">
+              {hasFloor
+                ? "No tables yet — open one."
+                : "Nothing is open."}
             </p>
           )}
-          <KioskWaveLine className="mt-2 h-[5px] w-full text-[var(--pos-primary)] opacity-30" />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-1.5 pb-1">
-          <ul className="space-y-1">
-            {floorMode ? (
-              groups.map((group, gi) => (
-                <li
-                  key={`area-${group.area || "floor"}`}
-                  className={cn(gi > 0 && "pt-1.5")}
-                >
-                  {group.area ? (
-                    <p className="mb-1 px-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
-                      {group.area}
-                    </p>
-                  ) : null}
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-1 pb-1">
+          {floorMode ? (
+            <>
+              <ul className="space-y-1">
+                {activeTables.map((table) => (
+                  <li key={table.id} className="animate-pos-line-in">
+                    {tableRow(table)}
+                  </li>
+                ))}
+              </ul>
+              {tabBills.length > 0 || orphans.length > 0 ? (
+                <div className="mt-2">
+                  <p className="mb-1 px-0.5 text-[8.5px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                    Tabs
+                  </p>
                   <ul className="space-y-1">
-                    {group.entries.map((table) => (
-                      <li key={table.id} className="animate-pos-line-in">
-                        {renderTableRow(table, tabAt(table.id))}
-                      </li>
-                    ))}
+                    {tabBills.map((tab) => {
+                      const no = laneRows.find((r) => r.tab.id === tab.id)?.no;
+                      return (
+                        <li key={tab.id} className="animate-pos-line-in">
+                          {tabRow(tab, laneTitle(tab), no)}
+                        </li>
+                      );
+                    })}
+                    {orphans.map((tab) => {
+                      const no = laneRows.find((r) => r.tab.id === tab.id)?.no;
+                      return (
+                        <li key={tab.id} className="animate-pos-line-in">
+                          {tabRow(tab, tab.tableName || laneTitle(tab), no)}
+                        </li>
+                      );
+                    })}
                   </ul>
-                </li>
-              ))
-            ) : (
-              laneRows.map(({ tab, no }) => (
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <ul className="space-y-1">
+              {laneRows.map(({ tab, no }) => (
                 <li key={tab.id} className="animate-pos-line-in">
-                  {renderLaneRow(tab, no)}
+                  {tabRow(tab, laneTitle(tab), no)}
                 </li>
-              ))
-            )}
-
-            {floorMode && tablesLoading && activeTables.length === 0
-              ? [0, 1, 2].map((i) => (
-                  <li
-                    key={`table-skeleton-${i}`}
-                    className="h-[3.4rem] animate-pulse border border-dashed border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)]"
-                  />
-                ))
-              : null}
-
-            {floorMode && orphanTabs.length > 0 ? (
-              <li className="pt-2">
-                <p className="mb-1 px-0.5 text-[9px] font-semibold uppercase tracking-[0.16em] text-rose-600">
-                  Table no longer on the floor
-                </p>
-                <ul className="space-y-1">
-                  {orphanTabs.map((tab) => (
-                    <li key={tab.id} className="animate-pos-line-in">
-                      {renderLaneRow(tab, laneRows.find((r) => r.tab.id === tab.id)?.no ?? 1)}
-                    </li>
-                  ))}
-                </ul>
-              </li>
-            ) : null}
-          </ul>
+              ))}
+            </ul>
+          )}
         </div>
 
-        <div className="shrink-0 border-t border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)] p-1.5 dark:border-border/40">
-          {floorMode
-            ? canManageTables || activeTables.length === 0
-              ? footerButton(
-                  onNewTable,
-                  !canManageTables,
-                  "New table",
-                  canManageTables
-                    ? "Create a table on the floor and open its bill"
-                    : "Only an owner or manager can add tables",
-                )
-              : null
-            : footerButton(
-                onCreateCart,
-                !canCreateCart,
-                canCreateCart ? "New sale" : `All ${MAX_CARTS} sales in use`,
-                "Open another sale beside this one",
-              )}
+        <div className="flex shrink-0 items-stretch gap-1 border-t border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_8%,transparent)] p-1.5 dark:border-border/40">
+          <button
+            type="button"
+            onClick={onCreateCart}
+            disabled={!canCreateCart}
+            title={
+              floorMode
+                ? "Open a tab that is not at a table"
+                : "Open a sale; it shows here as a table"
+            }
+            className={cn(
+              "pos-press flex h-8 min-w-0 flex-1 items-center justify-center gap-1 border border-dashed px-1.5 text-[10.5px] font-semibold transition-colors",
+              "focus-visible:outline-none focus-visible:border-[var(--pos-primary)]",
+              canCreateCart
+                ? "border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_16%,transparent)] text-[var(--pos-ink,#1c1915)] hover:border-[var(--pos-primary)] hover:text-[var(--pos-primary)] dark:text-foreground"
+                : "cursor-not-allowed border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)] text-muted-foreground/60",
+            )}
+          >
+            <Plus className="size-3 shrink-0" aria-hidden />
+            <span className="truncate">
+              {canCreateCart ? freshBillLabel : `All ${MAX_CARTS}`}
+            </span>
+          </button>
+          {canManageTables ? (
+            <button
+              type="button"
+              onClick={onNewTable}
+              title="Create a table on the floor, with its picture"
+              aria-label="New floor table"
+              className="pos-press flex size-8 shrink-0 items-center justify-center border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_16%,transparent)] text-[var(--pos-ink,#1c1915)] transition-colors hover:border-[var(--pos-primary)] hover:text-[var(--pos-primary)] focus-visible:outline-none focus-visible:border-[var(--pos-primary)] dark:text-foreground"
+            >
+              <Table2 className="size-3.5" aria-hidden />
+            </button>
+          ) : null}
         </div>
       </div>
     </aside>

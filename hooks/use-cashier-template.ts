@@ -7,6 +7,7 @@ import {
   CASHIER_TEMPLATE_CHANGED_EVENT,
   CASHIER_TEMPLATE_STORAGE_KEY,
   clearLocalCashierTemplate,
+  defaultCashierTemplateFor,
   parseCashierTemplateId,
   readLocalCashierTemplateOrNull,
   resolveCashierTemplate,
@@ -14,6 +15,7 @@ import {
   type CashierTemplateId,
 } from "@/lib/cashier-templates";
 import { hasPermission, Permission } from "@/lib/permissions";
+import { getBusinessStoreTypes } from "@/lib/business-store-type";
 import {
   fetchTillDeviceMe,
   patchTillDeviceMe,
@@ -21,8 +23,9 @@ import {
 } from "@/lib/till-devices-api";
 
 /**
- * Resolves this browser's cashier chrome. Registered till row wins, then
- * localStorage, then shelf.
+ * Resolves this browser's cashier chrome. An explicit pick on this device wins,
+ * then the registered till row, then the shop's own default (a bar opens on its
+ * tables), then shelf.
  *
  * The ledger renders a compact single-column till below `lg` (stacked line
  * rows, slide-up payment panel), so it is a valid choice on any screen.
@@ -104,8 +107,15 @@ export function useCashierTemplate(branchId: string | null | undefined): {
   }, [bid]);
 
   const preferred = useMemo(
-    () => resolveCashierTemplate({ registered, local }),
-    [registered, local],
+    () =>
+      resolveCashierTemplate({
+        registered,
+        local,
+        fallback: defaultCashierTemplateFor(
+          getBusinessStoreTypes(dashboard?.business),
+        ),
+      }),
+    [registered, local, dashboard?.business],
   );
   const effective: CashierTemplateId = preferred;
 

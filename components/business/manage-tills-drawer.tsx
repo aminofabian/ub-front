@@ -1,7 +1,7 @@
 "use client";
 
 import { useOptionalDashboard } from "@/components/dashboard-provider";
-import { isPharmacyBusiness, isServiceBusiness } from "@/lib/business-store-type";
+import { isPharmacyBusiness, isServiceBusiness, getBusinessStoreTypes } from "@/lib/business-store-type";
 import { IS_DESKTOP } from "@/lib/runtime";
 import {
   useCallback,
@@ -26,8 +26,9 @@ import { FormDrawer } from "@/components/form-drawer";
 import type { BranchRecord } from "@/lib/api";
 import {
   cashierTemplatesFor,
+  defaultCashierTemplateFor,
   parseCashierTemplateId,
-  readLocalCashierTemplate,
+  readLocalCashierTemplateOrNull,
   writeLocalCashierTemplate,
   type CashierTemplateId,
 } from "@/lib/cashier-templates";
@@ -80,6 +81,7 @@ export function ManageTillsDrawer({
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [label, setLabel] = useState("");
   const [localDeviceKey, setLocalDeviceKey] = useState("");
+  const business = useOptionalDashboard()?.business ?? null;
   const [pendingLabels, setPendingLabels] = useState<Record<string, string>>(
     {},
   );
@@ -163,7 +165,11 @@ export function ManageTillsDrawer({
       const row = await registerTillDevice({
         branchId,
         label: label.trim() || undefined,
-        cashierTemplate: readLocalCashierTemplate(),
+        // No pick on this browser: register the till with the shop's own default
+        // (a bar opens on its tables, everyone else on the shelf).
+        cashierTemplate:
+          readLocalCashierTemplateOrNull() ??
+          defaultCashierTemplateFor(getBusinessStoreTypes(business)),
       });
       setTillDeviceLabel(humanTillLabel(row.label) ?? "");
       toast.success(

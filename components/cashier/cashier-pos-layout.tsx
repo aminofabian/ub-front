@@ -2915,7 +2915,6 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             canCreateCart={canCreateCart}
             onCreateCart={onCreateCart}
             onSwitchCart={onSwitchCart}
-            onRemoveCart={onRemoveCart}
             onOpenTable={(table) => onOpenTable?.(table)}
           />
         ) : null}

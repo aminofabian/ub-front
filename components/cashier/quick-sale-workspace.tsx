@@ -6227,10 +6227,10 @@ export function QuickSaleWorkspace({
         onRemoveCart={removeCart}
         onOpenTable={openTable}
         tableService={hasTableServiceBusiness(business)}
-        canManageTables={hasPermission(
-          me?.permissions,
-          Permission.RestaurantMenuManage,
-        )}
+        canManageTables={
+          hasPermission(me?.permissions, Permission.RestaurantMenuManage) ||
+          hasPermission(me?.permissions, Permission.RestaurantOrdersWrite)
+        }
         allowNegativeStock={allowNegativeStock}
         allowPriceEdit={allowPriceEdit}
         allowMpesaCode={allowMpesaCode}

@@ -17,6 +17,27 @@ export type CashierTemplateId = (typeof CASHIER_TEMPLATE_IDS)[number];
 
 export const DEFAULT_CASHIER_TEMPLATE_ID: CashierTemplateId = "shelf";
 
+/**
+ * Formats that pour and seat: their day is a bill per table, so the till opens on
+ * the table rail. A bottle store is the same shape without the chairs — the rail
+ * lists sale tabs, each drawn as a table. Everything else opens on the shelf.
+ */
+export const TABLES_TEMPLATE_STORE_TYPES: readonly string[] = [
+  "bar",
+  "wines-spirits",
+  "restaurant",
+];
+
+/** The template a shop gets before anyone picks one for this device or till. */
+export function defaultCashierTemplateFor(
+  storeTypes: readonly string[] | null | undefined,
+): CashierTemplateId {
+  const types = (storeTypes ?? []).map((t) => t.trim().toLowerCase());
+  return types.some((t) => TABLES_TEMPLATE_STORE_TYPES.includes(t))
+    ? "tables"
+    : DEFAULT_CASHIER_TEMPLATE_ID;
+}
+
 export const CASHIER_TEMPLATE_STORAGE_KEY = "ub.cashierTemplateId";
 
 export const CASHIER_TEMPLATE_CHANGED_EVENT = "ub:cashier-template-changed";
@@ -109,6 +130,8 @@ export function parseCashierTemplateId(raw: unknown): CashierTemplateId {
 export function resolveCashierTemplate(opts: {
   registered?: string | null;
   local?: string | null;
+  /** The shop's own default, when nobody has picked one yet. */
+  fallback?: CashierTemplateId;
 }): CashierTemplateId {
   if (opts.local != null && opts.local.trim() !== "") {
     return parseCashierTemplateId(opts.local);
@@ -116,7 +139,7 @@ export function resolveCashierTemplate(opts: {
   if (opts.registered != null && opts.registered.trim() !== "") {
     return parseCashierTemplateId(opts.registered);
   }
-  return DEFAULT_CASHIER_TEMPLATE_ID;
+  return opts.fallback ?? DEFAULT_CASHIER_TEMPLATE_ID;
 }
 
 export function readLocalCashierTemplate(): CashierTemplateId {

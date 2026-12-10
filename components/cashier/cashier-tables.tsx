@@ -24,7 +24,6 @@ type CashierTablesProps = {
   canCreateCart: boolean;
   onCreateCart: () => void;
   onSwitchCart: (id: string) => void;
-  onRemoveCart: (id: string) => void;
   onOpenTable: (table: { id: string; name: string }) => void;
 };
 
@@ -47,7 +46,6 @@ export function CashierTables({
   canCreateCart,
   onCreateCart,
   onSwitchCart,
-  onRemoveCart,
   onOpenTable,
 }: CashierTablesProps) {
   const [tables, setTables] = useState<RestaurantTableRecord[] | null>(null);
@@ -84,7 +82,6 @@ export function CashierTables({
         canCreateCart={canCreateCart}
         onCreateCart={onCreateCart}
         onSwitchCart={onSwitchCart}
-        onRemoveCart={onRemoveCart}
         tables={floorMode ? (tables ?? []) : undefined}
         tablesLoading={floorMode && tables === null}
         canManageTables={canManageTables}
