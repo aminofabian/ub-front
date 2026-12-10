@@ -15,6 +15,7 @@ import {
   ArrowUpRight,
   Banknote,
   BarChart3,
+  Crown,
   Flame,
   Moon,
   Package,
@@ -22,7 +23,6 @@ import {
   RefreshCw,
   Search,
   Sun,
-  Zap,
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard-provider";
@@ -508,7 +508,8 @@ export function BestSellersPage() {
                 </span>
               </div>
               <p className="mt-1 truncate text-[11px] text-[var(--bs-muted)]">
-                Units sold today · {scopeLabel} · {currency}
+                Units sold today · {scopeLabel} · {currency} · updated{" "}
+                {displayTime(lastUpdated)}
               </p>
             </div>
           </div>
@@ -620,6 +621,9 @@ export function BestSellersPage() {
           />
         </section>
 
+        {/* ── Podium ──────────────────────────────────────────────────── */}
+        {ranked.length > 0 ? <PodiumStrip rows={ranked.slice(0, 3)} /> : null}
+
         {/* ── Controls ────────────────────────────────────────────────── */}
         <div className="sticky top-0 z-20 -mx-3 border-y border-[var(--bs-line-strong)] bg-[var(--bs-bg)] px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4 xl:-mx-6 xl:px-6">
           <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
@@ -677,35 +681,6 @@ export function BestSellersPage() {
               ))}
             </div>
           </div>
-        </div>
-
-        {/* ── Leader tape ─────────────────────────────────────────────── */}
-        <div className="flex min-h-6 items-center gap-2 overflow-x-auto text-[11px] text-[var(--bs-muted)] [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <span className="inline-flex shrink-0 items-center gap-1 font-black uppercase tracking-[0.12em] text-[var(--bs-accent)]">
-            <Zap className="size-3" aria-hidden />
-            Leader
-          </span>
-          {summary.leader ? (
-            <>
-              <span className="shrink-0 font-bold text-[var(--bs-ink)]">
-                {summary.leader.name}
-              </span>
-              <span className="shrink-0">
-                {fmtQty(summary.leader.qty)} sold
-              </span>
-              <span className="text-[var(--bs-faint)]" aria-hidden>
-                ·
-              </span>
-              <span className="shrink-0">
-                {fmtMoney(summary.leader.revenue)} takings
-              </span>
-            </>
-          ) : (
-            <span>No sales yet today.</span>
-          )}
-          <span className="ml-auto shrink-0 text-[var(--bs-faint-2)]">
-            Updated {displayTime(lastUpdated)}
-          </span>
         </div>
 
         {error ? (
@@ -803,6 +778,7 @@ export function BestSellersPage() {
                       row={row}
                       index={index}
                       flash={flashIds.has(row.id)}
+                      leaderQty={summary.leader?.qty ?? 0}
                     />
                   ))
                 )}
@@ -890,18 +866,141 @@ function StatTile({
   );
 }
 
+function medalTone(rank: number): {
+  label: string;
+  card: string;
+  medal: string;
+  bar: string;
+} {
+  if (rank === 1) {
+    return {
+      label: "Champion",
+      card: "border-[var(--bs-gold-line)] shadow-[0_14px_40px_-30px_var(--bs-gold)]",
+      medal:
+        "border-[var(--bs-gold-line)] bg-[var(--bs-gold-bg)] text-[var(--bs-gold-ink)]",
+      bar: "var(--bs-gold)",
+    };
+  }
+  if (rank === 2) {
+    return {
+      label: "Runner-up",
+      card: "border-[var(--bs-silver-line)]",
+      medal:
+        "border-[var(--bs-silver-line)] bg-[var(--bs-silver-bg)] text-[var(--bs-silver-ink)]",
+      bar: "var(--bs-silver)",
+    };
+  }
+  return {
+    label: "Third place",
+    card: "border-[var(--bs-bronze-line)]",
+    medal:
+      "border-[var(--bs-bronze-line)] bg-[var(--bs-bronze-bg)] text-[var(--bs-bronze-ink)]",
+    bar: "var(--bs-bronze)",
+  };
+}
+
+/** The top three, on the podium: a champion card in gold and the two behind it in silver and bronze. */
+function PodiumStrip({ rows }: { rows: BoardRow[] }) {
+  if (rows.length === 0) return null;
+  const leaderQty = rows[0]?.qty ?? 0;
+  return (
+    <section
+      aria-label="Today's top three sellers"
+      className="hidden grid-cols-1 gap-2 sm:grid sm:grid-cols-3"
+    >
+      {rows.map((row) => {
+        const tone = medalTone(row.salesRank);
+        const share =
+          leaderQty > 0
+            ? Math.max(4, Math.round((row.qty / leaderQty) * 100))
+            : 0;
+        const marginClass =
+          row.marginPct == null
+            ? "text-[var(--bs-muted-2)]"
+            : row.marginPct < 0
+              ? "text-[var(--bs-bad-text)]"
+              : row.marginPct < 15
+                ? "text-[var(--bs-warn-text)]"
+                : "text-[var(--bs-good)]";
+        return (
+          <article
+            key={row.id}
+            className={cn(
+              "relative overflow-hidden rounded-xl border bg-[var(--bs-panel)] px-3 py-2.5",
+              styles.podiumCard,
+              tone.card,
+            )}
+          >
+            <div className="flex items-center gap-2.5">
+              <span
+                className={cn(
+                  "grid size-9 shrink-0 place-items-center rounded-lg border text-[13px] font-black",
+                  tone.medal,
+                )}
+              >
+                {row.salesRank === 1 ? (
+                  <Crown className="size-4" aria-hidden />
+                ) : (
+                  row.salesRank
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12.5px] font-bold text-[var(--bs-ink)]">
+                  {row.name}
+                </p>
+                <p className="mt-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-[var(--bs-muted-2)]">
+                  {tone.label}
+                </p>
+              </div>
+              <div className="text-right">
+                <p className="text-[18px] font-black leading-none tabular-nums text-[var(--bs-ink-strong)]">
+                  {fmtQty(row.qty)}
+                </p>
+                <p className="mt-0.5 text-[8.5px] font-bold uppercase tracking-[0.12em] text-[var(--bs-muted-2)]">
+                  sold
+                </p>
+              </div>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-2 text-[10px] tabular-nums">
+              <span className="font-bold text-[var(--bs-ink-soft)]">
+                {fmtMoney(row.revenue)}
+              </span>
+              <span className={cn("font-bold", marginClass)}>
+                {fmtMarginPct(row.marginPct)} margin
+              </span>
+            </div>
+            <div
+              className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--bs-line)]"
+              aria-hidden
+            >
+              <div
+                className={cn("h-full rounded-full", styles.barGrow)}
+                style={{ width: `${share}%`, backgroundColor: tone.bar }}
+              />
+            </div>
+          </article>
+        );
+      })}
+    </section>
+  );
+}
+
 function ProductRow({
   row,
   index,
   flash,
+  leaderQty,
 }: {
   row: BoardRow;
   index: number;
   flash: boolean;
+  leaderQty: number;
 }) {
   const topThree = row.salesRank <= 3;
   const marginCellTone = marginTone(row.marginPct);
   const stockCellTone = stockTone(row.stockState);
+  const share =
+    leaderQty > 0 ? Math.max(3, Math.round((row.qty / leaderQty) * 100)) : 0;
 
   return (
     <tr
@@ -948,7 +1047,12 @@ function ProductRow({
               <p className="truncate text-[12.5px] font-semibold text-[var(--bs-ink)] sm:text-[13px]">
                 {row.name}
               </p>
-              {topThree ? (
+              {row.salesRank === 1 ? (
+                <Crown
+                  className="size-3 shrink-0 text-[var(--bs-gold)]"
+                  aria-hidden
+                />
+              ) : topThree ? (
                 <Flame
                   className="size-3 shrink-0 text-[var(--bs-accent)]"
                   aria-hidden
@@ -1016,30 +1120,41 @@ function ProductRow({
       </td>
 
       <td className="px-1.5 py-2.5 text-right">
-        <span
-          className="inline-flex min-w-[78px] flex-col items-end rounded-md px-2 py-1 tabular-nums text-[var(--bs-accent-ink)]"
-          style={{ backgroundColor: ACCENT }}
-        >
-          <span className="text-[13px] font-black leading-tight">
-            {fmtQty(row.qty)}
+        <div className="ml-auto inline-flex w-[78px] flex-col gap-1">
+          <span
+            className="inline-flex w-full flex-col items-end rounded-md px-2 py-1 tabular-nums text-[var(--bs-accent-ink)]"
+            style={{ backgroundColor: ACCENT }}
+          >
+            <span className="text-[13px] font-black leading-tight">
+              {fmtQty(row.qty)}
+            </span>
+            <span className="inline-flex items-center gap-0.5 text-[8.5px] font-bold leading-tight">
+              {row.delta > 0 ? (
+                <>
+                  <ArrowUpRight className="size-2.5" aria-hidden />
+                  {fmtQty(row.delta)}
+                </>
+              ) : row.delta < 0 ? (
+                <>
+                  <ArrowDownRight className="size-2.5" aria-hidden />
+                  {fmtQty(Math.abs(row.delta))}
+                </>
+              ) : (
+                "—"
+              )}
+              <span className="font-semibold opacity-60">vs yest.</span>
+            </span>
           </span>
-          <span className="inline-flex items-center gap-0.5 text-[8.5px] font-bold leading-tight">
-            {row.delta > 0 ? (
-              <>
-                <ArrowUpRight className="size-2.5" aria-hidden />
-                {fmtQty(row.delta)}
-              </>
-            ) : row.delta < 0 ? (
-              <>
-                <ArrowDownRight className="size-2.5" aria-hidden />
-                {fmtQty(Math.abs(row.delta))}
-              </>
-            ) : (
-              "—"
-            )}
-            <span className="font-semibold opacity-60">vs yest.</span>
+          <span
+            className="h-1 w-full overflow-hidden rounded-full bg-[var(--bs-line)]"
+            aria-hidden
+          >
+            <span
+              className={cn("block h-full rounded-full", styles.barGrow)}
+              style={{ width: `${share}%`, backgroundColor: ACCENT }}
+            />
           </span>
-        </span>
+        </div>
       </td>
 
       <td className="hidden px-2 py-2.5 text-right tabular-nums lg:table-cell">
@@ -1074,10 +1189,10 @@ function RankBadge({ rank }: { rank: number }) {
     return (
       <span
         className={cn(
-          "inline-grid size-7 place-items-center rounded-md text-[12px] font-black",
+          "inline-grid size-7 place-items-center rounded-md border text-[12px] font-black",
           rank === 2
-            ? "bg-[var(--bs-line-3)] text-[var(--bs-ink)]"
-            : "bg-[var(--bs-rank3-bg)] text-[var(--bs-rank3-text)]",
+            ? "border-[var(--bs-silver-line)] bg-[var(--bs-silver-bg)] text-[var(--bs-silver-ink)]"
+            : "border-[var(--bs-bronze-line)] bg-[var(--bs-bronze-bg)] text-[var(--bs-bronze-ink)]",
         )}
       >
         {rank}

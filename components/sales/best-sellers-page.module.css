@@ -42,6 +42,18 @@
   --bs-bad-ink: #1a0508;
   --bs-rank3-bg: #3a2f1a;
   --bs-rank3-text: #ffcf7a;
+  --bs-gold: #f2c438;
+  --bs-gold-bg: rgba(242, 196, 56, 0.12);
+  --bs-gold-line: rgba(242, 196, 56, 0.4);
+  --bs-gold-ink: #ffe08a;
+  --bs-silver: #b9c6d2;
+  --bs-silver-bg: rgba(185, 198, 210, 0.12);
+  --bs-silver-line: rgba(185, 198, 210, 0.35);
+  --bs-silver-ink: #e3ecf4;
+  --bs-bronze: #d99a6c;
+  --bs-bronze-bg: rgba(217, 154, 108, 0.12);
+  --bs-bronze-line: rgba(217, 154, 108, 0.35);
+  --bs-bronze-ink: #f3cdb0;
   --bs-chip-bg: #1c2a21;
 }
 
@@ -87,6 +99,18 @@
   --bs-bad-ink: #ffffff;
   --bs-rank3-bg: #f3e3c3;
   --bs-rank3-text: #8a5a00;
+  --bs-gold: #a77900;
+  --bs-gold-bg: #fbf1cf;
+  --bs-gold-line: #e7c96b;
+  --bs-gold-ink: #6b4a00;
+  --bs-silver: #5f6b76;
+  --bs-silver-bg: #edf1f4;
+  --bs-silver-line: #cdd6de;
+  --bs-silver-ink: #37424c;
+  --bs-bronze: #8a4f22;
+  --bs-bronze-bg: #f7e7d9;
+  --bs-bronze-line: #dfbaa0;
+  --bs-bronze-ink: #5f3514;
   --bs-chip-bg: #e8efdf;
 }
 
@@ -100,6 +124,33 @@
 
 .topThree {
   background: linear-gradient(90deg, var(--bs-top3), transparent 55%);
+}
+
+.podiumCard {
+  transition:
+    transform 220ms cubic-bezier(0.23, 1, 0.32, 1),
+    border-color 220ms ease;
+}
+
+@media (hover: hover) {
+  .podiumCard:hover {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes bsGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.barGrow {
+  transform-origin: left;
+  animation: bsGrow 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  transition: width 600ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 @keyframes bsFlash {
@@ -145,7 +196,10 @@
 @media (prefers-reduced-motion: reduce) {
   .rowFlash,
   .rowIn,
-  .liveDot {
+  .liveDot,
+  .barGrow,
+  .podiumCard {
     animation: none;
+    transition: none;
   }
 }
