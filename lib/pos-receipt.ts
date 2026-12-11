@@ -349,9 +349,18 @@ export function slipShowsTender(receipt: {
   return receipt.changeGiven != null && Math.abs(receipt.changeGiven) > 0.001;
 }
 
+/** The slip's mark: an explicit QR code wins; otherwise a storefront logo
+ * replaces the receipt-number QR. */
+export function slipShowsLogo(receipt: PosReceiptSnapshot): boolean {
+  if (receipt.template !== "slip") return false;
+  if (receipt.headerQr?.trim()) return false;
+  return Boolean(receipt.logoUrl?.trim());
+}
+
 export function slipQrText(receipt: PosReceiptSnapshot): string | null {
   if (receipt.template !== "slip") return null;
   const custom = receipt.headerQr?.trim();
   if (custom) return custom;
+  if (slipShowsLogo(receipt)) return null;
   return `Receipt ${formatSlipReceiptNo(receipt.receiptNo, receipt.receiptPrefix, receipt.saleId)}`;
 }

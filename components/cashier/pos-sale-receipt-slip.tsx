@@ -7,6 +7,7 @@ import {
   formatSlipReceiptNo,
   formatSlipWhen,
   slipQrText,
+  slipShowsLogo,
   slipShowsSubtotal,
   slipShowsTender,
   type PosReceiptSnapshot,
@@ -79,9 +80,10 @@ function qtyText(quantity: number): string {
   return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
-/** Thermal slip: QR, contact, qty × price, tax, paybills. */
+/** Thermal slip: logo, contact, qty × price, tax, paybills. */
 export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot }) {
   const qr = slipQrText(receipt);
+  const showLogo = slipShowsLogo(receipt) && Boolean(receipt.logoUrl);
   const place = receipt.branchAddress?.trim() || receipt.branchName.trim();
   const receiptNo = formatSlipReceiptNo(
     receipt.receiptNo,
@@ -104,7 +106,18 @@ export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot })
       ) : null}
 
       <header className="pos-receipt-brand text-center">
-        {qr ? <SlipQr value={qr} /> : null}
+        {showLogo && receipt.logoUrl ? (
+          <div className="pos-receipt-logo">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={receipt.logoUrl}
+              alt=""
+              className="pos-receipt-logo-img mx-auto mb-1 max-h-10 w-auto max-w-full object-contain"
+            />
+          </div>
+        ) : qr ? (
+          <SlipQr value={qr} />
+        ) : null}
         {shopLines(receipt.businessName).map((line, i) => (
           <p
             key={`${i}-${line}`}

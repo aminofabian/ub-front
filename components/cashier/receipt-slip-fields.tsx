@@ -98,7 +98,7 @@ export function ReceiptSlipFields({
           onChange={(e) => onReceiptPrefix(e.target.value)}
         />
       </Label>
-      <Label hint="Leave blank and the code carries the receipt number.">
+      <Label hint="Leave blank to print your shop logo (Storefront → Branding) in this spot. Type a link or text to print a QR code instead; with neither, the receipt number is encoded.">
         <span className="mb-1 block">QR code</span>
         <input
           className={inputClassName}
