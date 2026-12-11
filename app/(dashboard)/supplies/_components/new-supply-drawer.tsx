@@ -40,6 +40,7 @@ import { isBranchLockedRole } from "@/lib/branch-access";
 import { nextIdempotencyKey } from "@/lib/idempotency-key";
 import { ONBOARDING_TARGETS } from "@/lib/onboarding-tour";
 import { useScopeChangeGuard } from "@/hooks/use-scope-change-guard";
+import { useSupplyReceiveLayout } from "@/hooks/use-supply-receive-layout";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { POS_CASHIER_CAPABILITY_FLAGS } from "@/lib/pos-cashier-capabilities";
 import { canAdminEditOnHandStock } from "@/lib/set-on-hand-stock";
@@ -69,6 +70,7 @@ import {
   type SyncableSupplyRow,
 } from "@/lib/supply-pathb-draft-sync";
 import { isMultiUnitPackSku, packSkuContentsLabel } from "@/lib/pack-sell-sku";
+import { posTileThumbUrl } from "@/lib/pos-tile-thumb";
 import { cn } from "@/lib/utils";
 import { todayYmdLocal } from "@/lib/ymd-date";
 
@@ -584,8 +586,8 @@ export function NewSupplyDrawer({
   onOpenChange,
   onPosted,
   initialSupplier = null,
-  title = "Delivery with no order",
-  description = "Goods arrived without a purchase order. Record what came and what it cost. Stock goes up when you tap Add to stock.",
+  title = "Record supplies directly",
+  description = "Records what arrived straight into stock — no purchase order needed. Enter what came and what it cost; stock goes up when you tap Add to stock.",
 }: NewSupplyDrawerProps) {
   const {
     branches,
@@ -622,6 +624,11 @@ export function NewSupplyDrawer({
     () => posBrandThemeStyle(business?.branding ?? null),
     [business?.branding],
   );
+  const {
+    effective: receiveLayout,
+    isLedger: receiveIsLedger,
+    setLayout: setReceiveLayout,
+  } = useSupplyReceiveLayout();
 
   const [supplierQuery, setSupplierQuery] = useState("");
   const [supplierHits, setSupplierHits] = useState<SupplierRecord[]>([]);
@@ -2390,6 +2397,8 @@ export function NewSupplyDrawer({
                         onLineFocusChange={setLineFocus}
                         showExpiry={showExpiry}
                         onShowExpiryChange={setShowExpiry}
+                        layout={receiveLayout}
+                        onLayoutChange={setReceiveLayout}
                         disabled={busy}
                       />
 
@@ -2416,7 +2425,8 @@ export function NewSupplyDrawer({
                         </div>
                       ) : (
                         <>
-                          <div className="space-y-1.5 overflow-auto p-2 lg:hidden">
+                          {!receiveIsLedger ? (
+                            <div className="grid min-h-0 flex-1 auto-rows-max content-start gap-1.5 overflow-auto p-2 lg:grid-cols-2 2xl:grid-cols-3">
                             {visibleRows.map((row) => {
                               const p = linePayload(row);
                               const pack = rowPack(row);
@@ -2487,6 +2497,12 @@ export function NewSupplyDrawer({
                                     receivedYmd={receivedYmd}
                                     showSellExpiry
                                     showExpiryColumn={showExpiry}
+                                    shelfMode
+                                    thumbUrl={posTileThumbUrl(
+                                      rowLabel(row),
+                                      row.item?.thumbnailUrl ??
+                                        row.link?.thumbnailUrl,
+                                    )}
                                     packMode={rowPack(row)}
                                     packSkuHint={rowPackSkuHint(row)}
                                     onStockChange={(next) => {
@@ -2595,8 +2611,10 @@ export function NewSupplyDrawer({
                               );
                             })}
                           </div>
+                          ) : null}
 
-                          <div className="hidden min-h-0 flex-1 overflow-auto border-t border-border lg:block">
+                          {receiveIsLedger ? (
+                            <div className="min-h-0 flex-1 overflow-auto border-t border-border">
                             <table
                               className={cn(
                                 "w-full border-collapse border border-border text-left text-xs",
@@ -3107,7 +3125,8 @@ export function NewSupplyDrawer({
                                 })}
                               </tbody>
                             </table>
-                          </div>
+                            </div>
+                          ) : null}
                         </>
                       )}
                     </>

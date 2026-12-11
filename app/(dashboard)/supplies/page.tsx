@@ -538,10 +538,11 @@ export default function SuppliesPage() {
                       type="button"
                       size="sm"
                       className="h-8 gap-1 rounded-none bg-[var(--pos-primary,#0f766e)] text-xs font-semibold text-white hover:bg-[#0d6b63]"
+                      title="Records what arrived straight into stock — no purchase order needed."
                       onClick={() => setNewOpen(true)}
                     >
                       <Package className="size-3" aria-hidden />
-                      Delivery with no order
+                      Record supplies directly
                     </Button>
                   ) : undefined
                 }
@@ -621,7 +622,7 @@ export default function SuppliesPage() {
         <button
           type="button"
           onClick={() => setNewOpen(true)}
-          aria-label="Delivery with no order"
+          aria-label="Record supplies directly — records stock straight away"
           className={cn(
             "fixed z-40 flex items-center gap-2 rounded-none bg-[var(--pos-primary,#0f766e)] px-4 py-3 text-sm font-semibold text-white",
             "right-4 bottom-[calc(var(--shell-bottom-inset)+1rem)]",

@@ -261,7 +261,7 @@ function GettingStarted({
             href={NO_ORDER_DELIVERY_HREF}
             className="font-semibold text-[var(--pos-primary,#1D4B3B)] underline underline-offset-2"
           >
-            Record a delivery with no order
+            Record supplies directly
           </Link>
           . It goes straight into stock.
         </span>
@@ -939,11 +939,11 @@ export function PurchaseOrdersWorkspace() {
           </Link>
           <Link
             href={NO_ORDER_DELIVERY_HREF}
-            title="Goods arrived without a purchase order: record them straight into stock."
+            title="Records what arrived straight into stock — no purchase order needed."
             className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.14))] bg-white px-3.5 text-[13px] font-semibold text-[var(--order-ink,#15231f)]"
           >
             <PackagePlus className="size-4" aria-hidden />
-            Delivery with no order
+            Record supplies directly
           </Link>
           <Link
             href={APP_ROUTES.orderReceive}

@@ -1764,11 +1764,11 @@ export function OrderReceivePanel({
                   >
                     <PackagePlus className="size-5 text-[var(--op-accent)]" aria-hidden />
                     <span className="text-[14px] font-semibold text-[var(--op-ink)]">
-                      Record a delivery
+                      Record supplies directly
                     </span>
                     <span className="text-[12px] leading-snug text-[var(--op-muted)]">
                       Goods came without an order. Pick the supplier and count
-                      what arrived.
+                      what arrived — stock goes up straight away.
                     </span>
                   </button>
                 ) : null}
@@ -1862,7 +1862,7 @@ export function OrderReceivePanel({
                     <span>
                       Not on this list?{" "}
                       <strong className="font-semibold text-[var(--op-ink)]">
-                        Record a delivery with no order
+                        Record supplies directly
                       </strong>
                     </span>
                   </button>

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   Building2,
-  ChevronLeft,
   Link2,
   PackagePlus,
   PencilLine,
@@ -98,7 +97,6 @@ import {
   supBtnPrimary,
   supChipActive,
   supChipIdle,
-  supPanelBodyFill,
   supPanelHeader,
   supPanelHeaderIcon,
   supWorkspaceShell,
@@ -210,7 +208,6 @@ export default function SuppliersPage() {
     useState<SupplierPurchaseHistoryOrderRecord | null>(null);
   const [invoiceDrawerOpen, setInvoiceDrawerOpen] = useState(false);
   const [purchaseHistoryKey, setPurchaseHistoryKey] = useState(0);
-  const [isXl, setIsXl] = useState(false);
   const [isLg, setIsLg] = useState(false);
   const [editDrawerOpen, setEditDrawerOpen] = useState(false);
   const [catalogDrawerOpen, setCatalogDrawerOpen] = useState(false);
@@ -353,17 +350,13 @@ export default function SuppliersPage() {
   ]);
 
   useEffect(() => {
-    const mqXl = window.matchMedia("(min-width: 1280px)");
     const mqLg = window.matchMedia("(min-width: 1024px)");
     const sync = () => {
-      setIsXl(mqXl.matches);
       setIsLg(mqLg.matches);
     };
     sync();
-    mqXl.addEventListener("change", sync);
     mqLg.addEventListener("change", sync);
     return () => {
-      mqXl.removeEventListener("change", sync);
       mqLg.removeEventListener("change", sync);
     };
   }, []);
@@ -445,22 +438,16 @@ export default function SuppliersPage() {
   const handleSelectInvoice = useCallback(
     (order: SupplierPurchaseHistoryOrderRecord) => {
       setSelectedInvoice(order);
-      if (!isXl) {
-        setInvoiceDrawerOpen(true);
-      }
+      setInvoiceDrawerOpen(true);
     },
-    [isXl],
+    [],
   );
 
   useEffect(() => {
     if (isLg) {
       setEditDrawerOpen(false);
     }
-    if (isXl) {
-      setCatalogDrawerOpen(false);
-      setInvoiceDrawerOpen(false);
-    }
-  }, [isLg, isXl]);
+  }, [isLg]);
 
   const refreshList = refreshFullDirectory;
 
@@ -1106,11 +1093,9 @@ export default function SuppliersPage() {
           <div
             className={cn(
               "grid min-h-0",
-              isXl && detail
-                ? "min-h-0 flex-1 grid-cols-[minmax(16rem,19rem)_minmax(19rem,23rem)_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] items-stretch overflow-hidden"
-                : isLg
-                  ? "min-h-0 flex-1 grid-cols-[minmax(16rem,min(24rem,38%))_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] items-stretch overflow-hidden"
-                  : "gap-0",
+              isLg
+                ? "min-h-0 flex-1 grid-cols-[minmax(16rem,min(24rem,38%))_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] items-stretch overflow-hidden"
+                : "gap-0",
             )}
           >
             <div
@@ -1240,41 +1225,36 @@ export default function SuppliersPage() {
                 <>
                   <aside
                     className={cn(
-                      "flex min-h-0 flex-col overflow-hidden",
-                      isXl
-                        ? "border-l border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white"
-                        : "border-l border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white",
+                      "flex min-h-0 flex-col overflow-hidden border-l border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white",
                     )}
                   >
-                    {!isXl ? (
-                      <div className={cn(supPanelHeader)}>
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className={supPanelHeaderIcon()}>
-                            <Building2 className="size-3" aria-hidden />
-                          </span>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-semibold leading-tight text-foreground">
-                              <SupplierDisplayName
-                                name={detail.name}
-                                code={detail.code}
-                              />
-                            </p>
-                          </div>
-                          {canReadCatalog ? (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="h-7 shrink-0 gap-1 rounded-xl px-2 text-[11px]"
-                              onClick={() => setCatalogDrawerOpen(true)}
-                            >
-                              <Link2 className="size-3" aria-hidden />
-                              Catalog
-                            </Button>
-                          ) : null}
+                    <div className={cn(supPanelHeader)}>
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span className={supPanelHeaderIcon()}>
+                          <Building2 className="size-3" aria-hidden />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-xs font-semibold leading-tight text-foreground">
+                            <SupplierDisplayName
+                              name={detail.name}
+                              code={detail.code}
+                            />
+                          </p>
                         </div>
+                        {canReadCatalog ? (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="h-7 shrink-0 gap-1 rounded-xl px-2 text-[11px]"
+                            onClick={() => setCatalogDrawerOpen(true)}
+                          >
+                            <Link2 className="size-3" aria-hidden />
+                            Catalog
+                          </Button>
+                        ) : null}
                       </div>
-                    ) : null}
+                    </div>
                     {canOrder || canOpenNewSupply ? (
                       <div
                         className={cn(
@@ -1300,11 +1280,11 @@ export default function SuppliersPage() {
                             variant="outline"
                             size="sm"
                             className="h-8 gap-1 rounded-xl px-2.5 text-[12px] font-medium shadow-none"
-                            title="Goods from this supplier arrived without an order: add them straight to stock."
+                            title="Records what arrived straight into stock — no purchase order needed."
                             onClick={() => setNewSupplyOpen(true)}
                           >
                             <PackagePlus className="size-3.5" aria-hidden />
-                            Record a delivery
+                            Record supplies directly
                           </Button>
                         ) : null}
                       </div>
@@ -1363,60 +1343,6 @@ export default function SuppliersPage() {
                       />
                     </div>
                   </aside>
-                  {isXl ? (
-                    <aside className="flex min-h-0 flex-col overflow-hidden border-l border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white">
-                      {selectedInvoice ? (
-                        <div className={cn(supPanelHeader)}>
-                          <div className="flex min-w-0 flex-1 items-center gap-2">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 shrink-0 gap-1 rounded-xl px-2 text-xs"
-                              onClick={() => setSelectedInvoice(null)}
-                            >
-                              <ChevronLeft className="size-3.5" aria-hidden />
-                              Back
-                            </Button>
-                            <span className={supPanelHeaderIcon()}>
-                              <Receipt className="size-3.5" aria-hidden />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-semibold tracking-[-0.02em] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
-                                Invoice
-                              </p>
-                              <p className="truncate text-sm font-semibold leading-tight text-foreground">
-                                {selectedInvoice.invoiceNumber}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ) : null}
-                      <div className={cn(supPanelBodyFill, "p-0")}>
-                        {selectedInvoice ? (
-                          <SupplierSupplyInvoicePanel
-                            invoiceId={selectedInvoice.supplierInvoiceId}
-                            onUpdated={() =>
-                              setPurchaseHistoryKey((k) => k + 1)
-                            }
-                          />
-                        ) : (
-                          <SupplierCatalogColumn
-                            detail={detail}
-                            canReadCatalog={canReadCatalog}
-                            canLinkProducts={canLinkProducts}
-                            itemLinks={itemLinks}
-                            linksBusy={linksBusy}
-                            onRemoveLink={onRemoveLink}
-                            onSetPrimaryLink={onSetPrimaryLink}
-                            onLinkCatalogItems={onLinkCatalogItems}
-                            onMoveUnassignedItems={onMoveUnassignedItems}
-                            onRefreshLinks={refreshItemLinks}
-                          />
-                        )}
-                      </div>
-                    </aside>
-                  ) : null}
                 </>
               )
             ) : null}
@@ -1446,10 +1372,11 @@ export default function SuppliersPage() {
                 variant={canOrder ? "outline" : "default"}
                 size="sm"
                 className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl"
+                title="Records what arrived straight into stock — no purchase order needed."
                 onClick={() => setNewSupplyOpen(true)}
               >
                 <PackagePlus className="size-4" aria-hidden />
-                Record a delivery
+                Record supplies directly
               </Button>
             ) : null}
             <Button
@@ -1508,8 +1435,7 @@ export default function SuppliersPage() {
           </div>
         ) : null}
 
-        {!isXl ? (
-          <>
+        <>
             <FormDrawer
               open={editDrawerOpen}
               onOpenChange={setEditDrawerOpen}
@@ -1530,13 +1456,14 @@ export default function SuppliersPage() {
                       type="button"
                       variant="outline"
                       className="h-12 w-full gap-1.5 rounded-xl px-4 font-medium sm:h-9 sm:w-auto"
+                      title="Records what arrived straight into stock — no purchase order needed."
                       onClick={() => {
                         setEditDrawerOpen(false);
                         setNewSupplyOpen(true);
                       }}
                     >
                       <PackagePlus className="size-4" aria-hidden />
-                      Record a delivery
+                      Record supplies directly
                     </Button>
                   ) : null}
                   {detail && canOrder ? (
@@ -1677,7 +1604,6 @@ export default function SuppliersPage() {
               />
             </FormDrawer>
           </>
-        ) : null}
 
         {canWrite && detail ? (
           <>

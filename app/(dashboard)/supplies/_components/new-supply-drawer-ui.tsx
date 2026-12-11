@@ -1,9 +1,10 @@
 "use client";
 
 import type { LucideIcon } from "lucide-react";
-import { Check, Loader2, Search } from "lucide-react";
+import { Check, LayoutGrid, Loader2, Search, Table2 } from "lucide-react";
 
 import { SupplierDisplayName } from "@/components/suppliers/supplier-display-name";
+import type { SupplyReceiveLayout } from "@/hooks/use-supply-receive-layout";
 import { cn } from "@/lib/utils";
 
 import {
@@ -307,6 +308,8 @@ export function SupplyLinesToolbar({
   onLineFocusChange,
   showExpiry = false,
   onShowExpiryChange,
+  layout = "ledger",
+  onLayoutChange,
   disabled,
 }: {
   searchQuery: string;
@@ -319,6 +322,8 @@ export function SupplyLinesToolbar({
   onLineFocusChange: (focus: "all" | "fill" | "ready") => void;
   showExpiry?: boolean;
   onShowExpiryChange?: (show: boolean) => void;
+  layout?: SupplyReceiveLayout;
+  onLayoutChange?: (layout: SupplyReceiveLayout) => void;
   disabled?: boolean;
 }) {
   return (
@@ -373,6 +378,46 @@ export function SupplyLinesToolbar({
           </button>
         ))}
       </div>
+      {onLayoutChange ? (
+        <div
+          className="hidden items-center border border-border bg-background p-0.5 lg:inline-flex"
+          role="group"
+          aria-label="Receive lines layout"
+        >
+          {(
+            [
+              { id: "shelf" as const, label: "Shelf", icon: LayoutGrid },
+              { id: "ledger" as const, label: "Ledger", icon: Table2 },
+            ] as const
+          ).map((opt) => {
+            const Icon = opt.icon;
+            const active = layout === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                disabled={disabled}
+                aria-pressed={active}
+                title={
+                  opt.id === "shelf"
+                    ? "Shelves of product tiles"
+                    : "Spreadsheet list for dense catalogs"
+                }
+                onClick={() => onLayoutChange(opt.id)}
+                className={cn(
+                  "inline-flex h-6 items-center gap-1 px-2 text-[10px] font-semibold transition-colors",
+                  active
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                <Icon className="size-3" aria-hidden />
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       {onShowExpiryChange ? (
         <button
           type="button"

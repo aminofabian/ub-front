@@ -131,10 +131,11 @@ export function SuppliesHeaderActions({
           type="button"
           size="sm"
           className="h-8 gap-1 rounded-xl bg-[var(--pos-primary,#0f766e)] px-2.5 text-[12px] font-semibold text-white shadow-none hover:bg-[#0d6b63]"
+          title="Records what arrived straight into stock — no purchase order needed."
           onClick={onNewSupply}
         >
           <PackagePlus className="size-3" aria-hidden />
-          Delivery with no order
+          Record supplies directly
         </Button>
       ) : null}
     </>

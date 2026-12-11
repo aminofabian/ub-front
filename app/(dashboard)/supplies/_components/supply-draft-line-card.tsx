@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, Trash2 } from "lucide-react";
+import Image from "next/image";
+import { ChevronDown, Package, Trash2 } from "lucide-react";
 
 import { WholesalePackStamp } from "@/components/pack/wholesale-pack-stamp";
 import { Button } from "@/components/ui/button";
@@ -95,6 +96,9 @@ type SupplyDraftLineCardProps = {
   /** Always show sell in the main grid; expiry can stay optional. */
   showSellExpiry?: boolean;
   showExpiryColumn?: boolean;
+  /** Shelf layout: show a product photo (or placeholder) beside the name. */
+  shelfMode?: boolean;
+  thumbUrl?: string | null;
 };
 
 /**
@@ -145,6 +149,8 @@ export function SupplyDraftLineCard({
   canSavePackOption = false,
   showSellExpiry = true,
   showExpiryColumn = false,
+  shelfMode = false,
+  thumbUrl = null,
 }: SupplyDraftLineCardProps) {
   const [moreOpen, setMoreOpen] = useState(
     Boolean(row.expiry.trim()) || showExpiryColumn,
@@ -177,6 +183,26 @@ export function SupplyDraftLineCard({
       )}
     >
       <div className="flex items-start gap-2 px-2.5 py-2">
+        {shelfMode ? (
+          <span className="relative mt-0.5 flex size-11 shrink-0 items-center justify-center overflow-hidden border border-border/60 bg-muted/25">
+            {thumbUrl ? (
+              <Image
+                src={thumbUrl}
+                alt=""
+                fill
+                sizes="44px"
+                className="object-contain p-0.5"
+                unoptimized
+              />
+            ) : (
+              <Package
+                className="size-5 text-muted-foreground/40"
+                strokeWidth={1.25}
+                aria-hidden
+              />
+            )}
+          </span>
+        ) : null}
         {packMode ? (
           <WholesalePackStamp
             units={packMode.unitsPerPack}
