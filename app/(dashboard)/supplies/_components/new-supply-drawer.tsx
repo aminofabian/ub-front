@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   BookOpen,
@@ -102,6 +102,7 @@ import {
 } from "./new-supply-drawer-ui";
 import { ProductPickCell } from "./product-pick-cell";
 import { SupplyDraftLineCard } from "./supply-draft-line-card";
+import { SupplyShelfTile } from "./supply-shelf-tile";
 import { SupplyPackGuideHintButton } from "./supply-pack-guide-drawer";
 import {
   linkReorderLevel,
@@ -151,10 +152,16 @@ type NsdField = "qty" | "cost" | "total" | "retail" | "expiry";
 
 function focusNsdField(rowKey: string, field: NsdField) {
   window.requestAnimationFrame(() => {
-    const root = document.querySelector(`[data-nsd-row="${rowKey}"]`);
-    if (!root) {
+    const roots = document.querySelectorAll<HTMLElement>(
+      `[data-nsd-row="${rowKey}"]`,
+    );
+    if (roots.length === 0) {
       return;
     }
+    // A line can be mounted twice (phone card and desktop tile). Focus the copy
+    // that is actually on screen.
+    const root =
+      Array.from(roots).find((node) => node.offsetParent !== null) ?? roots[0];
     const el = root.querySelector(`[data-nsd-${field}]`) as HTMLElement | null;
     if (!el) {
       return;
@@ -2426,7 +2433,7 @@ export function NewSupplyDrawer({
                       ) : (
                         <>
                           {!receiveIsLedger ? (
-                            <div className="grid min-h-0 flex-1 auto-rows-max content-start gap-1.5 overflow-auto p-2 lg:grid-cols-2 2xl:grid-cols-3">
+                            <div className="grid min-h-0 flex-1 auto-rows-max content-start gap-1.5 overflow-auto p-2 lg:grid-cols-6 lg:gap-1 xl:grid-cols-7 2xl:grid-cols-9">
                             {visibleRows.map((row) => {
                               const p = linePayload(row);
                               const pack = rowPack(row);
@@ -2466,7 +2473,11 @@ export function NewSupplyDrawer({
                                   ? linkReorderLevel(row.link)
                                   : null;
                               return (
-                                <div key={row.key} data-nsd-row={row.key}>
+                                <Fragment key={row.key}>
+                                  <div
+                                    className="lg:hidden"
+                                    data-nsd-row={row.key}
+                                  >
                                   <SupplyDraftLineCard
                                     canSavePackOption={canCreateProduct}
                                     row={row}
@@ -2607,7 +2618,120 @@ export function NewSupplyDrawer({
                                       focusNsdField(row.key, "expiry")
                                     }
                                   />
-                                </div>
+                                  </div>
+                                  <div
+                                    className="hidden lg:block"
+                                    data-nsd-row={row.key}
+                                  >
+                                    <SupplyShelfTile
+                                      canSavePackOption={canCreateProduct}
+                                      row={row}
+                                      label={rowLabel(row)}
+                                      barcode={rowBarcode(row)}
+                                      thumbUrl={posTileThumbUrl(
+                                        rowLabel(row),
+                                        row.item?.thumbnailUrl ??
+                                          row.link?.thumbnailUrl,
+                                      )}
+                                      busy={busy}
+                                      canSetSellPrice={canSetSellPrice}
+                                      isReady={p != null}
+                                      stock={stock}
+                                      stockAfter={stockAfter}
+                                      lineTotal={p?.amountMoney ?? null}
+                                      qty={pack ? entryQty : qty}
+                                      unitCost={pack ? packPrice : unitCost}
+                                      marginCost={marginCost}
+                                      sellUnitLabel={
+                                        pack ? supplyPackUnitLabel(pack) : null
+                                      }
+                                      referenceCost={referenceCost}
+                                      pricingHint={hint}
+                                      hasItemId={Boolean(iid)}
+                                      branchId={branchId}
+                                      packDefaults={rowPackDefaults(row)}
+                                      packSkuHint={rowPackSkuHint(row)}
+                                      packMode={rowPack(row)}
+                                      savedOptions={rowSavedPacks(row)}
+                                      onQtyChange={(value) =>
+                                        setRows((prev) =>
+                                          prev.map((r) =>
+                                            r.key === row.key
+                                              ? { ...r, qtyStr: value }
+                                              : r,
+                                          ),
+                                        )
+                                      }
+                                      onUnitChange={(value) =>
+                                        setRows((prev) =>
+                                          prev.map((r) =>
+                                            r.key === row.key
+                                              ? { ...r, unitStr: value }
+                                              : r,
+                                          ),
+                                        )
+                                      }
+                                      onSellPriceChange={(value) =>
+                                        setRows((prev) =>
+                                          prev.map((r) =>
+                                            r.key === row.key
+                                              ? {
+                                                  ...r,
+                                                  sellPriceStr: value,
+                                                  sellPriceTouched: true,
+                                                }
+                                              : r,
+                                          ),
+                                        )
+                                      }
+                                      onItemChange={(item) =>
+                                        setRows((prev) =>
+                                          prev.map((r) =>
+                                            r.key === row.key
+                                              ? {
+                                                  ...r,
+                                                  item,
+                                                  sellPriceStr: "",
+                                                  sellPriceTouched: false,
+                                                }
+                                              : r,
+                                          ),
+                                        )
+                                      }
+                                      onRemove={() => removeRow(row.key)}
+                                      onPackModeChange={(next) =>
+                                        setRows((prev) =>
+                                          prev.map((r) =>
+                                            r.key === row.key
+                                              ? applyRowPackMode(r, next)
+                                              : r,
+                                          ),
+                                        )
+                                      }
+                                      onPackOptionIdChange={(packOptionId) =>
+                                        setRows((prev) =>
+                                          prev.map((r) =>
+                                            r.key === row.key
+                                              ? { ...r, packOptionId }
+                                              : r,
+                                          ),
+                                        )
+                                      }
+                                      onPackModalOpenChange={
+                                        handlePackModalOpenChange
+                                      }
+                                      onQtyEnterNext={() =>
+                                        focusNextEmptyQty(row.key)
+                                      }
+                                      onFocusCost={() =>
+                                        focusNsdField(row.key, "cost")
+                                      }
+                                      onFocusRetail={() =>
+                                        focusNsdField(row.key, "retail")
+                                      }
+                                    />
+                                  </div>
+                                </Fragment>
                               );
                             })}
                           </div>
