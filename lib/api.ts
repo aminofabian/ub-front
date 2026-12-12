@@ -5191,6 +5191,8 @@ export type CatalogListStats = {
   lowStock: number;
   /** Sellable things (packs plus standalone items), as counted by the server. Family rows are not products. */
   products: number;
+  /** Shelf price set and below the buying price. */
+  priceLoss: number;
 };
 
 /** @deprecated Use CatalogListStats */
@@ -5646,6 +5648,7 @@ export async function fetchCatalogListStats(
       raw?.products ??
         Number(raw?.variants ?? 0) + Number(raw?.standalones ?? 0),
     ),
+    priceLoss: Number(raw?.priceLoss ?? raw?.price_loss ?? 0),
   };
 }
 

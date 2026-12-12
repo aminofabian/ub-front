@@ -46,6 +46,8 @@ type Props = {
     | "setFilterZeroStock"
     | "filterLowStock"
     | "setFilterLowStock"
+    | "filterPriceLoss"
+    | "setFilterPriceLoss"
     | "catalogStats"
     | "includeCategoryDescendants"
     | "setIncludeCategoryDescendants"
@@ -75,6 +77,7 @@ function countPanelFilters(catalog: Props["catalog"]): number {
   if (catalog.filterNoPrice) n += 1;
   if (catalog.filterZeroStock) n += 1;
   if (catalog.filterLowStock) n += 1;
+  if (catalog.filterPriceLoss) n += 1;
   if (catalog.filterInactiveOnly) n += 1;
   if (catalog.filterCategoryId.trim() && !catalog.includeCategoryDescendants) {
     n += 1;
@@ -149,8 +152,14 @@ export function ProductMobileChrome({
         () => catalog.setFilterInactiveOnly((v) => !v),
         catalog.catalogStats.inactive,
       ],
+      [
+        "Negative margin",
+        catalog.filterPriceLoss,
+        () => catalog.setFilterPriceLoss((v) => !v),
+        catalog.catalogStats.priceLoss,
+      ],
     ] as const
-  ).filter(([, , , count]) => count > 0);
+  ).filter(([, active, , count]) => count > 0 || active);
 
   return (
     <div className="sticky top-0 z-20 shrink-0 border-b border-border bg-background lg:hidden">

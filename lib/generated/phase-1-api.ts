@@ -35435,6 +35435,8 @@ export interface components {
             lowStock?: number;
             /** Format: int64 */
             products?: number;
+            /** Format: int64 */
+            priceLoss?: number;
         };
         PriceStatusCountsResponse: {
             /** Format: int64 */

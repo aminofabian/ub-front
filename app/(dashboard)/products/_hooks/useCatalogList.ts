@@ -117,6 +117,7 @@ export function useCatalogList(
   const [filterNoPrice, setFilterNoPrice] = useState(false);
   const [filterZeroStock, setFilterZeroStock] = useState(false);
   const [filterLowStock, setFilterLowStock] = useState(false);
+  const [filterPriceLoss, setFilterPriceLoss] = useState(false);
   const [priceStatus, setPriceStatus] = useState<PriceStatusFilter>("ALL");
   const [priceCounts, setPriceCounts] = useState<PriceStatusCounts>({
     missingBuying: 0,
@@ -152,6 +153,7 @@ export function useCatalogList(
     zeroStock: 0,
     lowStock: 0,
     products: 0,
+    priceLoss: 0,
   });
   const [letterJumpBusy, setLetterJumpBusy] = useState(false);
 
@@ -187,6 +189,7 @@ export function useCatalogList(
     filterNoPrice ||
     filterZeroStock ||
     filterLowStock ||
+    filterPriceLoss ||
     priceStatus !== "ALL";
 
   const stockFiltersNeedBranch =
@@ -254,6 +257,7 @@ export function useCatalogList(
       noPrice: filterNoPrice,
       zeroStock: filterZeroStock && !!branchIdForStock,
       lowStock: filterLowStock && !!branchIdForStock,
+      priceLoss: filterPriceLoss,
       priceStatus: priceStatus === "ALL" ? undefined : priceStatus,
     }),
     [
@@ -263,6 +267,7 @@ export function useCatalogList(
       filterNoPrice,
       filterZeroStock,
       filterLowStock,
+      filterPriceLoss,
       branchIdForStock,
       priceStatus,
     ],
@@ -648,6 +653,7 @@ export function useCatalogList(
     setFilterNoPrice(false);
     setFilterZeroStock(false);
     setFilterLowStock(false);
+    setFilterPriceLoss(false);
     setPriceStatus("ALL");
     setRowTypeFilter(new Set(CATALOG_LIST_DISPLAY_TYPES));
     setMessage("");
@@ -914,6 +920,8 @@ export function useCatalogList(
     setFilterZeroStock,
     filterLowStock,
     setFilterLowStock,
+    filterPriceLoss,
+    setFilterPriceLoss,
     priceStatus,
     setPriceStatus,
     priceCounts,

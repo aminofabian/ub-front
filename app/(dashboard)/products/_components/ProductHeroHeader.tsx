@@ -8,7 +8,8 @@ export type AttentionFilterId =
   | "noPrice"
   | "zeroStock"
   | "lowStock"
-  | "inactive";
+  | "inactive"
+  | "priceLoss";
 
 type AttentionStat = {
   id: AttentionFilterId;
@@ -28,7 +29,9 @@ export function ProductAttentionBar({
   onAttentionToggle,
   className,
 }: Props) {
-  const visibleAttention = attentionStats.filter((s) => s.count > 0);
+  const visibleAttention = attentionStats.filter(
+    (s) => s.count > 0 || s.active,
+  );
   if (visibleAttention.length === 0) return null;
 
   return (

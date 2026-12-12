@@ -646,6 +646,12 @@ export function ProductsWorkspace() {
       label: "inactive",
       active: catalog.filterInactiveOnly,
     },
+    {
+      id: "priceLoss" as const,
+      count: catalog.catalogStats.priceLoss,
+      label: "negative margin",
+      active: catalog.filterPriceLoss,
+    },
   ];
 
   const catalogEmpty =
@@ -703,6 +709,8 @@ export function ProductsWorkspace() {
       catalog.setFilterZeroStock((v) => !v);
     } else if (id === "lowStock") {
       catalog.setFilterLowStock((v) => !v);
+    } else if (id === "priceLoss") {
+      catalog.setFilterPriceLoss((v) => !v);
     } else {
       catalog.setFilterInactiveOnly((v) => !v);
     }

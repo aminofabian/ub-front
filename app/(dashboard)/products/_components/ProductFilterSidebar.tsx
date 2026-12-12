@@ -54,6 +54,8 @@ type Props = {
     | "setFilterZeroStock"
     | "filterLowStock"
     | "setFilterLowStock"
+    | "filterPriceLoss"
+    | "setFilterPriceLoss"
     | "catalogStats"
     | "stockFiltersNeedBranch"
     | "resetFilters"
@@ -79,6 +81,7 @@ function hasActiveFilters(catalog: Props["catalog"]): boolean {
     catalog.filterNoPrice ||
     catalog.filterZeroStock ||
     catalog.filterLowStock ||
+    catalog.filterPriceLoss ||
     (!!catalog.filterCategoryId.trim() && !catalog.includeCategoryDescendants)
   );
 }
@@ -148,8 +151,14 @@ export function ProductFilterSidebar({ catalog }: Props) {
         () => catalog.setFilterInactiveOnly((v) => !v),
         catalog.catalogStats.inactive,
       ],
+      [
+        "Negative margin",
+        catalog.filterPriceLoss,
+        () => catalog.setFilterPriceLoss((v) => !v),
+        catalog.catalogStats.priceLoss,
+      ],
     ] as const
-  ).filter(([, , , count]) => count > 0);
+  ).filter(([, active, , count]) => count > 0 || active);
 
   return (
     <aside className={catalogFilterColumnClass}>
