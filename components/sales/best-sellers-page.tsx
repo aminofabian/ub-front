@@ -109,6 +109,18 @@ function fmtMarginPct(n: number | null): string {
   return `${n >= 0 ? "" : "−"}${Math.abs(n).toFixed(1)}%`;
 }
 
+/** A shelf price at the precision the shop actually uses: whole shillings unless it has cents. */
+function fmtPrice(n: number): string {
+  if (n <= 0) return "—";
+  return fmtMoney(n, { decimals: n % 1 === 0 ? 0 : 2 });
+}
+
+/** A row's units as a whole percentage of the leader's, with a floor so the smallest seller still shows a bar. */
+function sharePct(qty: number, leaderQty: number, floor = 4): number {
+  if (leaderQty <= 0) return 0;
+  return Math.min(100, Math.max(floor, Math.round((qty / leaderQty) * 100)));
+}
+
 function imageSrc(imageKey: string | null | undefined): string | null {
   const key = imageKey?.trim();
   if (!key) return null;
@@ -121,6 +133,18 @@ function marginTone(pct: number | null): "good" | "warn" | "bad" | "muted" {
   if (pct < 0) return "bad";
   if (pct < 15) return "warn";
   return "good";
+}
+
+const MARGIN_TEXT_CLASS: Record<ReturnType<typeof marginTone>, string> = {
+  good: "text-[var(--bs-good)]",
+  warn: "text-[var(--bs-warn-text)]",
+  bad: "text-[var(--bs-bad-text)]",
+  muted: "text-[var(--bs-muted-2)]",
+};
+
+/** The text tone for a margin, shared by the podium and the table's margin cells. */
+function marginTextClass(pct: number | null): string {
+  return MARGIN_TEXT_CLASS[marginTone(pct)];
 }
 
 function stockTone(state: StockState): "good" | "warn" | "bad" {
@@ -910,18 +934,7 @@ function PodiumStrip({ rows }: { rows: BoardRow[] }) {
     >
       {rows.map((row) => {
         const tone = medalTone(row.salesRank);
-        const share =
-          leaderQty > 0
-            ? Math.max(4, Math.round((row.qty / leaderQty) * 100))
-            : 0;
-        const marginClass =
-          row.marginPct == null
-            ? "text-[var(--bs-muted-2)]"
-            : row.marginPct < 0
-              ? "text-[var(--bs-bad-text)]"
-              : row.marginPct < 15
-                ? "text-[var(--bs-warn-text)]"
-                : "text-[var(--bs-good)]";
+        const share = sharePct(row.qty, leaderQty);
         return (
           <article
             key={row.id}
@@ -931,6 +944,13 @@ function PodiumStrip({ rows }: { rows: BoardRow[] }) {
               tone.card,
             )}
           >
+            <span
+              className="absolute inset-x-0 top-0 h-px"
+              style={{
+                background: `linear-gradient(90deg, transparent, ${tone.bar}, transparent)`,
+              }}
+              aria-hidden
+            />
             <div className="flex items-center gap-2.5">
               <span
                 className={cn(
@@ -965,8 +985,10 @@ function PodiumStrip({ rows }: { rows: BoardRow[] }) {
               <span className="font-bold text-[var(--bs-ink-soft)]">
                 {fmtMoney(row.revenue)}
               </span>
-              <span className={cn("font-bold", marginClass)}>
-                {fmtMarginPct(row.marginPct)} margin
+              <span className={cn("font-bold", marginTextClass(row.marginPct))}>
+                {row.marginPct == null
+                  ? "no cost"
+                  : `${fmtMarginPct(row.marginPct)} margin`}
               </span>
             </div>
             <div
@@ -999,8 +1021,7 @@ function ProductRow({
   const topThree = row.salesRank <= 3;
   const marginCellTone = marginTone(row.marginPct);
   const stockCellTone = stockTone(row.stockState);
-  const share =
-    leaderQty > 0 ? Math.max(3, Math.round((row.qty / leaderQty) * 100)) : 0;
+  const share = sharePct(row.qty, leaderQty);
 
   return (
     <tr
@@ -1063,11 +1084,11 @@ function ProductRow({
               {row.sku ?? "No SKU"}
             </p>
             <p className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[9.5px] font-semibold tabular-nums text-[var(--bs-muted)] lg:hidden">
-              <span>
-                Sell {row.sell > 0 ? fmtMoney(row.sell) : "—"}
+              <span>Sell {fmtPrice(row.sell)}</span>
+              <span>Buy {fmtPrice(row.buy)}</span>
+              <span className={marginTextClass(row.marginPct)}>
+                Margin {fmtMarginPct(row.marginPct)}
               </span>
-              <span>Buy {row.buy > 0 ? fmtMoney(row.buy) : "—"}</span>
-              <span>{fmtMarginPct(row.marginPct)}</span>
               <span>Stock {fmtQty(row.stock)}</span>
               <span>Rev {fmtMoney(row.revenue)}</span>
             </p>
@@ -1076,11 +1097,11 @@ function ProductRow({
       </td>
 
       <td className="hidden px-1.5 py-2.5 text-right lg:table-cell">
-        <PriceCell value={row.sell > 0 ? fmtMoney(row.sell, { decimals: row.sell % 1 === 0 ? 0 : 2 }) : "—"} />
+        <PriceCell value={fmtPrice(row.sell)} />
       </td>
 
       <td className="hidden px-1.5 py-2.5 text-right lg:table-cell">
-        <PriceCell value={row.buy > 0 ? fmtMoney(row.buy, { decimals: row.buy % 1 === 0 ? 0 : 2 }) : "—"} />
+        <PriceCell value={fmtPrice(row.buy)} />
       </td>
 
       <td className="hidden px-1.5 py-2.5 text-right lg:table-cell">
@@ -1177,10 +1198,7 @@ function PriceCell({ value }: { value: string }) {
 function RankBadge({ rank }: { rank: number }) {
   if (rank === 1) {
     return (
-      <span
-        className="inline-grid size-7 place-items-center rounded-md text-[12px] font-black text-[var(--bs-accent-ink)] shadow-[0_0_18px_var(--bs-accent-glow)]"
-        style={{ backgroundColor: ACCENT }}
-      >
+      <span className="inline-grid size-7 place-items-center rounded-md border border-[var(--bs-gold-line)] bg-[var(--bs-gold-bg)] text-[12px] font-black text-[var(--bs-gold-ink)]">
         1
       </span>
     );

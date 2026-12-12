@@ -40,8 +40,6 @@
   --bs-bad-bg: rgba(255, 85, 102, 0.1);
   --bs-bad-line: rgba(255, 85, 102, 0.35);
   --bs-bad-ink: #1a0508;
-  --bs-rank3-bg: #3a2f1a;
-  --bs-rank3-text: #ffcf7a;
   --bs-gold: #f2c438;
   --bs-gold-bg: rgba(242, 196, 56, 0.12);
   --bs-gold-line: rgba(242, 196, 56, 0.4);
@@ -97,8 +95,6 @@
   --bs-bad-bg: rgba(198, 40, 53, 0.08);
   --bs-bad-line: rgba(198, 40, 53, 0.22);
   --bs-bad-ink: #ffffff;
-  --bs-rank3-bg: #f3e3c3;
-  --bs-rank3-text: #8a5a00;
   --bs-gold: #a77900;
   --bs-gold-bg: #fbf1cf;
   --bs-gold-line: #e7c96b;
