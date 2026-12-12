@@ -158,7 +158,10 @@ export function ProductFilterSidebar({ catalog }: Props) {
         catalog.catalogStats.priceLoss,
       ],
     ] as const
-  ).filter(([, active, , count]) => count > 0 || active);
+  ).filter(
+    ([label, active, , count]) =>
+      label === "Negative margin" || count > 0 || active,
+  );
 
   return (
     <aside className={catalogFilterColumnClass}>

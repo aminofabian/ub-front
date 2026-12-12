@@ -30,7 +30,7 @@ export function ProductAttentionBar({
   className,
 }: Props) {
   const visibleAttention = attentionStats.filter(
-    (s) => s.count > 0 || s.active,
+    (s) => s.id === "priceLoss" || s.count > 0 || s.active,
   );
   if (visibleAttention.length === 0) return null;
 

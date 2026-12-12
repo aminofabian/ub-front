@@ -159,7 +159,10 @@ export function ProductMobileChrome({
         catalog.catalogStats.priceLoss,
       ],
     ] as const
-  ).filter(([, active, , count]) => count > 0 || active);
+  ).filter(
+    ([label, active, , count]) =>
+      label === "Negative margin" || count > 0 || active,
+  );
 
   return (
     <div className="sticky top-0 z-20 shrink-0 border-b border-border bg-background lg:hidden">
