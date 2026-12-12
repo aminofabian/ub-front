@@ -270,6 +270,10 @@ function restoreAll() {
 }
 
 function runNextBuild() {
+  // `output: 'export'` leaves old chunk files in `out/` when a build changes
+  // their hashes. Start clean so the desktop JAR carries only the current
+  // assets, not every previous build's leftovers.
+  rmSync(join(FRONTEND_ROOT, "out"), { recursive: true, force: true });
   // Prefer bun when available so we honour the project's lockfile, but fall
   // back to npx so this still works on a CI runner without bun.
   const runner = process.env.DESKTOP_BUILD_RUNNER ?? "bun";
