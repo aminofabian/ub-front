@@ -2433,7 +2433,7 @@ export function NewSupplyDrawer({
                       ) : (
                         <>
                           {!receiveIsLedger ? (
-                            <div className="grid min-h-0 flex-1 auto-rows-max content-start gap-1.5 overflow-auto p-2 lg:grid-cols-6 lg:gap-1 xl:grid-cols-7 2xl:grid-cols-9">
+                            <div className="grid min-h-0 flex-1 content-start gap-1.5 overflow-auto p-2 lg:auto-rows-max lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] lg:gap-2 lg:p-2.5">
                             {visibleRows.map((row) => {
                               const p = linePayload(row);
                               const pack = rowPack(row);
