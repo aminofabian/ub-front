@@ -3,6 +3,7 @@
 import {
   FOOD_STORE_TYPES,
   SERVICE_STORE_TYPES,
+  TRANSPORT_STORE_TYPES,
   isTableServiceStoreTypes,
 } from "@/lib/business-store-type";
 import { fetchBusinessTypes } from "@/lib/business-types-api";
@@ -36,6 +37,7 @@ import {
   Sparkles,
   Stethoscope,
   Store,
+  Truck,
   UtensilsCrossed,
   Wine,
   X,
@@ -153,6 +155,7 @@ const STORE_TYPE_ICONS: Record<
   bar: Beer,
   lodging: Bed,
   clinic: Stethoscope,
+  transport: Truck,
 };
 
 /**
@@ -169,9 +172,17 @@ const FOOD_MENU_EXAMPLES = ["e.g. Pilau", "e.g. Chai", "e.g. Chips masala"];
 const STORE_TYPE_GROUPS: { title: string; includes: (value: string) => boolean }[] = [
   { title: "Food and drink", includes: (v) => (FOOD_STORE_TYPES as readonly string[]).includes(v) },
   {
+    // Transport gets its own heading: a fleet is not a shop with shelves, and the catch-all below
+    // would otherwise file it under "Shops" where its hint reads wrong.
+    title: "Transport",
+    includes: (v) => (TRANSPORT_STORE_TYPES as readonly string[]).includes(v),
+  },
+  {
     title: "Shops",
     includes: (v) =>
-      !(FOOD_STORE_TYPES as readonly string[]).includes(v) && !(SERVICE_STORE_TYPES as readonly string[]).includes(v),
+      !(FOOD_STORE_TYPES as readonly string[]).includes(v) &&
+      !(SERVICE_STORE_TYPES as readonly string[]).includes(v) &&
+      !(TRANSPORT_STORE_TYPES as readonly string[]).includes(v),
   },
   { title: "Services", includes: (v) => (SERVICE_STORE_TYPES as readonly string[]).includes(v) },
 ];
@@ -181,7 +192,9 @@ const SHOWN_STORE_TYPE_OPTIONS = IS_DESKTOP
       (opt) =>
         !(SERVICE_STORE_TYPES as readonly string[]).includes(opt.value) &&
         // Nor are food types: desktop sync does not carry menus, orders or kitchen tickets.
-        !(FOOD_STORE_TYPES as readonly string[]).includes(opt.value),
+        !(FOOD_STORE_TYPES as readonly string[]).includes(opt.value) &&
+        // Nor transport: the fleet screens are dashboard-only in Phase 1 (milestone M1).
+        !(TRANSPORT_STORE_TYPES as readonly string[]).includes(opt.value),
     )
   : STORE_TYPE_OPTIONS;
 

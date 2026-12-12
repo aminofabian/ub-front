@@ -141,6 +141,18 @@ export const APP_ROUTES = {
   pharmacy: "/pharmacy",
   /** Clinic: today's visits, appointments, services and clinic settings (ADR 0034). */
   clinic: "/clinic",
+  /** Transport: the fleet — vehicles, documents, status (transport scope, milestone M1). */
+  transportFleet: "/transport/fleet",
+  /** Routes, stages and the fare matrix. */
+  transportRoutes: "/transport/routes",
+  /** Today's trips, crew and dispatch. */
+  transportTrips: "/transport/trips",
+  /** Declared and verified daily collections, and handovers. */
+  transportCollections: "/transport/collections",
+  /** Fleet, route and crew reports. */
+  transportReports: "/transport/reports",
+  /** How transport runs: service day, targets, verification, dispatch blocking, category. */
+  transportSettings: "/transport/settings",
   categories: "/categories",
   suppliers: "/suppliers",
   /** Cashier-style receive-stock till for one tenant supplier (name slug). */

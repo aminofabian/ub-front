@@ -123,6 +123,8 @@ import {
   isServiceBusiness,
   isTableServiceBusiness,
   isServiceOnlyBusiness,
+  isTransportBusiness,
+  isTransportLedBusiness,
   getBusinessStoreTypes,
   sellsGoodsBusiness,
 } from "@/lib/business-store-type";
@@ -158,6 +160,17 @@ const PHARMACY_LEAD_SECTIONS: readonly string[] = ["pharmacy"];
 /** A clinic's daily work is the Today list; a chemist that is also a clinic leads with both. */
 const CLINIC_LEAD_SECTIONS: readonly string[] = ["clinic"];
 const CLINIC_AND_PHARMACY_LEAD_SECTIONS: readonly string[] = ["clinic", "pharmacy"];
+
+/** A fleet's day starts on the vehicles it runs: Transport leads the rail (milestone M1). */
+const TRANSPORT_LEAD_SECTIONS: readonly string[] = ["transport"];
+/**
+ * Sections a transport-led tenant does not have. A fleet sells fares, not goods: it buys fuel and
+ * repairs through Expenses, so there is no shelf to stock (Stock) and no supplier order pad (Buy).
+ * Buying, expenses, suppliers, payroll, customers and reports stay.
+ */
+const TRANSPORT_HIDDEN_SECTIONS: readonly string[] = ["inventory", "procurement", "catalog"];
+/** Every transport page, so one check gates the section wherever it is composed. */
+const TRANSPORT_ROUTE_PREFIX = "/transport";
 
 /** Retail-counter sections a wholesale-only shop does not have: the till (counters, shifts, drawer). */
 const WHOLESALE_ONLY_HIDDEN_SECTIONS: readonly string[] = ["ops"];
@@ -201,6 +214,16 @@ type NavGate = {
   isPharmacyBusiness: boolean;
   /** The business is a supplier's wholesale shop (ADR 0038). */
   isSupplierBusiness: boolean;
+  /** The business runs transport: a fleet's day, not a shelf's (milestone M1). */
+  isTransport: boolean;
+  /** Which transport pages this person can open; mirrors the permission on each endpoint. */
+  transportNav: {
+    fleet: boolean;
+    routes: boolean;
+    trips: boolean;
+    collections: boolean;
+    reports: boolean;
+  };
   /** Which Pharmacy sections this person can open; mirrors the checks in PharmacyWorkspace. */
   pharmacyNav: { stock: boolean; recall: boolean; records: boolean; compliance: boolean };
   /** One of the business's formats is a clinic, and this person holds a clinic hat. */
@@ -343,6 +366,20 @@ function isNavItemVisible(item: NavItem, gate: NavGate): boolean {
   // prices and the retail till. Turning products on flips sellsGoods and they return. A mini-mart
   // or any other shop always keeps them. Pages shared with a kitchen (Buying, Stock) are not gated here.
   if (!gate.sellsGoods && GOODS_ONLY_NAV_HREFS.includes(item.href)) {
+    return false;
+  }
+
+  // The transport pages belong to a transport tenant. A shop has no vehicles, and a transport
+  // tenant that has not picked the format must not see five empty pages promising a fleet.
+  if (item.href.startsWith(TRANSPORT_ROUTE_PREFIX)) {
+    if (!gate.isTransport) {
+      return false;
+    }
+    if (item.href === APP_ROUTES.transportFleet) return gate.transportNav.fleet;
+    if (item.href === APP_ROUTES.transportRoutes) return gate.transportNav.routes;
+    if (item.href === APP_ROUTES.transportTrips) return gate.transportNav.trips;
+    if (item.href === APP_ROUTES.transportCollections) return gate.transportNav.collections;
+    if (item.href === APP_ROUTES.transportReports) return gate.transportNav.reports;
     return false;
   }
 
@@ -1017,10 +1054,25 @@ export function AppShell({ children }: AppShellProps) {
   // so a bar-with-rooms still gets the food sidebar, not the full retail one — until it turns
   // products on. Drives nav trimming and the rail lead.
   const foodLedShop = isFoodLedBusiness(business) && !productSidebar && !IS_DESKTOP;
+  // Transport-led: the rail and the menu belong to the day's trips, not to shelves. Products hide
+  // through sellsGoods; Stock and Buying have nothing in them at all, so their sections go too.
+  const transportLedShop = isTransportLedBusiness(business) && !IS_DESKTOP;
   // A restaurant or bar seats people, so its home is the floor; a café or counter pays first.
   const foodTableService = foodLedShop && isTableServiceBusiness(business);
   const canTakeRestaurantOrders = hasPermission(me?.permissions, Permission.RestaurantOrdersWrite);
   const canWorkRestaurantKitchen = hasPermission(me?.permissions, Permission.RestaurantKitchenUpdate);
+  // Transport: each page needs the permission its endpoint needs, or the fleet-wide read.
+  const canReadTransportFleet =
+    hasPermission(me?.permissions, Permission.TransportFleetRead) ||
+    hasPermission(me?.permissions, Permission.TransportSettingsManage);
+  const canManageTransportRoutes = hasPermission(me?.permissions, Permission.TransportRoutesManage);
+  const canDispatchTransport = hasPermission(me?.permissions, Permission.TransportTripsDispatch);
+  const canDeclareTransport = hasPermission(me?.permissions, Permission.TransportCollectionsDeclare);
+  const canVerifyTransportCollections = hasPermission(
+    me?.permissions,
+    Permission.TransportCollectionsVerify,
+  );
+  const canReadTransportReports = hasPermission(me?.permissions, Permission.TransportReportsRead);
   // A restaurant or a service shop with products still off can add them from the rail. Offered only
   // to someone who can manage settings, only in the cloud (the desktop sidebar always has retail),
   // and only while products are hidden. A mini-mart never sees it. Restricted operator roles
@@ -1050,6 +1102,17 @@ export function AppShell({ children }: AppShellProps) {
       // cloud (ADR 0082). The till itself already ran the dispensary theme and counter book.
       isPharmacyBusiness: isPharmacyBusiness(business),
       isSupplierBusiness: isSupplierBusiness(business),
+      // Transport screens are dashboard-only in Phase 1: the desktop app has no fleet pages yet,
+      // and hiding the section is better than five dead links on a till (milestone M1).
+      isTransport: isTransportBusiness(business) && !IS_DESKTOP,
+      transportNav: {
+        // Reading the fleet is enough to see it; dispatching implies it too.
+        fleet: canReadTransportFleet || canDispatchTransport,
+        routes: canManageTransportRoutes || canReadTransportFleet || canDispatchTransport,
+        trips: canDispatchTransport || canReadTransportFleet || canDeclareTransport,
+        collections: canDeclareTransport || canReadTransportFleet || canVerifyTransportCollections,
+        reports: canReadTransportReports || canReadTransportFleet,
+      },
       // Visits are held tickets with a patient; the desktop till carries neither.
       clinicNav: {
         enter:
@@ -1134,7 +1197,9 @@ export function AppShell({ children }: AppShellProps) {
       canWriteCatalogItems: hasPermission(me?.permissions, Permission.CatalogItemsWrite),
     };
     const permitted = NAV_SECTIONS.filter(
-      (section) => gate.sellsGoods || !GOODS_ONLY_NAV_SECTIONS.includes(section.id),
+      (section) =>
+        (gate.sellsGoods || !GOODS_ONLY_NAV_SECTIONS.includes(section.id)) &&
+        !(transportLedShop && TRANSPORT_HIDDEN_SECTIONS.includes(section.id)),
     ).map((section) => {
       let items = section.items.filter((item) =>
         isNavItemVisible(item, gate),
@@ -1205,6 +1270,13 @@ export function AppShell({ children }: AppShellProps) {
     foodOnlyShop,
     foodLedShop,
     foodTableService,
+    transportLedShop,
+    canReadTransportFleet,
+    canManageTransportRoutes,
+    canDispatchTransport,
+    canDeclareTransport,
+    canVerifyTransportCollections,
+    canReadTransportReports,
     productSidebar,
     business,
     me?.permissions,
@@ -2037,6 +2109,8 @@ export function AppShell({ children }: AppShellProps) {
                 ? SUPPLIER_LEAD_SECTIONS
                 : serviceOnlyShop
                 ? SERVICE_LEAD_SECTIONS
+                : transportLedShop
+                ? TRANSPORT_LEAD_SECTIONS
                 : foodLedShop && lodgingShop
                   ? FOOD_AND_LODGING_LEAD_SECTIONS
                   : foodLedShop

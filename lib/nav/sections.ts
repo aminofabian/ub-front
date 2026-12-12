@@ -1,5 +1,6 @@
 import {
   BedDouble,
+  Bus,
   Globe,
   IdCard,
   LayoutDashboard,
@@ -176,6 +177,22 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       { href: `${APP_ROUTES.clinic}?tab=services`, label: "Services" },
       { href: `${APP_ROUTES.clinic}?tab=takings`, label: "Takings" },
       { href: `${APP_ROUTES.clinic}?tab=settings`, label: "Settings" },
+    ],
+  },
+  {
+    // Transport businesses only — see isNavItemVisible. Five pages, no shelf.
+    id: "transport",
+    title: "Transport",
+    shortLabel: "Transport",
+    blurb: "Vehicles, routes, trips and the day's collections",
+    icon: Bus,
+    entryHref: APP_ROUTES.transportFleet,
+    items: [
+      { href: APP_ROUTES.transportFleet, label: "Fleet" },
+      { href: APP_ROUTES.transportRoutes, label: "Routes" },
+      { href: APP_ROUTES.transportTrips, label: "Trips" },
+      { href: APP_ROUTES.transportCollections, label: "Collections" },
+      { href: APP_ROUTES.transportReports, label: "Reports" },
     ],
   },
   {

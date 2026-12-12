@@ -445,6 +445,7 @@ export function formatBusinessStoreTypesLabel(
     bar: "Bar",
     lodging: "Guest house",
     clinic: "Clinic",
+    transport: "Transport",
   };
   const types = getBusinessStoreTypes(business);
   if (types.length === 0) {

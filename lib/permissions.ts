@@ -52,6 +52,24 @@ export const Permission = {
   ClinicPerform: "clinic.perform",
   /** Clinic: stations, fee first, review visits. */
   ClinicManage: "clinic.manage",
+  /** Transport: see the fleet and its documents. */
+  TransportFleetRead: "transport.fleet.read",
+  /** Transport: add and change vehicles, owners and documents. */
+  TransportFleetManage: "transport.fleet.manage",
+  /** Transport: routes, stages and the fare matrix. */
+  TransportRoutesManage: "transport.routes.manage",
+  /** Transport: create trips and assign vehicles and crew. */
+  TransportTripsDispatch: "transport.trips.dispatch",
+  /** Transport: declare what a trip or service day collected. */
+  TransportCollectionsDeclare: "transport.collections.declare",
+  /** Transport: verify a declared collection and close a handover. */
+  TransportCollectionsVerify: "transport.collections.verify",
+  /** Transport: record a remittance to a vehicle owner. */
+  TransportRemit: "transport.remit",
+  /** Transport: fleet, route, crew and owner reports. */
+  TransportReportsRead: "transport.reports.read",
+  /** Transport: service day, targets, verification and dispatch rules. */
+  TransportSettingsManage: "transport.settings.manage",
   InventoryTransfer: "inventory.transfer",
   StocktakeRead: "stocktake.read",
   StocktakeRun: "stocktake.run",

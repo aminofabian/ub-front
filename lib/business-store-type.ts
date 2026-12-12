@@ -18,7 +18,8 @@ export type StoreTypeId =
   | "fast-food"
   | "bar"
   | "lodging"
-  | "clinic";
+  | "clinic"
+  | "transport";
 
 /**
  * Shop formats that sell services rather than (or as well as) goods. A store type only picks
@@ -58,6 +59,14 @@ export const LODGING_STORE_TYPES: readonly StoreTypeId[] = ["lodging"];
  * only picks defaults and wording; branch on {@link isClinicBusiness}, never by name.
  */
 export const CLINIC_STORE_TYPES: readonly StoreTypeId[] = ["clinic"];
+
+/**
+ * Transport formats (docs/scopes/TRANSPORT_OPERATIONS_SCOPE.md §3.1): vehicles, routes, trips and
+ * daily collections. One code for every category — a matatu, a tuk-tuk, a coach, a school run —
+ * because the category is data on the business and the vehicle, never a behavioural branch.
+ * A store type only picks defaults and wording; branch on {@link isTransportBusiness}, never by name.
+ */
+export const TRANSPORT_STORE_TYPES: readonly StoreTypeId[] = ["transport"];
 
 /**
  * Shop formats that sell physical goods off a shelf: a mini-mart, a butchery, a pharmacy, a
@@ -100,6 +109,7 @@ const STORE_TYPE_ORDER: readonly StoreTypeId[] = [
   ...FOOD_STORE_TYPES,
   ...LODGING_STORE_TYPES,
   ...CLINIC_STORE_TYPES,
+  ...TRANSPORT_STORE_TYPES,
 ];
 
 type StoreTypeSource = {
@@ -372,6 +382,59 @@ export function isTableServiceStoreTypes(
   );
 }
 
+/** True when any selected format is a transport format (a matatu, a coach, a tuk-tuk fleet). */
+export function isTransportBusiness(
+  source: StoreTypeSource | null | undefined,
+): boolean {
+  return isTransportStoreTypes(getBusinessStoreTypes(source));
+}
+
+/** Store-type list form of {@link isTransportBusiness} — for answers before they are saved. */
+export function isTransportStoreTypes(
+  storeTypes: readonly string[] | null | undefined,
+): boolean {
+  return (storeTypes ?? []).some((type) =>
+    (TRANSPORT_STORE_TYPES as readonly string[]).includes(type),
+  );
+}
+
+/** True when every selected format is a transport format: the tenant runs vehicles, not shelves. */
+export function isTransportOnlyStoreTypes(
+  storeTypes: readonly string[] | null | undefined,
+): boolean {
+  return (
+    Array.isArray(storeTypes) &&
+    storeTypes.length > 0 &&
+    storeTypes.every((type) => (TRANSPORT_STORE_TYPES as readonly string[]).includes(type))
+  );
+}
+
+/** Business form of {@link isTransportOnlyStoreTypes}. */
+export function isTransportOnlyBusiness(
+  source: StoreTypeSource | null | undefined,
+): boolean {
+  return isTransportOnlyStoreTypes(getBusinessStoreTypes(source));
+}
+
+/**
+ * True for a transport-led tenant: its sidebar and hub belong to the day's trips, not to shelves
+ * (the {@link isFoodLedBusiness} rule in ADR 0031). Formats that are add-ons rather than a different
+ * business are set aside first — transport has none today — so a Sacco office that also runs a shop
+ * is not transport-led and keeps its product sidebar.
+ */
+export function isTransportLedStoreTypes(
+  storeTypes: readonly string[] | null | undefined,
+): boolean {
+  return isTransportOnlyStoreTypes(storeTypes);
+}
+
+/** Business form of {@link isTransportLedStoreTypes}. */
+export function isTransportLedBusiness(
+  source: StoreTypeSource | null | undefined,
+): boolean {
+  return isTransportLedStoreTypes(getBusinessStoreTypes(source));
+}
+
 /** Business form of {@link isTableServiceStoreTypes}. */
 export function isTableServiceBusiness(
   source: StoreTypeSource | null | undefined,
@@ -436,6 +499,8 @@ export function isButcheryBusiness(
 const PRODUCTS_HIDDEN_UNTIL_ENABLED: ReadonlySet<string> = new Set([
   ...FOOD_STORE_TYPES,
   ...SERVICE_STORE_TYPES,
+  // A fleet sells fares, not goods: a transport-only tenant must not be offered a shelf.
+  ...TRANSPORT_STORE_TYPES,
 ]);
 
 /**

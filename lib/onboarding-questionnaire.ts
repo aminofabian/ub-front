@@ -39,7 +39,8 @@ export type StoreTypeChoice =
   | "fast-food"
   | "bar"
   | "lodging"
-  | "clinic";
+  | "clinic"
+  | "transport";
 
 export type OnlineStoreChoice = "yes" | "no";
 
@@ -276,6 +277,11 @@ export const STORE_TYPE_OPTIONS: readonly {
     value: "clinic",
     label: "Clinic / consulting room",
     hint: "Consultations, tests and procedures billed as one visit — on its own, or inside a chemist",
+  },
+  {
+    value: "transport",
+    label: "Transport / fleet",
+    hint: "Matatus, tuk-tuks, buses, shuttles — vehicles, trips, fares and daily collections",
   },
   {
     value: "other",

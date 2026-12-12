@@ -5199,6 +5199,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/restaurant/tables/{tableId}/picture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["setTablePicture"];
+        delete: operations["removeTablePicture"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/restaurant/stations": {
         parameters: {
             query?: never;
@@ -10508,6 +10524,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/desktop/sync/customer-movements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Cloud → till. Customer tab, wallet and loyalty movements made online since the online cut-over, after a (createdAt, id) cursor, oldest first. Only for the PC the cut-over was done with, once active (409 otherwise). See ADR 0078 §2. */
+        get: operations["listCustomerMovements"];
+        put?: never;
+        /** @description Till → cloud. Each row is applied once by its id and added to the customer's totals (no journals). One outcome per row (applied, already_had, refused); a row whose customer or sale is not online yet is left out and sent again. See ADR 0078 §2. */
+        post: operations["ingestCustomerMovements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/desktop/sync/customer-movements/cutover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Till. Where the owner's comparison stands; once resolved, the adjustments this PC must write. See ADR 0078 §3. Needs desktop.sync.customer_money (403 otherwise). */
+        get: operations["customerMovementCutoverStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/desktop/sync/customer-movements/cutover/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Till. Its customer totals at its cut, after the owner asked for a comparison (409 otherwise). Needs desktop.sync.customer_money (403 otherwise). */
+        post: operations["customerMovementCutoverSnapshot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/desktop/sync/customer-movements/cutover/applied": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Till. It has written its adjustments; movement sync starts. Needs desktop.sync.customer_money (403 otherwise). */
+        post: operations["customerMovementCutoverApplied"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credits/movement-sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Owner only, online only. The comparison of customer balances between the shop PC and online, and customers needing attention (negative store credit or points, tab over limit). See ADR 0078 §3. */
+        get: operations["getCustomerMovementSync"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credits/movement-sync/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Owner only. Ask the shop PC for its figures (compare, or compare again). */
+        post: operations["startCustomerMovementSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credits/movement-sync/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Owner only. One side (`till` or `cloud`) for every differing customer; each becomes one cut-over adjustment on the side that changes. */
+        post: operations["resolveCustomerMovementSync"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/desktop/sync/message-replies": {
         parameters: {
             query?: never;
@@ -15685,6 +15821,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/recent-tape": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Latest sale lines at the caller's branch (last seven days, newest first) for the till's Recent sales panel. Requires sales.sell; users without sales.intelligence.read also need inventory.checkout.allowCashierRecentSales (default true), else 403. Branch-locked roles always get their own branch. */
+        get: operations["tillRecentSales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/intelligence/staff-performance": {
         parameters: {
             query?: never;
@@ -20785,10 +20938,442 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transport/vehicles/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportVehicle"];
+        put: operations["transportUpdateVehicle"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/owners/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["transportUpdateOwner"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/vehicles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportVehicles"];
+        put?: never;
+        post: operations["transportCreateVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/vehicles/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportVehicleStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/vehicles/{id}/retire": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportRetireVehicle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/vehicles/{id}/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportVehicleDocuments"];
+        put?: never;
+        post: operations["transportAddDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/vehicles/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportImportVehicles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/owners": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportOwners"];
+        put?: never;
+        post: operations["transportCreateOwner"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/documents/{documentId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportVerifyDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/documents/{documentId}/replace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportReplaceDocument"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/documents/{documentId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportAttachDocumentFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateTransportSettings"];
+        trace?: never;
+    };
+    "/api/v1/transport/vehicles/road-worthiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportRoadWorthiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/setup-status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportSetupStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/documents/expiring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportExpiringDocuments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        FleetImportResponse: {
+            dryRun?: boolean;
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            created?: number;
+            /** Format: int32 */
+            updated?: number;
+            /** Format: int32 */
+            skipped?: number;
+            errors?: components["schemas"]["ImportRowError"][];
+            warnings?: string[];
+        };
+        ImportRowError: {
+            /** Format: int32 */
+            row?: number;
+            message?: string;
+        };
+        RetireVehicleRequest: {
+            reason?: string;
+        };
+        TransportSettingsRequest: {
+            /** Format: int32 */
+            dayStartsAtMinute?: number;
+            targetModel?: string;
+            defaultCrewTarget?: number;
+            defaultCrewCommissionPercent?: number;
+            collectionsRequireVerification?: boolean;
+            blockDispatchOnExpiredDocument?: boolean;
+            /** Format: int32 */
+            documentWarningDays?: number;
+            defaultTransportCategory?: string;
+        };
+        TransportSettingsResponse: {
+            /** Format: int32 */
+            dayStartsAtMinute?: number;
+            targetModel?: string;
+            defaultCrewTarget?: number;
+            defaultCrewCommissionPercent?: number;
+            collectionsRequireVerification?: boolean;
+            blockDispatchOnExpiredDocument?: boolean;
+            /** Format: int32 */
+            documentWarningDays?: number;
+            defaultTransportCategory?: string;
+        };
+        TransportSetupStatusResponse: {
+            ready?: boolean;
+            steps?: components["schemas"]["TransportSetupStep"][];
+        };
+        TransportSetupStep: {
+            key?: string;
+            label?: string;
+            detail?: string;
+            done?: boolean;
+        };
+        VehicleDocumentIssue: {
+            docType?: string;
+            number?: string;
+            /** Format: date */
+            expiresOn?: string;
+            state?: string;
+        };
+        VehicleDocumentRequest: {
+            docType: string;
+            number?: string;
+            issuer?: string;
+            /** Format: date */
+            issuedOn?: string;
+            /** Format: date */
+            expiresOn?: string;
+            notes?: string;
+        };
+        VehicleDocumentResponse: {
+            id?: string;
+            vehicleId?: string;
+            docType?: string;
+            number?: string;
+            issuer?: string;
+            /** Format: date */
+            issuedOn?: string;
+            /** Format: date */
+            expiresOn?: string;
+            fileUrl?: string;
+            active?: boolean;
+            state?: string;
+        };
+        VehicleOwnerRequest: {
+            name: string;
+            phone?: string;
+            customerId?: string;
+            payoutNotes?: string;
+            notes?: string;
+        };
+        VehicleOwnerResponse: {
+            id?: string;
+            name?: string;
+            phone?: string;
+            customerId?: string;
+            payoutNotes?: string;
+            notes?: string;
+            active?: boolean;
+            /** Format: int64 */
+            vehicleCount?: number;
+        };
+        VehiclePage: {
+            items?: components["schemas"]["VehicleResponse"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            total?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        VehicleRequest: {
+            registration: string;
+            category?: string;
+            /** Format: int32 */
+            approvedCapacity: number;
+            make?: string;
+            model?: string;
+            /** Format: int32 */
+            modelYear?: number;
+            chassisNo?: string;
+            engineNo?: string;
+            fuelType?: string;
+            ownership?: string;
+            ownerId?: string;
+            revenueModel?: string;
+            /** Format: int32 */
+            odometerKm?: number;
+        };
+        VehicleResponse: {
+            id?: string;
+            registration?: string;
+            category?: string;
+            /** Format: int32 */
+            approvedCapacity?: number;
+            make?: string;
+            model?: string;
+            /** Format: int32 */
+            modelYear?: number;
+            chassisNo?: string;
+            engineNo?: string;
+            fuelType?: string;
+            ownership?: string;
+            ownerId?: string;
+            ownerName?: string;
+            ownerPhone?: string;
+            revenueModel?: string;
+            status?: string;
+            /** Format: int32 */
+            odometerKm?: number;
+            active?: boolean;
+            /** Format: int64 */
+            version?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        VehicleRoadWorthiness: {
+            vehicleId?: string;
+            registration?: string;
+            roadLegal?: boolean;
+            /** Format: int32 */
+            documentsOnFile?: number;
+            blocking?: boolean;
+            issues?: components["schemas"]["VehicleDocumentIssue"][];
+        };
+        VehicleStatusRequest: {
+            status: string;
+            reason?: string;
+        };
+        VehicleUpdateRequest: {
+            registration: string;
+            category?: string;
+            /** Format: int32 */
+            approvedCapacity: number;
+            make?: string;
+            model?: string;
+            /** Format: int32 */
+            modelYear?: number;
+            chassisNo?: string;
+            engineNo?: string;
+            fuelType?: string;
+            ownership?: string;
+            ownerId?: string;
+            /** Format: int32 */
+            odometerKm?: number;
+            /** Format: int64 */
+            version: number;
+        };
         HandoverCandidateResponse: {
             userId?: string;
             name?: string;
@@ -22633,6 +23218,8 @@ export interface components {
         };
         CheckoutSettingsResponse: {
             captureCustomerForCashAndMpesa?: boolean;
+            /** @description Cashiers may open the till's Recent sales panel. Defaults to true. */
+            allowCashierRecentSales?: boolean;
         };
         CreditTabsSettingsResponse: {
             allowCashierTabClearance?: boolean;
@@ -25272,6 +25859,8 @@ export interface components {
             openingDenominations?: components["schemas"]["DenominationResponse"][];
             closingDenominations?: components["schemas"]["DenominationResponse"][];
             cashTakenOut?: number;
+            /** @description True on the cloud for a shift a Kiosk Desktop till owns (ADR 0077). Closing it, editing its float, drawouts, and voiding, refunding or re-tendering its sales are done on that till; the API answers 409 online. */
+            ownedByTill?: boolean;
         };
         PostOpenShiftRequest: {
             branchId: string;
@@ -25882,6 +26471,7 @@ export interface components {
             qrToken?: string;
             waiterStaffProfileId?: string;
             waiterName?: string;
+            imageUrl?: string;
         };
         TableQrRequest: {
             enabled: boolean;
@@ -29384,13 +29974,19 @@ export interface components {
             branchId?: string;
             items?: components["schemas"]["ItemStock"][];
         };
+        /** @description Live credit state. A till with movement sync (capability `customer-movements`) sends no totals, only limit and suspension (ADR 0078). */
         CreditAccountData: {
-            balanceOwed: number;
+            balanceOwed?: number;
             walletBalance?: number;
             /** Format: int32 */
             loyaltyPoints?: number;
             creditLimit?: number;
             creditSuspended?: boolean;
+            /**
+             * Format: date-time
+             * @description When the limit or suspension last changed on the till; last writer wins (ADR 0078 D4).
+             */
+            creditSettingsChangedAt?: string;
         };
         CustomerData: {
             id: string;
@@ -29475,10 +30071,109 @@ export interface components {
             /** @description The shift's cash drawouts; display copies on the receiving side (ADR 0072). */
             drawouts?: components["schemas"]["DrawoutSyncData"][];
         };
+        CustomerMovement: {
+            id: string;
+            /** @enum {string} */
+            kind: "credit" | "wallet" | "loyalty";
+            customerId: string;
+            saleId?: string;
+            txnType: string;
+            /** @description Money for credit and wallet; points for loyalty. */
+            amount?: number;
+            /** @description Signed change the row made to its total. */
+            delta: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        CustomerMovementSyncSnapshot: {
+            tillId: string;
+            movements?: components["schemas"]["CustomerMovement"][];
+            /** Format: date-time */
+            nextAt?: string;
+            nextId?: string;
+            more?: boolean;
+        };
+        CustomerMovementAck: {
+            outcomes?: {
+                id?: string;
+                /** @enum {string} */
+                outcome?: "applied" | "already_had" | "refused";
+                detail?: string;
+            }[];
+        };
+        CustomerMovementCutoverSnapshot: {
+            tillId: string;
+            /** Format: date-time */
+            takenAt: string;
+            customers?: {
+                customerId?: string;
+                owed?: number;
+                wallet?: number;
+                points?: number;
+                /** Format: date-time */
+                changedAt?: string;
+            }[];
+        };
+        CustomerMovementCutoverStatus: {
+            /** @enum {string} */
+            status?: "none" | "requested" | "compared" | "resolved" | "active";
+            tillId?: string;
+            /** Format: date-time */
+            cloudFloorAt?: string;
+            adjustments?: {
+                lineId?: string;
+                customerId?: string;
+                owedDelta?: number;
+                walletDelta?: number;
+                pointsDelta?: number;
+                creditRowId?: string;
+                walletRowId?: string;
+                loyaltyRowId?: string;
+            }[];
+        };
+        CustomerBalanceTotals: {
+            owed?: number;
+            wallet?: number;
+            points?: number;
+            /** Format: date-time */
+            changedAt?: string;
+        };
+        CustomerMovementSyncResponse: {
+            /** @enum {string} */
+            status?: "none" | "requested" | "compared" | "resolved" | "active";
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: date-time */
+            comparedAt?: string;
+            /** Format: date-time */
+            resolvedAt?: string;
+            /** Format: date-time */
+            activatedAt?: string;
+            lines?: {
+                customerId?: string;
+                customerName?: string;
+                till?: components["schemas"]["CustomerBalanceTotals"];
+                online?: components["schemas"]["CustomerBalanceTotals"];
+                /** @enum {string} */
+                suggestedSide?: "till" | "cloud";
+                /** @enum {string} */
+                chosenSide?: "till" | "cloud";
+            }[];
+            flagged?: {
+                customerId?: string;
+                customerName?: string;
+                owed?: number;
+                creditLimit?: number;
+                wallet?: number;
+                points?: number;
+            }[];
+        };
         ShiftSyncRequest: {
             shifts?: components["schemas"]["ShiftData"][];
             customers?: components["schemas"]["CustomerData"][];
             suppliers?: components["schemas"]["SupplierData"][];
+            /** @description `customer-movements`: tabs, wallets and points travel as movements; the cloud ignores absolute totals from this till (ADR 0078). */
+            capabilities?: string[];
         };
         SupplierContactData: {
             id: string;
@@ -30148,14 +30843,27 @@ export interface components {
             printerCupsName?: string;
             whatsappReceiptEnabled?: boolean;
             customerNameOnReceipt?: boolean;
-            /** @description Clerk counter may sell. Null on a patch leaves it. Missing on a branch means allowed. Only an owner or admin may change it. Every account at the branch follows it. */
+            /** @description Clerk counter may sell. Null leaves it. Missing on a branch means allowed. Only an owner or admin may change it. Every account at the branch follows it. */
             clerkSellEnabled?: boolean;
-            /** @description Clerk counter may forward the bill. Null on a patch leaves it. Missing on a branch means allowed. Only an owner or admin may change it. */
+            /** @description Clerk counter may forward the bill. Null leaves it. Missing on a branch means allowed. Only an owner or admin may change it. */
             clerkForwardEnabled?: boolean;
-            /** @description A forwarded clerk receipt also prints on clerkPrintUserId. Null on a patch leaves it. Missing means off. */
+            /** @description A forwarded clerk receipt also prints on clerkPrintUserId. Null leaves it. Missing means off. */
             clerkPrintReceipt?: boolean;
-            /** @description Till that prints a forwarded receipt. Null on a patch leaves it. Blank clears it. */
+            /** @description Till that prints a forwarded receipt. Null leaves it. Blank clears it. */
             clerkPrintUserId?: string;
+            /** @description slip selects the slip layout. Any other value clears it. */
+            template?: string;
+            tagline?: string;
+            returnsNote?: string;
+            /** @description Printed in front of the receipt number, for example 26-200-. */
+            receiptPrefix?: string;
+            /** @description Text or URL encoded in the QR. Blank encodes the receipt number. */
+            headerQr?: string;
+            paybills?: components["schemas"]["ReceiptPaybillLine"][];
+        };
+        ReceiptPaybillLine: {
+            number?: string;
+            account?: string;
         };
         CreateBranchRequest: {
             name: string;
@@ -30179,6 +30887,13 @@ export interface components {
             clerkPrintReceipt?: boolean;
             /** @description Till that prints a forwarded receipt. */
             clerkPrintUserId?: string;
+            /** @description slip, or absent for the standard receipt. */
+            template?: string;
+            tagline?: string;
+            returnsNote?: string;
+            receiptPrefix?: string;
+            headerQr?: string;
+            paybills?: components["schemas"]["ReceiptPaybillLine"][];
         };
         BranchResponse: {
             id?: string;
@@ -30702,6 +31417,8 @@ export interface components {
         };
         CheckoutPatchRequest: {
             captureCustomerForCashAndMpesa?: boolean;
+            /** @description Cashiers may open the till's Recent sales panel. Defaults to true. */
+            allowCashierRecentSales?: boolean;
         };
         CreditTabsPatchRequest: {
             allowCashierTabClearance?: boolean;
@@ -33103,6 +33820,8 @@ export interface components {
             shiftNumber?: string;
             cashTakenOut?: number;
             autoManaged?: boolean;
+            /** @description True on the cloud for a shift a Kiosk Desktop till owns (ADR 0077). Closing it, editing its float, drawouts, and voiding, refunding or re-tendering its sales are done on that till; the API answers 409 online. */
+            ownedByTill?: boolean;
         };
         ShiftListResponse: {
             shifts?: components["schemas"]["ShiftListItemResponse"][];
@@ -33170,6 +33889,8 @@ export interface components {
             transactionCount?: number;
             /** @description What those sales came to, less refunds on them; tips left out. A refund counts against the shift that made the sale. */
             totalSales?: number;
+            /** @description True on the cloud for a shift a Kiosk Desktop till owns (ADR 0077). Closing it, editing its float, drawouts, and voiding, refunding or re-tendering its sales are done on that till; the API answers 409 online. */
+            ownedByTill?: boolean;
         };
         ShiftExpenseResponse: {
             id?: string;
@@ -33455,6 +34176,18 @@ export interface components {
             customerMaskedHint?: string;
             customerPhoneVerified?: boolean;
             paymentReferences?: string;
+        };
+        TillRecentSaleRow: {
+            saleId?: string;
+            /** Format: date-time */
+            soldAt?: string;
+            cashierName?: string;
+            paymentMethod?: string;
+            paymentMethods?: string;
+            itemName?: string;
+            quantity?: number;
+            lineTotal?: number;
+            status?: string;
         };
         RecentSaleTapeRow: {
             saleId?: string;
@@ -35435,7 +36168,10 @@ export interface components {
             lowStock?: number;
             /** Format: int64 */
             products?: number;
-            /** Format: int64 */
+            /**
+             * Format: int64
+             * @description Items whose shelf price is set and below the buying price.
+             */
             priceLoss?: number;
         };
         PriceStatusCountsResponse: {
@@ -36333,6 +37069,11 @@ export interface components {
             loyaltyPoints?: number;
             creditLimit?: number;
             creditSuspended?: boolean;
+            /**
+             * Format: date-time
+             * @description When the limit or suspension last changed online; last writer wins (ADR 0078 D4).
+             */
+            creditSettingsChangedAt?: string;
         };
         CloudCustomerData: {
             id?: string;
@@ -47175,6 +47916,57 @@ export interface operations {
             };
         };
     };
+    setTablePicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TableResponse"];
+                };
+            };
+        };
+    };
+    removeTablePicture: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tableId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TableResponse"];
+                };
+            };
+        };
+    };
     createStation: {
         parameters: {
             query?: never;
@@ -56104,6 +56896,232 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ShiftSyncAck"];
+                };
+            };
+        };
+    };
+    listCustomerMovements: {
+        parameters: {
+            query: {
+                tillId: string;
+                since?: string;
+                sinceId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerMovementSyncSnapshot"];
+                };
+            };
+            /** @description The sign-in lacks desktop.sync.customer_money (owners and admins have it). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Movement sync is not active for this shop, or was set up with another PC. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    ingestCustomerMovements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerMovementSyncSnapshot"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerMovementAck"];
+                };
+            };
+            /** @description The sign-in lacks desktop.sync.customer_money (owners and admins have it). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Movement sync is not active for this shop, or was set up with another PC. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    customerMovementCutoverStatus: {
+        parameters: {
+            query: {
+                tillId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerMovementCutoverStatus"];
+                };
+            };
+        };
+    };
+    customerMovementCutoverSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerMovementCutoverSnapshot"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerMovementCutoverStatus"];
+                };
+            };
+        };
+    };
+    customerMovementCutoverApplied: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    tillId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerMovementCutoverStatus"];
+                };
+            };
+        };
+    };
+    getCustomerMovementSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerMovementSyncResponse"];
+                };
+            };
+            /** @description Not the shop owner. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    startCustomerMovementSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerMovementSyncResponse"];
+                };
+            };
+        };
+    };
+    resolveCustomerMovementSync: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    choices?: {
+                        customerId?: string;
+                        /** @enum {string} */
+                        side?: "till" | "cloud";
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CustomerMovementSyncResponse"];
                 };
             };
         };
@@ -65719,6 +66737,29 @@ export interface operations {
             };
         };
     };
+    tillRecentSales: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TillRecentSaleRow"][];
+                };
+            };
+        };
+    };
     staffPerformance: {
         parameters: {
             query?: {
@@ -73017,6 +74058,486 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    transportVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleResponse"];
+                };
+            };
+        };
+    };
+    transportUpdateVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleResponse"];
+                };
+            };
+        };
+    };
+    transportUpdateOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleOwnerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleOwnerResponse"];
+                };
+            };
+        };
+    };
+    transportVehicles: {
+        parameters: {
+            query?: {
+                status?: string;
+                category?: string;
+                q?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehiclePage"];
+                };
+            };
+        };
+    };
+    transportCreateVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleResponse"];
+                };
+            };
+        };
+    };
+    transportVehicleStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleResponse"];
+                };
+            };
+        };
+    };
+    transportRetireVehicle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RetireVehicleRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleResponse"];
+                };
+            };
+        };
+    };
+    transportVehicleDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleDocumentResponse"][];
+                };
+            };
+        };
+    };
+    transportAddDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleDocumentResponse"];
+                };
+            };
+        };
+    };
+    transportImportVehicles: {
+        parameters: {
+            query?: {
+                dryRun?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FleetImportResponse"];
+                };
+            };
+        };
+    };
+    transportOwners: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleOwnerResponse"][];
+                };
+            };
+        };
+    };
+    transportCreateOwner: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleOwnerRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleOwnerResponse"];
+                };
+            };
+        };
+    };
+    transportVerifyDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleDocumentResponse"];
+                };
+            };
+        };
+    };
+    transportReplaceDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VehicleDocumentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleDocumentResponse"];
+                };
+            };
+        };
+    };
+    transportAttachDocumentFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleDocumentResponse"];
+                };
+            };
+        };
+    };
+    transportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransportSettingsResponse"];
+                };
+            };
+        };
+    };
+    updateTransportSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransportSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransportSettingsResponse"];
+                };
+            };
+        };
+    };
+    transportRoadWorthiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleRoadWorthiness"][];
+                };
+            };
+        };
+    };
+    transportSetupStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TransportSetupStatusResponse"];
+                };
+            };
+        };
+    };
+    transportExpiringDocuments: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["VehicleDocumentResponse"][];
+                };
             };
         };
     };
