@@ -6272,13 +6272,15 @@ export function QuickSaleWorkspace({
         }
         tillPrinterStatus={
           <>
-            <WorkTallyPill
-              desk="till"
-              businessId={business?.id}
-              branchId={branchId}
-              currency={business?.currency?.trim() || "KES"}
-              anchorSelector="[data-pos-cart-target]"
-            />
+            {isOwnerOrAdmin ? (
+              <WorkTallyPill
+                desk="till"
+                businessId={business?.id}
+                branchId={branchId}
+                currency={business?.currency?.trim() || "KES"}
+                anchorSelector="[data-pos-cart-target]"
+              />
+            ) : null}
             <DesktopSyncPill />
             {showTillRecentSales ? (
               <TillRecentSalesButton

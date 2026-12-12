@@ -82,14 +82,20 @@ function qtyText(quantity: number): string {
 
 /** Thermal slip: logo, contact, qty × price, tax, paybills. */
 export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot }) {
-  const qr = slipQrText(receipt);
-  const showLogo = slipShowsLogo(receipt) && Boolean(receipt.logoUrl);
-  const place = receipt.branchAddress?.trim() || receipt.branchName.trim();
+  const [logoBroken, setLogoBroken] = useState(false);
+  const logoUrl = receipt.logoUrl?.trim() || "";
+  useEffect(() => {
+    setLogoBroken(false);
+  }, [logoUrl]);
   const receiptNo = formatSlipReceiptNo(
     receipt.receiptNo,
     receipt.receiptPrefix,
     receipt.saleId,
   );
+  const showLogo = slipShowsLogo(receipt) && Boolean(logoUrl) && !logoBroken;
+  const qr =
+    slipQrText(receipt) ?? (logoBroken ? `Receipt ${receiptNo}` : null);
+  const place = receipt.branchAddress?.trim() || receipt.branchName.trim();
   const subtotal = receipt.lines.reduce((sum, line) => sum + line.lineTotal, 0);
   const tagline = receipt.tagline?.trim() ?? "";
   const footer = receipt.branchReceiptMessage?.trim() ?? "";
@@ -106,13 +112,14 @@ export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot })
       ) : null}
 
       <header className="pos-receipt-brand text-center">
-        {showLogo && receipt.logoUrl ? (
+        {showLogo ? (
           <div className="pos-receipt-logo">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={receipt.logoUrl}
+              src={logoUrl}
               alt=""
-              className="pos-receipt-logo-img mx-auto mb-1 max-h-10 w-auto max-w-full object-contain"
+              className="pos-receipt-logo-img mx-auto mb-1 max-h-14 w-auto max-w-full object-contain"
+              onError={() => setLogoBroken(true)}
             />
           </div>
         ) : qr ? (
