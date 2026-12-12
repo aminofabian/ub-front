@@ -1,6 +1,9 @@
 import { describe, expect, it } from "bun:test";
 
-import { groceryInvoiceSlipLines } from "@/lib/grocery-invoice-receipt";
+import {
+  buildGroceryInvoiceEscPos,
+  groceryInvoiceSlipLines,
+} from "@/lib/grocery-invoice-receipt";
 import { isForwardedDot } from "@/lib/receipt-watermark";
 import { buildTillSlipEscPos } from "@/lib/till-slip";
 
@@ -84,6 +87,7 @@ describe("till slip", () => {
     expect(text).toContain("Butchery");
     expect(text).toContain("Customer: Asha");
     expect(text).toContain("Pay at cashier");
+    expect(text).not.toContain("UNPAID");
 
     const bytes = buildTillSlipEscPos(slip, "invoice");
     const printed = textOf(bytes);
@@ -114,6 +118,51 @@ describe("till slip", () => {
     expect(dots).toBeGreaterThan(40);
     expect(longest).toBeLessThanOrEqual(6);
     expect(quadrants.every((count) => count > 0)).toBe(true);
+  });
+
+  it("prints a cashier delivery bill as an unpaid slip with a barcode", () => {
+    const snapshot = {
+      kind: "bill" as const,
+      businessName: "Palmart",
+      branchName: "Mirema",
+      createdByName: "Amina",
+      currency: "KES",
+      customerName: "Asha",
+      customerPhone: "0712345678",
+      invoice: {
+        id: "inv-1",
+        barcodeCode: "GI-100",
+        status: "pending_payment" as const,
+        branchId: "",
+        subtotal: 100,
+        grandTotal: 100,
+        lines: [
+          {
+            id: "1",
+            itemId: "1",
+            itemName: "Tomatoes",
+            lineIndex: 0,
+            quantity: 2,
+            unitName: "",
+            unitPrice: 50,
+            lineTotal: 100,
+          },
+        ],
+        expiresAt: new Date(0).toISOString(),
+        createdBy: "",
+        createdByName: "Amina",
+        createdAt: new Date(0).toISOString(),
+      },
+    };
+    const text = groceryInvoiceSlipLines(snapshot, 80).join("\n");
+    expect(text).toContain("BILL");
+    expect(text).toContain("UNPAID");
+    expect(text).toContain("GI-100");
+    expect(text).toContain("0712345678");
+    expect(text).toContain("Pay on delivery");
+    expect(text).not.toContain("DEPARTMENT INVOICE");
+    expect(text).not.toContain("Pay at cashier");
+    expect(textOf(buildGroceryInvoiceEscPos(snapshot, 80))).toContain("GI-100");
   });
 
   it("prints when the API sends costs as strings", () => {

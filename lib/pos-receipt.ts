@@ -58,6 +58,8 @@ export type PosReceiptSnapshot = {
   /** Single rate shared by the taxed lines, e.g. "16". */
   taxRateLabel?: string | null;
   orderNumber?: number | null;
+  /** Set for a delivery bill that has not been paid. Print reprints this slip, not a sale. */
+  unpaidBillBarcode?: string | null;
 };
 
 const PAYMENT_LABELS: Record<string, string> = {
@@ -68,6 +70,7 @@ const PAYMENT_LABELS: Record<string, string> = {
   customer_credit: "Customer tab",
   customer_wallet: "Wallet",
   loyalty_redeem: "Loyalty",
+  unpaid: "Unpaid",
 };
 
 export function paymentMethodLabel(method: string): string {
@@ -129,6 +132,8 @@ export type BuildPosReceiptInput = {
   headerQr?: string | null;
   paybills?: ReceiptPaybill[];
   orderNumber?: number | null;
+  /** Delivery bill barcode (GI-*). The slip is unpaid until the bill is settled. */
+  unpaidBillBarcode?: string | null;
 };
 
 export function buildPosReceiptSnapshot(input: BuildPosReceiptInput): PosReceiptSnapshot {
@@ -264,6 +269,7 @@ export function buildPosReceiptSnapshot(input: BuildPosReceiptInput): PosReceipt
       input.orderNumber != null && Number.isFinite(input.orderNumber)
         ? Math.trunc(input.orderNumber)
         : null,
+    unpaidBillBarcode: input.unpaidBillBarcode?.trim() || null,
   };
 }
 

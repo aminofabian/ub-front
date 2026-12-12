@@ -125,8 +125,8 @@ function paintGlyph(
   }
 }
 
-/** Receipt text, then a dotted FORWARDED across the whole picture. */
-export function renderForwardedReceiptRaster(
+/** Receipt text as a 1-bit picture. No watermark. */
+export function renderReceiptRaster(
   lines: string[],
   charColumns: number,
 ): { width: number; height: number; pixels: Uint8Array } {
@@ -143,8 +143,17 @@ export function renderForwardedReceiptRaster(
       paintGlyph(pixels, width, height, GLYPH[ch] ? ch : ch === " " ? " " : "?", i * CELL_W + 1, y);
     }
   }
-  stampForwardedDots(pixels, width, height);
   return { width, height, pixels };
+}
+
+/** Receipt text, then a dotted FORWARDED across the whole picture. */
+export function renderForwardedReceiptRaster(
+  lines: string[],
+  charColumns: number,
+): { width: number; height: number; pixels: Uint8Array } {
+  const picture = renderReceiptRaster(lines, charColumns);
+  stampForwardedDots(picture.pixels, picture.width, picture.height);
+  return picture;
 }
 
 /** Dotted FORWARDED, repeated on a diagonal until the picture is covered. */

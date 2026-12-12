@@ -149,7 +149,14 @@ export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot })
       <hr className="pos-receipt-rule" />
 
       <section className="pos-receipt-meta space-y-0.5" aria-label="Sale details">
-        <p>Receipt {receiptNo}</p>
+        {receipt.unpaidBillBarcode?.trim() ? (
+          <>
+            <p>Bill {receipt.unpaidBillBarcode.trim()}</p>
+            <p className="text-center font-bold">UNPAID</p>
+          </>
+        ) : (
+          <p>Receipt {receiptNo}</p>
+        )}
         <p className="pos-receipt-date">{formatSlipWhen(receipt.soldAt)}</p>
         {receipt.servedByName?.trim() ? (
           <p>Served by {receipt.servedByName.trim()}</p>
@@ -159,6 +166,9 @@ export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot })
           <p className="pos-receipt-customer">
             Customer {receipt.customerName.trim()}
           </p>
+        ) : null}
+        {receipt.unpaidBillBarcode?.trim() && receipt.customerPhone?.trim() ? (
+          <p>{receipt.customerPhone.trim()}</p>
         ) : null}
       </section>
 
@@ -191,17 +201,19 @@ export function PosSaleReceiptSlip({ receipt }: { receipt: PosReceiptSnapshot })
           label="TOTAL"
           value={formatSlipAmount(receipt.grandTotal)}
         />
-        {receipt.payments.map((payment, i) => (
-          <div key={`${payment.method}-${i}`}>
-            <SlipMoney
-              label={payment.label}
-              value={formatSlipAmount(payment.amount)}
-            />
-            {payment.reference?.trim() ? (
-              <p>Ref {payment.reference.trim()}</p>
-            ) : null}
-          </div>
-        ))}
+        {receipt.unpaidBillBarcode?.trim()
+          ? null
+          : receipt.payments.map((payment, i) => (
+              <div key={`${payment.method}-${i}`}>
+                <SlipMoney
+                  label={payment.label}
+                  value={formatSlipAmount(payment.amount)}
+                />
+                {payment.reference?.trim() ? (
+                  <p>Ref {payment.reference.trim()}</p>
+                ) : null}
+              </div>
+            ))}
         {slipShowsTender(receipt) ? (
           <>
             <SlipMoney

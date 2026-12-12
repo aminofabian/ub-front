@@ -215,7 +215,8 @@ import { isApiReachable } from "@/lib/browser-network";
 import { TOP_SELLER_POOL } from "@/lib/full-rows";
 import { disintegrateCartTab } from "@/components/cashier/cart-tab-disintegrate";
 import { CashDrawerOpenWatch } from "@/components/cashier/cash-drawer-open-watch";
-import { kickCashDrawer, printPosReceipt } from "@/lib/desktop-print";
+import { kickCashDrawer, printGroceryInvoiceReceipt, printPosReceipt } from "@/lib/desktop-print";
+import { groceryInvoiceReceiptFromResponse } from "@/lib/grocery-invoice-receipt";
 import { cn } from "@/lib/utils";
 import {
   buildPosReceiptSnapshot,
@@ -4157,21 +4158,114 @@ export function QuickSaleWorkspace({
           })),
         );
         refreshTopProducts();
+        const namedLines = (invoice.lines ?? []).map((line) => ({
+          ...line,
+          itemName:
+            line.itemName?.trim() ||
+            lines.find((row) => row.itemId === line.itemId)?.label?.trim() ||
+            "Item",
+        }));
+        const slipLines =
+          namedLines.length > 0
+            ? namedLines
+            : lines.map((line, index) => {
+                const qty = Number(line.quantity) || 0;
+                const unit = Number(line.unitPrice) || 0;
+                return {
+                  id: line.key,
+                  itemId: line.itemId,
+                  itemName: line.label?.trim() || "Item",
+                  lineIndex: index,
+                  quantity: qty,
+                  unitName: "",
+                  unitPrice: unit,
+                  lineTotal: Math.round(qty * unit * 100) / 100,
+                };
+              });
+        const customerName =
+          invoice.notes?.trim() ||
+          billLabel.trim() ||
+          selectedCustomer?.name?.trim() ||
+          null;
+        const customerPhone = invoice.customerPhone?.trim() || phone || null;
+        const receiptBranch = branches.find((b) => b.id === bid);
+        const receiptCurrency = business?.currency?.trim() || "KES";
+        const billGrand = Number(invoice.grandTotal) || grandTotal;
+        const billSale: SaleRecord = {
+          id: invoice.id,
+          branchId: bid,
+          shiftId: "",
+          status: invoice.status,
+          grandTotal: billGrand,
+          refundedTotal: 0,
+          journalEntryId: "",
+          payments: [{ method: "unpaid", amount: billGrand, reference: null }],
+          items: [],
+          soldByName: me?.name?.trim() ?? null,
+        };
+        const billReceipt = buildPosReceiptSnapshot({
+          businessName: business?.name?.trim() || "Store",
+          logoUrl: business?.branding?.logoUrl ?? null,
+          branchName: receiptBranch?.name?.trim() ?? "",
+          branchAddress: receiptBranch?.address?.trim() || null,
+          branchPhone: receiptBranch?.receipt?.phone ?? null,
+          branchEmail: receiptBranch?.receipt?.email ?? null,
+          branchWebsite: resolveReceiptWebsite(
+            receiptBranch?.receipt?.website,
+            business?.primaryDomain,
+          ),
+          tillNumber: receiptBranch?.receipt?.tillNumber ?? null,
+          branchReceiptMessage: receiptBranch?.receipt?.footerNote ?? null,
+          ...receiptPrintOptions(receiptBranch?.receipt),
+          servedByName: me?.name?.trim() || invoice.createdByName?.trim() || null,
+          currency: receiptCurrency,
+          cartLines: lines,
+          sale: billSale,
+          customerName,
+          customerPhone,
+          clientSoldAt: invoice.createdAt,
+          returnsNote: "Pay on delivery. Scan the barcode to settle.",
+          unpaidBillBarcode: invoice.barcodeCode,
+        });
+        const billSlip = groceryInvoiceReceiptFromResponse({
+          kind: "bill",
+          businessName: business?.name?.trim() || "Store",
+          branchName: receiptBranch?.name?.trim() || null,
+          createdByName: me?.name?.trim() || invoice.createdByName,
+          currency: receiptCurrency,
+          customerName,
+          customerPhone,
+          invoice: { ...invoice, lines: slipLines },
+        });
         clearCartAfterSale(soldCartId);
         setPendingSalesRefreshKey((k) => k + 1);
         setInvoiceRefreshKey((k) => k + 1);
+        const printed = await printGroceryInvoiceReceipt(
+          billSlip,
+          undefined,
+          {
+            cupsName: receiptBranch?.receipt?.printerCupsName ?? null,
+            branchId: bid,
+          },
+          { quiet: true },
+        ).catch(() => false);
         const stkOk =
           String(invoice.lastStkStatus ?? "").toUpperCase() === "PENDING";
-        const who =
-          invoice.notes?.trim() ||
-          invoice.customerPhone ||
-          "no name";
+        const who = customerName || customerPhone || "no name";
         setNotice(
           stkOk
             ? `Bill ${invoice.barcodeCode} is out unpaid — listening on ${invoice.customerPhone}. Clear it from Bills when it pays.`
             : `Bill ${invoice.barcodeCode} is out unpaid for ${who}. The shift stays open until it is cash, M-Pesa, or returned.`,
         );
-        setBillsOpen(true);
+        if (printed) {
+          dismissCompletedSaleUi();
+          setCheckoutCompletedKey((key) => key + 1);
+          setBillsOpen(true);
+        } else {
+          setLastSale(billSale);
+          setLastReceipt(billReceipt);
+          setLastSaleCustomerName(customerName);
+        }
       } catch (e) {
         setError(
           e instanceof Error ? e.message : "Could not send remote bill.",
@@ -5245,7 +5339,7 @@ export function QuickSaleWorkspace({
   }, [error, stkPushStatus]);
 
   const onVoidLastSale = useCallback(async () => {
-    if (!lastSale || isSaleVoided(lastSale) || !canVoid) {
+    if (!lastSale || lastReceipt?.unpaidBillBarcode || isSaleVoided(lastSale) || !canVoid) {
       return;
     }
     setError("");
@@ -5276,7 +5370,7 @@ export function QuickSaleWorkspace({
     } finally {
       setVoidLoading(false);
     }
-  }, [lastSale, canVoid, voidNotes, business, branchId]);
+  }, [lastSale, lastReceipt, canVoid, voidNotes, business, branchId]);
 
   /**
    * Ready for the next customer after a completed sale (receipt "New sale" /
@@ -5506,7 +5600,7 @@ export function QuickSaleWorkspace({
   ]);
 
   const onDownloadReceiptPdf = useCallback(async () => {
-    if (!lastSale) {
+    if (!lastSale || lastReceipt?.unpaidBillBarcode) {
       return;
     }
     setError("");
@@ -5527,7 +5621,7 @@ export function QuickSaleWorkspace({
     } finally {
       setReceiptLoading(false);
     }
-  }, [lastSale]);
+  }, [lastSale, lastReceipt]);
 
   // A chemist's till is a dispensary: the heading, the shelf wording and the cart all say so.
   const heading = genericSearchOn ? "Dispensary" : useTillChrome ? "Sell" : "Quick sale";

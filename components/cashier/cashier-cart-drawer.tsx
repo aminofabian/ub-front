@@ -819,10 +819,12 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
             <div className="shrink-0 border-b border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)] px-4 py-3 print:hidden dark:border-border/40">
               <DialogHeader className="min-w-0 pr-8">
                 <DialogTitle className="text-base font-semibold">
-                  Sale complete
+                  {lastReceipt.unpaidBillBarcode ? "Bill sent" : "Sale complete"}
                 </DialogTitle>
                 <DialogDescription className="sr-only">
-                  Receipt and summary for the completed sale
+                  {lastReceipt.unpaidBillBarcode
+                    ? "Receipt for the unpaid bill"
+                    : "Receipt and summary for the completed sale"}
                 </DialogDescription>
               </DialogHeader>
             </div>

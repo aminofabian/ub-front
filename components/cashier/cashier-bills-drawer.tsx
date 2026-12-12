@@ -16,7 +16,8 @@ import { showThemedConfirmToast } from "@/components/super-admin/themed-confirm-
 import tool from "@/components/cashier/cashier-tool-button.module.css";
 import { useDashboard } from "@/components/dashboard-provider";
 import { useOnlineStatus } from "@/hooks/use-online-status";
-import { kickCashDrawer } from "@/lib/desktop-print";
+import { kickCashDrawer, printPosReceipt } from "@/lib/desktop-print";
+import { toast } from "sonner";
 import {
   cancelGroceryInvoice,
   getGroceryInvoice,
@@ -233,7 +234,7 @@ export function CashierBillsDrawer({
     if (!online || !canPay || busyId) return;
     setBusyId(inv.id);
     try {
-      await payGroceryInvoice(
+      const paid = await payGroceryInvoice(
         inv.id,
         {
           payments: [
@@ -252,8 +253,18 @@ export function CashierBillsDrawer({
       if (method === "cash") {
         void kickCashDrawer(
           { branchId: branchId?.trim() || null },
-          { reason: "CASH_SALE" },
+          { reason: "CASH_SALE", saleId: paid.saleId },
         );
+      }
+      const printed = await printPosReceipt(
+        paid.saleId,
+        undefined,
+        { branchId: branchId?.trim() || null },
+        null,
+        { quiet: true },
+      ).catch(() => false);
+      if (!printed) {
+        toast.message("Sale recorded. The receipt did not print.");
       }
       setMpesaRef("");
       setOpenId(null);

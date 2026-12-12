@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { DashboardFeedback } from "@/components/dashboard-page-ui";
 import type { SaleRecord } from "@/lib/api";
 import { fetchSaleReceiptPdf } from "@/lib/api";
-import { printPosReceipt, type LocalReceiptPrinterTarget } from "@/lib/desktop-print";
+import { printPosReceipt, printGroceryInvoiceReceipt, type LocalReceiptPrinterTarget } from "@/lib/desktop-print";
+import { unpaidBillSlipFromReceipt } from "@/lib/grocery-invoice-receipt";
 import { Permission } from "@/lib/permissions";
 import {
   formatReceiptMoney,
@@ -105,12 +106,15 @@ export function PosSaleCompletePanel({
   whatsappReceiptEnabled = false,
 }: PosSaleCompletePanelProps) {
   const itemCount = receipt.lines.reduce((n, l) => n + l.quantity, 0);
-  const paymentSummary = receipt.payments
-    .map((p) => p.label)
-    .filter(Boolean)
-    .join(" + ");
+  const unpaidBill = unpaidBillSlipFromReceipt(receipt);
+  const paymentSummary = unpaidBill
+    ? ""
+    : receipt.payments
+        .map((p) => p.label)
+        .filter(Boolean)
+        .join(" + ");
   const voided =
-    sale.voidedAt != null && String(sale.voidedAt).length > 0;
+    !unpaidBill && sale.voidedAt != null && String(sale.voidedAt).length > 0;
 
   const [waOpen, setWaOpen] = useState(false);
   const [waPhone, setWaPhone] = useState(
@@ -214,19 +218,23 @@ export function PosSaleCompletePanel({
                 voided ? "text-destructive" : "text-foreground",
               )}
             >
-              {voided ? "Sale voided" : "Sale recorded"}
+              {voided ? "Sale voided" : unpaidBill ? "Bill sent" : "Sale recorded"}
             </p>
             <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
               {voided
                 ? "This sale was reversed on the register."
-                : whatsappReceiptEnabled
-                  ? "Payment saved — print, PDF, or WhatsApp the receipt."
-                  : "Payment saved — print or hand the receipt to the customer."}
+                : unpaidBill
+                  ? "Unpaid. Hand this slip with the goods, and scan it when they pay."
+                  : whatsappReceiptEnabled
+                    ? "Payment saved — print, PDF, or WhatsApp the receipt."
+                    : "Payment saved — print or hand the receipt to the customer."}
             </p>
             <p className="mt-1 font-mono text-[10px] text-muted-foreground">
-              {sale.receiptNo != null
-                ? `Receipt #${sale.receiptNo}`
-                : `#${shortSaleId(sale.id)}`}
+              {unpaidBill
+                ? receipt.unpaidBillBarcode
+                : sale.receiptNo != null
+                  ? `Receipt #${sale.receiptNo}`
+                  : `#${shortSaleId(sale.id)}`}
             </p>
           </div>
         </div>
@@ -245,7 +253,9 @@ export function PosSaleCompletePanel({
                 <CashierCurrencySuffix code={currency} />
               </span>
             </SummaryRow>
-            {paymentSummary ? (
+            {unpaidBill ? (
+              <SummaryRow label="Status">Unpaid</SummaryRow>
+            ) : paymentSummary ? (
               <SummaryRow label="Paid with">{paymentSummary}</SummaryRow>
             ) : null}
             {receipt.customerName ? (
@@ -304,7 +314,7 @@ export function PosSaleCompletePanel({
             </ReceiptPrinter.Machine>
             <ReceiptPrinter.Output className="print:mt-0 print:h-auto print:w-full print:overflow-visible print:px-0">
               <ReceiptPrinter.Paper
-                aria-label="Sale receipt"
+                aria-label={unpaidBill ? "Bill receipt" : "Sale receipt"}
                 className="pos-receipt-paper mx-auto w-full max-w-[12.5rem] px-2 pt-3 pb-5 text-[11px] leading-snug print:max-w-none print:[clip-path:none]"
                 id={POS_RECEIPT_PRINT_ROOT_ID}
               >
@@ -321,17 +331,19 @@ export function PosSaleCompletePanel({
         ) : null}
 
         <div className="mt-2.5 flex flex-wrap items-center gap-1.5 border-t border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)] pt-2.5 print:hidden dark:border-border/40">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 rounded-none px-2 text-[11px]"
-            disabled={receiptLoading}
-            onClick={onDownloadReceiptPdf}
-          >
-            {receiptLoading ? "…" : "Receipt PDF"}
-          </Button>
-          {whatsappReceiptEnabled && !voided ? (
+          {unpaidBill ? null : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 rounded-none px-2 text-[11px]"
+              disabled={receiptLoading}
+              onClick={onDownloadReceiptPdf}
+            >
+              {receiptLoading ? "…" : "Receipt PDF"}
+            </Button>
+          )}
+          {whatsappReceiptEnabled && !voided && !unpaidBill ? (
             <Button
               type="button"
               variant="outline"
@@ -352,7 +364,7 @@ export function PosSaleCompletePanel({
               {waBusy ? "…" : "WhatsApp"}
             </Button>
           ) : null}
-          {canVoid && !voided ? (
+          {canVoid && !voided && !unpaidBill ? (
             <>
               <input
                 className="h-7 min-w-[6rem] flex-1 rounded-none border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)] bg-background px-2 text-[11px] disabled:opacity-40 dark:border-border/40 focus:outline-none focus-visible:border-[var(--pos-primary)] focus-visible:ring-2 focus-visible:ring-[var(--pos-primary)]"
@@ -375,7 +387,7 @@ export function PosSaleCompletePanel({
           ) : null}
         </div>
 
-        {whatsappReceiptEnabled && waOpen && !voided ? (
+        {whatsappReceiptEnabled && waOpen && !voided && !unpaidBill ? (
           <div className="mt-2.5 space-y-2 rounded-none border border-[#25D366]/25 bg-[color-mix(in_srgb,#25D366_6%,transparent)] px-2.5 py-2 print:hidden">
             <p className="text-[11px] font-medium text-foreground">
               Send a digital receipt
@@ -413,7 +425,7 @@ export function PosSaleCompletePanel({
           </div>
         ) : null}
 
-        {canVoid && !voided ? null : !canVoid && !voided ? (
+        {unpaidBill || (canVoid && !voided) ? null : !canVoid && !voided ? (
           <p className="mt-1.5 text-[10px] text-muted-foreground print:hidden">
             Need <code>{Permission.SalesVoidOwn}</code> or{" "}
             <code>{Permission.SalesVoidAny}</code> to void.
@@ -429,6 +441,10 @@ export function PosSaleCompletePanel({
             size="sm"
             className="h-9 min-w-0 flex-1 gap-1.5 rounded-none border-[var(--pos-primary)] text-sm font-semibold text-[var(--pos-primary)] hover:bg-[color-mix(in_srgb,var(--pos-primary)_8%,transparent)]"
             onClick={() => {
+              if (unpaidBill) {
+                void printGroceryInvoiceReceipt(unpaidBill, undefined, receiptPrinter);
+                return;
+              }
               const paidCash = receipt.payments.some(
                 (p) =>
                   p.method.trim().toLowerCase() === "cash" &&
