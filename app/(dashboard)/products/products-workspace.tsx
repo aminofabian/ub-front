@@ -15,7 +15,12 @@ import { APP_ROUTES } from "@/lib/config";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { canLinkSupplierProducts } from "@/lib/supplier-access";
 import { itemListThumbnailUrl, type BulkPriceRequest } from "@/lib/api";
-import { EMPTY_PARENT, type ProductDrawerId, emptyVariantDraft } from "./_types";
+import {
+  EMPTY_PARENT,
+  type ProductDrawerId,
+  emptyVariantDraft,
+  releaseVariantDraftPreviews,
+} from "./_types";
 import { useCatalogList } from "./_hooks/useCatalogList";
 import { useProductDetail } from "./_hooks/useProductDetail";
 import { useQuickEdit } from "./_hooks/useQuickEdit";
@@ -409,7 +414,10 @@ export function ProductsWorkspace() {
       seed.unitType = D.unitType?.trim() || "";
       seed.isPackageVariant = D.packageVariant ?? false;
     }
-    m.setVariantDraftRows([seed]);
+    m.setVariantDraftRows((rows) => {
+      releaseVariantDraftPreviews(rows);
+      return [seed];
+    });
     setActiveDrawer("add-variant");
   }, [D, catalog, isViewingVariant, m, variantDrawerParentCategoryId]);
   const currencyCode = business?.currency?.trim() || "";
@@ -455,7 +463,10 @@ export function ProductsWorkspace() {
         setVariantParentPickBusy(false);
         return;
       }
-      m.setVariantDraftRows([emptyVariantDraft()]);
+      m.setVariantDraftRows((rows) => {
+        releaseVariantDraftPreviews(rows);
+        return [emptyVariantDraft()];
+      });
       m.setPendingVariantImage(null);
       catalog.setMessage("");
       setActiveDrawer("add-variant");

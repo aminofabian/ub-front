@@ -179,6 +179,10 @@ export type VariantDraft = {
   /** Package variant: deducts stock from parent using unitsPerPackage. */
   isPackageVariant: boolean;
   unitsPerPackage: string;
+  /** Local file chosen for this new size. Not sent on the create payload. */
+  imageFile: File | null;
+  /** Object URL for `imageFile`. Revoke with `releaseVariantDraftPreviews`. */
+  imagePreview: string | null;
 };
 
 const VARIANT_DRAFT_FIELDS: Omit<VariantDraft, "sellEffectiveFrom"> = {
@@ -209,7 +213,20 @@ const VARIANT_DRAFT_FIELDS: Omit<VariantDraft, "sellEffectiveFrom"> = {
   openingUnitCost: "",
   isPackageVariant: false,
   unitsPerPackage: "",
+  imageFile: null,
+  imagePreview: null,
 };
+
+const releasedPreviews = new Set<string>();
+
+export function releaseVariantDraftPreviews(rows: readonly VariantDraft[]) {
+  for (const row of rows) {
+    const url = row.imagePreview;
+    if (!url || releasedPreviews.has(url)) continue;
+    URL.revokeObjectURL(url);
+    releasedPreviews.add(url);
+  }
+}
 
 export function emptyVariantDraft(): VariantDraft {
   return {

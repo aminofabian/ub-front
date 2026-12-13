@@ -56,7 +56,7 @@ import {
   usesSharedPackageStock,
   variantSellShape,
 } from "../_utils";
-import { emptyVariantDraft } from "../_types";
+import { emptyVariantDraft, releaseVariantDraftPreviews } from "../_types";
 import { fetchMedicineForItem, saveMedicine } from "@/lib/pharmacy-api";
 import { productMedicineDraft } from "@/lib/product-medicine-draft";
 import { showThemedConfirmToast } from "@/components/super-admin/themed-confirm-toast";
@@ -214,6 +214,8 @@ export function useProductMutations(d: Dependencies) {
           name: "",
           brand: "",
           size: "",
+          imageFile: null,
+          imagePreview: null,
           // Keep parent category / stock defaults from the first row.
         },
       ];
@@ -223,6 +225,7 @@ export function useProductMutations(d: Dependencies) {
   const removeVariantDraftRow = useCallback((index: number) => {
     setVariantDraftRows((rows) => {
       if (rows.length <= 1 || index <= 0 || index >= rows.length) return rows;
+      releaseVariantDraftPreviews([rows[index]]);
       return rows.filter((_, i) => i !== index);
     });
   }, []);
@@ -1587,20 +1590,27 @@ export function useProductMutations(d: Dependencies) {
                 );
               }
             }
-            if (i === 0 && pendingVariantImage) {
+            const photo =
+              variantDraft.imageFile ?? (i === 0 ? pendingVariantImage : null);
+            if (photo) {
               try {
-                await uploadItemImageToCloudinary(vid, pendingVariantImage, {
+                await uploadItemImageToCloudinary(vid, photo, {
                   primary: true,
                 });
               } catch {
-                warnings.push("Image upload failed for first variant.");
+                warnings.push(
+                  `Image upload failed (${variantDraft.variantName.trim()}).`,
+                );
               }
             }
           }
           await refreshFullCatalog();
           if (lastVid) selectProduct(lastVid);
           setActiveDrawer(null);
-          setVariantDraftRows([emptyVariantDraft()]);
+          setVariantDraftRows((rows) => {
+            releaseVariantDraftPreviews(rows);
+            return [emptyVariantDraft()];
+          });
           setPendingVariantImage(null);
           const n = effectiveDrafts.length;
           setMessage(

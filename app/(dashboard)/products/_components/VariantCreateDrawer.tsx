@@ -39,8 +39,6 @@ type Props = {
     | "suppliersLoading"
     | "loadSuppliersForLink"
     | "onAddVariant"
-    | "pendingVariantImage"
-    | "setPendingVariantImage"
     | "variantCreateBusy"
   >;
   canLinkSupplier: boolean;
@@ -166,8 +164,6 @@ export function VariantCreateDrawer({
         canSetSellPrice={canSetSellPrice}
         canInventoryWrite={canInventoryWrite}
         currencyCode={currencyCode}
-        pendingVariantImage={m.pendingVariantImage}
-        setPendingVariantImage={m.setPendingVariantImage}
         onSubmit={m.onAddVariant}
       />
     </FormDrawer>

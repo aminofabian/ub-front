@@ -6,10 +6,9 @@ import {
   Camera,
   ChevronDown,
   ChevronRight,
+  ImagePlus,
   Plus,
   Trash2,
-  Upload,
-  X,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -72,8 +71,6 @@ type Props = {
   canSetSellPrice: boolean;
   canInventoryWrite: boolean;
   currencyCode: string;
-  pendingVariantImage: File | null;
-  setPendingVariantImage: (file: File | null) => void;
   onSubmit: (event: React.FormEvent<HTMLFormElement>) => void | Promise<void>;
   suggestedNextSku?: string | null;
 };
@@ -311,6 +308,7 @@ function VariantRowFields({
   familyName = "",
   sortedCategories,
   onScanBarcode,
+  onChoosePhoto,
 }: {
   row: VariantDraft;
   index: number;
@@ -326,6 +324,7 @@ function VariantRowFields({
   familyName?: string;
   sortedCategories: CategoryRecord[];
   onScanBarcode: () => void;
+  onChoosePhoto: () => void;
 }) {
   const familyPrefix = normalizeFamilyPrefix(familyName);
   const costPerUnit = useMemo(() => {
@@ -398,10 +397,39 @@ function VariantRowFields({
             </div>
           ) : null}
 
-          <Label
-            required
-            label={row.isPackageVariant ? "Package name" : "Size or flavour"}
-          >
+          <div className="flex items-start gap-2">
+            <div className="flex flex-col gap-1.5">
+              <span className={productFormLabelClass}>Photo</span>
+              <button
+                type="button"
+                className={cn(
+                  "flex size-9 shrink-0 items-center justify-center overflow-hidden border border-dashed border-border bg-muted/30 text-muted-foreground hover:border-foreground/40 hover:text-foreground",
+                  row.imagePreview && "border-solid p-0",
+                )}
+                aria-label={
+                  row.imagePreview
+                    ? `Change photo for ${row.variantName.trim() || `size ${index + 1}`}`
+                    : `Add photo for ${row.variantName.trim() || `size ${index + 1}`}`
+                }
+                onClick={onChoosePhoto}
+              >
+                {row.imagePreview ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- local draft preview
+                  <img
+                    src={row.imagePreview}
+                    alt=""
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <ImagePlus className="size-4" aria-hidden />
+                )}
+              </button>
+            </div>
+            <div className="min-w-0 flex-1">
+              <Label
+                required
+                label={row.isPackageVariant ? "Package name" : "Size or flavour"}
+              >
             {familyPrefix && !row.isPackageVariant ? (
               <div
                 className={cn(
@@ -451,6 +479,8 @@ function VariantRowFields({
               </span>
             ) : null}
           </Label>
+            </div>
+          </div>
 
           {row.isPackageVariant ? (
             <>
@@ -605,15 +635,14 @@ export function VariantDrawerForm({
   canSetSellPrice,
   canInventoryWrite,
   currencyCode,
-  pendingVariantImage,
-  setPendingVariantImage,
   onSubmit,
   suggestedNextSku,
 }: Props) {
   const [extrasRow, setExtrasRow] = useState(0);
   const [moreExpanded, setMoreExpanded] = useState(false);
   const [scannerRow, setScannerRow] = useState<number | null>(null);
-  const coverImageInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const photoRowRef = useRef<number | null>(null);
   const familyPrefix = normalizeFamilyPrefix(familyName);
 
   useEffect(() => {
@@ -654,12 +683,45 @@ export function VariantDrawerForm({
       extrasDraft.supplierId ||
       extrasDraft.supplierSku ||
       extrasDraft.sellingPrice ||
-      extrasDraft.sellBranchId ||
-      pendingVariantImage,
+      extrasDraft.sellBranchId,
+  );
+
+  const applyRowPhoto = useCallback(
+    (index: number, file: File | null) => {
+      setVariantDraftRows((rows) =>
+        rows.map((row, i) => {
+          if (i !== index) return row;
+          if (row.imagePreview) URL.revokeObjectURL(row.imagePreview);
+          if (!file) return { ...row, imageFile: null, imagePreview: null };
+          return {
+            ...row,
+            imageFile: file,
+            imagePreview: URL.createObjectURL(file),
+            imageKey: "",
+          };
+        }),
+      );
+    },
+    [setVariantDraftRows],
   );
 
   return (
     <form id="add-variant-form" className="space-y-3" onSubmit={onSubmit}>
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        capture="environment"
+        className="sr-only"
+        onChange={(e) => {
+          const index = photoRowRef.current;
+          const file = e.target.files?.[0] ?? null;
+          photoRowRef.current = null;
+          e.target.value = "";
+          if (index == null || !file || !file.type.startsWith("image/")) return;
+          applyRowPhoto(index, file);
+        }}
+      />
       <div className="space-y-1">
         <p className={productFormSectionTitleClass}>
           {variantDraftRows.some((r) => r.isPackageVariant)
@@ -696,6 +758,10 @@ export function VariantDrawerForm({
           familyName={familyPrefix}
           sortedCategories={sortedCategories}
           onScanBarcode={() => setScannerRow(index)}
+          onChoosePhoto={() => {
+            photoRowRef.current = index;
+            photoInputRef.current?.click();
+          }}
         />
       ))}
 
@@ -877,60 +943,6 @@ export function VariantDrawerForm({
               }
             />
           </Label>
-
-          <div className="space-y-1.5">
-            <span className={productFormLabelClass}>Cover photo</span>
-            {extrasRow === 0 || variantDraftRows.length === 1 ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  ref={coverImageInputRef}
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] ?? null;
-                    setPendingVariantImage(file);
-                    if (file) patchRow(0, { imageKey: "" });
-                  }}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 gap-1.5 text-xs"
-                  onClick={() => coverImageInputRef.current?.click()}
-                >
-                  <Upload className="size-3.5" aria-hidden />
-                  {pendingVariantImage ? "Change" : "Upload"}
-                </Button>
-                {pendingVariantImage ? (
-                  <>
-                    <span className="max-w-[10rem] truncate text-xs text-muted-foreground">
-                      {pendingVariantImage.name}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-1.5"
-                      onClick={() => {
-                        setPendingVariantImage(null);
-                        if (coverImageInputRef.current) {
-                          coverImageInputRef.current.value = "";
-                        }
-                      }}
-                    >
-                      <X className="size-3.5" />
-                    </Button>
-                  </>
-                ) : null}
-              </div>
-            ) : (
-              <p className="text-xs text-muted-foreground">
-                Applies to variant 1 only.
-              </p>
-            )}
-          </div>
 
           <div className="grid gap-2 sm:grid-cols-3">
             <Label label="Min stock">
