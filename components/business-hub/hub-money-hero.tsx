@@ -130,12 +130,12 @@ export function HubMoneyHero({
 
   const paymentBlock =
     tender && tenderValues ? (
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between lg:gap-x-4 lg:gap-y-1.5">
-          <h3 className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.07em] text-[rgba(244,242,236,0.72)]">
+      <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-2 lg:flex-row lg:flex-wrap lg:items-baseline lg:justify-between lg:gap-x-4 lg:gap-y-1.5">
+          <h3 className="shrink-0 text-[13px] font-semibold tracking-[-0.01em] text-[var(--hub-ink,#14211C)]">
             How you got paid
           </h3>
-          <dl className="m-0 flex flex-col gap-1.5 text-[12px] tabular-nums lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-4 lg:gap-y-1">
+          <dl className="m-0 flex flex-col gap-1.5 text-[12.5px] tabular-nums lg:flex-row lg:flex-wrap lg:items-center lg:gap-x-4 lg:gap-y-1">
             {TENDERS.map((lane) => {
               const { amount, count } = tenderValues[lane.id];
               const share =
@@ -145,7 +145,7 @@ export function HubMoneyHero({
                   key={lane.id}
                   className="flex items-center justify-between gap-2 lg:justify-start"
                 >
-                  <dt className="flex min-w-0 items-center gap-1.5 text-[#F4F2EC]">
+                  <dt className="flex min-w-0 items-center gap-1.5 text-[var(--hub-ink,#14211C)]">
                     <span
                       className={cn("size-2 shrink-0 rounded-[2px]", lane.bar)}
                       aria-hidden
@@ -153,10 +153,10 @@ export function HubMoneyHero({
                     <span className="truncate">{lane.label}</span>
                   </dt>
                   <dd className="flex shrink-0 items-baseline gap-1.5">
-                    <b className="font-semibold text-[#F4F2EC]">
+                    <b className="font-semibold text-[var(--hub-ink,#14211C)]">
                       {tender.format(amount)}
                     </b>
-                    <span className="text-[rgba(244,242,236,0.6)]">
+                    <span className="text-[var(--hub-muted,#5E6B65)]">
                       {count} · {share}%
                     </span>
                   </dd>
@@ -171,22 +171,15 @@ export function HubMoneyHero({
           aria-label="Payment mix"
         >
           {tenderTotal > 0
-            ? TENDERS.map((lane, index) => {
+            ? TENDERS.map((lane) => {
                 const { amount } = tenderValues[lane.id];
                 if (amount <= 0) return null;
-                const isFirst = index === 0;
-                const isLast = index === TENDERS.length - 1;
                 return (
                   <span
                     key={lane.id}
                     className={cn(
-                      "h-full min-w-0",
+                      "h-full min-w-0 rounded-[2px]",
                       lane.bar,
-                      isFirst
-                        ? "rounded-l-[7px] rounded-r-[3px]"
-                        : isLast
-                          ? "rounded-l-[3px] rounded-r-[7px]"
-                          : "rounded-[3px]",
                     )}
                     style={{ flex: `${amount} 1 0` }}
                     aria-hidden
@@ -198,77 +191,87 @@ export function HubMoneyHero({
       </div>
     ) : null;
 
+  const periodPhrase = periodLabel.toLowerCase();
+
   return (
-    <>
-      <section className="flex flex-col gap-2.5 rounded-[2px] bg-[var(--hub-accent-deep,#0D3B2E)] px-4 py-3 text-[#F4F2EC]">
-        <div className="flex flex-col gap-2.5 lg:flex-row lg:flex-wrap lg:items-center lg:justify-between">
+    <div className="flex flex-col gap-2.5">
+      <section className="flex flex-col gap-3 rounded-[2px] bg-[var(--hub-accent-deep,#0D3B2E)] px-4 py-3.5 text-[#F4F2EC]">
+        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[rgba(244,242,236,0.72)]">
-                {hero.label} · {periodLabel}
-              </p>
+            <p className="flex flex-wrap items-center gap-2 text-[13px] text-[rgba(244,242,236,0.78)]">
+              <span>
+                {hero.label} {periodPhrase}
+              </span>
               {direction ? (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 py-0.5 text-[12px] font-semibold tabular-nums text-[#FFD3A3]">
-                  <TrendIcon className="size-3" aria-hidden />
+                <span
+                  className={cn(
+                    "inline-flex items-center gap-0.5 font-semibold tabular-nums",
+                    direction === "down" ? "text-[#F0C2A8]" : "text-[#C6F6DC]",
+                  )}
+                >
+                  <TrendIcon className="size-3.5" aria-hidden />
                   {hero.trend}
                 </span>
               ) : null}
-            </div>
-            <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0 tabular-nums">
-              <span className="text-[13px] font-medium uppercase tracking-[0.02em] text-[rgba(244,242,236,0.6)]">
+            </p>
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
+              <span className="text-[13px] font-medium text-[rgba(244,242,236,0.62)]">
                 {currencyPrefix}
               </span>
               <span
-                className="break-words text-[32px] font-semibold leading-none tracking-[-0.03em] text-[#F4F2EC] sm:text-[40px]"
+                className="break-words text-[34px] font-semibold leading-none tracking-[-0.03em] text-[#F4F2EC] sm:text-[42px]"
                 style={{ fontFamily: "var(--font-heading)" }}
               >
                 {amount}
               </span>
             </p>
           </div>
-          {chartPoints.length > 0 ? (
-            <dl className="m-0 flex flex-wrap gap-x-5 gap-y-1.5">
-              {windowStats.map((stat) => (
-                <div key={stat.label} className="min-w-0">
-                  <dt className="text-[11px] text-[rgba(244,242,236,0.72)]">
-                    {stat.label}
-                  </dt>
-                  <dd className="text-[14px] font-semibold tabular-nums text-[#F4F2EC]">
-                    {stat.value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
         </div>
 
         <RevenueBarChart points={chartPoints} ariaLabel={chartAriaLabel} />
 
-        {paymentBlock ? (
-          <div className="border-t border-white/[0.14] pt-2.5">{paymentBlock}</div>
-        ) : null}
-
-        {links.length > 0 ? (
-          <nav
-            aria-label="Behind these figures"
-            className="-mb-1 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-white/[0.14] pt-1.5"
-          >
-            {links.map((link) => (
-              <Link
-                key={link.href}
-                href={link.href}
-                className="group inline-flex min-h-9 items-center gap-1 text-[12.5px] font-medium text-[rgba(244,242,236,0.82)] transition-colors duration-200 hover:text-[#F4F2EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40"
-              >
-                {link.label}
-                <ArrowUpRight
-                  className="size-3 opacity-60 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-px group-hover:translate-x-px group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
-                  aria-hidden
-                />
-              </Link>
+        {chartPoints.length > 0 ? (
+          <dl className="m-0 flex flex-wrap gap-x-4 gap-y-1 border-t border-white/15 pt-2.5 text-[12px]">
+            {windowStats.map((stat) => (
+              <div key={stat.label} className="flex items-baseline gap-1.5">
+                <dt className="text-[rgba(244,242,236,0.62)]">{stat.label}</dt>
+                <dd className="font-semibold tabular-nums text-[#F4F2EC]">
+                  {stat.value}
+                </dd>
+              </div>
             ))}
-          </nav>
+          </dl>
         ) : null}
       </section>
+
+      {paymentBlock || links.length > 0 ? (
+        <section className="flex flex-col gap-3 rounded-[2px] border border-[var(--hub-rule,#E7E3D8)] bg-[var(--hub-paper,#FFFFFF)] px-4 py-3">
+          {paymentBlock}
+          {links.length > 0 ? (
+            <nav
+              aria-label="Behind these figures"
+              className={cn(
+                "flex flex-wrap items-center gap-x-4 gap-y-1",
+                paymentBlock && "border-t border-[var(--hub-rule,#E7E3D8)] pt-2.5",
+              )}
+            >
+              {links.map((link) => (
+                <Link
+                  key={link.href}
+                  href={link.href}
+                  className="group inline-flex min-h-9 items-center gap-1 text-[13px] font-medium text-[var(--hub-accent,#0F4A38)] transition-colors duration-200 hover:text-[var(--hub-accent-deep,#0D3B2E)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hub-accent,#0F4A38)]/40"
+                >
+                  {link.label}
+                  <ArrowUpRight
+                    className="size-3.5 opacity-70 transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-px group-hover:translate-x-px group-hover:opacity-100 motion-reduce:transition-none motion-reduce:group-hover:transform-none"
+                    aria-hidden
+                  />
+                </Link>
+              ))}
+            </nav>
+          ) : null}
+        </section>
+      ) : null}
 
       {supporting.length > 0 ? (
         <div className="overflow-hidden rounded-[2px] border border-[var(--hub-rule,#E7E3D8)] bg-[var(--hub-paper,#FFFFFF)] sm:grid sm:grid-cols-3 lg:grid-cols-[repeat(3,minmax(0,1fr))_11rem]">
@@ -287,7 +290,7 @@ export function HubMoneyHero({
                     "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[2px] px-3 text-[12.5px] font-semibold transition-colors",
                     action.emphasize
                       ? "bg-[var(--hub-accent,#0F4A38)] text-white hover:bg-[var(--hub-accent-deep,#0D3B2E)]"
-                      : "bg-[#E3EEE8] text-[var(--hub-accent,#0F4A38)] hover:bg-[#D7E7DF]",
+                      : "border border-[var(--hub-rule,#E7E3D8)] bg-transparent text-[var(--hub-ink,#14211C)] hover:bg-[color-mix(in_srgb,var(--hub-ink,#14211C)_4%,white)]",
                   )}
                 >
                   {action.label}
@@ -297,6 +300,6 @@ export function HubMoneyHero({
           ) : null}
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

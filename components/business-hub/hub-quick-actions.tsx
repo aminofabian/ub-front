@@ -63,19 +63,25 @@ export function HubQuickActions({
   return (
     <section className="flex flex-col gap-1.5">
       <h3 className={HUB_SECTION}>{title}</h3>
-      <div className="flex flex-wrap gap-1.5">
-        {tiles.map((link) => {
+      <div className="grid grid-cols-2 overflow-hidden rounded-[2px] border border-[var(--hub-rule,#E7E3D8)] bg-[var(--hub-paper,#FFFFFF)]">
+        {tiles.map((link, index) => {
           const Icon = link.icon;
+          const lastRowStart = tiles.length - (tiles.length % 2 === 0 ? 2 : 1);
           return (
             <Link
               key={link.href + link.label}
               href={link.href}
               title={link.hint}
-              className="flex min-h-11 flex-1 basis-[132px] items-center gap-2 rounded-[2px] border border-[var(--hub-rule,#E7E3D8)] bg-[var(--hub-paper,#FFFFFF)] px-3 text-[13px] font-medium text-[var(--hub-ink,#14211C)] transition-colors hover:border-[var(--hub-accent,#0F4A38)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hub-accent,#0F4A38)]/35"
+              className={cn(
+                "flex min-h-11 items-center gap-2 px-3 text-[13px] font-medium text-[var(--hub-ink,#14211C)] transition-colors hover:bg-[color-mix(in_srgb,var(--hub-accent,#0F4A38)_4%,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--hub-accent,#0F4A38)]/40",
+                index % 2 === 0 && "border-r border-[var(--hub-rule,#E7E3D8)]",
+                index < lastRowStart && "border-b border-[var(--hub-rule,#E7E3D8)]",
+                tiles.length % 2 === 1 && index === tiles.length - 1 && "col-span-2 border-r-0",
+              )}
             >
               <Icon
                 className="size-4 shrink-0 text-[var(--hub-accent,#0F4A38)]"
-                strokeWidth={1.9}
+                strokeWidth={1.75}
                 aria-hidden
               />
               <span className="min-w-0 truncate">{link.label}</span>

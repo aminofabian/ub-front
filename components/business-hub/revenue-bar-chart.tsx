@@ -6,9 +6,9 @@ import { useFormatMoney } from "@/hooks/use-format-money";
 import type { DailyRevenuePoint } from "@/lib/business-hub/build-daily-revenue-series";
 import { cn } from "@/lib/utils";
 
-const BAR_MUTED = "rgba(255,255,255,0.28)";
-const BAR_PICKED = "rgba(255,255,255,0.5)";
-const BAR_TODAY = "#86E8B8";
+const BAR_MUTED = "rgba(255,255,255,0.46)";
+const BAR_PICKED = "rgba(255,255,255,0.72)";
+const BAR_TODAY = "#C6F6DC";
 
 function dayOfMonth(isoDay: string): string {
   const day = isoDay.slice(8, 10);
@@ -53,11 +53,10 @@ export function RevenueBarChart({
 
   return (
     <div role="group" aria-label={ariaLabel}>
-      {selected ? (
-        <div className="flex items-baseline justify-between gap-2 px-1">
+      {selected && picked && !isTodaySelected ? (
+        <div className="mb-1.5 flex items-baseline justify-between gap-2">
           <span className="text-[12px] text-[rgba(244,242,236,0.72)]">
             {selected.label}
-            {isTodaySelected ? " · Today" : ""}
           </span>
           <span className="text-[13px] font-semibold tabular-nums text-[#F4F2EC]">
             {formatMoneyCompact(selected.value)}
@@ -65,9 +64,9 @@ export function RevenueBarChart({
         </div>
       ) : null}
 
-      <div className="relative mt-1.5">
+      <div className="relative">
         <div
-          className="grid h-14 items-stretch gap-1.5 sm:h-[72px]"
+          className="grid h-[4.75rem] items-end gap-1 sm:h-24"
           style={columns}
         >
           {points.map((point) => {
@@ -86,7 +85,7 @@ export function RevenueBarChart({
                 className="flex min-w-0 flex-col justify-end"
               >
                 <span
-                  className="w-full rounded-[8px_8px_3px_3px] transition-[height,background-color] duration-200"
+                  className="w-full rounded-t-[2px] transition-[height,background-color] duration-200"
                   style={{
                     height: `${pct}%`,
                     backgroundColor: isToday
@@ -112,7 +111,7 @@ export function RevenueBarChart({
               className={cn(
                 "truncate text-center text-[12px] leading-[1.2] tabular-nums",
                 isToday
-                  ? "font-bold text-[#86E8B8]"
+                  ? "font-semibold text-[#C6F6DC]"
                   : "text-[rgba(244,242,236,0.72)]",
               )}
             >
