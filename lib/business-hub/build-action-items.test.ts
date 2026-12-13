@@ -123,9 +123,9 @@ describe("buildActionItems — claims and count review", () => {
       countLinesToReview: 1,
       canApproveStockTake: true,
     });
-    expect(items.map((item) => [item.id, item.label, item.href])).toEqual([
-      ["payment-claims", "2 say they paid", APP_ROUTES.creditsPaymentClaims],
-      ["count-review", "1 count to review", APP_ROUTES.inventoryStockTakeDailyAuditReview],
+    expect(items.map((item) => [item.id, item.label, item.figure, item.href])).toEqual([
+      ["payment-claims", "They paid", "2", APP_ROUTES.creditsPaymentClaims],
+      ["count-review", "Count", "1", APP_ROUTES.inventoryStockTakeDailyAuditReview],
     ]);
     expect(
       buildActionItems({ ...base, paymentClaimsWaiting: 2, countLinesToReview: 3 }),

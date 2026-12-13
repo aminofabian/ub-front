@@ -1429,8 +1429,16 @@ export function BusinessHubWorkspace() {
   const galleryOpen = selectedCashiers.length >= 3;
   const showTillStage =
     canViewSalesIntelligence && !shopNotReady && !salesEmpty;
-  /** Clean right rail: live activity, shortcuts, payment, tills. */
+  /** Clean right rail: needs you, live activity, shortcuts, payment, tills. */
   const showCleanRail = !shopNotReady && !galleryOpen;
+  const showAttention =
+    showAttentionSection && !(actionItems.length === 0 && salesEmpty);
+  const renderAttention = () =>
+    actionItems.length > 0 ? (
+      <ActionItemsStrip items={actionItems} />
+    ) : (
+      <HubAllClear />
+    );
 
   useEffect(() => {
     setSelectedCashiers((prev) => {
@@ -1785,13 +1793,13 @@ export function BusinessHubWorkspace() {
 
               {shopNotReady ? null : (
                 <div className="flex flex-col gap-6">
-                  {/* Needs you — the morning list: open shifts, bills, stock to deal
-                      with, orders waiting. First, so it is read before the numbers. */}
-                  {showAttentionSection ? (
-                    actionItems.length > 0 ? (
-                      <ActionItemsStrip items={actionItems} />
-                    ) : salesEmpty ? null : (
-                      <HubAllClear />
+                  {/* Phone and tablet have no right rail, so the list stays here.
+                      On the desk it is the first block of that rail. */}
+                  {showAttention ? (
+                    showCleanRail ? (
+                      <div className="xl:hidden">{renderAttention()}</div>
+                    ) : (
+                      renderAttention()
                     )
                   ) : null}
 
@@ -1991,6 +1999,9 @@ export function BusinessHubWorkspace() {
 
             {showCleanRail ? (
               <aside className="flex min-w-0 flex-col gap-6">
+                {showAttention ? (
+                  <div className="hidden xl:block">{renderAttention()}</div>
+                ) : null}
                 {/* Desk-only rail content — the phone column already shows its
                     own quick actions and floor tape, so keep these unmounted. */}
                 <ChromeSlot slot="desktop">

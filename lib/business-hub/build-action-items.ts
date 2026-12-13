@@ -60,8 +60,8 @@ export function buildActionItems(input: BuildActionItemsInput): ActionItem[] {
   if (input.canViewShifts && input.openShifts > 0) {
     items.push({
       id: "open-shifts",
-      label: `${fmtCount(input.openShifts)} open shift${input.openShifts === 1 ? "" : "s"}`,
-      detail: "Close or review cashier shifts",
+      label: input.openShifts === 1 ? "Open shift" : "Open shifts",
+      figure: fmtCount(input.openShifts),
       href: APP_ROUTES.shifts,
       tone: "warning",
     });
@@ -70,8 +70,8 @@ export function buildActionItems(input: BuildActionItemsInput): ActionItem[] {
   if (input.canViewSupplyBatches && input.lowStockCount > 0) {
     items.push({
       id: "low-stock",
-      label: `${fmtCount(input.lowStockCount)} low-stock product${input.lowStockCount === 1 ? "" : "s"}`,
-      detail: "Reorder before you run out",
+      label: "Low stock",
+      figure: fmtCount(input.lowStockCount),
       href: APP_ROUTES.inventoryRestock,
       tone: "warning",
     });
@@ -80,8 +80,8 @@ export function buildActionItems(input: BuildActionItemsInput): ActionItem[] {
   if (input.canViewSupplyBatches && expiringCount > 0) {
     items.push({
       id: "expiring",
-      label: `${fmtCount(expiringCount)} batch${expiringCount === 1 ? "" : "es"} expiring soon`,
-      detail: "Check supply batches before they spoil",
+      label: "Expiring",
+      figure: fmtCount(expiringCount),
       href: APP_ROUTES.inventorySupplyBatches,
       tone: "warning",
     });
@@ -90,8 +90,7 @@ export function buildActionItems(input: BuildActionItemsInput): ActionItem[] {
   if (input.canManageBusinessSettings && input.storefrontEnabled === false) {
     items.push({
       id: "storefront-off",
-      label: "Online store is off",
-      detail: "Turn it on in the header to accept web orders",
+      label: "Store off",
       href: APP_ROUTES.businessSettings,
       tone: "info",
     });
@@ -100,8 +99,8 @@ export function buildActionItems(input: BuildActionItemsInput): ActionItem[] {
   if (input.canViewStorefrontOrders && input.openWebOrders > 0) {
     items.push({
       id: "web-orders",
-      label: `${fmtCount(input.openWebOrders)} open web order${input.openWebOrders === 1 ? "" : "s"}`,
-      detail: "Confirm, pack, or complete pickup",
+      label: input.openWebOrders === 1 ? "Web order" : "Web orders",
+      figure: fmtCount(input.openWebOrders),
       href: APP_ROUTES.storefrontWebOrders,
       tone: "warning",
     });
@@ -111,8 +110,8 @@ export function buildActionItems(input: BuildActionItemsInput): ActionItem[] {
   if (input.canReviewPaymentClaims && claims > 0) {
     items.push({
       id: "payment-claims",
-      label: `${fmtCount(claims)} say${claims === 1 ? "s" : ""} they paid`,
-      detail: "Check the payment and clear the tab",
+      label: "They paid",
+      figure: fmtCount(claims),
       href: APP_ROUTES.creditsPaymentClaims,
       tone: "warning",
     });
@@ -122,8 +121,8 @@ export function buildActionItems(input: BuildActionItemsInput): ActionItem[] {
   if (input.canApproveStockTake && toReview > 0) {
     items.push({
       id: "count-review",
-      label: `${fmtCount(toReview)} count${toReview === 1 ? "" : "s"} to review`,
-      detail: "Today's daily audit",
+      label: toReview === 1 ? "Count" : "Counts",
+      figure: fmtCount(toReview),
       href: APP_ROUTES.inventoryStockTakeDailyAuditReview,
       tone: "info",
     });
@@ -133,8 +132,8 @@ export function buildActionItems(input: BuildActionItemsInput): ActionItem[] {
   if (input.canViewApAging && payables > 0) {
     items.push({
       id: "payables",
-      label: `${fmtKes(payables)} in open payables`,
-      detail: "Review supplier bills",
+      label: "Payables",
+      figure: fmtKes(payables),
       href: APP_ROUTES.purchasingApAging,
       tone: "info",
     });

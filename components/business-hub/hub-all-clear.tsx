@@ -17,7 +17,7 @@ export function HubAllClear() {
         className="size-4 shrink-0 text-[var(--hub-accent,#0F4A38)]"
         aria-hidden
       />
-      <span>Nothing needs you right now.</span>
+      <span>All clear</span>
     </section>
   );
 }
