@@ -44,6 +44,7 @@ import {
   fetchBranches,
   fetchCurrentShift,
   fetchDrawerBalances,
+  postCloseShift,
   fetchShiftDetail,
   fetchShiftDrawouts,
   fetchShifts,
@@ -1211,18 +1212,25 @@ function ShiftDetail({
   shiftId,
   canUpdateOpening,
   canApproveDrawouts,
+  canEndShopComputerShift,
   highlightDrawoutId,
   refreshKey,
   onOpeningUpdated,
   onDrawoutsChanged,
+  onRequestClose,
+  onShiftEnded,
 }: {
   shiftId: string | null;
   canUpdateOpening?: boolean;
   canApproveDrawouts?: boolean;
+  /** Owner or admin: close or void a shift that belongs to the shop computer. */
+  canEndShopComputerShift?: boolean;
   highlightDrawoutId?: string | null;
   refreshKey?: number;
   onOpeningUpdated?: () => void;
   onDrawoutsChanged?: () => void;
+  onRequestClose?: (shift: ShiftRecord) => void;
+  onShiftEnded?: () => void;
 }) {
   const [detail, setDetail] = useState<ShiftRecord | null>(null);
   const [activeTab, setActiveTab] = useState("overview");
@@ -1234,6 +1242,14 @@ function ShiftDetail({
     useState<DrawerBalanceRecord | null>(null);
   const [editOpeningOpen, setEditOpeningOpen] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [confirmVoid, setConfirmVoid] = useState(false);
+  const [voiding, setVoiding] = useState(false);
+  const [actionError, setActionError] = useState("");
+
+  useEffect(() => {
+    setConfirmVoid(false);
+    setActionError("");
+  }, [shiftId]);
 
   useEffect(() => {
     if (!shiftId) {
@@ -1328,9 +1344,31 @@ function ShiftDetail({
     opening != null && expected != null ? expected - opening : null;
   const showTillWalk = !drawoutsLoading && drawoutTotals.live > 0;
   const isOpenShift = detail.status === "open";
-  // A Kiosk Desktop till's shift: changed on that computer only (ADR 0077).
+  // A Kiosk Desktop till's shift. Cashiers change it on that computer.
+  // An owner or admin may close or void it here (ADR 0077 S4).
   const ownedByTill = detail.ownedByTill === true;
   const showEditOpening = Boolean(canUpdateOpening && isOpenShift && !ownedByTill);
+  const canEndHere = Boolean(canEndShopComputerShift && isOpenShift && ownedByTill);
+
+  const voidShift = async () => {
+    const expected =
+      toNum(detail.expectedClosingCash) ?? toNum(detail.openingCash) ?? 0;
+    setActionError("");
+    setVoiding(true);
+    try {
+      await postCloseShift(detail.id, {
+        countedClosingCash: expected,
+        notes:
+          "Voided from Shifts. Closed at the expected cash without a drawer count.",
+      });
+      setConfirmVoid(false);
+      onShiftEnded?.();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Could not void this shift.");
+    } finally {
+      setVoiding(false);
+    }
+  };
 
   const tabs = [
     { id: "overview", label: "Overview", icon: ClipboardList },
@@ -1341,10 +1379,79 @@ function ShiftDetail({
   return (
     <div className="flex h-full flex-col">
       {ownedByTill ? (
-        <p className="border-b border-border/50 px-3 py-2 text-xs text-muted-foreground">
-          This shift runs on the shop computer. Close it, change its float, record drawouts
-          and void or refund its sales there.
-        </p>
+        <div className="space-y-2 border-b border-border/50 px-3 py-2">
+          <p className="text-xs text-muted-foreground">
+            {canEndHere
+              ? "This shift was opened on the shop computer. You can close it with a count, or void it so it closes at the expected cash. Float edits, drawouts and sale voids still belong on that computer."
+              : "This shift runs on the shop computer. Close it, change its float, record drawouts and void or refund its sales there."}
+          </p>
+          {canEndHere && confirmVoid ? (
+            <div className="space-y-2">
+              <p className="text-xs text-foreground">
+                Void this shift? It closes at the expected cash, with no drawer count.
+                The shop computer is not changed, and a later upload while it is still
+                open there will not reopen this shift.
+              </p>
+              {actionError ? (
+                <DashboardFeedback kind="error" text={actionError} />
+              ) : null}
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  className="h-8 rounded-none shadow-none"
+                  disabled={voiding}
+                  onClick={() => void voidShift()}
+                >
+                  {voiding ? "Voiding…" : "Void shift"}
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-none shadow-none"
+                  disabled={voiding}
+                  onClick={() => {
+                    setConfirmVoid(false);
+                    setActionError("");
+                  }}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          ) : canEndHere ? (
+            <div className="space-y-2">
+              {actionError ? (
+                <DashboardFeedback kind="error" text={actionError} />
+              ) : null}
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  className="h-8 rounded-none shadow-none"
+                  onClick={() => onRequestClose?.(detail)}
+                >
+                  Close shift
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 rounded-none shadow-none"
+                  onClick={() => {
+                    setActionError("");
+                    setConfirmVoid(true);
+                  }}
+                >
+                  Void shift
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </div>
       ) : null}
       {/* Segmented tab bar */}
       <div className="border-b border-border/50 p-2">
@@ -1678,6 +1785,8 @@ export default function ShiftsPage() {
     Permission.ShiftsDrawoutsApprove,
   );
   const roleKey = me?.role?.key?.trim().toLowerCase() ?? "";
+  const canEndShopComputerShift =
+    canClose && (roleKey === "owner" || roleKey === "admin");
   const canRecordDrawout =
     (canOpen || canClose) &&
     cashierMayRecordDrawout(featureFlags, roleKey, {
@@ -1717,6 +1826,8 @@ export default function ShiftsPage() {
   // Modal state
   const [openModal, setOpenModal] = useState(false);
   const [closeModal, setCloseModal] = useState(false);
+  const [closingShift, setClosingShift] = useState<ShiftRecord | null>(null);
+  const closingShiftIdRef = useRef<string | null>(null);
   const [drawoutModal, setDrawoutModal] = useState(false);
   const [openShiftPreferredBranchId, setOpenShiftPreferredBranchId] = useState<
     string | null
@@ -1982,6 +2093,8 @@ export default function ShiftsPage() {
         }
         setCurrentOpenShift(s);
         if (action === "close-shift") {
+          closingShiftIdRef.current = s.id;
+          setClosingShift(s);
           setCloseModal(true);
         } else if (action === "new-drawout" && canRecordDrawout) {
           setDrawoutModal(true);
@@ -2012,11 +2125,18 @@ export default function ShiftsPage() {
     [loadShifts],
   );
 
+  const beginClose = useCallback((shift: ShiftRecord) => {
+    closingShiftIdRef.current = shift.id;
+    setClosingShift(shift);
+    setCloseModal(true);
+  }, []);
+
   const handleShiftClosed = useCallback(() => {
-    setCurrentOpenShift(null);
-    setNotice("Shift closed successfully!");
+    const closedId = closingShiftIdRef.current;
+    setCurrentOpenShift((cur) => (cur?.id === closedId ? null : cur));
+    setNotice("Shift closed.");
+    setDetailRefreshKey((n) => n + 1);
     loadShifts(0, false);
-    setSelectedShiftId(null);
   }, [loadShifts]);
 
   if (!allowed) {
@@ -2196,7 +2316,9 @@ export default function ShiftsPage() {
                   size="sm"
                   variant="destructive"
                   className="h-8 rounded-none shadow-none"
-                  onClick={() => setCloseModal(true)}
+                  onClick={() => {
+                    if (currentOpenShift) beginClose(currentOpenShift);
+                  }}
                 >
                   Close shift
                 </Button>
@@ -2207,7 +2329,9 @@ export default function ShiftsPage() {
                 size="sm"
                 variant="destructive"
                 className="h-8 rounded-none shadow-none"
-                onClick={() => setCloseModal(true)}
+                onClick={() => {
+                  if (currentOpenShift) beginClose(currentOpenShift);
+                }}
               >
                 Close shift
               </Button>
@@ -2418,8 +2542,11 @@ export default function ShiftsPage() {
               shiftId={selectedShiftId}
               canUpdateOpening={canUpdateOpening}
               canApproveDrawouts={canApproveDrawouts}
+              canEndShopComputerShift={canEndShopComputerShift}
               highlightDrawoutId={highlightDrawoutId}
               refreshKey={detailRefreshKey}
+              onRequestClose={beginClose}
+              onShiftEnded={handleShiftClosed}
               onDrawoutsChanged={() => {
                 setDetailRefreshKey((n) => n + 1);
                 void refreshOpenShift();
@@ -2537,8 +2664,11 @@ export default function ShiftsPage() {
               shiftId={selectedShiftId}
               canUpdateOpening={canUpdateOpening}
               canApproveDrawouts={canApproveDrawouts}
+              canEndShopComputerShift={canEndShopComputerShift}
               highlightDrawoutId={highlightDrawoutId}
               refreshKey={detailRefreshKey}
+              onRequestClose={beginClose}
+              onShiftEnded={handleShiftClosed}
               onDrawoutsChanged={() => {
                 setDetailRefreshKey((n) => n + 1);
                 void refreshOpenShift();
@@ -2571,8 +2701,11 @@ export default function ShiftsPage() {
       />
       <CloseShiftModal
         open={closeModal}
-        onClose={() => setCloseModal(false)}
-        shift={currentOpenShift}
+        onClose={() => {
+          setCloseModal(false);
+          setClosingShift(null);
+        }}
+        shift={closingShift}
         onClosed={handleShiftClosed}
         onSkipShifts={turnOffShifts ?? undefined}
       />
