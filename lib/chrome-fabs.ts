@@ -16,8 +16,8 @@
  * - FormDrawer footers (Save / Cancel) while a drawer is open
  */
 
-/** Matches `DesktopNavRail` icon-rail width (`w-[4.75rem]`). */
-export const DESKTOP_NAV_RAIL_REM = 4.75;
+/** Matches `DesktopNavRail` icon-rail width (`w-[6.25rem]`). */
+export const DESKTOP_NAV_RAIL_REM = 6.25;
 
 /** Support headset — bottom-right anchor of the help cluster. */
 export const SUPPORT_FAB_POSITION =

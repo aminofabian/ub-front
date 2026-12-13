@@ -101,10 +101,11 @@ export type DesktopNavSection = {
 };
 
 /**
- * Icon-rail clusters — dividers separate related sections at a glance. Order follows the day:
- * Today; the till, sales and money; the goods; growing the shop. The last cluster (people, setup,
- * you) is rarely needed and is pinned to the foot of the rail.
+ * Icon-rail clusters. Space, not rules, separates them: Today stands alone as the door;
+ * the counter, the goods, and the shop each sit tight; people, setup and you rest at the foot.
  */
+const RAIL_WIDTH = "6.25rem";
+
 const RAIL_CLUSTER_IDS: readonly (readonly string[])[] = [
   ["overview"],
   ["ops", "sales", "payments"],
@@ -112,6 +113,19 @@ const RAIL_CLUSTER_IDS: readonly (readonly string[])[] = [
   ["customers", "online"],
 ];
 const RAIL_FOOT_CLUSTER_IDS: readonly string[] = ["people", "org", "you"];
+
+/** Spoken name for a multi-item band. Single items speak for themselves. */
+function railClusterName(cluster: readonly DesktopNavSection[]): string | undefined {
+  if (cluster.length < 2) return undefined;
+  const ids = new Set(cluster.map((section) => section.id));
+  const only = (...known: string[]) =>
+    ids.size === known.length && known.every((id) => ids.has(id));
+  if (only("ops", "sales", "payments")) return "The counter";
+  if (only("catalog", "inventory", "procurement")) return "The goods";
+  if (only("customers", "online")) return "The shop";
+  if ([...ids].every((id) => RAIL_FOOT_CLUSTER_IDS.includes(id))) return "The back office";
+  return cluster.map((section) => section.shortLabel).join(", ");
+}
 
 const SEARCH_MIN_ITEMS = 6;
 
@@ -421,45 +435,69 @@ type RailLinkProps = {
   tooltip: string;
   icon: LucideIcon;
   active: boolean;
+  /** Door is Today (a stamp). Foot is the back office. Work is the day's list. */
+  tone?: "door" | "work" | "foot";
 };
 
-function RailLink({ href, label, tooltip, icon: Icon, active }: RailLinkProps) {
+function RailLink({ href, label, tooltip, icon: Icon, active, tone = "work" }: RailLinkProps) {
+  const door = tone === "door";
+  const foot = tone === "foot";
   return (
     <Link
       href={href}
       title={tooltip}
       className={cn(
-        "group relative flex w-full flex-col items-center gap-1 rounded-xl px-0.5 py-1.5 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/30",
-        // Laptop screens (768–940 px tall) fit the whole rail without scrolling.
-        "[@media(max-height:940px)]:gap-0 [@media(max-height:940px)]:py-0.5",
+        "group relative flex w-full flex-col items-center rounded-[2px] outline-none transition-colors duration-200 hover:bg-[color-mix(in_srgb,var(--op-ink,#121a16)_4%,transparent)] focus-visible:ring-2 focus-visible:ring-[var(--op-accent,#1d4b3b)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--op-bg,#f4f1ea)]",
+        door ? "gap-1 py-1" : "gap-0.5 py-1",
+        // Short laptops keep the whole day on screen without a scrollbar.
+        "[@media(max-height:860px)]:gap-0 [@media(max-height:860px)]:py-0.5",
       )}
       aria-current={active ? "page" : undefined}
       aria-label={tooltip}
     >
-      {active ? (
-        <span
-          aria-hidden
-          className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-primary"
-        />
-      ) : null}
       <span
         className={cn(
-          "flex size-10 items-center justify-center rounded-xl transition-all duration-200 [@media(max-height:940px)]:size-8",
-          active
-            ? "bg-primary/14 text-primary shadow-sm"
-            : "text-muted-foreground group-hover:bg-muted/70 group-hover:text-foreground",
+          "flex items-center justify-center transition-colors duration-200",
+          door
+            ? "size-8 rounded-[2px] [@media(max-height:860px)]:size-7"
+            : "size-6 [@media(max-height:860px)]:size-5",
+          door && active && "bg-[var(--op-accent,#1d4b3b)] text-[var(--op-surface,#fcfaf5)]",
+          door &&
+            !active &&
+            "border border-[var(--op-rule,rgba(18,26,22,0.1))] text-[var(--op-muted,#556159)] group-hover:text-[var(--op-ink,#121a16)]",
+          !door && active && "text-[var(--op-accent,#1d4b3b)]",
+          !door &&
+            !active &&
+            "text-[var(--op-muted,#556159)] group-hover:text-[var(--op-ink,#121a16)]",
         )}
       >
-        <Icon className="size-[1.15rem]" strokeWidth={1.75} aria-hidden />
+        <Icon
+          className={door ? "size-4" : "size-[15px] [@media(max-height:860px)]:size-3.5"}
+          strokeWidth={active ? 2 : 1.75}
+          aria-hidden
+        />
       </span>
       <span
         className={cn(
-          "max-w-full truncate px-0.5 text-center text-[10px] font-medium leading-tight",
-          active ? "text-primary" : "text-muted-foreground",
+          "max-w-full whitespace-nowrap text-center leading-none tracking-[-0.015em]",
+          door ? "text-[11px]" : foot ? "text-[10px]" : "text-[10.5px]",
+          "[@media(max-height:860px)]:text-[10px]",
+          active
+            ? "font-semibold text-[var(--op-accent,#1d4b3b)]"
+            : "font-medium text-[var(--op-muted,#556159)] group-hover:text-[var(--op-ink,#121a16)]",
         )}
       >
         {label}
       </span>
+      {door ? null : (
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute bottom-0.5 left-1/2 h-px w-3.5 -translate-x-1/2",
+            active ? "bg-[var(--op-accent,#1d4b3b)]" : "bg-transparent",
+          )}
+        />
+      )}
     </Link>
   );
 }
@@ -486,15 +524,13 @@ function SubNavLink({
       href={href}
       title={label}
       className={cn(
-        "group relative flex items-center outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary/30",
+        "group relative flex items-center rounded-[2px] outline-none transition-colors duration-200 focus-visible:ring-2 focus-visible:ring-[var(--op-accent,#1d4b3b)]",
         compact
-          ? "justify-center rounded-lg py-1.5"
-          : "gap-2 rounded-lg px-2.5 py-1.5 text-[13px] leading-snug",
+          ? "justify-center py-1.5"
+          : "gap-2 px-2.5 py-1.5 text-[13px] leading-snug",
         active
-          ? compact
-            ? "bg-primary/14 text-primary"
-            : "bg-primary/10 font-semibold text-foreground"
-          : "text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+          ? "font-semibold text-[var(--op-accent,#1d4b3b)]"
+          : "text-[var(--op-muted,#556159)] hover:bg-[color-mix(in_srgb,var(--op-ink,#121a16)_4%,transparent)] hover:text-[var(--op-ink,#121a16)]",
       )}
       aria-current={active ? "page" : undefined}
       aria-label={label}
@@ -502,7 +538,7 @@ function SubNavLink({
       {active && !compact ? (
         <span
           aria-hidden
-          className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-primary"
+          className="absolute inset-y-1.5 left-0 w-px bg-[var(--op-accent,#1d4b3b)]"
         />
       ) : null}
       <span
@@ -510,8 +546,8 @@ function SubNavLink({
           "flex shrink-0 items-center justify-center",
           compact ? "size-8" : "size-6",
           active
-            ? "text-primary"
-            : "text-muted-foreground group-hover:text-foreground",
+            ? "text-[var(--op-accent,#1d4b3b)]"
+            : "text-[var(--op-muted,#556159)] group-hover:text-[var(--op-ink,#121a16)]",
         )}
       >
         <Icon
@@ -572,7 +608,7 @@ function SubNavPanel({
   return (
     <aside
       className={cn(
-        "flex h-screen shrink-0 flex-col border-r border-border/60 bg-background transition-[width] duration-200",
+        "flex h-screen shrink-0 flex-col border-r border-[var(--op-rule,rgba(18,26,22,0.1))] bg-[var(--op-surface,#fcfaf5)] transition-[width] duration-200",
         compact ? "w-14" : section.id === "procurement" ? "w-[16.5rem]" : "w-52",
       )}
     >
@@ -684,7 +720,7 @@ function SubNavPanel({
                 )}
               >
                 {group.label && hasLabeledGroups && !isFlow ? (
-                  <p className="px-2.5 pb-1 pt-0.5 text-[9px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                  <p className="px-2.5 pb-1 pt-0.5 text-[11px] font-medium text-[var(--op-faint,#626d66)]">
                     {group.label}
                   </p>
                 ) : null}
@@ -802,13 +838,13 @@ export function DesktopNavRail({
   return (
     <>
       <aside
-        className="sticky top-0 z-40 h-screen w-[4.75rem] shrink-0 border-r border-border/60 bg-background"
-        style={{ ["--kiosk-nav-rail" as string]: "4.75rem" }}
+        className="sticky top-0 z-40 h-screen w-[6.25rem] shrink-0 border-r border-[var(--op-rule,rgba(18,26,22,0.1))] bg-[color-mix(in_srgb,var(--op-ink,#121a16)_3.5%,var(--op-bg,#f4f1ea))]"
+        style={{ ["--kiosk-nav-rail" as string]: RAIL_WIDTH }}
       >
-        <div className="flex h-full flex-col items-center py-4">
+        <div className="flex h-full flex-col items-center px-1 py-3">
           <Link
             href={homeHref}
-            className="mb-5 flex size-11 items-center justify-center rounded-xl outline-none ring-offset-background transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary/35 focus-visible:ring-offset-2"
+            className="flex size-10 items-center justify-center rounded-[2px] outline-none transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-[var(--op-accent,#1d4b3b)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--op-bg,#f4f1ea)]"
             aria-label={tenantTitle}
           >
             {logoUrl?.trim() ? (
@@ -829,9 +865,13 @@ export function DesktopNavRail({
               />
             )}
           </Link>
+          <span
+            aria-hidden
+            className="my-3 h-px w-5 shrink-0 bg-[var(--op-rule,rgba(18,26,22,0.1))] [@media(max-height:860px)]:my-2"
+          />
 
           <nav
-            className="flex w-full flex-1 flex-col overflow-y-auto px-1.5 pb-3"
+            className="flex w-full flex-1 flex-col overflow-y-auto px-0.5 pb-2"
             aria-label="Main"
           >
             {flat
@@ -845,19 +885,25 @@ export function DesktopNavRail({
                     active={navItemActive(pathname, item)}
                   />
                 ))
-              : railClusters.map((cluster, clusterIndex) => (
+              : railClusters.map((cluster, clusterIndex) => {
+                  const foot =
+                    clusterIndex > 0 &&
+                    clusterIndex === railClusters.length - 1 &&
+                    cluster.every((section) => RAIL_FOOT_CLUSTER_IDS.includes(section.id));
+                  const name = railClusterName(cluster);
+                  return (
                   <div
                     key={cluster.map((section) => section.id).join("-")}
+                    role={name ? "group" : undefined}
+                    aria-label={name}
                     className={cn(
-                      "flex flex-col gap-0.5",
-                      clusterIndex > 0
-                        ? "mt-2 border-t border-border/50 pt-2 [@media(max-height:940px)]:mt-1 [@media(max-height:940px)]:pt-1"
+                      "flex flex-col",
+                      clusterIndex > 0 && !foot
+                        ? "mt-3.5 [@media(max-height:860px)]:mt-2"
                         : null,
-                      // The people / setup cluster rests at the foot of the rail when there is room.
-                      clusterIndex > 0 &&
-                        clusterIndex === railClusters.length - 1 &&
-                        cluster.every((section) => RAIL_FOOT_CLUSTER_IDS.includes(section.id))
-                        ? "mt-auto"
+                      // The back office rests at the foot, under one rule, when there is room.
+                      foot
+                        ? "mt-auto border-t border-[var(--op-rule,rgba(18,26,22,0.1))] pt-2 [@media(max-height:860px)]:pt-1.5"
                         : null,
                     )}
                   >
@@ -865,6 +911,11 @@ export function DesktopNavRail({
                       const active =
                         activeSection?.id === section.id ||
                         sectionHasActiveItem(pathname, section.items);
+                      const tone = RAIL_FOOT_CLUSTER_IDS.includes(section.id)
+                        ? "foot"
+                        : section.id === "overview"
+                          ? "door"
+                          : "work";
                       return (
                         <RailLink
                           key={section.id}
@@ -877,15 +928,17 @@ export function DesktopNavRail({
                           }
                           icon={section.icon}
                           active={active}
+                          tone={tone}
                         />
                       );
                     })}
                   </div>
-                ))}
+                  );
+                })}
           </nav>
 
           {footerSlot ? (
-            <div className="mt-2 w-full border-t border-border/50 px-1.5 pt-2">
+            <div className="mt-2 w-full border-t border-[var(--op-rule,rgba(18,26,22,0.1))] px-1.5 pt-2">
               {footerSlot}
             </div>
           ) : null}
