@@ -1,5 +1,7 @@
 "use client";
 
+import { createElement } from "react";
+import { RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -181,9 +183,27 @@ export function isIgnorableTillPrintLoadError(error: unknown): boolean {
 export function notePendingTillPrintError(): void {
   if (pendingErrorTold) return;
   pendingErrorTold = true;
-  toast.error("This till could not load the order slip. It will keep trying.", {
+  toast.warning("This till could not load the order slip.", {
     id: PENDING_LOAD_TOAST_ID,
+    description: "It will keep trying.",
     duration: 12_000,
+    icon: createElement(RefreshCw, {
+      size: 18,
+      strokeWidth: 2.25,
+      "aria-hidden": true,
+    }),
+    style: {
+      background: "#fff7ed",
+      border: "1px solid #fdba74",
+      color: "#9a3412",
+      borderRadius: 0,
+      boxShadow: "0 10px 28px rgba(154, 52, 18, 0.14)",
+    },
+    classNames: {
+      title: "!text-[13.5px] !font-medium !leading-snug !text-[#9a3412]",
+      description: "!text-[12.5px] !leading-snug !text-[#c2410c]",
+      closeButton: "!border-[#fdba74] !bg-[#fff7ed] !text-[#9a3412]",
+    },
   });
 }
 
