@@ -53,10 +53,11 @@ export function RevenueBarChart({
 
   return (
     <div role="group" aria-label={ariaLabel}>
-      {selected && picked && !isTodaySelected ? (
-        <div className="mb-1.5 flex items-baseline justify-between gap-2">
-          <span className="text-[12px] text-[rgba(244,242,236,0.72)]">
+      {selected ? (
+        <div className="mb-2 flex items-baseline justify-between gap-2">
+          <span className="text-[12px] text-[rgba(244,242,236,0.78)]">
             {selected.label}
+            {isTodaySelected ? " · Today" : ""}
           </span>
           <span className="text-[13px] font-semibold tabular-nums text-[#F4F2EC]">
             {formatMoneyCompact(selected.value)}
@@ -64,13 +65,13 @@ export function RevenueBarChart({
         </div>
       ) : null}
 
-      <div className="relative">
+      <div className="relative border-b border-white/25">
         <div
-          className="grid h-[4.75rem] items-end gap-1 sm:h-24"
+          className="grid h-28 items-stretch gap-1 sm:h-32"
           style={columns}
         >
           {points.map((point) => {
-            const pct = point.value <= 0 ? 4 : Math.max(6, (point.value / max) * 100);
+            const pct = point.value <= 0 ? 3 : Math.max(8, (point.value / max) * 100);
             const isToday = point.day === todayDay;
             const isPicked = selected?.day === point.day;
             return (
@@ -82,10 +83,10 @@ export function RevenueBarChart({
                 }
                 aria-pressed={isPicked}
                 aria-label={`${point.label}: ${formatMoneyCompact(point.value)}`}
-                className="flex min-w-0 flex-col justify-end"
+                className="flex h-full min-w-0 flex-col justify-end"
               >
                 <span
-                  className="w-full rounded-t-[2px] transition-[height,background-color] duration-200"
+                  className="block w-full rounded-t-[2px] transition-[height,background-color] duration-200"
                   style={{
                     height: `${pct}%`,
                     backgroundColor: isToday

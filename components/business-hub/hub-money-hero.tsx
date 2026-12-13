@@ -75,9 +75,9 @@ function HeroStat({ item, divided }: { item: HubKpi; divided?: boolean }) {
 }
 
 /**
- * The shop's money, top of the board. The headline and payment mix share one
- * forest panel. The supporting numbers sit in a single hairline strip, with
- * the profit actions in the last cell from `lg`.
+ * The shop's money, top of the board. Forest holds the figure and the
+ * fortnight. One paper sheet under it holds how the money arrived, the
+ * supporting numbers, and the doors into sales.
  */
 export function HubMoneyHero({
   items,
@@ -193,10 +193,12 @@ export function HubMoneyHero({
 
   const periodPhrase = periodLabel.toLowerCase();
 
+  const paperSheet = paymentBlock || links.length > 0 || supporting.length > 0;
+
   return (
-    <div className="flex flex-col gap-2.5">
-      <section className="flex flex-col gap-3 rounded-[2px] bg-[var(--hub-accent-deep,#0D3B2E)] px-4 py-3.5 text-[#F4F2EC]">
-        <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+    <div className="flex flex-col gap-3">
+      <section className="flex flex-col gap-4 rounded-[2px] bg-[var(--hub-accent-deep,#0D3B2E)] px-4 py-4 text-[#F4F2EC] sm:px-5">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-2 text-[13px] text-[rgba(244,242,236,0.78)]">
               <span>
@@ -226,38 +228,70 @@ export function HubMoneyHero({
               </span>
             </p>
           </div>
+          {chartPoints.length > 0 ? (
+            <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
+              {windowStats.map((stat) => (
+                <div key={stat.label} className="min-w-0">
+                  <dt className="text-[11px] text-[rgba(244,242,236,0.68)]">
+                    {stat.label}
+                  </dt>
+                  <dd className="text-[14px] font-semibold tabular-nums text-[#F4F2EC]">
+                    {stat.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
         </div>
 
         <RevenueBarChart points={chartPoints} ariaLabel={chartAriaLabel} />
-
-        {chartPoints.length > 0 ? (
-          <dl className="m-0 flex flex-wrap gap-x-4 gap-y-1 border-t border-white/15 pt-2.5 text-[12px]">
-            {windowStats.map((stat) => (
-              <div key={stat.label} className="flex items-baseline gap-1.5">
-                <dt className="text-[rgba(244,242,236,0.62)]">{stat.label}</dt>
-                <dd className="font-semibold tabular-nums text-[#F4F2EC]">
-                  {stat.value}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        ) : null}
       </section>
 
-      {paymentBlock || links.length > 0 ? (
-        <section className="flex flex-col gap-3 rounded-[2px] border border-[var(--hub-rule,#E7E3D8)] bg-[var(--hub-paper,#FFFFFF)] px-4 py-3">
-          {paymentBlock}
+      {paperSheet ? (
+        <section className="overflow-hidden rounded-[2px] border border-[var(--hub-rule,#E7E3D8)] bg-[var(--hub-paper,#FFFFFF)]">
+          {paymentBlock ? <div className="px-4 py-3 sm:px-5">{paymentBlock}</div> : null}
+
+          {supporting.length > 0 ? (
+            <div
+              className={cn(
+                "sm:grid sm:grid-cols-3 lg:grid-cols-[repeat(3,minmax(0,1fr))_11rem]",
+                paymentBlock && "border-t border-[var(--hub-rule,#E7E3D8)]",
+              )}
+            >
+              {supporting.map((item, index) => (
+                <HeroStat key={item.id} item={item} divided={index > 0} />
+              ))}
+              {actions.length > 0 ? (
+                <div className="grid grid-cols-2 gap-1.5 border-t border-[var(--hub-rule,#E7E3D8)] p-2 sm:col-span-3 lg:col-span-1 lg:grid-cols-1 lg:border-l lg:border-t-0">
+                  {actions.map((action) => (
+                    <button
+                      key={action.label}
+                      type="button"
+                      onClick={action.onClick}
+                      className={cn(
+                        HUB_BTN,
+                        "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[2px] px-3 text-[12.5px] font-semibold transition-colors",
+                        action.emphasize
+                          ? "bg-[var(--hub-accent,#0F4A38)] text-white hover:bg-[var(--hub-accent-deep,#0D3B2E)]"
+                          : "border border-[var(--hub-rule,#E7E3D8)] bg-transparent text-[var(--hub-ink,#14211C)] hover:bg-[color-mix(in_srgb,var(--hub-ink,#14211C)_4%,white)]",
+                      )}
+                    >
+                      {action.label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           {links.length > 0 ? (
             <nav
               aria-label="Behind these figures"
-              className={cn(
-                "flex flex-wrap items-center gap-x-4 gap-y-1",
-                paymentBlock && "border-t border-[var(--hub-rule,#E7E3D8)] pt-2.5",
-              )}
+              className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--hub-rule,#E7E3D8)] px-4 py-2 sm:px-5"
             >
               {links.map((link) => (
                 <Link
-                  key={link.href}
+                  key={`${link.label}-${link.href}`}
                   href={link.href}
                   className="group inline-flex min-h-9 items-center gap-1 text-[13px] font-medium text-[var(--hub-accent,#0F4A38)] transition-colors duration-200 hover:text-[var(--hub-accent-deep,#0D3B2E)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--hub-accent,#0F4A38)]/40"
                 >
@@ -271,34 +305,6 @@ export function HubMoneyHero({
             </nav>
           ) : null}
         </section>
-      ) : null}
-
-      {supporting.length > 0 ? (
-        <div className="overflow-hidden rounded-[2px] border border-[var(--hub-rule,#E7E3D8)] bg-[var(--hub-paper,#FFFFFF)] sm:grid sm:grid-cols-3 lg:grid-cols-[repeat(3,minmax(0,1fr))_11rem]">
-          {supporting.map((item, index) => (
-            <HeroStat key={item.id} item={item} divided={index > 0} />
-          ))}
-          {actions.length > 0 ? (
-            <div className="grid grid-cols-2 gap-1.5 border-t border-[var(--hub-rule,#E7E3D8)] p-2 sm:col-span-3 lg:col-span-1 lg:grid-cols-1 lg:border-l lg:border-t-0">
-              {actions.map((action) => (
-                <button
-                  key={action.label}
-                  type="button"
-                  onClick={action.onClick}
-                  className={cn(
-                    HUB_BTN,
-                    "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-[2px] px-3 text-[12.5px] font-semibold transition-colors",
-                    action.emphasize
-                      ? "bg-[var(--hub-accent,#0F4A38)] text-white hover:bg-[var(--hub-accent-deep,#0D3B2E)]"
-                      : "border border-[var(--hub-rule,#E7E3D8)] bg-transparent text-[var(--hub-ink,#14211C)] hover:bg-[color-mix(in_srgb,var(--hub-ink,#14211C)_4%,white)]",
-                  )}
-                >
-                  {action.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
-        </div>
       ) : null}
     </div>
   );
