@@ -1444,8 +1444,8 @@ export function CloseShiftModal({
   const currency = resolveCurrencyCode(dashboard?.business?.currency);
   const useDenomBreakdown = supportsCashDenominationBreakdown(currency);
   const roleKey = dashboard?.me?.role?.key?.trim().toLowerCase() ?? "";
-  const canSeeCashVarianceDetail =
-    roleKey === "owner" || roleKey === "admin";
+  const isOwner = roleKey === "owner";
+  const canSeeCashVarianceDetail = isOwner || roleKey === "admin";
   const businessId = dashboard?.business?.id?.trim() ?? "";
   const userId = dashboard?.me?.id?.trim() ?? "";
   const skipPersistRef = useRef(true);
@@ -1782,7 +1782,9 @@ export function CloseShiftModal({
               <DialogDescription className="text-[12px] leading-relaxed text-[var(--op-muted)]">
                 {staleDuration
                   ? `Open for ${staleDuration} without a close. Count out, or continue this shift.`
-                  : "Count the till, then record the cash you are taking out. Bills still out on this till have to be cash, M-Pesa, or returned first. Closing also voids unfinished sales on this shift."}
+                  : isOwner
+                    ? "Count the till, then record the cash you are taking out. Open bills do not stop you. Closing also voids unfinished sales on this shift."
+                    : "Count the till, then record the cash you are taking out. Bills still out on this till have to be cash, M-Pesa, or returned first. Closing also voids unfinished sales on this shift."}
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -1800,6 +1802,7 @@ export function CloseShiftModal({
               tillDeviceKey={shift?.tillDeviceKey}
               active={open}
               onCount={setOpenBillCount}
+              ownerMayClose={isOwner}
             />
             <div className="space-y-2">
               {canSeeCashVarianceDetail ? (
@@ -2077,7 +2080,7 @@ export function CloseShiftModal({
             ) : null}
             <Button
               type="button"
-              disabled={loading || skipping || openBillCount > 0}
+              disabled={loading || skipping || (openBillCount > 0 && !isOwner)}
               onClick={handleClose}
               className={SHIFT_MODAL_BTN_PRIMARY}
             >

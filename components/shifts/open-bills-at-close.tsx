@@ -11,19 +11,23 @@ type Row = { id: string; label: string; total: number };
 
 /**
  * Delivery bills are unpaid sales on one till. This shift cannot close while
- * its own bills are still out. Another till's bills are not listed here.
+ * its own bills are still out, except for the owner. Another till's bills are
+ * not listed here.
  */
 export function OpenBillsAtClose({
   branchId,
   tillDeviceKey,
   active,
   onCount,
+  ownerMayClose = false,
 }: {
   branchId: string | null | undefined;
   /** The shift's register. Bills on another till are not this drawer's problem. */
   tillDeviceKey?: string | null;
   active: boolean;
   onCount: (count: number) => void;
+  /** Owner closes anyway. The bills stay out. */
+  ownerMayClose?: boolean;
 }) {
   const [rows, setRows] = useState<Row[] | null>(null);
 
@@ -68,7 +72,7 @@ export function OpenBillsAtClose({
 
   return (
     <div
-      role="alert"
+      role={ownerMayClose ? "note" : "alert"}
       className="mb-2 border border-amber-300/80 bg-amber-50 p-3 text-[13px] leading-relaxed text-amber-950"
     >
       <p className="font-semibold">
@@ -84,7 +88,9 @@ export function OpenBillsAtClose({
         {rows.length > 6 ? <li>and {rows.length - 6} more</li> : null}
       </ul>
       <p className="mt-1">
-        Mark each one cash, M-Pesa, or returned on this till. A bill on another till does not hold this drawer.
+        {ownerMayClose
+          ? "You can still close this shift. The bills stay out until someone marks them cash, M-Pesa, or returned."
+          : "Mark each one cash, M-Pesa, or returned on this till. A bill on another till does not hold this drawer."}
       </p>
     </div>
   );

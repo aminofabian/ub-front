@@ -6006,7 +6006,7 @@ export function QuickSaleWorkspace({
                 (inv) =>
                   inv.status === "pending_payment" || inv.status === "expired",
               );
-              if (openBills.length > 0) {
+              if (openBills.length > 0 && roleKey !== "owner") {
                 // Your own shift: open the count anyway. It lists the bills and keeps Close off,
                 // but Hand over still works — the bills stay on this till for the next cashier.
                 if (signedInUserId && branchOpenShift.openedBy === signedInUserId) {
@@ -6033,7 +6033,7 @@ export function QuickSaleWorkspace({
         setDrawoutModal(true);
       }
     },
-    [branchId, branchOpenShift, branches, canDrawout, signedInUserId],
+    [branchId, branchOpenShift, branches, canDrawout, roleKey, signedInUserId],
   );
 
   const currency = business?.currency?.trim() ?? "";
