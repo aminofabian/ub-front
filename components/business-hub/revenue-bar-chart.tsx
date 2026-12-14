@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useFormatMoney } from "@/hooks/use-format-money";
 import type { DailyRevenuePoint } from "@/lib/business-hub/build-daily-revenue-series";
@@ -83,6 +83,23 @@ export function RevenueBarChart({
     };
   }, [picked, loadDay]);
 
+  const autoPicked = useRef(false);
+  useEffect(() => {
+    if (autoPicked.current || points.length === 0) return;
+    autoPicked.current = true;
+    setPicked(points[points.length - 1]?.day ?? null);
+  }, [points]);
+
+  useEffect(() => {
+    if (
+      picked &&
+      points.length > 0 &&
+      !points.some((point) => point.day === picked)
+    ) {
+      setPicked(points[points.length - 1]?.day ?? null);
+    }
+  }, [picked, points]);
+
   if (points.length === 0) return null;
 
   const stats = chartWindowStats(points);
@@ -90,12 +107,25 @@ export function RevenueBarChart({
   const average = stats.average;
   const avgPct = average > 0 ? Math.min(100, (average / max) * 100) : 0;
   const todayDay = points[points.length - 1]?.day ?? null;
+  const todayValue = points[points.length - 1]?.value ?? 0;
   const bestDay = stats.best?.day ?? null;
   const activeDay = hovered ?? picked;
   const selected =
     points.find((point) => point.day === activeDay) ??
     points[points.length - 1] ??
     null;
+  const pickedPoint = picked
+    ? points.find((point) => point.day === picked) ?? null
+    : null;
+  const selectedDrill =
+    drill && picked && selected && picked === selected.day ? drill : null;
+  const drillPeak = drill
+    ? Math.max(...drill.hours.map((row) => row.revenue), 1)
+    : 1;
+  const drillPeakRevenue =
+    drill?.peakHour != null
+      ? (drill.hours.find((row) => row.hour === drill.peakHour)?.revenue ?? 0)
+      : 0;
   const isTodaySelected = selected?.day === todayDay;
   const columns = {
     gridTemplateColumns: `repeat(${points.length}, minmax(0, 1fr))`,
@@ -113,17 +143,50 @@ export function RevenueBarChart({
         Terracotta is the strongest day.
       </span>
       {selected ? (
-        <div className="mb-2 flex items-baseline justify-between gap-2">
-          <span className="text-[12px] text-[rgba(244,242,236,0.86)]">
-            {weekdayShort(selected.day)} {selected.label}
-            {isTodaySelected ? " · so far" : ""}
-            {selected.day === bestDay ? " · strongest" : ""}
-          </span>
-          <span className="text-[13px] font-semibold tabular-nums text-[#F4F2EC]">
+        <div className="mb-2 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <span className="block text-[12px] text-[rgba(244,242,236,0.86)]">
+              {weekdayShort(selected.day)} {selected.label}
+              {isTodaySelected ? " · so far" : ""}
+              {selected.day === bestDay ? " · strongest" : ""}
+            </span>
+            {selectedDrill ? (
+              <span className="mt-0.5 block text-[11px] text-[rgba(244,242,236,0.72)]">
+                {selectedDrill.saleCount.toLocaleString("en-KE")}{" "}
+                {selectedDrill.saleCount === 1 ? "sale" : "sales"}
+                {selected.units > 0
+                  ? ` · ${selected.units.toLocaleString("en-KE")} units`
+                  : ""}
+              </span>
+            ) : null}
+          </div>
+          <span className="shrink-0 text-[13px] font-semibold tabular-nums text-[#F4F2EC]">
             {formatMoneyCompact(selected.value)}
           </span>
         </div>
       ) : null}
+
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[rgba(244,242,236,0.72)]">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden className="size-2 rounded-[1px] bg-[#C6F6DC]" />
+          Today{" "}
+          <span className="font-semibold text-[#F4F2EC]">
+            {formatMoneyCompact(todayValue)}
+          </span>
+        </span>
+        {average > 0 ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span
+              aria-hidden
+              className="h-0 w-4 border-t border-dashed border-[rgba(244,242,236,0.62)]"
+            />
+            Daily average{" "}
+            <span className="font-semibold text-[#F4F2EC]">
+              {formatMoneyCompact(average)}
+            </span>
+          </span>
+        ) : null}
+      </div>
 
       <div className="border-b border-white/25">
         <div className="grid grid-cols-[2.25rem_minmax(0,1fr)] gap-x-1.5">
@@ -194,9 +257,7 @@ export function RevenueBarChart({
                 <button
                   key={point.day}
                   type="button"
-                  onClick={() =>
-                    setPicked((prev) => (prev === point.day ? null : point.day))
-                  }
+                  onClick={() => setPicked(point.day)}
                   onMouseEnter={() => setHovered(point.day)}
                   onFocus={() => setHovered(point.day)}
                   onBlur={() =>
@@ -315,11 +376,18 @@ export function RevenueBarChart({
             </p>
           ) : drill && drill.hours.length > 0 ? (
             <>
-              <p className="text-[12px] text-[rgba(244,242,236,0.9)]">
+              <p className="text-[12px] leading-snug text-[rgba(244,242,236,0.9)]">
                 {drill.saleCount.toLocaleString("en-KE")}{" "}
                 {drill.saleCount === 1 ? "sale" : "sales"}
+                {pickedPoint
+                  ? ` · ${formatMoneyCompact(pickedPoint.value)}`
+                  : ""}
                 {drill.peakHour != null
-                  ? ` · busiest ${hourSpan(drill.peakHour)}`
+                  ? ` · busiest ${hourSpan(drill.peakHour)}${
+                      drillPeakRevenue > 0
+                        ? ` (${formatMoneyCompact(drillPeakRevenue)})`
+                        : ""
+                    }`
                   : ""}
               </p>
               <div
@@ -327,16 +395,12 @@ export function RevenueBarChart({
                 aria-hidden
               >
                 {drill.hours.map((hour) => {
-                  const peak = Math.max(
-                    ...drill.hours.map((row) => row.revenue),
-                    1,
-                  );
                   return (
                     <span
                       key={hour.hour}
                       className="min-w-0 flex-1 rounded-t-[1px]"
                       style={{
-                        height: `${Math.max(12, (hour.revenue / peak) * 100)}%`,
+                        height: `${Math.max(12, (hour.revenue / drillPeak) * 100)}%`,
                         backgroundColor:
                           hour.hour === drill.peakHour
                             ? "#C6F6DC"

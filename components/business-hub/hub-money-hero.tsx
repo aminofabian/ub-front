@@ -6,6 +6,7 @@ import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 import type { HubKpi, HubKpiAction } from "@/components/business-hub/hub-kpi";
+import { DailyAverageMilestone } from "@/components/business-hub/daily-average-milestone";
 import {
   RevenueBarChart,
   type DayDrill,
@@ -250,7 +251,9 @@ export function HubMoneyHero({
 
   const periodPhrase = periodLabel.toLowerCase();
   const openDay = periodPhrase === "today";
-  const latestDay = chartPoints[chartPoints.length - 1]?.day ?? null;
+  const latestPoint = chartPoints[chartPoints.length - 1] ?? null;
+  const latestDay = latestPoint?.day ?? null;
+  const latestValue = latestPoint?.value ?? 0;
   const story =
     chartPoints.length > 0
       ? buildMoneyStory({
@@ -297,6 +300,13 @@ export function HubMoneyHero({
                   {hero.trend}
                 </span>
               ) : null}
+              <DailyAverageMilestone
+                average={stats.average}
+                today={latestValue}
+                openDay={openDay}
+                day={latestDay}
+                shopName={shopName}
+              />
             </p>
             <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5 tabular-nums">
               <span className="text-[13px] font-medium text-[rgba(244,242,236,0.62)]">
