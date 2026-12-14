@@ -7,6 +7,7 @@ import { AuthenticatedShellGate } from "@/components/auth/authenticated-shell-ga
 import { AppShell } from "@/components/app-shell";
 import { DesktopLicenseProvider } from "@/components/desktop/desktop-license-provider";
 import { DesktopOnlineSync } from "@/components/desktop/desktop-online-sync";
+import { DesktopSessionRepairProvider } from "@/components/desktop/desktop-session-repair";
 import { DesktopSyncExpiredBanner } from "@/components/desktop/desktop-sync-pill";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { DashboardAccessRedirects } from "@/components/dashboard/dashboard-access-redirects";
@@ -64,11 +65,14 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
         <SupportUnreadProvider>
           <DashboardAccessRedirects />
           <RealtimeProvider>
-            <Suspense fallback={null}>
-              <OnboardingQuestionnaireProvider>
-                <AppShell>{children}</AppShell>
-              </OnboardingQuestionnaireProvider>
-            </Suspense>
+            <DesktopSessionRepairProvider>
+              <DesktopSyncExpiredBanner />
+              <Suspense fallback={null}>
+                <OnboardingQuestionnaireProvider>
+                  <AppShell>{children}</AppShell>
+                </OnboardingQuestionnaireProvider>
+              </Suspense>
+            </DesktopSessionRepairProvider>
             <CashierTillPrintListener />
             <SupportUnreadWatcher />
             <SupportLauncher />
@@ -89,7 +93,6 @@ function DashboardLayoutInner({ children }: DashboardLayoutProps) {
   return (
     <DesktopLicenseProvider>
       <DesktopOnlineSync />
-      <DesktopSyncExpiredBanner />
       {shell}
     </DesktopLicenseProvider>
   );

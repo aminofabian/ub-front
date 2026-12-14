@@ -173,6 +173,31 @@ export function refreshDesktopCloudSession(): Promise<{
   );
 }
 
+export type DesktopSessionRepairStatus =
+  | "REPAIRED"
+  | "NEEDS_LOGIN"
+  | "UNREACHABLE"
+  | "FAILED"
+  | "NOT_CONNECTED";
+
+export type DesktopSessionRepairResult = {
+  status: DesktopSessionRepairStatus;
+  message?: string | null;
+};
+
+/**
+ * {@code POST /api/v1/desktop/reconnect/auto} — the dashboard asks the till to
+ * repair its own online-shop link. A logged-in owner/admin is repaired from the
+ * remembered local sign-in; other staff get {@code NEEDS_LOGIN} so the UI can
+ * show the shop sign-in dialog.
+ */
+export function repairDesktopCloudSessionAuto(): Promise<DesktopSessionRepairResult> {
+  return apiRequest<DesktopSessionRepairResult>("/api/v1/desktop/reconnect/auto", {
+    method: "POST",
+    toast: false,
+  });
+}
+
 /** {@code GET /api/v1/desktop/setup/status} — which shop this till is linked to. */
 export type DesktopSetupStatus = {
   setupRequired: boolean;

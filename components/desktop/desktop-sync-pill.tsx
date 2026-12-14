@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Loader2, LogIn } from "lucide-react";
 
+import { useDesktopSessionRepair } from "@/components/desktop/desktop-session-repair";
+import { Button } from "@/components/ui/button";
 import { fetchDesktopSyncSummary, type DesktopSyncSummary } from "@/lib/desktop-api";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { cn } from "@/lib/utils";
@@ -20,9 +23,9 @@ function describe(
   if (s.sessionExpired) {
     return {
       tone: "attention",
-      label: "Reconnect needed",
+      label: "Sign in needed",
       title:
-        "The online shop sign-in has expired. Sales are safe on this PC. Open Settings to reconnect.",
+        "The online shop sign-in has expired. Sales are safe on this PC. Sign in to reconnect.",
     };
   }
   if (!online) {
@@ -66,6 +69,7 @@ const DOT: Record<Tone, string> = {
 export function DesktopSyncPill({ className }: { className?: string }) {
   const [summary, setSummary] = useState<DesktopSyncSummary | null>(null);
   const [online, setOnline] = useState(true);
+  const { openRepair } = useDesktopSessionRepair();
 
   useEffect(() => {
     if (!IS_DESKTOP) return;
@@ -100,23 +104,43 @@ export function DesktopSyncPill({ className }: { className?: string }) {
 
   if (!IS_DESKTOP || !summary?.connected) return null;
   const { tone, label, title } = describe(summary, online);
+  const pillClass = cn(
+    "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 text-[11px] font-medium text-foreground",
+    "transition-colors duration-150 hover:bg-muted",
+    className,
+  );
+  const content = (
+    <>
+      <span
+        aria-hidden
+        className={cn("size-1.5 rounded-full transition-colors duration-200", DOT[tone])}
+      />
+      <span className="tabular-nums">{label}</span>
+    </>
+  );
+
+  if (summary.sessionExpired) {
+    return (
+      <button
+        type="button"
+        onClick={() => openRepair()}
+        title={title}
+        aria-label={`Sync: ${label}. ${title}`}
+        className={cn(pillClass, "cursor-pointer")}
+      >
+        {content}
+      </button>
+    );
+  }
 
   return (
     <Link
       href="/settings/desktop"
       title={title}
       aria-label={`Sync: ${label}. ${title}`}
-      className={cn(
-        "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 text-[11px] font-medium text-foreground",
-        "transition-colors duration-150 hover:bg-muted",
-        className,
-      )}
+      className={pillClass}
     >
-      <span
-        aria-hidden
-        className={cn("size-1.5 rounded-full transition-colors duration-200", DOT[tone])}
-      />
-      <span className="tabular-nums">{label}</span>
+      {content}
     </Link>
   );
 }
@@ -127,39 +151,38 @@ export function DesktopSyncPill({ className }: { className?: string }) {
  * reconnects.
  */
 export function DesktopSyncExpiredBanner() {
-  const [expired, setExpired] = useState(false);
-
-  useEffect(() => {
-    if (!IS_DESKTOP) return;
-    let cancelled = false;
-    const load = async () => {
-      try {
-        const s = await fetchDesktopSyncSummary();
-        if (!cancelled) setExpired(Boolean(s.connected && s.sessionExpired));
-      } catch {
-        // ignore
-      }
-    };
-    void load();
-    const id = window.setInterval(() => void load(), 60_000);
-    return () => {
-      cancelled = true;
-      window.clearInterval(id);
-    };
-  }, []);
+  const { expired, checking, openRepair } = useDesktopSessionRepair();
 
   if (!IS_DESKTOP || !expired) return null;
   return (
     <div
       role="status"
-      className="desktop-banner-in flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-amber-300 bg-amber-50 px-4 py-2 text-center text-[13px] text-amber-950"
+      className="desktop-banner-in flex flex-wrap items-center justify-center gap-x-3 gap-y-2 border-b border-[var(--op-rule,var(--border))] bg-[var(--op-surface,var(--background))] px-4 py-2 text-center text-[13px] text-[var(--op-ink,var(--foreground))]"
     >
-      <span>
-        The online shop sign-in has expired. Sales are safe on this PC but are not uploading.
+      <span className="inline-flex items-center gap-2">
+        {checking ? (
+          <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden />
+        ) : (
+          <span
+            aria-hidden
+            className="size-1.5 rounded-full bg-[var(--kiosk-highlight,#A55237)]"
+          />
+        )}
+        <span>
+          The online shop sign-in has expired. Sales are safe on this PC but are not
+          uploading.
+        </span>
       </span>
-      <Link href="/settings/desktop" className="font-semibold underline underline-offset-2">
-        Reconnect
-      </Link>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        onClick={() => openRepair()}
+        className="h-7 rounded-[2px] border-[var(--op-accent,#1D4B3B)] bg-transparent px-2.5 text-[12px] font-semibold text-[var(--op-accent,#1D4B3B)] hover:bg-[var(--op-accent-soft,rgba(29,75,59,0.07))] hover:text-[var(--op-accent,#1D4B3B)]"
+      >
+        <LogIn className="size-3.5" aria-hidden />
+        Sign in to resume uploads
+      </Button>
     </div>
   );
 }

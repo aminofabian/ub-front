@@ -10,6 +10,7 @@ import { CashierWebOrdersPanel } from "@/components/cashier/cashier-web-orders-p
 import { CashierTillPrintListener } from "@/components/cashier/cashier-till-print-listener";
 import { GroceryNotificationListener } from "@/components/grocery/grocery-notification-listener";
 import { CashierShell } from "@/components/cashier-shell";
+import { DesktopSessionRepairProvider } from "@/components/desktop/desktop-session-repair";
 import { DashboardProvider, useDashboard } from "@/components/dashboard-provider";
 import { DashboardToaster } from "@/components/dashboard-sonner";
 import { RealtimeProvider } from "@/components/realtime-provider";
@@ -39,8 +40,10 @@ function CashierLayoutInner({ children }: CashierLayoutProps) {
     <DashboardProvider defaultAllDepartments>
       <PosTillLockProvider>
         <RealtimeProvider>
-          <CashierForThisShop>{children}</CashierForThisShop>
-          <DashboardToaster />
+          <DesktopSessionRepairProvider>
+            <CashierForThisShop>{children}</CashierForThisShop>
+            <DashboardToaster />
+          </DesktopSessionRepairProvider>
         </RealtimeProvider>
       </PosTillLockProvider>
     </DashboardProvider>

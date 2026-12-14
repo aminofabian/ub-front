@@ -131,16 +131,18 @@ function Countdown({ ms, tone }: { ms: number; tone: string }) {
 }
 
 /**
- * The licence period as a line: activation on the left, expiry on the right,
- * the elapsed part filled in and a marker where today sits.
+ * The licence period as a line: renewal (or trial activation) on the left,
+ * expiry on the right, the elapsed part filled in and a marker where today sits.
  */
 function PeriodLine({
   start,
+  startLabel,
   end,
   now,
   tone,
 }: {
   start: number | null;
+  startLabel: string;
   end: number;
   now: number;
   tone: string;
@@ -185,9 +187,9 @@ function PeriodLine({
         <span aria-hidden className="absolute left-0 top-1/2 h-3 w-px -translate-y-1/2 bg-[var(--order-ink,#121A16)]" />
         <span aria-hidden className="absolute right-0 top-1/2 h-3 w-px -translate-y-1/2 bg-[var(--order-ink,#121A16)]" />
       </div>
-      <div className="mt-1.5 flex items-start justify-between gap-4 text-[11px]">
+      <div className="mt-1.5 flex items-start justify-between gap-4 text-[12px]">
         <div>
-          <p className={MUTED}>Activated</p>
+          <p className={MUTED}>{startLabel}</p>
           <p className={cn("font-mono tabular-nums", INK)} title={start != null ? fmtDateTime(start) : undefined}>
             {start != null ? fmtDate(start) : "—"}
           </p>
@@ -247,6 +249,8 @@ export function DesktopLicensePanel({
   const lifetime = !ended && !invalid && end == null && license.state === "active";
   const finalStretch = left != null && left > 0 && left <= FINAL_STRETCH_MS;
   const tone = ended || invalid || finalStretch ? TERRACOTTA : FOREST;
+  const trial = license.state === "trial" || license.state === "trial_expired";
+  const startLabel = trial ? "Activated" : "Renewed";
   const machineId = license.machineId ?? "";
 
   async function copyMachineId() {
@@ -322,10 +326,16 @@ export function DesktopLicensePanel({
         {/* Right: the period as a line, then this machine. */}
         <div className="min-w-0 space-y-5 lg:border-l lg:pl-8 lg:border-[color-mix(in_srgb,var(--order-ink,#121A16)_12%,transparent)]">
           {end != null && now != null ? (
-            <PeriodLine start={start} end={end} now={now} tone={tone} />
+            <PeriodLine
+              start={start}
+              startLabel={startLabel}
+              end={end}
+              now={now}
+              tone={tone}
+            />
           ) : start != null ? (
-            <div className="text-[11px]">
-              <p className={MUTED}>Activated</p>
+            <div className="text-[12px]">
+              <p className={MUTED}>{startLabel}</p>
               <p className={cn("font-mono tabular-nums", INK)}>{fmtDateTime(start)}</p>
             </div>
           ) : null}
@@ -352,7 +362,7 @@ export function DesktopLicensePanel({
             ) : null}
             {license.keySource ? (
               <>
-                <dt className={MUTED}>Key check</dt>
+                <dt className={MUTED}>Last checked</dt>
                 <dd className={cn("min-w-0", license.keySyncOk === false ? "" : INK)}
                   style={license.keySyncOk === false ? { color: TERRACOTTA } : undefined}
                 >
@@ -362,7 +372,7 @@ export function DesktopLicensePanel({
                       ? "Built-in key"
                       : "Trial only"}
                   {license.keySyncedAt ? (
-                    <span className={MUTED}> · synced {fmtDateTime(parse(license.keySyncedAt) ?? 0)}</span>
+                    <span className={MUTED}> · checked {fmtDateTime(parse(license.keySyncedAt) ?? 0)}</span>
                   ) : null}
                   {license.keySyncOk === false ? " · last sync failed" : null}
                 </dd>

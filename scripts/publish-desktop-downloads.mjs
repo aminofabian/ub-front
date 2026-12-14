@@ -29,7 +29,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, extname, join } from "node:path";
+import { basename, dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { releaseBaseUrl } from "./release-base-url.mjs";
 
@@ -88,6 +88,9 @@ function* walkInstallers(dir, depth = 0) {
       if (entry.name.endsWith(".app")) continue;
       yield* walkInstallers(full, depth + 1);
     } else if (INSTALLER_EXTS.has(extname(entry.name).toLowerCase())) {
+      // Tauri leaves rw.<pid>.<name>.dmg next to the .app after a failed dmg
+      // build. It is a temp image, never a release installer.
+      if (entry.name.startsWith("rw.")) continue;
       yield full;
     }
   }
@@ -122,7 +125,13 @@ function collectCandidates() {
 
 function main() {
   const version = tauriVersion();
-  const candidates = collectCandidates();
+  // Only publish artifacts from this release. A stale 0.0.34 DMG once got
+  // normalized and published as 0.0.35 because it was the newest local file;
+  // the manifest must never point at an installer the release did not carry.
+  const candidates = collectCandidates().filter((file) => {
+    const name = basename(file);
+    return !name.startsWith("rw.") && name.includes(version);
+  });
   const baseUrl = releaseBaseUrl(
     "DESKTOP_DOWNLOAD_BASE_URL",
     `desktop-v${version}`,
