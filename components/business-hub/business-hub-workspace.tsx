@@ -112,8 +112,11 @@ import {
 import {
   averageTicket,
   buildPulseHeadline,
+  inclusiveDayCount,
   marginPct,
   paymentTenderTotals,
+  shopClockHour,
+  typicalRevenueThroughHour,
 } from "@/lib/business-hub/pulse-insights";
 import type { Period } from "@/lib/business-hub/types";
 import { monthlyCommitmentForSchedule } from "@/lib/fixed-costs-utils";
@@ -129,6 +132,7 @@ import {
 } from "@/lib/onboarding-questionnaire";
 import {
   addDays,
+  parseISODate,
   presetRange,
   previousPeriod,
   toISODate,
@@ -149,6 +153,7 @@ import {
   fetchPaymentsByMethod,
   fetchRecentSalesTape,
   fetchPathBSupplies,
+  fetchSalesByHour,
   fetchSalesRegister,
   fetchShiftDrawouts,
   fetchShifts,
@@ -324,6 +329,14 @@ export function BusinessHubWorkspace() {
     useState<InventoryExpiryPipelineResponse | null>(null);
   const [catalogueCount, setCatalogueCount] = useState<number | null>(null);
   const [chartPoints, setChartPoints] = useState<DailyRevenuePoint[]>([]);
+  const [pace, setPace] = useState<{ trend: string; hourLabel: string } | null>(
+    null,
+  );
+  const paceCache = useRef<{
+    key: string;
+    at: number;
+    hours: { hour: number; revenue: number }[];
+  } | null>(null);
   const [paymentBreakdown, setPaymentBreakdown] = useState<
     PaymentMethodBreakdownRow[]
   >([]);
@@ -412,11 +425,40 @@ export function BusinessHubWorkspace() {
           ? toISODate(addDays(new Date(), -11))
           : weekRange.from;
       const chartTo = period === "today" ? toISODate(new Date()) : weekRange.to;
+      const yesterday =
+        period === "today"
+          ? toISODate(addDays(parseISODate(chartTo), -1))
+          : chartTo;
       const branch = branchId || undefined;
       const type = itemTypeId?.trim() || undefined;
 
       const ticksFrom = toISODate(addDays(new Date(), -7));
       const ticksTo = toISODate(new Date());
+
+      const paceKey = `${chartFrom}|${yesterday}|${branch ?? ""}|${type ?? ""}`;
+      const cachedPace = paceCache.current;
+      const paceFresh =
+        cachedPace != null &&
+        cachedPace.key === paceKey &&
+        Date.now() - cachedPace.at < 10 * 60 * 1000;
+      const pacePromise =
+        period === "today" &&
+        canViewSalesIntelligence &&
+        chartFrom <= yesterday
+          ? paceFresh
+            ? Promise.resolve(cachedPace)
+            : fetchSalesByHour(chartFrom, yesterday, branch, type)
+                .then((res) => {
+                  const hours = (res.hours ?? []).map((row) => ({
+                    hour: row.hour,
+                    revenue: toNum(row.revenue),
+                  }));
+                  const next = { key: paceKey, at: Date.now(), hours };
+                  paceCache.current = next;
+                  return next;
+                })
+                .catch(() => null)
+          : Promise.resolve(null);
 
       const [
         owner,
@@ -439,6 +481,7 @@ export function BusinessHubWorkspace() {
         webOrdersRes,
         paymentBreakdownRes,
         expenseSchedulesRes,
+        paceRes,
       ] = await Promise.all([
         canViewOwnerSummary
           ? fetchDashboardOwnerSummary(branch, type).catch(() => null)
@@ -536,6 +579,7 @@ export function BusinessHubWorkspace() {
         canReadFinanceExpenses
           ? fetchExpenseSchedules().catch(() => [])
           : Promise.resolve([]),
+        pacePromise,
       ]);
 
       if (gen !== loadGen.current) return;
@@ -553,6 +597,25 @@ export function BusinessHubWorkspace() {
       setCatalogueCount(catalogStats?.products ?? null);
       setChartPoints(
         buildDailyRevenueSeries(chartReg?.days ?? [], chartFrom, chartTo),
+      );
+      const hourNow = shopClockHour();
+      const typical =
+        period === "today" && paceRes
+          ? typicalRevenueThroughHour(
+              paceRes.hours,
+              inclusiveDayCount(chartFrom, yesterday),
+              hourNow,
+            )
+          : null;
+      const paceTrend =
+        typical != null ? fmtTrendPct(toNum(pulseRes?.revenue), typical) : null;
+      setPace(
+        paceTrend
+          ? {
+              trend: paceTrend,
+              hourLabel: `${String(hourNow).padStart(2, "0")}:00`,
+            }
+          : null,
       );
       setPaymentBreakdown(
         Array.isArray(paymentBreakdownRes) ? paymentBreakdownRes : [],
@@ -1608,6 +1671,38 @@ export function BusinessHubWorkspace() {
   const serviceFloor = !IS_DESKTOP && isServiceBusiness(business);
   const serviceHome = serviceFloor && shopNotReady;
 
+  const loadDayDrill = useCallback(
+    async (day: string) => {
+      if (!canViewSalesIntelligence) return null;
+      try {
+        const res = await fetchSalesByHour(
+          day,
+          day,
+          branchId || undefined,
+          itemTypeId?.trim() || undefined,
+        );
+        let peakHour: number | null = null;
+        let peakRevenue = -1;
+        const hours = (res.hours ?? []).map((row) => {
+          const hourRevenue = toNum(row.revenue);
+          if (hourRevenue > peakRevenue) {
+            peakRevenue = hourRevenue;
+            peakHour = row.hour;
+          }
+          return { hour: row.hour, revenue: hourRevenue };
+        });
+        return {
+          saleCount: res.saleCount ?? 0,
+          peakHour,
+          hours,
+        };
+      } catch {
+        return null;
+      }
+    },
+    [branchId, canViewSalesIntelligence, itemTypeId],
+  );
+
   if (loading) return <BusinessHubSkeleton />;
 
   return (
@@ -1811,6 +1906,16 @@ export function BusinessHubWorkspace() {
                       periodLabel={isToday ? "Today" : "This week"}
                       chartPoints={chartPoints}
                       chartAriaLabel={chartAriaLabel}
+                      headlineValue={revenue}
+                      pace={isToday ? pace : null}
+                      loadDay={
+                        canViewSalesIntelligence ? loadDayDrill : undefined
+                      }
+                      shopName={
+                        business?.branding?.displayName?.trim() ||
+                        business?.name?.trim() ||
+                        ""
+                      }
                       tender={
                         tenderTotals ? { ...tenderTotals, format: money } : null
                       }

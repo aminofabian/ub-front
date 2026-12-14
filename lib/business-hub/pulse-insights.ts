@@ -1,5 +1,5 @@
 import type { DailyRevenuePoint } from "./build-daily-revenue-series";
-import { fmtKes, fmtTrendPct, toNum } from "./formatters";
+import { fmtKes, fmtTrendPct, SHOP_TIME_ZONE, toNum } from "./formatters";
 import type { Period } from "./types";
 
 export type ChartWindowStats = {
@@ -116,6 +116,73 @@ export function buildChartCaption(input: {
     );
   }
   return bits.join(" · ");
+}
+
+/**
+ * One sentence for the money panel. An open day is not compared with a
+ * finished day; the strongest day in the window carries the story instead.
+ */
+export function buildMoneyStory(input: {
+  openDay: boolean;
+  bestLabel: string | null;
+  bestAmount: string | null;
+  bestIsLatest: boolean;
+}): string {
+  const { openDay, bestLabel, bestAmount, bestIsLatest } = input;
+  const bestBit =
+    bestLabel && bestAmount ? `${bestLabel}, ${bestAmount}` : null;
+
+  if (openDay && bestIsLatest && bestBit) {
+    return "Today's sales are still building, and this is already the strongest day in the window.";
+  }
+  if (openDay && bestBit) {
+    return `Today's sales are still building. The strongest day in this window was ${bestBit}.`;
+  }
+  if (openDay) {
+    return "Today's sales are still building.";
+  }
+  if (bestBit) {
+    return `The strongest day in this window was ${bestBit}.`;
+  }
+  return "No takings in this window yet.";
+}
+
+/** Clock hour in the shop's zone, 0–23. */
+export function shopClockHour(now = new Date()): number {
+  const raw = new Intl.DateTimeFormat("en-GB", {
+    timeZone: SHOP_TIME_ZONE,
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(now);
+  const hour = Number(raw.find((part) => part.type === "hour")?.value);
+  if (!Number.isFinite(hour)) return 0;
+  return hour === 24 ? 0 : hour;
+}
+
+export function inclusiveDayCount(from: string, to: string): number {
+  const start = Date.parse(`${from}T12:00:00Z`);
+  const end = Date.parse(`${to}T12:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 0;
+  return Math.round((end - start) / 86_400_000) + 1;
+}
+
+/**
+ * Mean takings by `hourInclusive` across `dayCount` finished days.
+ * `hours` are clock-hour totals summed over those days (missing hours are zero).
+ */
+export function typicalRevenueThroughHour(
+  hours: ReadonlyArray<{ hour: number; revenue: number }>,
+  dayCount: number,
+  hourInclusive: number,
+): number | null {
+  if (dayCount <= 0 || hourInclusive < 0 || hourInclusive > 23) return null;
+  let sum = 0;
+  for (const row of hours) {
+    if (!Number.isFinite(row.hour) || !Number.isFinite(row.revenue)) continue;
+    if (row.hour >= 0 && row.hour <= hourInclusive) sum += row.revenue;
+  }
+  if (sum <= 0) return null;
+  return sum / dayCount;
 }
 
 export function marginPct(

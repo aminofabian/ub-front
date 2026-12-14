@@ -3,10 +3,13 @@ import { describe, expect, it } from "bun:test";
 import {
   averageTicket,
   buildChartCaption,
+  buildMoneyStory,
   buildPulseHeadline,
   chartWindowStats,
+  inclusiveDayCount,
   marginPct,
   paymentTenderTotals,
+  typicalRevenueThroughHour,
 } from "./pulse-insights";
 
 describe("chartWindowStats", () => {
@@ -65,6 +68,67 @@ describe("buildChartCaption", () => {
     });
     expect(caption).toContain("Window");
     expect(caption).toContain("best 12 Jul");
+  });
+});
+
+describe("buildMoneyStory", () => {
+  it("names the strongest finished day while today is still open", () => {
+    expect(
+      buildMoneyStory({
+        openDay: true,
+        bestLabel: "3 Dec",
+        bestAmount: "Ksh 32,106",
+        bestIsLatest: false,
+      }),
+    ).toBe(
+      "Today's sales are still building. The strongest day in this window was 3 Dec, Ksh 32,106.",
+    );
+  });
+
+  it("does not scold an open day that is already ahead", () => {
+    expect(
+      buildMoneyStory({
+        openDay: true,
+        bestLabel: "14 Dec",
+        bestAmount: "Ksh 40,000",
+        bestIsLatest: true,
+      }),
+    ).toMatch(/still building/);
+  });
+
+  it("names the strongest day once the window is closed", () => {
+    expect(
+      buildMoneyStory({
+        openDay: false,
+        bestLabel: "3 Dec",
+        bestAmount: "Ksh 32,106",
+        bestIsLatest: false,
+      }),
+    ).toBe("The strongest day in this window was 3 Dec, Ksh 32,106.");
+  });
+});
+
+describe("typicalRevenueThroughHour", () => {
+  it("averages takings through the current hour across finished days", () => {
+    const typical = typicalRevenueThroughHour(
+      [
+        { hour: 8, revenue: 11000 },
+        { hour: 9, revenue: 22000 },
+        { hour: 10, revenue: 33000 },
+        { hour: 11, revenue: 44000 },
+        { hour: 15, revenue: 90000 },
+      ],
+      11,
+      11,
+    );
+    expect(typical).toBeCloseTo((11000 + 22000 + 33000 + 44000) / 11);
+  });
+
+  it("returns null when nothing has been sold by that hour", () => {
+    expect(
+      typicalRevenueThroughHour([{ hour: 14, revenue: 5000 }], 5, 10),
+    ).toBeNull();
+    expect(inclusiveDayCount("2026-12-03", "2026-12-13")).toBe(11);
   });
 });
 

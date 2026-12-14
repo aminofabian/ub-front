@@ -1,13 +1,21 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 import type { HubKpi, HubKpiAction } from "@/components/business-hub/hub-kpi";
-import { RevenueBarChart } from "@/components/business-hub/revenue-bar-chart";
+import {
+  RevenueBarChart,
+  type DayDrill,
+} from "@/components/business-hub/revenue-bar-chart";
+import {
+  recapModelFromHero,
+  ShareDailyRecap,
+} from "@/components/business-hub/share-daily-recap";
 import { HUB_BTN } from "@/lib/business-hub/constants";
-import { chartWindowStats } from "@/lib/business-hub/pulse-insights";
+import { buildMoneyStory, chartWindowStats } from "@/lib/business-hub/pulse-insights";
 import type { DailyRevenuePoint } from "@/lib/business-hub/build-daily-revenue-series";
 import { useFormatMoney } from "@/hooks/use-format-money";
 import { cn } from "@/lib/utils";
@@ -26,6 +34,39 @@ export type HeroTender = {
   credit: TenderTotal;
   format: (value: number) => string;
 };
+
+function useCountUp(target: number): number {
+  const [shown, setShown] = useState(target);
+  const played = useRef(false);
+
+  useLayoutEffect(() => {
+    if (!Number.isFinite(target) || target <= 0) {
+      setShown(0);
+      return;
+    }
+    const reduce =
+      typeof window !== "undefined" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (played.current || reduce) {
+      setShown(target);
+      played.current = true;
+      return;
+    }
+    played.current = true;
+    const start = performance.now();
+    let frame = 0;
+    const step = (now: number) => {
+      const t = Math.min(1, (now - start) / 640);
+      const eased = 1 - (1 - t) ** 3;
+      setShown(target * eased);
+      if (t < 1) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
+
+  return shown;
+}
 
 function trendDirection(trend?: string | null): "up" | "down" | null {
   if (!trend) return null;
@@ -86,6 +127,10 @@ export function HubMoneyHero({
   chartAriaLabel,
   tender,
   links = [],
+  headlineValue,
+  pace = null,
+  loadDay,
+  shopName = "",
 }: {
   /** [0] is the headline (revenue); the rest form the supporting row. */
   items: HubKpi[];
@@ -93,10 +138,18 @@ export function HubMoneyHero({
   chartPoints: DailyRevenuePoint[];
   chartAriaLabel: string;
   tender?: HeroTender | null;
+  /** Numeric headline, so the figure can count up once. */
+  headlineValue?: number;
+  /** Same-hour comparison against finished days in the window. */
+  pace?: { trend: string; hourLabel: string } | null;
+  loadDay?: (day: string) => Promise<DayDrill | null>;
+  /** Shop name printed on the recap card. */
+  shopName?: string;
   /** Where the figure leads (Sales, Receipts, Takings): quiet text links at the panel's foot. */
   links?: readonly { label: string; href: string }[];
 }) {
   const { formatMoneyCompact } = useFormatMoney();
+  const counted = useCountUp(headlineValue ?? 0);
   const hero = items[0];
   const supporting = items.slice(1);
   const actions: HubKpiAction[] = items.flatMap((item) => item.actions ?? []);
@@ -109,7 +162,11 @@ export function HubMoneyHero({
   // The formatter joins currency and amount with a non-breaking space, so split
   // on any whitespace — a plain " " split left the prefix holding the whole
   // value and printed "Ksh 715" twice.
-  const [currencyPrefix, ...amountParts] = hero.value.split(/\s+/);
+  const headlineText =
+    headlineValue != null && headlineValue > 0
+      ? formatMoneyCompact(Math.round(counted))
+      : hero.value;
+  const [currencyPrefix, ...amountParts] = headlineText.split(/\s+/);
   const amount = amountParts.join(" ") || currencyPrefix;
 
   const tenderValues = tender
@@ -192,19 +249,44 @@ export function HubMoneyHero({
     ) : null;
 
   const periodPhrase = periodLabel.toLowerCase();
+  const openDay = periodPhrase === "today";
+  const latestDay = chartPoints[chartPoints.length - 1]?.day ?? null;
+  const story =
+    chartPoints.length > 0
+      ? buildMoneyStory({
+          openDay,
+          bestLabel: stats.best?.label ?? null,
+          bestAmount: stats.best ? formatMoneyCompact(stats.best.value) : null,
+          bestIsLatest: stats.best != null && stats.best.day === latestDay,
+        })
+      : null;
+  const showFullDayTrend = !(openDay && direction === "down");
 
   const paperSheet = paymentBlock || links.length > 0 || supporting.length > 0;
 
   return (
     <div className="flex flex-col gap-3">
       <section className="flex flex-col gap-4 rounded-[2px] bg-[var(--hub-accent-deep,#0D3B2E)] px-4 py-4 text-[#F4F2EC] sm:px-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-2 text-[13px] text-[rgba(244,242,236,0.78)]">
               <span>
                 {hero.label} {periodPhrase}
               </span>
-              {direction ? (
+              {openDay && pace ? (
+                <span
+                  className={cn(
+                    "font-semibold tabular-nums",
+                    pace.trend.startsWith("-") || pace.trend.startsWith("<")
+                      ? "text-[#E4B8A6]"
+                      : "text-[#C6F6DC]",
+                  )}
+                >
+                  {pace.trend} vs {pace.hourLabel}
+                </span>
+              ) : openDay && direction === "down" ? (
+                <span className="font-semibold text-[#C6F6DC]">Still open</span>
+              ) : showFullDayTrend && direction ? (
                 <span
                   className={cn(
                     "inline-flex items-center gap-0.5 font-semibold tabular-nums",
@@ -227,6 +309,38 @@ export function HubMoneyHero({
                 {amount}
               </span>
             </p>
+            {story ? (
+              <p className="mt-2 max-w-[34rem] text-[13px] leading-snug text-[rgba(244,242,236,0.9)]">
+                {story}
+              </p>
+            ) : null}
+            {openDay && story && chartPoints.length > 0 ? (
+              <ShareDailyRecap
+                model={recapModelFromHero({
+                  shopName,
+                  amountLine: `Today so far: ${
+                    headlineValue != null && headlineValue > 0
+                      ? formatMoneyCompact(headlineValue)
+                      : hero.value
+                  }`,
+                  story,
+                  paceLine: pace
+                    ? `${pace.trend} vs ${pace.hourLabel}`
+                    : null,
+                  bestLabel: stats.best?.label ?? null,
+                  bestAmount: stats.best
+                    ? formatMoneyCompact(stats.best.value)
+                    : null,
+                  windowLine: `Window ${formatMoneyCompact(stats.total)}`,
+                  averageLine: `Daily average ${formatMoneyCompact(stats.average)}`,
+                  bars: chartPoints.map((point) => ({
+                    value: point.value,
+                    isToday: point.day === latestDay,
+                    isBest: point.day === stats.best?.day,
+                  })),
+                })}
+              />
+            ) : null}
           </div>
           {chartPoints.length > 0 ? (
             <dl className="m-0 grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4">
@@ -244,7 +358,11 @@ export function HubMoneyHero({
           ) : null}
         </div>
 
-        <RevenueBarChart points={chartPoints} ariaLabel={chartAriaLabel} />
+        <RevenueBarChart
+          points={chartPoints}
+          ariaLabel={chartAriaLabel}
+          loadDay={loadDay}
+        />
       </section>
 
       {paperSheet ? (

@@ -33,6 +33,18 @@ describe("buildDailyRevenueSeries", () => {
     expect(series[0]?.label).toMatch(/12/);
   });
 
+  it("sums units sold on the same day", () => {
+    const series = buildDailyRevenueSeries(
+      [
+        { day: "2026-07-12", revenue: 100, qty: 2 },
+        { day: "2026-07-12", revenue: 40, qty: "3" },
+      ],
+      "2026-07-12",
+      "2026-07-12",
+    );
+    expect(series[0]?.units).toBe(5);
+  });
+
   it("returns an empty series for an inverted range", () => {
     expect(
       buildDailyRevenueSeries([{ day: "2026-07-12", revenue: 10 }], "2026-07-18", "2026-07-12"),
