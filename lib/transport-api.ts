@@ -314,3 +314,330 @@ export async function importFleetCsv(file: File, dryRun: boolean): Promise<Fleet
     file,
   );
 }
+
+// ---------------------------------------------------------------- routes (M3)
+
+export type RouteDirection = "OUTBOUND" | "INBOUND" | "CIRCULAR";
+
+export type StageRecord = {
+  id: string;
+  sequence: number;
+  name: string;
+  terminal: boolean;
+};
+
+export type FareRecord = {
+  id: string;
+  fromStageId: string;
+  toStageId: string;
+  amount: number;
+  /** An optional fare class (SCHOOL, NIGHT); null is the ordinary fare. */
+  category: string | null;
+  validFrom: string;
+  validTo: string | null;
+};
+
+export type RouteSummaryRecord = {
+  id: string;
+  name: string;
+  code: string | null;
+  direction: RouteDirection | null;
+  branchId: string | null;
+  active: boolean;
+  stageCount: number;
+  fareCount: number;
+  createdAt: string;
+};
+
+export type RouteDetailRecord = {
+  id: string;
+  name: string;
+  code: string | null;
+  direction: RouteDirection | null;
+  branchId: string | null;
+  notes: string | null;
+  active: boolean;
+  stages: StageRecord[];
+  fares: FareRecord[];
+};
+
+export type RouteMatrixRecord = {
+  routeId: string;
+  on: string;
+  stages: StageRecord[];
+  fares: FareRecord[];
+};
+
+export type FareLookupRecord = {
+  routeId: string;
+  fromStageId: string;
+  fromStage: string;
+  toStageId: string;
+  toStage: string;
+  amount: number;
+  category: string | null;
+  validFrom: string;
+  validTo: string | null;
+};
+
+export type RouteImportResult = {
+  dryRun: boolean;
+  total: number;
+  routesCreated: number;
+  stagesCreated: number;
+  faresCreated: number;
+  skipped: number;
+  errors: FleetImportRowError[];
+  warnings: string[];
+};
+
+export type RoutePayload = {
+  name: string;
+  code?: string | null;
+  direction?: RouteDirection | null;
+  branchId?: string | null;
+  notes?: string | null;
+};
+
+export type FarePayload = {
+  fromStageId: string;
+  toStageId: string;
+  amount: number;
+  category?: string | null;
+  validFrom: string;
+  validTo?: string | null;
+  bothWays?: boolean;
+};
+
+export async function fetchRoutes(branchId?: string): Promise<RouteSummaryRecord[]> {
+  const suffix = branchId ? `?branchId=${encodeURIComponent(branchId)}` : "";
+  return apiRequest<RouteSummaryRecord[]>(`/api/v1/transport/routes${suffix}`);
+}
+
+export async function fetchRoute(id: string): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>(`/api/v1/transport/routes/${id}`);
+}
+
+export async function createRoute(payload: RoutePayload): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>("/api/v1/transport/routes", { method: "POST", body: payload });
+}
+
+export async function updateRoute(id: string, payload: RoutePayload): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>(`/api/v1/transport/routes/${id}`, { method: "PUT", body: payload });
+}
+
+export async function deactivateRoute(id: string): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>(`/api/v1/transport/routes/${id}/deactivate`, { method: "POST" });
+}
+
+export async function addRouteStage(
+  routeId: string,
+  name: string,
+  terminal?: boolean,
+): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>(`/api/v1/transport/routes/${routeId}/stages`, {
+    method: "POST",
+    body: { name, terminal },
+  });
+}
+
+export async function updateRouteStage(
+  routeId: string,
+  stageId: string,
+  name: string,
+  terminal?: boolean,
+): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>(`/api/v1/transport/routes/${routeId}/stages/${stageId}`, {
+    method: "PUT",
+    body: { name, terminal },
+  });
+}
+
+export async function deleteRouteStage(routeId: string, stageId: string): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>(`/api/v1/transport/routes/${routeId}/stages/${stageId}`, {
+    method: "DELETE",
+  });
+}
+
+export async function reorderRouteStages(routeId: string, stageIds: string[]): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>(`/api/v1/transport/routes/${routeId}/stages/order`, {
+    method: "PUT",
+    body: { stageIds },
+  });
+}
+
+export async function addFare(routeId: string, payload: FarePayload): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>(`/api/v1/transport/routes/${routeId}/fares`, {
+    method: "POST",
+    body: payload,
+  });
+}
+
+export async function updateFare(
+  routeId: string,
+  fareId: string,
+  payload: { amount?: number; validFrom?: string; validTo?: string | null; category?: string | null },
+): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>(`/api/v1/transport/routes/${routeId}/fares/${fareId}`, {
+    method: "PUT",
+    body: payload,
+  });
+}
+
+export async function deleteFare(routeId: string, fareId: string): Promise<RouteDetailRecord> {
+  return apiRequest<RouteDetailRecord>(`/api/v1/transport/routes/${routeId}/fares/${fareId}`, {
+    method: "DELETE",
+  });
+}
+
+/** The rules in force on {@code on} (default today, Nairobi). */
+export async function fetchRouteMatrix(routeId: string, on?: string): Promise<RouteMatrixRecord> {
+  const suffix = on ? `?on=${encodeURIComponent(on)}` : "";
+  return apiRequest<RouteMatrixRecord>(`/api/v1/transport/routes/${routeId}/matrix${suffix}`);
+}
+
+export async function lookupFare(
+  routeId: string,
+  fromStageId: string,
+  toStageId: string,
+  at?: string,
+): Promise<FareLookupRecord> {
+  const params = new URLSearchParams({ from: fromStageId, to: toStageId });
+  if (at) params.set("at", at);
+  return apiRequest<FareLookupRecord>(`/api/v1/transport/routes/${routeId}/fare?${params.toString()}`);
+}
+
+export async function importRoutesCsv(file: File, dryRun: boolean): Promise<RouteImportResult> {
+  return apiUploadFile<RouteImportResult>(
+    `/api/v1/transport/routes/import?dryRun=${dryRun ? "true" : "false"}`,
+    file,
+  );
+}
+
+// ---------------------------------------------------------------- trips (M4)
+
+export type CrewRole = "DRIVER" | "CONDUCTOR" | "ATTENDANT" | "GUIDE";
+
+export type TripStatus =
+  | "PLANNED"
+  | "ASSIGNED"
+  | "INSPECTED"
+  | "DEPARTED"
+  | "COMPLETED"
+  | "RECONCILED"
+  | "CLOSED"
+  | "ABORTED";
+
+export type TripCrewRecord = {
+  id: string;
+  staffProfileId: string;
+  name: string;
+  role: CrewRole;
+  startedAt: string;
+  endedAt: string | null;
+};
+
+export type TripRecord = {
+  id: string;
+  routeId: string;
+  routeName: string | null;
+  vehicleId: string | null;
+  registration: string | null;
+  branchId: string | null;
+  serviceDate: string;
+  status: TripStatus;
+  scheduledDeparture: string;
+  scheduledArrival: string;
+  actualDeparture: string | null;
+  actualArrival: string | null;
+  odometerOpenKm: number | null;
+  odometerCloseKm: number | null;
+  abortReason: string | null;
+  notes: string | null;
+  crew: TripCrewRecord[];
+  version: number;
+  /** An odometer sanity note, never a refusal. */
+  warning: string | null;
+};
+
+export type TripBoardRecord = {
+  date: string;
+  vehicles: {
+    id: string;
+    registration: string;
+    status: VehicleRecord["status"];
+    capacity: number;
+    odometerKm: number;
+  }[];
+  trips: TripRecord[];
+  crew: { staffProfileId: string; name: string; title: string | null }[];
+};
+
+export type TripPayload = {
+  routeId: string;
+  vehicleId?: string | null;
+  scheduledDeparture: string;
+  scheduledArrival: string;
+  clientTripId?: string | null;
+  branchId?: string | null;
+  notes?: string | null;
+  crew?: { staffProfileId: string; role: CrewRole }[];
+};
+
+export async function fetchTripBoard(date?: string): Promise<TripBoardRecord> {
+  const suffix = date ? `?date=${encodeURIComponent(date)}` : "";
+  return apiRequest<TripBoardRecord>(`/api/v1/transport/trips/board${suffix}`);
+}
+
+export async function fetchTrips(query: { date?: string; status?: TripStatus; vehicleId?: string } = {}): Promise<TripRecord[]> {
+  const params = new URLSearchParams();
+  if (query.date) params.set("date", query.date);
+  if (query.status) params.set("status", query.status);
+  if (query.vehicleId) params.set("vehicleId", query.vehicleId);
+  const suffix = params.toString();
+  return apiRequest<TripRecord[]>(`/api/v1/transport/trips${suffix ? `?${suffix}` : ""}`);
+}
+
+export async function createTrip(payload: TripPayload): Promise<TripRecord> {
+  return apiRequest<TripRecord>("/api/v1/transport/trips", { method: "POST", body: payload });
+}
+
+export async function assignTrip(
+  tripId: string,
+  version: number,
+  vehicleId: string,
+  crew: { staffProfileId: string; role: CrewRole }[],
+): Promise<TripRecord> {
+  return apiRequest<TripRecord>(`/api/v1/transport/trips/${tripId}/assign`, {
+    method: "POST",
+    body: { vehicleId, version, crew },
+  });
+}
+
+export async function departTrip(tripId: string, version: number, odometerKm: number): Promise<TripRecord> {
+  return apiRequest<TripRecord>(`/api/v1/transport/trips/${tripId}/depart`, {
+    method: "POST",
+    body: { odometerKm, version },
+  });
+}
+
+export async function completeTrip(tripId: string, version: number, odometerKm: number): Promise<TripRecord> {
+  return apiRequest<TripRecord>(`/api/v1/transport/trips/${tripId}/complete`, {
+    method: "POST",
+    body: { odometerKm, version },
+  });
+}
+
+export async function abortTrip(tripId: string, version: number, reason: string): Promise<TripRecord> {
+  return apiRequest<TripRecord>(`/api/v1/transport/trips/${tripId}/abort`, {
+    method: "POST",
+    body: { reason, version },
+  });
+}
+
+export async function closeTrip(tripId: string, version: number): Promise<TripRecord> {
+  return apiRequest<TripRecord>(`/api/v1/transport/trips/${tripId}/close`, {
+    method: "POST",
+    body: { version },
+  });
+}

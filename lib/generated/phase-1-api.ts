@@ -20954,6 +20954,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transport/trips/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportTrip"];
+        put: operations["transportUpdateTrip"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportRoute"];
+        put: operations["transportUpdateRoute"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes/{id}/stages/{stageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["transportUpdateStage"];
+        post?: never;
+        delete: operations["transportDeleteStage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes/{id}/stages/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["transportReorderStages"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes/{id}/fares/{fareId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["transportUpdateFare"];
+        post?: never;
+        delete: operations["transportDeleteFare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transport/owners/{id}": {
         parameters: {
             query?: never;
@@ -21044,6 +21124,182 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["transportImportVehicles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/trips": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportTrips"];
+        put?: never;
+        post: operations["transportCreateTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/trips/{id}/depart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportDepartTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/trips/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportCompleteTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/trips/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportCloseTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/trips/{id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportAssignTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/trips/{id}/abort": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportAbortTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportRoutes"];
+        put?: never;
+        post: operations["transportCreateRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes/{id}/stages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportAddStage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes/{id}/fares": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportAddFare"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes/{id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportDeactivateRoute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["transportImportRoutes"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21146,6 +21402,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transport/trips/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportTripBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transport/setup-status": {
         parameters: {
             query?: never;
@@ -21154,6 +21426,38 @@ export interface paths {
             cookie?: never;
         };
         get: operations["transportSetupStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes/{id}/matrix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportRouteMatrix"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transport/routes/{id}/fare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["transportFareLookup"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21182,6 +21486,77 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        BoardCrew: {
+            staffProfileId?: string;
+            name?: string;
+            title?: string;
+        };
+        BoardVehicle: {
+            id?: string;
+            registration?: string;
+            status?: string;
+            /** Format: int32 */
+            capacity?: number;
+            /** Format: int32 */
+            odometerKm?: number;
+        };
+        CrewAssignment: {
+            staffProfileId: string;
+            role: string;
+        };
+        CrewResponse: {
+            id?: string;
+            staffProfileId?: string;
+            name?: string;
+            role?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+        };
+        FareLookupResponse: {
+            routeId?: string;
+            fromStageId?: string;
+            fromStage?: string;
+            toStageId?: string;
+            toStage?: string;
+            amount?: number;
+            category?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+        };
+        FareRequest: {
+            fromStageId: string;
+            toStageId: string;
+            amount: number;
+            category?: string;
+            /** Format: date */
+            validFrom: string;
+            /** Format: date */
+            validTo?: string;
+            bothWays?: boolean;
+        };
+        FareResponse: {
+            id?: string;
+            fromStageId?: string;
+            toStageId?: string;
+            amount?: number;
+            category?: string;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+        };
+        FareUpdateRequest: {
+            amount?: number;
+            /** Format: date */
+            validFrom?: string;
+            /** Format: date */
+            validTo?: string;
+            category?: string;
+        };
         FleetImportResponse: {
             dryRun?: boolean;
             /** Format: int32 */
@@ -21202,6 +21577,74 @@ export interface components {
         };
         RetireVehicleRequest: {
             reason?: string;
+        };
+        RouteDetail: {
+            id?: string;
+            name?: string;
+            code?: string;
+            direction?: string;
+            branchId?: string;
+            notes?: string;
+            active?: boolean;
+            stages?: components["schemas"]["RouteStageResponse"][];
+            fares?: components["schemas"]["FareResponse"][];
+        };
+        RouteImportResponse: {
+            dryRun?: boolean;
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            routesCreated?: number;
+            /** Format: int32 */
+            stagesCreated?: number;
+            /** Format: int32 */
+            faresCreated?: number;
+            /** Format: int32 */
+            skipped?: number;
+            errors?: components["schemas"]["ImportRowError"][];
+            warnings?: string[];
+        };
+        RouteMatrixResponse: {
+            routeId?: string;
+            /** Format: date */
+            on?: string;
+            stages?: components["schemas"]["RouteStageResponse"][];
+            fares?: components["schemas"]["FareResponse"][];
+        };
+        RouteRequest: {
+            name: string;
+            code?: string;
+            direction?: string;
+            branchId?: string;
+            notes?: string;
+        };
+        RouteStageRequest: {
+            name: string;
+            terminal?: boolean;
+        };
+        RouteStageResponse: {
+            id?: string;
+            /** Format: int32 */
+            sequence?: number;
+            name?: string;
+            terminal?: boolean;
+        };
+        RouteSummary: {
+            id?: string;
+            name?: string;
+            code?: string;
+            direction?: string;
+            branchId?: string;
+            active?: boolean;
+            /** Format: int32 */
+            stageCount?: number;
+            /** Format: int32 */
+            fareCount?: number;
+            /** Format: date-time */
+            createdAt?: string;
+        };
+        StageOrderRequest: {
+            stageIds: string[];
         };
         TransportSettingsRequest: {
             /** Format: int32 */
@@ -21236,6 +21679,97 @@ export interface components {
             label?: string;
             detail?: string;
             done?: boolean;
+        };
+        TripAbortRequest: {
+            reason: string;
+            /** Format: int64 */
+            version: number;
+        };
+        TripAssignmentRequest: {
+            vehicleId: string;
+            crew?: components["schemas"]["CrewAssignment"][];
+            /** Format: int64 */
+            version: number;
+        };
+        TripBoard: {
+            /** Format: date */
+            date?: string;
+            vehicles?: components["schemas"]["BoardVehicle"][];
+            trips?: components["schemas"]["TripResponse"][];
+            crew?: components["schemas"]["BoardCrew"][];
+        };
+        TripCloseRequest: {
+            /** Format: int64 */
+            version: number;
+        };
+        TripCompleteRequest: {
+            /** Format: int32 */
+            odometerKm: number;
+            /** Format: date-time */
+            at?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        TripDepartRequest: {
+            /** Format: int32 */
+            odometerKm: number;
+            /** Format: date-time */
+            at?: string;
+            /** Format: int64 */
+            version: number;
+        };
+        TripRequest: {
+            routeId: string;
+            vehicleId?: string;
+            /** Format: date-time */
+            scheduledDeparture: string;
+            /** Format: date-time */
+            scheduledArrival: string;
+            clientTripId?: string;
+            branchId?: string;
+            notes?: string;
+            crew?: components["schemas"]["CrewAssignment"][];
+        };
+        TripResponse: {
+            id?: string;
+            routeId?: string;
+            routeName?: string;
+            vehicleId?: string;
+            registration?: string;
+            branchId?: string;
+            /** Format: date */
+            serviceDate?: string;
+            status?: string;
+            /** Format: date-time */
+            scheduledDeparture?: string;
+            /** Format: date-time */
+            scheduledArrival?: string;
+            /** Format: date-time */
+            actualDeparture?: string;
+            /** Format: date-time */
+            actualArrival?: string;
+            /** Format: int32 */
+            odometerOpenKm?: number;
+            /** Format: int32 */
+            odometerCloseKm?: number;
+            abortReason?: string;
+            notes?: string;
+            crew?: components["schemas"]["CrewResponse"][];
+            /** Format: int64 */
+            version?: number;
+            warning?: string;
+        };
+        TripUpdateRequest: {
+            routeId: string;
+            vehicleId?: string;
+            /** Format: date-time */
+            scheduledDeparture: string;
+            /** Format: date-time */
+            scheduledArrival: string;
+            branchId?: string;
+            notes?: string;
+            /** Format: int64 */
+            version: number;
         };
         VehicleDocumentIssue: {
             docType?: string;
@@ -74109,6 +74643,228 @@ export interface operations {
             };
         };
     };
+    transportTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    transportUpdateTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    transportRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    transportUpdateRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    transportUpdateStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                stageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteStageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    transportDeleteStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                stageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    transportReorderStages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StageOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    transportUpdateFare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fareId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FareUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    transportDeleteFare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                fareId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
     transportUpdateOwner: {
         parameters: {
             query?: never;
@@ -74314,6 +75070,333 @@ export interface operations {
             };
         };
     };
+    transportTrips: {
+        parameters: {
+            query?: {
+                date?: string;
+                status?: string;
+                vehicleId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"][];
+                };
+            };
+        };
+    };
+    transportCreateTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    transportDepartTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripDepartRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    transportCompleteTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    transportCloseTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripCloseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    transportAssignTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    transportAbortTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripAbortRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripResponse"];
+                };
+            };
+        };
+    };
+    transportRoutes: {
+        parameters: {
+            query?: {
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteSummary"][];
+                };
+            };
+        };
+    };
+    transportCreateRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    transportAddStage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RouteStageRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    transportAddFare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FareRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    transportDeactivateRoute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteDetail"];
+                };
+            };
+        };
+    };
+    transportImportRoutes: {
+        parameters: {
+            query?: {
+                dryRun?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteImportResponse"];
+                };
+            };
+        };
+    };
     transportOwners: {
         parameters: {
             query?: never;
@@ -74499,6 +75582,28 @@ export interface operations {
             };
         };
     };
+    transportTripBoard: {
+        parameters: {
+            query?: {
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TripBoard"];
+                };
+            };
+        };
+    };
     transportSetupStatus: {
         parameters: {
             query?: never;
@@ -74515,6 +75620,56 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["TransportSetupStatusResponse"];
+                };
+            };
+        };
+    };
+    transportRouteMatrix: {
+        parameters: {
+            query?: {
+                on?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RouteMatrixResponse"];
+                };
+            };
+        };
+    };
+    transportFareLookup: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+                at?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["FareLookupResponse"];
                 };
             };
         };
