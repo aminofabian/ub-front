@@ -72,6 +72,7 @@ import {
   type DesktopSyncPlan,
   type DesktopSyncStatus,
 } from "@/lib/desktop-api";
+import { ApiRequestError } from "@/lib/api";
 import { APP_ROUTES } from "@/lib/config";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { CLIENT_BUILD_ID, IS_DESKTOP } from "@/lib/runtime";
@@ -737,10 +738,16 @@ export default function DesktopSettingsPage() {
           );
           void onSyncNow();
           return;
-        } catch {
-          setPasswordReconnect(true);
-          toast.message(
-            "Saved session expired — enter the shop owner password once.",
+        } catch (err) {
+          if (err instanceof ApiRequestError && err.status === 409) {
+            setPasswordReconnect(true);
+            toast.message(
+              "This PC's saved online-shop session has expired. Enter the online shop owner password once — after that the till signs in by itself.",
+            );
+            return;
+          }
+          toast.error(
+            "Could not reach the online shop. Check this PC's internet connection, then try again.",
           );
           return;
         }

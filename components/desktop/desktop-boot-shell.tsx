@@ -14,7 +14,18 @@ type DesktopBootShellProps = {
   className?: string;
   /** Wider panel for multi-step setup wizards. */
   wide?: boolean;
+  /** 0–100: shows the thick startup meter with the elapsed counter. */
+  progress?: number;
+  /** Milliseconds since this screen started, for the counter. */
+  elapsedMs?: number;
 };
+
+function formatElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(total / 60);
+  const seconds = total % 60;
+  return `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
 
 /**
  * Branded splash for desktop first-run flows — setup wizard, backend boot,
@@ -28,7 +39,16 @@ export function DesktopBootShell({
   children,
   className,
   wide = false,
+  progress,
+  elapsedMs = 0,
 }: DesktopBootShellProps) {
+  const progressValue =
+    typeof progress === "number"
+      ? Math.min(100, Math.max(0, progress))
+      : null;
+  const showMeter = status === "loading" && progressValue !== null;
+  const meterValue = progressValue ?? 0;
+
   return (
     <main
       className={cn(
@@ -90,7 +110,44 @@ export function DesktopBootShell({
           </p>
         </div>
 
-        {status === "loading" ? (
+        {showMeter ? (
+          <div className="w-full max-w-[26rem] text-left">
+            <div className="mb-2 flex items-end justify-between gap-3">
+              <span className="inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--op-muted)]">
+                <span
+                  className="size-1.5 rounded-full bg-[var(--op-highlight)] animate-pulse"
+                  aria-hidden
+                />
+                Opening the shop
+              </span>
+              <span className="flex items-baseline gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-[var(--op-muted)]">
+                  elapsed
+                </span>
+                <span className="font-mono text-[1.7rem] leading-none tracking-[-0.04em] tabular-nums text-[var(--op-ink)]">
+                  {formatElapsed(elapsedMs)}
+                </span>
+              </span>
+            </div>
+            <div
+              role="progressbar"
+              aria-label="Opening the shop"
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(meterValue)}
+              className="h-11 overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] sm:h-12"
+            >
+              <div
+                className="desktop-progress-fill h-full w-full origin-left bg-[var(--op-accent)]"
+                style={{ transform: `scaleX(${meterValue / 100})` }}
+              />
+            </div>
+            <div className="mt-2 flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.14em] text-[var(--op-muted)]">
+              <span>Starting on this PC</span>
+              <span className="tabular-nums">{Math.round(meterValue)}%</span>
+            </div>
+          </div>
+        ) : status === "loading" ? (
           <div className="flex items-center gap-1.5" aria-hidden>
             {[0, 1, 2].map((i) => (
               <span

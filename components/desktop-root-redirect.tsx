@@ -52,7 +52,9 @@ export function DesktopRootRedirect() {
   const [status, setStatus] = useState<Status>("loading");
   const [message, setMessage] = useState(loadingMessage(0));
   const [errorMessage, setErrorMessage] = useState("");
+  const [elapsedMs, setElapsedMs] = useState(0);
   const attemptRef = useRef(0);
+  const bootStartedAtRef = useRef(Date.now());
 
   const probe = useCallback(
     async (signal: AbortSignal) => {
@@ -108,7 +110,17 @@ export function DesktopRootRedirect() {
     return () => ac.abort();
   }, [probe]);
 
+  useEffect(() => {
+    if (status !== "loading") return;
+    const tick = () => setElapsedMs(Date.now() - bootStartedAtRef.current);
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [status]);
+
   const retry = useCallback(() => {
+    bootStartedAtRef.current = Date.now();
+    setElapsedMs(0);
     setStatus("loading");
     setErrorMessage("");
     setMessage(loadingMessage(0));
@@ -117,9 +129,17 @@ export function DesktopRootRedirect() {
     void probe(ac.signal);
   }, [probe]);
 
+  // The React handoff is short; the real wait is the splash. Keep this meter
+  // alive and moving, and never let it claim the shop is ready before routing.
+  const progress = Math.min(
+    94,
+    4 + (1 - Math.exp(-elapsedMs / 30000)) * 90,
+  );
+
   if (status === "error") {
     return (
       <DesktopBootShell
+        wide
         title="Could not reach the local backend"
         message={errorMessage}
         status="error"
@@ -135,5 +155,13 @@ export function DesktopRootRedirect() {
     );
   }
 
-  return <DesktopBootShell message={message} status="loading" />;
+  return (
+    <DesktopBootShell
+      wide
+      message={message}
+      status="loading"
+      progress={progress}
+      elapsedMs={elapsedMs}
+    />
+  );
 }

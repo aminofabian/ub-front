@@ -40,6 +40,9 @@ const HEADER_ALLOWLIST = [
   "x-page-unlock",
   "x-till-device-id",
   "x-kiosk-client",
+  // The desktop till marks its online-shop sign-in so the shop session
+  // survives the PC being switched off (ADR 0085).
+  "x-kiosk-session-kind",
   // Public guest support chat (VISITOR / STOREFRONT) — identity + thread secret.
   "x-guest-id",
   "x-guest-token",

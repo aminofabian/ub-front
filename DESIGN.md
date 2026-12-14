@@ -274,7 +274,23 @@ with the “Preview my shop” draft URL.
 
 - `DesktopBootShell` now uses the `premium-portal` paper scope: ivory ground
   with a faint forest/terracotta wash, Cormorant title, Manrope message, and
-  forest loading dots. The old green radial gradient is gone.
+  forest loading dots. The old green radial gradient is gone. While the desktop
+  root redirect probes the local backend it passes progress and elapsed time,
+  so that handoff draws the same thick forest meter and ticking counter as the
+  splash; the wizard keeps the quiet dots and its own photo-count bar.
+- **The offline splash is the shop opening, not a spinner.** The Tauri window
+  opens on `desktop/dist/index.html` while MariaDB and the JVM boot. It is the
+  paper/forest world (Cormorant “Opening the shop”, Manrope stage line, Geist
+  Mono clock): a 64px deep-forest meter with tick marks, a live stage chip, the
+  Back room → Shelves → Counter stepper, a large elapsed `m:ss` counter, a
+  terracotta activity dot, and one serif note that changes as the wait grows.
+  The Rust shell streams real stages (`backroom`, `database`, `shelves`,
+  `counter`, `ready`) into the already-open page without reloading it; the page
+  creeps the meter asymptotically between stages and falls back to a time-based
+  timeline for an older shell. A short completion beat precedes navigation.
+  Restart and error states keep their own copy; the error card is paper with a
+  forest Quit button. Reduced motion drops the activity ping, keeps the meter and
+  second counter.
 - The first-run `DesktopSetupWizard` uses paper cards, 2px edges, forest
   inputs and buttons, forest tabs, and a Cormorant step title. No `#1f7a3a`
   green remains.
