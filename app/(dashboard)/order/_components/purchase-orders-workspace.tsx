@@ -5,22 +5,16 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
-  Check,
   ChevronRight,
-  ClipboardCheck,
   Copy,
   FileText,
-  History,
   Loader2,
   PackageCheck,
-  PackagePlus,
   Pencil,
-  Plus,
   RefreshCw,
   Search,
   Send,
   ShoppingCart,
-  Truck,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -44,7 +38,8 @@ import {
 import { APP_ROUTES } from "@/lib/config";
 import { Permission, hasPermission } from "@/lib/permissions";
 import { canWriteSuppliers } from "@/lib/supplier-access";
-import { displaySupplierName } from "@/lib/supplier-display";
+import { displaySupplierName, isSystemUnassignedSupplier } from "@/lib/supplier-display";
+import { BuyingDesk } from "@/app/(dashboard)/order/_components/buying-desk";
 import { cn, formatMoney } from "@/lib/utils";
 import { toOrderStatNum } from "@/app/(dashboard)/order/_hooks/use-order-pipeline-stats";
 import {
@@ -52,13 +47,17 @@ import {
   type PoReceivePhase,
 } from "@/app/(dashboard)/order/_lib/order-lifetime-stats";
 import {
-  PO_LIST_FILTERS,
   PO_PHASE_COPY,
   formatPoQty,
   matchesPoFilter,
   poOutstandingUnits,
   type PoListFilter,
 } from "@/app/(dashboard)/order/_lib/purchase-order-status";
+
+const ORDER_LIST_VIEWS: { id: PoListFilter; label: string }[] = [
+  { id: "outstanding", label: "To do" },
+  { id: "all", label: "All" },
+];
 
 const ALL_STATUSES = ["draft", "sent", "received", "cancelled"];
 
@@ -128,154 +127,6 @@ function ReceivedBar({ row }: { row: PathAPurchaseOrderListRowRecord }) {
 /** Deliveries & bills, searched to this order's bills (their numbers start with the PO number). */
 export function orderBillsHref(poNumber: string): string {
   return `${APP_ROUTES.purchasingAddSupplies}?filter=all&q=${encodeURIComponent(poNumber)}`;
-}
-
-/** Opens the receive screen straight into the delivery-with-no-order drawer. */
-const NO_ORDER_DELIVERY_HREF = `${APP_ROUTES.orderReceive}?path=no-order`;
-
-/* ------------------------------------------------------------------------ */
-/* Getting started                                                          */
-/* ------------------------------------------------------------------------ */
-
-function GettingStarted({
-  hasSupplier,
-  hasOrder,
-  hasReceipt,
-  canAddSupplier,
-  onAddSupplier,
-}: {
-  hasSupplier: boolean;
-  hasOrder: boolean;
-  hasReceipt: boolean;
-  canAddSupplier: boolean;
-  onAddSupplier: () => void;
-}) {
-  const steps = [
-    {
-      done: hasSupplier,
-      title: "Add a supplier",
-      body: "The person or company you buy stock from.",
-      action: canAddSupplier ? (
-        <button
-          type="button"
-          onClick={onAddSupplier}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] bg-[var(--pos-primary,#1D4B3B)] px-3 text-[12px] font-semibold text-white"
-        >
-          <Plus className="size-3.5" aria-hidden />
-          Add supplier
-        </button>
-      ) : null,
-    },
-    {
-      done: hasOrder,
-      title: "Create a purchase order",
-      body: "List what you want from them and send it. Stock does not change yet.",
-      action: hasSupplier ? (
-        <Link
-          href={APP_ROUTES.orderNew}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] bg-[var(--pos-primary,#1D4B3B)] px-3 text-[12px] font-semibold text-white"
-        >
-          <ShoppingCart className="size-3.5" aria-hidden />
-          New purchase order
-        </Link>
-      ) : null,
-    },
-    {
-      done: hasReceipt,
-      title: "Receive the delivery",
-      body: "When goods arrive, count them against the order. Stock goes up now.",
-      action: hasOrder ? (
-        <Link
-          href={APP_ROUTES.orderReceive}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] bg-[var(--pos-primary,#1D4B3B)] px-3 text-[12px] font-semibold text-white"
-        >
-          <ClipboardCheck className="size-3.5" aria-hidden />
-          Receive delivery
-        </Link>
-      ) : null,
-    },
-  ];
-  const nextIndex = steps.findIndex((step) => !step.done);
-
-  return (
-    <section
-      aria-labelledby="po-getting-started"
-      className="border border-[var(--op-rule,rgba(18,26,22,0.10))] bg-[var(--op-surface,#FCFAF5)] p-4 sm:p-5"
-    >
-      <h2
-        id="po-getting-started"
-        className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--order-ink,#121A16)]"
-      >
-        How buying works
-      </h2>
-      <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
-        A purchase order is what you <strong>ask for</strong>. A delivery is
-        what you <strong>actually get</strong>. Your stock only changes when
-        you receive a delivery, so a supplier sending less than you ordered is
-        never a problem.
-      </p>
-      <ol className="mt-4 grid gap-2 md:grid-cols-3">
-        {steps.map((step, index) => {
-          const current = index === nextIndex;
-          return (
-            <li
-              key={step.title}
-              className={cn(
-                "flex flex-col gap-2 border bg-white p-3",
-                current
-                  ? "border-[var(--pos-primary,#1D4B3B)]"
-                  : "border-[var(--op-rule,rgba(18,26,22,0.10))]",
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <span
-                  className={cn(
-                    "inline-flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
-                    step.done
-                      ? "bg-[var(--pos-primary,#1D4B3B)] text-white"
-                      : current
-                        ? "border-2 border-[var(--pos-primary,#1D4B3B)] text-[var(--pos-primary,#1D4B3B)]"
-                        : "border border-[color-mix(in_srgb,var(--order-ink,#121A16)_18%,transparent)] text-[color-mix(in_srgb,var(--order-ink,#121A16)_50%,transparent)]",
-                  )}
-                  aria-hidden
-                >
-                  {step.done ? <Check className="size-3.5" /> : index + 1}
-                </span>
-                <p className="text-[13px] font-semibold text-[var(--order-ink,#121A16)]">
-                  {step.title}
-                  {step.done ? <span className="sr-only"> (done)</span> : null}
-                </p>
-              </div>
-              <p className="text-[12px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#121A16)_60%,transparent)]">
-                {step.body}
-              </p>
-              {current && step.action ? <div className="mt-auto pt-1">{step.action}</div> : null}
-            </li>
-          );
-        })}
-      </ol>
-      <p className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
-        <span>
-          Goods arrived without an order?{" "}
-          <Link
-            href={NO_ORDER_DELIVERY_HREF}
-            className="font-semibold text-[var(--pos-primary,#1D4B3B)] underline underline-offset-2"
-          >
-            Record supplies directly
-          </Link>
-          . It goes straight into stock.
-        </span>
-        <span>
-          <Link
-            href={APP_ROUTES.suppliers}
-            className="font-semibold text-[var(--pos-primary,#1D4B3B)] underline underline-offset-2"
-          >
-            See all your suppliers
-          </Link>
-        </span>
-      </p>
-    </section>
-  );
 }
 
 /* ------------------------------------------------------------------------ */
@@ -754,9 +605,17 @@ export function PurchaseOrdersWorkspace() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const { me, business, branches } = useDashboard();
+  const {
+    me,
+    business,
+    branches,
+    canPathBWrite,
+    canViewSuppliers,
+    canViewCategories,
+  } = useDashboard();
   const canWrite = hasPermission(me?.permissions, Permission.PurchasingPathAWrite);
   const canAddSupplier = canWriteSuppliers(me, business);
+  const canAddSupplies = canPathBWrite && canViewSuppliers && canViewCategories;
   const currency = business?.currency?.trim().toUpperCase() || "KES";
 
   const [rows, setRows] = useState<PathAPurchaseOrderListRowRecord[]>([]);
@@ -768,6 +627,7 @@ export function PurchaseOrdersWorkspace() {
   const [chosenFilter, setFilter] = useState<PoListFilter | null>(null);
   const [query, setQuery] = useState("");
   const [quickSupplierOpen, setQuickSupplierOpen] = useState(false);
+  const [pickedSupplierId, setPickedSupplierId] = useState<string | null>(null);
 
   const selectedId = searchParams.get("po");
 
@@ -887,17 +747,29 @@ export function PurchaseOrdersWorkspace() {
     });
   }, [rows, filter, query, supplierLabel]);
 
-  const hasSupplier = suppliers.length > 0 || Object.keys(extraSuppliers).length > 0;
-  const hasOrder = rows.length > 0;
-  const hasReceipt = rows.some((row) => toOrderStatNum(row.totalReceived) > 0);
-  const showGettingStarted = !loading && !loadFailed && (!hasSupplier || !hasOrder || !hasReceipt) && rows.length < 3;
+  const buyingSuppliers = useMemo(
+    () =>
+      suppliers.filter(
+        (supplier) =>
+          !isSystemUnassignedSupplier(supplier) &&
+          supplier.status?.toLowerCase() !== "blocked",
+      ),
+    [suppliers],
+  );
+  const selectedSupplierId =
+    pickedSupplierId && buyingSuppliers.some((supplier) => supplier.id === pickedSupplierId)
+      ? pickedSupplierId
+      : buyingSuppliers.length === 1
+        ? buyingSuppliers[0].id
+        : null;
+  const hasSupplier = buyingSuppliers.length > 0 || Object.keys(extraSuppliers).length > 0;
 
   const selectedRow = selectedId ? rows.find((row) => row.id === selectedId) ?? null : null;
   const branchName = (id: string | null | undefined) =>
     branches.find((branch) => branch.id === id)?.name ?? null;
 
   const emptyCopy: Record<PoListFilter, string> = {
-    outstanding: "Nothing outstanding. Every order has been received or cancelled.",
+    outstanding: "Nothing left to do. Every order has been received or cancelled.",
     draft: "No drafts. Use Save as draft on a new order to finish it later.",
     in_flight: "No orders waiting for delivery.",
     partial: "No orders partly received.",
@@ -908,80 +780,30 @@ export function PurchaseOrdersWorkspace() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3 px-3 pb-6 pt-2 sm:px-1 lg:h-full lg:pb-2">
-      {/* Page heading */}
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="min-w-0">
-          <h1
-            className="text-[1.7rem] font-normal tracking-[-0.03em] text-[var(--op-ink,#121A16)] sm:text-[2rem]"
-            style={{ fontFamily: 'var(--font-cormorant), Georgia, "Times New Roman", serif' }}
-          >
-            Purchase orders
-          </h1>
-          <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
-            What you have asked suppliers to send. An order does not change
-            your stock. Stock goes up when you receive the delivery.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href={APP_ROUTES.orderHistory}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.14))] bg-white px-3.5 text-[13px] font-semibold text-[var(--order-ink,#15231f)]"
-          >
-            <History className="size-4" aria-hidden />
-            History
-          </Link>
-          <Link
-            href={APP_ROUTES.suppliers}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.14))] bg-white px-3.5 text-[13px] font-semibold text-[var(--order-ink,#15231f)]"
-          >
-            <Truck className="size-4" aria-hidden />
-            Suppliers
-          </Link>
-          <Link
-            href={NO_ORDER_DELIVERY_HREF}
-            title="Records what arrived straight into stock — no purchase order needed."
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.14))] bg-white px-3.5 text-[13px] font-semibold text-[var(--order-ink,#15231f)]"
-          >
-            <PackagePlus className="size-4" aria-hidden />
-            Record supplies directly
-          </Link>
-          <Link
-            href={APP_ROUTES.orderReceive}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.14))] bg-white px-3.5 text-[13px] font-semibold text-[var(--order-ink,#15231f)]"
-          >
-            <ClipboardCheck className="size-4" aria-hidden />
-            Receive delivery
-          </Link>
-          {canWrite ? (
-            hasSupplier || loading ? (
-              <Link
-                href={APP_ROUTES.orderNew}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] bg-[var(--pos-primary,#1D4B3B)] px-3.5 text-[13px] font-semibold text-white"
-              >
-                <Plus className="size-4" aria-hidden />
-                New purchase order
-              </Link>
-            ) : canAddSupplier ? (
-              <button
-                type="button"
-                onClick={() => setQuickSupplierOpen(true)}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] bg-[var(--pos-primary,#1D4B3B)] px-3.5 text-[13px] font-semibold text-white"
-              >
-                <Truck className="size-4" aria-hidden />
-                Add a supplier first
-              </button>
-            ) : null
-          ) : null}
-        </div>
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <h1
+          className="text-[1.7rem] font-normal tracking-[-0.03em] text-[var(--op-ink,#121A16)] sm:text-[2rem]"
+          style={{ fontFamily: 'var(--font-cormorant), Georgia, "Times New Roman", serif' }}
+        >
+          Purchase orders
+        </h1>
+        <Link
+          href={APP_ROUTES.orderHistory}
+          className="text-[13px] font-semibold text-[var(--pos-primary,#1D4B3B)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#1D4B3B)] focus-visible:ring-offset-2"
+        >
+          History
+        </Link>
       </header>
 
-      {showGettingStarted ? (
-        <GettingStarted
-          hasSupplier={hasSupplier}
-          hasOrder={hasOrder}
-          hasReceipt={hasReceipt}
+      {!loading && !loadFailed ? (
+        <BuyingDesk
+          suppliers={buyingSuppliers}
+          selectedId={selectedSupplierId}
+          onSelect={setPickedSupplierId}
           canAddSupplier={canAddSupplier}
           onAddSupplier={() => setQuickSupplierOpen(true)}
+          canOrder={canWrite}
+          canAddSupplies={canAddSupplies}
         />
       ) : null}
 
@@ -1000,12 +822,15 @@ export function PurchaseOrdersWorkspace() {
           )}
         >
           <div className="flex flex-col gap-2 border-b border-[var(--op-rule,rgba(18,26,22,0.10))] p-2.5 xl:flex-row xl:items-center">
+            <h2 className="px-1 text-[13px] font-semibold text-[var(--order-ink,#121A16)]">
+              Orders
+            </h2>
             <div
               role="tablist"
               aria-label="Filter orders by status"
               className="flex min-w-0 flex-1 flex-wrap gap-1"
             >
-              {PO_LIST_FILTERS.map((option) => {
+              {ORDER_LIST_VIEWS.map((option) => {
                 const active = filter === option.id;
                 return (
                   <button
@@ -1072,20 +897,9 @@ export function PurchaseOrdersWorkspace() {
                   {query.trim() ? `No orders match “${query.trim()}”.` : emptyCopy[filter]}
                 </p>
                 {!query.trim() && rows.length === 0 && canWrite && hasSupplier ? (
-                  <>
-                    <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
-                      Create one when you want to ask a supplier for stock.
-                      Goods that turn up without an order can be recorded
-                      under Receive delivery.
-                    </p>
-                    <Link
-                      href={APP_ROUTES.orderNew}
-                      className="mt-4 inline-flex min-h-10 items-center gap-1.5 rounded-[2px] bg-[var(--pos-primary,#1D4B3B)] px-3.5 text-[13px] font-semibold text-white"
-                    >
-                      <Plus className="size-4" aria-hidden />
-                      New purchase order
-                    </Link>
-                  </>
+                  <p className="mx-auto mt-1 max-w-sm text-[12px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
+                    Use Order for later above when you want this supplier to send stock.
+                  </p>
                 ) : null}
                 {!query.trim() && filter !== "all" && rows.length > 0 ? (
                   <button
@@ -1228,7 +1042,7 @@ export function PurchaseOrdersWorkspace() {
         onOpenChange={setQuickSupplierOpen}
         onCreated={(created) => {
           setSuppliers((prev) => (prev.some((s) => s.id === created.id) ? prev : [created, ...prev]));
-          router.push(`${APP_ROUTES.orderNew}?sid=${encodeURIComponent(created.id)}`);
+          setPickedSupplierId(created.id);
         }}
       />
     </div>

@@ -22,7 +22,10 @@ export function OrderPageShell() {
 
   return (
     <>
-      <OrderBuilderIntro editing={Boolean(sp.get("edit"))} />
+      <OrderBuilderIntro
+        editing={Boolean(sp.get("edit"))}
+        supplierReady={Boolean(sp.get("sid") || sp.get("msid"))}
+      />
       <TenantOrderWorkspace
         initialTicket={ticket}
         initialSupplierId={sp.get("sid")}

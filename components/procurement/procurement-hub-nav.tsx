@@ -275,37 +275,23 @@ export function ProcurementHubNav({
         ) : null}
       </div>
 
-      {/* sm+: one short row. The numbered step is the label; no second line. */}
+      {/* sm+: destinations, not a numbered wizard. */}
       <ol className="m-0 hidden list-none flex-nowrap items-center gap-0.5 overflow-x-auto px-1.5 py-0.5 [scrollbar-width:none] sm:flex [&::-webkit-scrollbar]:hidden">
         {steps.map((step, index) => {
           const active = index === activeIndex;
-          const past = activeIndex > index;
           return (
             <li key={step.href} className="min-w-0">
               <Link
                 href={step.href}
-                title={`${step.label}: ${step.hint}`}
+                title={step.hint}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex items-center gap-1.5 rounded-[2px] px-2 py-1 text-[12px] transition-colors",
+                  "flex items-center rounded-[2px] px-2 py-1 text-[12px] transition-colors",
                   active
                     ? "bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_10%,white)]"
                     : "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)]",
                 )}
               >
-                <span
-                  className={cn(
-                    "inline-flex size-4 shrink-0 items-center justify-center rounded-[2px] text-[10px] font-semibold tabular-nums",
-                    active
-                      ? "bg-[var(--pos-primary,#1D4B3B)] text-[var(--op-surface,#FCFAF5)]"
-                      : past
-                        ? "bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_14%,white)] text-[var(--pos-primary,#1D4B3B)]"
-                        : "border border-[color-mix(in_srgb,var(--order-ink,#121A16)_14%,transparent)] text-[var(--op-muted,#556159)]",
-                  )}
-                  aria-hidden
-                >
-                  {index + 1}
-                </span>
                 <span
                   className={cn(
                     "truncate tracking-[-0.01em]",
@@ -315,9 +301,6 @@ export function ProcurementHubNav({
                   )}
                 >
                   {step.label}
-                </span>
-                <span className="hidden truncate text-[11px] text-[var(--op-muted,#556159)] opacity-80 xl:inline">
-                  {step.beat}
                 </span>
               </Link>
             </li>

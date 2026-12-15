@@ -7,7 +7,7 @@ import { PurchaseOrdersPageClient } from "./_components/purchase-orders-page-cli
 export const metadata: Metadata = {
   title: "Purchase orders · Buying · Kiosk",
   description:
-    "What you have asked suppliers to send, and what is still to come. Stock goes up when you receive the delivery.",
+    "Pick a supplier, link the products you buy from them, then create an order or add supplies that already arrived.",
 };
 
 export default function PurchaseOrdersPage() {
