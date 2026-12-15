@@ -335,9 +335,9 @@ export const NAV_SECTIONS: readonly NavSection[] = [
         featureFlag: BUTCHER_POS_FEATURE_FLAG,
         group: "Suppliers",
       },
-      { href: APP_ROUTES.purchasingApAging, label: "Unpaid bills", group: "Owed" },
-      { href: APP_ROUTES.purchasingRecordPayment, label: "Advance / deposit", group: "Owed" },
-      { href: APP_ROUTES.purchasingSpend, label: "Supply spend", group: "Owed" },
+      { href: APP_ROUTES.purchasingApAging, label: "Bills to pay", group: "Payments" },
+      { href: APP_ROUTES.purchasingRecordPayment, label: "Money paid ahead", group: "Payments" },
+      { href: APP_ROUTES.purchasingSpend, label: "What you spent", group: "Payments" },
     ],
   },
   {

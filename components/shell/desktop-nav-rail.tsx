@@ -588,6 +588,17 @@ function SubNavPanel({
   onExpand,
 }: SubNavPanelProps) {
   const [query, setQuery] = useState("");
+  const [routeDismissed, setRouteDismissed] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem("ub.buyingRoute.dismissed") === "1") {
+        setRouteDismissed(true);
+      }
+    } catch {
+      // Private mode: keep the route visible.
+    }
+  }, []);
 
   // Reset filter when switching sections so leftover text doesn't hide items.
   useEffect(() => {
@@ -671,7 +682,7 @@ function SubNavPanel({
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Filter pages…"
+              placeholder={`Filter ${section.title.toLowerCase()} pages`}
               className="h-8 border-border/80 bg-background pl-8 text-xs shadow-none"
             />
           </label>
@@ -710,6 +721,8 @@ function SubNavPanel({
                 )
               : -1;
 
+            if (isFlow && routeDismissed) return null;
+
             return (
               <div
                 key={group.label ?? `ungrouped-${groupIndex}`}
@@ -729,6 +742,14 @@ function SubNavPanel({
                     items={group.items}
                     activeIndex={activeFlowIndex}
                     badgeByHref={badgeByHref}
+                    onDismiss={() => {
+                      setRouteDismissed(true);
+                      try {
+                        window.localStorage.setItem("ub.buyingRoute.dismissed", "1");
+                      } catch {
+                        // The route stays hidden for this visit.
+                      }
+                    }}
                   />
                 ) : (
                   group.items.map((item) => (
@@ -747,6 +768,22 @@ function SubNavPanel({
           })
         )}
       </nav>
+      {section.id === "procurement" && routeDismissed && !compact ? (
+        <button
+          type="button"
+          className="mx-3 mb-3 text-left text-[12px] font-semibold text-[var(--pos-primary,#0f766e)]"
+          onClick={() => {
+            setRouteDismissed(false);
+            try {
+              window.localStorage.removeItem("ub.buyingRoute.dismissed");
+            } catch {
+              // Shown again for this visit.
+            }
+          }}
+        >
+          Show buying steps
+        </button>
+      ) : null}
     </aside>
   );
 }

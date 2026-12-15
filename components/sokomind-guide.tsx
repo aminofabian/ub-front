@@ -1,13 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { usePathname } from "next/navigation";
 import { Copy, MessageSquarePlus, Send, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard-provider";
 import { Button } from "@/components/ui/button";
-import { useChromeFabSuppressed } from "@/hooks/use-chrome-fab-suppressed";
-import { GUIDE_FAB_POSITION } from "@/lib/chrome-fabs";
 import { OPEN_GUIDE_CHAT_EVENT } from "@/lib/guide-open";
 import { cn } from "@/lib/utils";
 import {
@@ -61,9 +60,6 @@ function sanitizeThread(raw: unknown): ThreadItem[] {
   return out.slice(-MAX_STORED_MESSAGES);
 }
 
-/** Floating launch button — hidden under the iPad/phone tab bar; shown from xl (laptops). */
-const FAB_POSITION = GUIDE_FAB_POSITION;
-
 function AssistantAvatar({ className }: { className?: string }) {
   return (
     <span
@@ -95,7 +91,6 @@ function TypingDots() {
 export function SokoMindGuide() {
   const pathname = usePathname() || "/";
   const hidden = isSokoMindGuideHiddenRoute(pathname);
-  const fabSuppressed = useChromeFabSuppressed();
   const { branchId, business, me } = useDashboard();
 
   const [status, setStatus] = useState<SokoMindStatus | null>(null);
@@ -104,6 +99,7 @@ export function SokoMindGuide() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [thread, setThread] = useState<ThreadItem[]>([]);
+  const [launchHost, setLaunchHost] = useState<HTMLElement | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -174,6 +170,10 @@ export function SokoMindGuide() {
     if (hidden) return;
     void loadStatus();
   }, [hidden, loadStatus]);
+
+  useEffect(() => {
+    setLaunchHost(document.getElementById("kiosk-guide-launch"));
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -333,47 +333,23 @@ export function SokoMindGuide() {
   }
 
   const providerMissing = !status.providerConfigured;
-  // Floating launch stays desktop-only — phone/tablet open Guide from More.
-  const showLaunchFab = !open && !fabSuppressed;
 
   return (
     <>
-      {showLaunchFab ? (
-        <span
-          aria-hidden
-          className={cn(
-            "fixed z-30 size-12 animate-ping rounded-full bg-primary/35 motion-reduce:hidden max-xl:hidden",
-            FAB_POSITION,
-          )}
-          style={{ animationDuration: "2.8s" }}
-        />
-      ) : null}
-      <button
-        type="button"
-        aria-label="Open Kiosk Guide chat"
-        aria-expanded={open}
-        aria-controls="kiosk-guide-panel"
-        title="Ask Kiosk Guide (⌘J)"
-        onClick={() => setOpen(true)}
-        className={cn(
-          "group fixed z-40 flex h-11 items-center gap-2 rounded-[2px] max-xl:hidden",
-          FAB_POSITION,
-          "bg-[var(--op-accent)] pl-3 pr-3.5 text-[var(--op-surface)]",
-          "shadow-[0_14px_34px_-12px_rgba(18,26,22,0.45)] ring-1 ring-white/10",
-          "transition-all duration-200 ease-out",
-          "hover:bg-[var(--primary-hover)] hover:shadow-[0_18px_40px_-12px_rgba(22,101,52,0.75)] hover:scale-[1.04]",
-          "active:scale-95",
-          (open || fabSuppressed) && "pointer-events-none scale-90 opacity-0",
-        )}
-      >
-        <Sparkles className="size-4.5" aria-hidden />
-        <span className="text-sm font-semibold tracking-tight">Ask Guide</span>
-        <span
-          aria-hidden
-          className="absolute -right-0.5 -top-0.5 size-3 rounded-full bg-emerald-400 ring-2 ring-background"
-        />
-      </button>
-
+      {launchHost
+        ? createPortal(
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-[2px] border border-border/80 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B]/30"
+              aria-label="Ask Guide"
+              title="Ask Guide"
+            >
+              <Sparkles className="size-3.5" aria-hidden />
+            </button>,
+            launchHost,
+          )
+        : null}
       <div
         id="kiosk-guide-panel"
         role="dialog"

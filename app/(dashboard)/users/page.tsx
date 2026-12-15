@@ -1,19 +1,18 @@
 "use client";
 
+import { useSessionBranch } from "@/hooks/use-session-scope";
 import { useTeamAccountSync } from "@/hooks/use-team-account-sync";
 import { isServiceBusiness } from "@/lib/business-store-type";
 import { rolesForBusiness } from "@/lib/role-formats";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2, UserPlus, Users as UsersIcon } from "lucide-react";
+import { Loader2, UserPlus } from "lucide-react";
 
 import {
-  DASHBOARD_MAX_WIDE,
   DashboardFeedback,
   DashboardLoadError,
   DashboardLoading,
-  DashboardPageHero,
   dashboardInputClass,
   dashboardSelectClass,
 } from "@/components/dashboard-page-ui";
@@ -75,6 +74,7 @@ export default function UsersPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { me, refreshSession, itemTypes, business } = useDashboard();
+  const { branchName } = useSessionBranch();
   const [users, setUsers] = useState<UserRecord[]>([]);
   // Every role the server knows. What the screen offers is `roles`, below, narrowed to the
   // formats this shop runs: a chemist is not offered Kitchen staff or Butcher Cashier.
@@ -866,13 +866,20 @@ export default function UsersPage() {
     setPinViewUserId(null);
   };
 
+  const closeEditor = () => {
+    setMobileShowDetail(false);
+    setPasswordEditUserId(null);
+    setPinEditUserId(null);
+    setPinViewUserId(null);
+  };
+
   const selectUser = (user: UserRecord) => {
     if (selectedId === user.id) {
       clearSelection();
       return;
     }
     setSelectedId(user.id);
-    setMobileShowDetail(true);
+    setMobileShowDetail(false);
     setEditingName((previous) => ({ ...previous, [user.id]: user.name }));
     setRoleChange((previous) => ({
       ...previous,
@@ -917,19 +924,35 @@ export default function UsersPage() {
     );
   }
 
+  const peopleCount = users.length;
+
   return (
     <>
-      <div className={cn(DASHBOARD_MAX_WIDE, "gap-1.5")}>
-        <DashboardPageHero
-          icon={UsersIcon}
-          title="Users"
-          description="Add staff, assign roles, and manage sign-in credentials."
-        >
+      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-3 px-3 pt-1 sm:px-5">
+        <div className="overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-white">
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-3 py-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--order-ink,#121A16)]">
+              Staff
+            </h1>
+            <p className="mt-0.5 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
+              {[
+                filterBranchId
+                  ? (branchById.get(filterBranchId)?.name ?? branchName)
+                  : branches.length <= 1
+                    ? branchName
+                    : null,
+                `${peopleCount} ${peopleCount === 1 ? "person" : "people"}`,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
           {canCreate ? (
             <Button
               type="button"
               size="sm"
-              className="h-8 gap-1.5 shadow-none"
+              className="h-9 gap-1.5 rounded-full px-3.5 text-[13px] font-semibold shadow-none"
               disabled={roles.length === 0}
               onClick={() => {
                 skipInviteDrawerResetAfterCreate.current = false;
@@ -937,10 +960,10 @@ export default function UsersPage() {
               }}
             >
               <UserPlus className="size-3.5" aria-hidden />
-              Add user
+              Add staff
             </Button>
           ) : null}
-        </DashboardPageHero>
+        </header>
 
         {feedback ? (
           <DashboardFeedback kind={feedback.kind} text={feedback.text} />
@@ -955,15 +978,6 @@ export default function UsersPage() {
             to invite users.
           </p>
         ) : null}
-
-        {canUpdate ? (
-          <StaffPhoneRequestsPanel
-            currentUserId={me?.id ?? null}
-            onResolved={() => void loadData()}
-          />
-        ) : null}
-
-        {canUpdate ? <ReferenceRequestsPanel /> : null}
 
         <UsersTheatre
           users={users}
@@ -1068,14 +1082,32 @@ export default function UsersPage() {
             skipInviteDrawerResetAfterCreate.current = false;
             setInviteDrawerOpen(true);
           }}
+          onEditSelected={() => {
+            if (!selectedId) return;
+            setMobileShowDetail(true);
+          }}
+          onResetPin={() => {
+            if (!selectedUser) return;
+            beginPinEdit(selectedUser.id);
+            setMobileShowDetail(true);
+          }}
+          onCloseEditor={closeEditor}
         />
+        </div>
+        {canUpdate ? (
+          <StaffPhoneRequestsPanel
+            currentUserId={me?.id ?? null}
+            onResolved={() => void loadData()}
+          />
+        ) : null}
+        {canUpdate ? <ReferenceRequestsPanel /> : null}
       </div>
 
       {canCreate ? (
         <FormDrawer
           open={inviteDrawerOpen}
           onOpenChange={onInviteDrawerOpenChange}
-          title="Add user"
+          title="Add staff"
           description="Create the account with a password you choose, an email invite, or a till PIN."
           contextLabel="Team"
           icon={<UserPlus className="size-5 text-primary" aria-hidden />}

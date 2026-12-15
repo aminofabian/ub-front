@@ -10,27 +10,20 @@ import {
   displaySupplierName,
   isSystemUnassignedSupplier,
 } from "@/lib/supplier-display";
-import { cn } from "@/lib/utils";
+import { presentSupplierName, supplierCategoryLabel } from "@/lib/supplier-roster";
+import { cn, formatMoney } from "@/lib/utils";
 
 import { Button } from "@/components/ui/button";
 
 import { SupEmptyState, SupLoadingBlock } from "./supplier-layout-primitives";
 import {
   HAIRLINE,
-  statusDotClass,
   supDirectoryShell,
   supDirectoryToolbar,
 } from "./supplier-ui-tokens";
 
-const ROW_PX_DEFAULT = 44;
-const ROW_PX_COMPACT = 36;
-
-/** Wallet credit worth surfacing on the row, or 0. */
-function creditOf(row: SupplierRecord): number {
-  const v = row.prepaymentBalance;
-  const x = typeof v === "number" ? v : v != null ? Number(v) : 0;
-  return Number.isFinite(x) && x > 0.009 ? x : 0;
-}
+const ROW_PX_DEFAULT = 52;
+const ROW_PX_COMPACT = 48;
 
 export type VirtualizedSupplierListProps = {
   rows: SupplierRecord[];
@@ -48,6 +41,8 @@ export type VirtualizedSupplierListProps = {
   onLoadMore: () => void;
   compact?: boolean;
   currency?: string;
+  /** Open balance by supplier id. Null while that figure is still loading. */
+  owedById?: ReadonlyMap<string, number> | null;
 };
 
 /**
@@ -59,8 +54,8 @@ export type VirtualizedSupplierListProps = {
 export function VirtualizedSupplierList({
   rows,
   selectedId,
-  totalLoaded,
-  totalElements,
+  totalLoaded: _totalLoaded,
+  totalElements: _totalElements,
   onRowClick,
   onEdit,
   onDelete,
@@ -72,6 +67,7 @@ export function VirtualizedSupplierList({
   onLoadMore,
   compact = false,
   currency = "KES",
+  owedById = null,
 }: VirtualizedSupplierListProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const rowPx = compact ? ROW_PX_COMPACT : ROW_PX_DEFAULT;
@@ -107,28 +103,18 @@ export function VirtualizedSupplierList({
       <div
         className={cn(
           supDirectoryToolbar,
-          compact ? "px-2 py-1" : "px-2.5 py-1",
+          "grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_6rem_5.5rem]",
         )}
       >
-        <span className="text-[11px] font-semibold tracking-[-0.02em] text-muted-foreground">
-          Directory
+        <span className="text-[11px] font-semibold text-muted-foreground">
+          Supplier
         </span>
-        {totalElements > 0 ? (
-          <span className="shrink-0 text-[10px] tabular-nums text-muted-foreground">
-            <span className="font-semibold text-foreground">
-              {totalLoaded}
-            </span>
-            {totalElements > totalLoaded ? (
-              <>
-                {" "}
-                /{" "}
-                <span className="font-semibold text-foreground">
-                  {totalElements}
-                </span>
-              </>
-            ) : null}
-          </span>
-        ) : null}
+        <span className="hidden w-24 shrink-0 text-[11px] font-semibold text-muted-foreground sm:block">
+          Category
+        </span>
+        <span className="w-24 shrink-0 text-right text-[11px] font-semibold text-muted-foreground">
+          Owed
+        </span>
       </div>
 
       <div
@@ -160,7 +146,6 @@ export function VirtualizedSupplierList({
             {virtualizer.getVirtualItems().map((vi) => {
               const row = rows[vi.index];
               const active = selectedId === row.id;
-              const code = row.code?.trim();
               const isSystem = isSystemUnassignedSupplier({
                 code: row.code,
                 name: row.name,
@@ -169,7 +154,10 @@ export function VirtualizedSupplierList({
                 name: row.name,
                 code: row.code,
               });
-              const credit = creditOf(row);
+              const presented = presentSupplierName(row.name);
+              const phone = row.payoutPhone?.trim() || presented.embeddedPhone;
+              const category = supplierCategoryLabel(row.supplierType);
+              const owed = owedById?.get(row.id) ?? null;
               return (
                 <div
                   key={row.id}
@@ -180,11 +168,11 @@ export function VirtualizedSupplierList({
                   aria-label={`Supplier ${displayName}`}
                   aria-selected={active}
                   className={cn(
-                    "group absolute left-0 top-0 flex w-full min-w-0 cursor-pointer items-center gap-2 border-b pl-2.5 pr-2 text-left",
+                    "group absolute left-0 top-0 grid w-full min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-2 border-b px-2.5 text-left sm:grid-cols-[minmax(0,1fr)_6rem_5.5rem]",
                     HAIRLINE,
                     compact
-                      ? "h-9 text-[13px]"
-                      : "h-11 text-[13px] max-sm:h-12 max-sm:text-[14px]",
+                      ? "min-h-12 py-1.5 text-[13px]"
+                      : "min-h-12 py-1.5 text-[13px]",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color-mix(in_srgb,var(--pos-primary,#0f766e)_25%,transparent)]",
                     active
                       ? "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,white)] shadow-[inset_2px_0_0_0_var(--pos-primary,#0f766e)]"
@@ -199,59 +187,54 @@ export function VirtualizedSupplierList({
                     }
                   }}
                 >
-                  <span
-                    aria-hidden
-                    title={row.status}
-                    className={cn(
-                      "size-1.5 shrink-0 rounded-full",
-                      statusDotClass(row.status),
-                    )}
-                  />
-                  <span
-                    className={cn(
-                      "min-w-0 flex-1 truncate font-medium",
-                      active
-                        ? "text-[var(--pos-primary,#0f766e)]"
-                        : "text-foreground",
-                    )}
-                  >
-                    <SupplierDisplayName
-                      name={row.name}
-                      code={row.code}
-                      className="truncate"
-                    />
+                  <span className="min-w-0">
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "min-w-0 truncate font-medium",
+                          active
+                            ? "text-[var(--pos-primary,#0f766e)]"
+                            : "text-foreground",
+                        )}
+                      >
+                        <SupplierDisplayName
+                          name={presented.name}
+                          code={row.code}
+                          className="truncate"
+                        />
+                      </span>
+                      {row.status !== "active" ? (
+                        <span
+                          className={cn(
+                            "shrink-0 rounded-full border px-1.5 py-px text-[10px] font-semibold capitalize",
+                            row.status === "blocked"
+                              ? "border-[#9a2e16]/30 text-[#9a2e16]"
+                              : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_16%,transparent)] text-muted-foreground",
+                          )}
+                        >
+                          {row.status}
+                        </span>
+                      ) : null}
+                    </span>
+                    {phone ? (
+                      <span className="block truncate text-[11px] tabular-nums text-muted-foreground">
+                        {phone}
+                      </span>
+                    ) : null}
                   </span>
-                  {row.status !== "active" ? (
-                    <span
-                      className={cn(
-                        "shrink-0 text-[10px] font-semibold capitalize",
-                        row.status === "blocked"
-                          ? "text-[#9a2e16]"
-                          : "text-muted-foreground",
-                      )}
-                    >
-                      {row.status}
-                    </span>
-                  ) : null}
-                  {credit > 0 ? (
-                    <span
-                      title="Wallet credit"
-                      className="shrink-0 rounded-full border border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_35%,transparent)] px-1.5 py-px text-[10px] font-semibold tabular-nums text-[var(--pos-primary,#0f766e)]"
-                    >
-                      {currency}{" "}
-                      {credit.toLocaleString(undefined, {
-                        maximumFractionDigits: 0,
-                      })}
-                    </span>
-                  ) : null}
-                  {!isSystem && code ? (
-                    <span className="shrink-0 text-[10.5px] tabular-nums text-muted-foreground max-sm:hidden">
-                      {code}
-                    </span>
-                  ) : null}
+                  <span className="hidden truncate text-[12px] text-muted-foreground sm:block">
+                    {category ?? "—"}
+                  </span>
+                  <span className="truncate text-right text-[12px] font-medium tabular-nums text-foreground">
+                    {owedById == null
+                      ? "—"
+                      : owed != null && owed > 0.009
+                        ? formatMoney(owed, currency)
+                        : "Settled"}
+                  </span>
                   {showActions ? (
                     <span
-                      className="hidden shrink-0 items-center gap-0.5 opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 pointer-fine:flex"
+                      className="absolute right-1 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 bg-inherit opacity-0 transition-opacity duration-150 focus-within:opacity-100 group-hover:opacity-100 pointer-fine:flex"
                       onClick={(e) => e.stopPropagation()}
                       onKeyDown={(e) => e.stopPropagation()}
                     >

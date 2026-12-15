@@ -3,7 +3,6 @@
 import { accountEmailLabel, accountHandle } from "@/lib/team-accounts";
 import { useMemo, useState } from "react";
 import {
-  ChevronRight,
   Eye,
   EyeOff,
   Hash,
@@ -11,13 +10,11 @@ import {
   KeyRound,
   Loader2,
   LogOut,
-  MapPin,
   Pencil,
   Save,
   Search,
   Trash2,
   UserCheck,
-  UserPlus,
   Users as UsersIcon,
   UserX,
 } from "lucide-react";
@@ -32,14 +29,6 @@ import { Button } from "@/components/ui/button";
 import { useMediaLg } from "@/hooks/use-media-lg";
 import type { BranchRecord, RoleRecord, UserRecord } from "@/lib/api";
 import { cn } from "@/lib/utils";
-
-const USER_STATUS_FILTERS = [
-  { value: "", label: "All" },
-  { value: "active", label: "Active" },
-  { value: "invited", label: "Invited" },
-  { value: "suspended", label: "Suspended" },
-  { value: "locked", label: "Locked" },
-] as const;
 
 function userInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -247,6 +236,9 @@ export type UsersTheatreProps = {
   onReactivate: (userId: string) => void;
   onDelete: (userId: string, email: string) => void;
   onInvite: () => void;
+  onEditSelected: () => void;
+  onResetPin: () => void;
+  onCloseEditor: () => void;
 };
 
 export function UsersTheatre(props: UsersTheatreProps) {
@@ -254,42 +246,54 @@ export function UsersTheatre(props: UsersTheatreProps) {
     users,
     query,
     onQueryChange,
-    filterStatus,
-    onFilterStatus,
-    filterRoleId,
-    onFilterRoleId,
-    filterBranchId,
-    onFilterBranchId,
-    roles,
-    branches,
-    isOwner,
-    activeFilterCount,
-    onClearFilters,
     selectedId,
     selectedUser,
     onSelect,
-    onClearSelection,
     mobileShowDetail,
     canCreate,
-    onInvite,
+    onEditSelected,
+    onResetPin,
   } = props;
 
   const isLg = useMediaLg();
-  const [dockRoot, setDockRoot] = useState<HTMLDivElement | null>(null);
+  const [lens, setLens] = useState<"" | "active" | "nopin">("");
   const mobileDetailOpen = mobileShowDetail && !!selectedUser;
+
+  const teamCounts = useMemo(() => {
+    const rolesSeen = new Set<string>();
+    let active = 0;
+    let withPin = 0;
+    let admins = 0;
+    for (const user of users) {
+      if (user.status === "active") active += 1;
+      if (user.hasPin === true) withPin += 1;
+      const roleKey = user.role?.key?.trim().toLowerCase() ?? "";
+      const roleName = user.role?.name?.trim().toLowerCase() ?? "";
+      if (roleKey === "admin" || roleName === "admin") admins += 1;
+      rolesSeen.add(user.role?.id ?? user.role?.name ?? "none");
+    }
+    return {
+      active,
+      withPin,
+      admins,
+      roles: rolesSeen.size,
+      noPin: users.length - withPin,
+    };
+  }, [users]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((u) => {
-      const hay = `${u.name} ${accountEmailLabel(u.email)} ${u.role?.name ?? ""}`.toLowerCase();
+    return users.filter((user) => {
+      if (lens === "active" && user.status !== "active") return false;
+      if (lens === "nopin" && user.hasPin === true) return false;
+      if (!q) return true;
+      const hay = `${user.name} ${departmentHeadRoleLabel(user.role?.name, user.role?.key)}`.toLowerCase();
       return hay.includes(q);
     });
-  }, [users, query]);
+  }, [users, query, lens]);
 
-  const roster = (opts?: { fill?: boolean; denser?: boolean }) => {
+  const roster = (opts?: { fill?: boolean }) => {
     const fill = opts?.fill ?? false;
-    const denser = opts?.denser ?? false;
     return (
       <div
         className={cn(
@@ -315,74 +319,36 @@ export function UsersTheatre(props: UsersTheatreProps) {
               )}
               value={query}
               onChange={(e) => onQueryChange(e.target.value)}
-              placeholder="Search name, email, role…"
-              aria-label="Search users"
+              placeholder="Search by name or role"
+              aria-label="Search staff"
             />
           </label>
-          <div className="grid grid-cols-3 gap-1">
-            <select
-              className={cn(dashboardSelectClass(), "h-8 py-0 text-[11px]")}
-              value={filterStatus}
-              onChange={(e) => onFilterStatus(e.target.value)}
-              aria-label="Filter by status"
-            >
-              {USER_STATUS_FILTERS.map((option) => (
-                <option key={option.value || "all"} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-            <select
-              className={cn(dashboardSelectClass(), "h-8 py-0 text-[11px]")}
-              value={filterRoleId}
-              onChange={(e) => onFilterRoleId(e.target.value)}
-              aria-label="Filter by role"
-            >
-              <option value="">All roles</option>
-              {roles.map((role) => (
-                <option key={role.id} value={role.id}>
-                  {departmentHeadRoleLabel(role.name, role.key)}
-                </option>
-              ))}
-            </select>
-            <select
-              className={cn(
-                dashboardSelectClass(!isOwner),
-                "h-8 py-0 text-[11px]",
-              )}
-              value={filterBranchId}
-              onChange={(e) => onFilterBranchId(e.target.value)}
-              aria-label="Filter by branch"
-              disabled={!isOwner}
-            >
-              <option value="">All branches</option>
-              {branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {branch.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex items-center justify-between gap-2">
-            <p className={cn(dashboardHintClass(), "tabular-nums")}>
-              {filtered.length}
-              {query.trim() || activeFilterCount > 0
-                ? ` of ${users.length}`
-                : ""}{" "}
-              {filtered.length === 1 ? "person" : "people"}
-            </p>
-            {activeFilterCount > 0 ? (
-              <button
-                type="button"
-                onClick={onClearFilters}
-                className={cn(
-                  dashboardHintClass(),
-                  "underline-offset-2 hover:text-foreground hover:underline",
-                )}
-              >
-                Clear filters
-              </button>
-            ) : null}
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: "", label: "All", count: users.length },
+                { id: "active", label: "Active", count: teamCounts.active },
+                { id: "nopin", label: "No PIN", count: teamCounts.noPin },
+              ] as const
+            ).map((opt) => {
+              const active = lens === opt.id;
+              return (
+                <button
+                  key={opt.id || "all"}
+                  type="button"
+                  onClick={() => setLens(opt.id)}
+                  className={cn(
+                    "inline-flex h-7 items-center gap-1 rounded-full px-2.5 text-[12px] font-semibold",
+                    active
+                      ? "bg-[var(--pos-primary,#1D4B3B)] text-white"
+                      : "border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] text-foreground",
+                  )}
+                >
+                  {opt.label}
+                  <span className="tabular-nums">{opt.count}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -414,71 +380,49 @@ export function UsersTheatre(props: UsersTheatreProps) {
                 : "No one matches these filters."}
             </p>
           ) : (
-            <ul className="divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]">
+            <ul>
               {filtered.map((user) => {
                 const active = selectedId === user.id;
-                const branchName =
-                  props.branchById.get(user.branchId ?? "")?.name ?? "";
+                const roleLabel = user.role
+                  ? departmentHeadRoleLabel(user.role.name, user.role.key)
+                  : "No role";
+                const statusLabel =
+                  user.status === "active"
+                    ? "Active"
+                    : user.status.charAt(0).toUpperCase() + user.status.slice(1);
                 return (
-                  <li key={user.id}>
+                  <li key={user.id} className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]">
                     <button
                       type="button"
                       onClick={() => onSelect(user)}
                       className={cn(
-                        "relative flex w-full items-center gap-2.5 text-left transition-colors",
-                        denser
-                          ? "px-2.5 py-2 sm:px-3"
-                          : "min-h-[3.25rem] px-3 py-3",
+                        "grid w-full grid-cols-[auto_minmax(0,1.4fr)_minmax(0,1fr)_4.75rem] items-center gap-3 px-3 py-2.5 text-left",
                         active
-                          ? "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,white)]"
-                          : "active:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)] hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2.5%,white)]",
+                          ? "bg-[#e8eef6]"
+                          : "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2.5%,white)]",
                       )}
                     >
                       <span
-                        className={cn(
-                          "grid size-7 shrink-0 place-items-center border text-[10px] font-bold uppercase tracking-wide",
-                          active
-                            ? "border-[var(--pos-primary,#0f766e)] bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_12%,white)] text-[var(--pos-primary,#0f766e)]"
-                            : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] text-muted-foreground",
-                        )}
+                        className="grid size-8 place-items-center rounded-full bg-[color-mix(in_srgb,var(--order-ink,#15231f)_6%,white)] text-[11px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_70%,transparent)]"
                         aria-hidden
                       >
                         {userInitials(user.name)}
                       </span>
-                      <div className="min-w-0 flex-1">
-                        <p
-                          className={cn(
-                            "truncate font-semibold tracking-[-0.015em] text-foreground",
-                            denser ? "text-[12.5px]" : "text-[14px]",
-                          )}
-                        >
-                          {user.name}
-                        </p>
-                        <p className="mt-0.5 truncate text-[10px] text-muted-foreground">
-                          {user.role
-                            ? departmentHeadRoleLabel(
-                                user.role.name,
-                                user.role.key,
-                              )
-                            : "No role"}
-                          {branchName ? ` · ${branchName}` : ""}
-                        </p>
-                      </div>
-                      <span className="inline-flex shrink-0 items-center gap-1.5">
-                        <span
-                          className={cn(
-                            "inline-flex items-center rounded-none border px-1.5 py-0.5 text-[9px] font-semibold capitalize tracking-[-0.02em]",
-                            statusBadgeClass(user.status),
-                          )}
-                        >
-                          {user.status}
-                        </span>
-                        {!denser ? (
-                          <ChevronRight
-                            className="size-4 text-muted-foreground/70"
-                            aria-hidden
-                          />
-                        ) : null}
+                      <span className="truncate text-[13px] font-semibold text-foreground">
+                        {user.name}
+                      </span>
+                      <span className="truncate text-[13px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_72%,transparent)]">
+                        {roleLabel}
+                      </span>
+                      <span
+                        className={cn(
+                          "text-right text-[13px]",
+                          user.status === "active"
+                            ? "text-foreground"
+                            : "font-semibold text-[#9a2e16]",
+                        )}
+                      >
+                        {statusLabel}
                       </span>
                     </button>
                   </li>
@@ -487,108 +431,120 @@ export function UsersTheatre(props: UsersTheatreProps) {
             </ul>
           )}
         </div>
-
-        {canCreate ? (
-          <button
-            type="button"
-            className={cn(
-              dashboardHintClass(),
-              "shrink-0 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] px-3 py-2.5 text-left underline-offset-4 hover:text-foreground hover:underline sm:px-3",
-            )}
-            onClick={onInvite}
-          >
-            Add someone new
-          </button>
-        ) : null}
       </div>
     );
   };
 
-  const room = selectedUser ? (
-    <UserFocus
-      user={selectedUser}
-      branchName={
-        props.branchById.get(selectedUser.branchId ?? "")?.name ?? null
-      }
-      canReactivate={
-        props.canUpdate && isSuspendedStatus(selectedUser.status)
-      }
-      reactivating={props.reactivatingId === selectedUser.id}
-      onReactivate={() => props.onReactivate(selectedUser.id)}
-      className="h-full min-h-0"
-    />
-  ) : (
-    <TeamPulse
-      users={users}
-      onSelect={onSelect}
-      onInvite={canCreate ? onInvite : undefined}
-      className="h-full min-h-0"
-    />
-  );
+  const selectedBranchName = selectedUser
+    ? (props.branchById.get(selectedUser.branchId ?? "")?.name ?? null)
+    : null;
+  const selectedRole = selectedUser?.role
+    ? departmentHeadRoleLabel(selectedUser.role.name, selectedUser.role.key)
+    : "No role";
+  const selectedStatus = selectedUser
+    ? selectedUser.status === "active"
+      ? "Active"
+      : selectedUser.status.charAt(0).toUpperCase() + selectedUser.status.slice(1)
+    : "";
+  const canEdit = props.canUpdate || props.canAssign;
+  const canResetPin = props.canUpdate;
 
-  const inspect = selectedUser ? (
-    <UserInspectPanel user={selectedUser} {...props} />
-  ) : (
-    <div className="flex h-full flex-col justify-between bg-white px-4 py-6">
+  const glance = (
+    <div className="flex flex-col gap-5 p-5">
       <div>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Dossier
+        <p className="text-[13px] text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
+          Team at a glance
         </p>
-        <h3
-          className="mt-2 text-[1.35rem] font-semibold leading-none tracking-[-0.03em]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          Pick a person
-        </h3>
-        <p className={cn(dashboardHintClass(), "mt-3 max-w-[16rem]")}>
-          The map in the middle is the team. The list on the left names who is
-          on it.
+        <p className="mt-1 text-[1.7rem] font-semibold tracking-[-0.03em] text-[var(--order-ink,#121A16)]">
+          {teamCounts.active} active
+        </p>
+        <p className="mt-1 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
+          Across {teamCounts.roles} {teamCounts.roles === 1 ? "role" : "roles"}
         </p>
       </div>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="bg-[color-mix(in_srgb,var(--order-ink,#121A16)_4%,white)] px-3 py-2.5">
+          <p className="text-[12px] text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
+            Admins
+          </p>
+          <p className="mt-1 text-[1.25rem] font-semibold tabular-nums text-[var(--order-ink,#121A16)]">
+            {teamCounts.admins}
+          </p>
+        </div>
+        <div className="bg-[color-mix(in_srgb,var(--order-ink,#121A16)_4%,white)] px-3 py-2.5">
+          <p className="text-[12px] text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
+            PIN set
+          </p>
+          <p className="mt-1 text-[1.25rem] font-semibold tabular-nums text-[var(--order-ink,#121A16)]">
+            {teamCounts.withPin} of {users.length}
+          </p>
+        </div>
+      </div>
+      {selectedUser ? (
+        <div className="border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] pt-4">
+          <p className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
+            {selectedUser.name}
+          </p>
+          <p className="mt-1 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
+            {[selectedRole, selectedBranchName, selectedStatus].filter(Boolean).join(" · ")}
+          </p>
+          {canEdit || canResetPin ? (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {canEdit ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
+                  onClick={onEditSelected}
+                >
+                  <Pencil className="size-3.5" aria-hidden />
+                  Edit
+                </Button>
+              ) : null}
+              {canResetPin ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1.5 rounded-full px-3 text-[13px] shadow-none"
+                  onClick={onResetPin}
+                >
+                  <KeyRound className="size-3.5" aria-hidden />
+                  Reset PIN
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <p className="border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] pt-4 text-[13px] text-[color-mix(in_srgb,var(--order-ink,#121A16)_62%,transparent)]">
+          Select someone to edit their role or PIN.
+        </p>
+      )}
     </div>
   );
 
   return (
-    <div className="flex min-h-0 flex-col gap-1.5">
-      {/* Desktop theatre — roster | map | dossier */}
-      <div
-        className={cn(
-          "hidden h-[min(80dvh,52rem)] overflow-hidden border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] lg:grid",
-          "bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4.5%,#f3eee6)]",
-          "lg:grid-cols-[minmax(15.5rem,17.5rem)_minmax(0,1fr)_minmax(20rem,23.5rem)]",
-        )}
-      >
-        <div className="flex h-full min-h-0 flex-col border-r border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2%,#faf8f4)]">
-          {roster({ fill: true, denser: true })}
-        </div>
-        <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
-          <p
-            className="pointer-events-none absolute bottom-3 left-4 z-[1] text-[10px] font-semibold uppercase tracking-[0.16em] text-[color-mix(in_srgb,var(--order-ink,#15231f)_38%,transparent)]"
-            aria-hidden
-          >
-            The team
-          </p>
-          {room}
-        </div>
-        <div
-          ref={setDockRoot}
-          className="relative flex h-full min-h-0 flex-col overflow-hidden border-l border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white"
-        >
-          {isLg && selectedUser ? null : inspect}
-        </div>
+    <div
+      className={cn(
+        "grid min-h-0",
+        isLg
+          ? "h-[min(80dvh,52rem)] grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]"
+          : "grid-cols-1",
+      )}
+    >
+      <div className="flex min-h-0 flex-col overflow-hidden border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] lg:border-r">
+        {roster({ fill: true })}
       </div>
-
-      {/* Mobile: full roster; tap opens an edit sheet. */}
-      <div className="flex min-h-0 flex-col gap-2 lg:hidden">
-        <div className="overflow-hidden border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white">
-          {roster({ fill: false, denser: false })}
-        </div>
-      </div>
+      <aside className="min-h-0 overflow-y-auto border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white lg:border-t-0">
+        {glance}
+      </aside>
 
       <FormDrawer
         open={mobileDetailOpen}
         onOpenChange={(open) => {
-          if (!open) onClearSelection();
+          if (!open) props.onCloseEditor();
         }}
         contextLabel="Team member"
         title={selectedUser?.name ?? "Person"}
@@ -602,268 +558,13 @@ export function UsersTheatre(props: UsersTheatreProps) {
         headerDensity="compact"
         bodyLayout="fill"
         appearance="sharp"
-        docked={isLg}
-        dockRoot={dockRoot}
       >
         {selectedUser ? (
-          <div
-            className={cn(
-              "flex min-h-0 flex-col overflow-hidden bg-white",
-              isLg
-                ? "h-full"
-                : "h-[min(82dvh,42rem)] sm:h-auto sm:min-h-0 sm:flex-1",
-            )}
-          >
+          <div className="flex h-[min(82dvh,42rem)] min-h-0 flex-col overflow-hidden bg-white sm:h-auto sm:min-h-0 sm:flex-1">
             <UserInspectPanel user={selectedUser} {...props} />
           </div>
         ) : null}
       </FormDrawer>
-    </div>
-  );
-}
-
-function TeamPulse({
-  users,
-  onSelect,
-  onInvite,
-  className,
-}: {
-  users: UserRecord[];
-  onSelect: (user: UserRecord) => void;
-  onInvite?: () => void;
-  className?: string;
-}) {
-  const pulse = useMemo(() => {
-    let active = 0;
-    let invited = 0;
-    let suspended = 0;
-    let locked = 0;
-    let withPin = 0;
-    const byRole = new Map<string, number>();
-    for (const u of users) {
-      if (u.status === "active") active += 1;
-      else if (u.status === "invited") invited += 1;
-      else if (u.status === "suspended") suspended += 1;
-      else if (u.status === "locked") locked += 1;
-      if (u.hasPin) withPin += 1;
-      const role = u.role?.name ?? "Unassigned";
-      byRole.set(role, (byRole.get(role) ?? 0) + 1);
-    }
-    const topRole = [...byRole.entries()].sort((a, b) => b[1] - a[1])[0];
-    const attention = users.filter(
-      (u) =>
-        u.status === "invited" ||
-        u.status === "locked" ||
-        (roleUsesDepartmentAssignments(u.role?.key) &&
-          (u.itemTypeIds?.length ?? 0) === 0),
-    );
-    return { active, invited, suspended, locked, withPin, topRole, attention };
-  }, [users]);
-
-  const card =
-    "absolute z-[1] w-[min(17.5rem,calc(100%-1.5rem))] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_16%,transparent)] bg-white p-3.5 shadow-[0_12px_32px_color-mix(in_srgb,var(--order-ink,#15231f)_9%,transparent)]";
-
-  return (
-    <div className={cn("relative h-full min-h-0 overflow-hidden", className)}>
-      <svg
-        className="pointer-events-none absolute inset-0 h-full w-full text-[color-mix(in_srgb,var(--order-ink,#15231f)_16%,transparent)]"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        <path
-          d="M22 42 C 38 28, 58 22, 72 28"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.35"
-          strokeDasharray="1.4 1.6"
-          vectorEffect="non-scaling-stroke"
-        />
-        <path
-          d="M28 48 C 48 58, 62 52, 74 62"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.35"
-          strokeDasharray="1.4 1.6"
-          vectorEffect="non-scaling-stroke"
-        />
-        <path
-          d="M24 52 C 30 72, 48 78, 38 86"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.35"
-          strokeDasharray="1.4 1.6"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-
-      {onInvite ? (
-        <div className="absolute right-3 top-3 z-[2]">
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 gap-1.5 rounded-none shadow-none"
-            onClick={onInvite}
-          >
-            <UserPlus className="size-3.5" aria-hidden />
-            Add user
-          </Button>
-        </div>
-      ) : null}
-
-      <article className={cn(card, "left-[8%] top-[20%]")}>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-          On the team
-        </p>
-        <p
-          className="mt-2 text-[2.15rem] font-semibold leading-none tracking-[-0.04em] tabular-nums text-foreground"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {users.length}
-        </p>
-        <p className={cn(dashboardHintClass(), "mt-2")}>
-          {pulse.active} active
-          {pulse.invited > 0 ? ` · ${pulse.invited} invited` : ""}
-          {pulse.withPin > 0 ? ` · ${pulse.withPin} with PIN` : ""}
-        </p>
-      </article>
-
-      {pulse.topRole ? (
-        <article className={cn(card, "right-[6%] top-[42%]")}>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Largest role
-          </p>
-          <p className="mt-1.5 text-[15px] font-semibold tracking-[-0.02em] text-foreground">
-            {pulse.topRole[0]}
-          </p>
-          <p className={cn(dashboardHintClass(), "mt-1 tabular-nums")}>
-            {pulse.topRole[1]} {pulse.topRole[1] === 1 ? "person" : "people"}
-          </p>
-        </article>
-      ) : null}
-
-      {pulse.attention.length > 0 ? (
-        <article className={cn(card, "bottom-[10%] left-[14%] right-auto")}>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-            Needs a look
-          </p>
-          <ul className="mt-2 space-y-1.5">
-            {pulse.attention.slice(0, 3).map((u) => (
-              <li key={u.id}>
-                <button
-                  type="button"
-                  onClick={() => onSelect(u)}
-                  className="text-left text-[12px] font-semibold tracking-[-0.015em] text-foreground underline-offset-2 hover:underline"
-                >
-                  {u.name}
-                  <span className="ml-1 font-normal text-muted-foreground">
-                    · {u.status === "invited" ? "invited" : u.status === "locked" ? "locked" : "no departments"}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </article>
-      ) : null}
-    </div>
-  );
-}
-
-function UserFocus({
-  user,
-  branchName,
-  className,
-  canReactivate,
-  reactivating,
-  onReactivate,
-}: {
-  user: UserRecord;
-  branchName: string | null;
-  className?: string;
-  canReactivate: boolean;
-  reactivating: boolean;
-  onReactivate: () => void;
-}) {
-  return (
-    <div
-      className={cn(
-        "relative flex h-full min-h-0 flex-col items-center justify-center overflow-hidden px-6",
-        className,
-      )}
-    >
-      <svg
-        className="pointer-events-none absolute inset-0 h-full w-full text-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)]"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        <circle
-          cx="50"
-          cy="46"
-          r="28"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.3"
-          strokeDasharray="1.2 1.8"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      <div className="relative z-[1] flex max-w-sm flex-col items-center text-center">
-        <span
-          className="grid size-16 place-items-center border border-[color-mix(in_srgb,var(--order-ink,#15231f)_16%,transparent)] bg-white text-[1.1rem] font-bold tracking-wide text-foreground shadow-[0_10px_28px_color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]"
-          aria-hidden
-        >
-          {userInitials(user.name)}
-        </span>
-        <h3
-          className="mt-4 text-[1.65rem] font-semibold leading-none tracking-[-0.03em] text-foreground"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {user.name}
-        </h3>
-        <p className="mt-2 truncate text-[12px] text-muted-foreground">
-          {accountEmailLabel(user.email)}
-        </p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
-          <span
-            className={cn(
-              "inline-flex items-center rounded-none border px-1.5 py-0.5 text-[10px] font-semibold capitalize tracking-[-0.02em]",
-              statusBadgeClass(user.status),
-            )}
-          >
-            {user.status}
-          </span>
-          {user.role?.name ? (
-            <span className="inline-flex items-center border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-white px-1.5 py-0.5 text-[10px] font-semibold tracking-[-0.02em] text-foreground">
-              {departmentHeadRoleLabel(user.role.name, user.role.key)}
-            </span>
-          ) : null}
-          {branchName ? (
-            <span className="inline-flex items-center gap-1 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-white px-1.5 py-0.5 text-[10px] font-semibold tracking-[-0.02em] text-foreground">
-              <MapPin className="size-3" aria-hidden />
-              {branchName}
-            </span>
-          ) : null}
-          {user.hasPin ? (
-            <span className="inline-flex items-center gap-1 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-white px-1.5 py-0.5 text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground">
-              <Hash className="size-3" aria-hidden />
-              PIN
-            </span>
-          ) : null}
-        </div>
-        {canReactivate ? (
-          <div className="mt-5 flex flex-col items-center gap-2">
-            <p className="max-w-[16rem] text-[12px] leading-relaxed text-muted-foreground">
-              This account cannot sign in until it is active again.
-            </p>
-            <ReactivateUserButton
-              busy={reactivating}
-              label={`Reactivate ${accountHandle(user)}`}
-              onClick={onReactivate}
-            />
-          </div>
-        ) : null}
-      </div>
     </div>
   );
 }

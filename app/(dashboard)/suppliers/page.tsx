@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -30,7 +30,6 @@ import { useDashboard } from "@/components/dashboard-provider";
 import { showThemedConfirmToast } from "@/components/super-admin/themed-confirm-toast";
 import { APP_ROUTES } from "@/lib/config";
 import { ONBOARDING_TARGETS } from "@/lib/onboarding-tour";
-import { supplierReceivePath } from "@/lib/supplier-slug";
 import { SupplierDisplayName } from "@/components/suppliers/supplier-display-name";
 import { toast } from "sonner";
 import {
@@ -44,6 +43,7 @@ import {
   fetchSupplierContacts,
   fetchSupplierItemLinks,
   fetchSuppliersPage,
+  fetchOpenSupplierInvoices,
   patchSupplier,
   patchSupplierContact,
   postItemSupplierLinkSetPrimary,
@@ -102,6 +102,16 @@ import {
   supWorkspaceShell,
 } from "./_components/supplier-ui-tokens";
 import { VirtualizedSupplierList } from "./_components/VirtualizedSupplierList";
+
+function nairobiDate(offsetDays = 0): string {
+  const shifted = new Date(Date.now() + offsetDays * 86_400_000);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Nairobi",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(shifted);
+}
 
 function readSupplierMarkup(raw: string): { error?: string; value?: number } {
   const trimmed = raw.trim();
@@ -175,6 +185,14 @@ export default function SuppliersPage() {
   const [listSearch, setListSearch] = useState("");
   const [debouncedListSearch, setDebouncedListSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [rosterLens, setRosterLens] = useState<"" | "owed">("");
+  const [owedById, setOwedById] = useState<Map<string, number> | null>(null);
+  const [dueThisWeek, setDueThisWeek] = useState(0);
+  const [statusCounts, setStatusCounts] = useState<{
+    all: number;
+    inactive: number;
+    blocked: number;
+  } | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<SupplierRecord | null>(null);
   const [contacts, setContacts] = useState<SupplierContactRecord[]>([]);
@@ -282,6 +300,78 @@ export default function SuppliersPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  const canReadPayables = hasPermission(
+    me?.permissions,
+    Permission.PurchasingPaymentRead,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.all([
+      fetchSuppliersPage({ page: 0, size: 1 }),
+      fetchSuppliersPage({ page: 0, size: 1, status: "inactive" }),
+      fetchSuppliersPage({ page: 0, size: 1, status: "blocked" }),
+    ])
+      .then(([all, inactive, blocked]) => {
+        if (cancelled) return;
+        setStatusCounts({
+          all: all.totalElements,
+          inactive: inactive.totalElements,
+          blocked: blocked.totalElements,
+        });
+      })
+      .catch(() => {
+        if (!cancelled) setStatusCounts(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [rows.length]);
+
+  useEffect(() => {
+    if (!canReadPayables) {
+      setOwedById(new Map());
+      setDueThisWeek(0);
+      return;
+    }
+    let cancelled = false;
+    const today = nairobiDate(0);
+    const nextWeek = nairobiDate(7);
+    void fetchOpenSupplierInvoices()
+      .then((invoices) => {
+        if (cancelled) return;
+        const map = new Map<string, number>();
+        let due = 0;
+        for (const invoice of invoices) {
+          const open = Number(invoice.openBalance);
+          if (Number.isFinite(open) && open > 0.009) {
+            map.set(invoice.supplierId, (map.get(invoice.supplierId) ?? 0) + open);
+          }
+          const dueDate = invoice.dueDate?.slice(0, 10);
+          if (dueDate && dueDate >= today && dueDate < nextWeek) due += 1;
+        }
+        setOwedById(map);
+        setDueThisWeek(due);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setOwedById(new Map());
+          setDueThisWeek(0);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canReadPayables]);
+
+  const directoryRows = useMemo(
+    () =>
+      rosterLens === "owed"
+        ? rows.filter((row) => (owedById?.get(row.id) ?? 0) > 0.009)
+        : rows,
+    [rows, rosterLens, owedById],
+  );
 
   const refreshFullDirectory = useCallback(async () => {
     setListLoadingInitial(true);
@@ -1052,11 +1142,11 @@ export default function SuppliersPage() {
     );
   }
 
-  const statusOptions = [
-    { value: "", label: "All" },
-    { value: "active", label: "Active" },
-    { value: "inactive", label: "Inactive" },
-    { value: "blocked", label: "Blocked" },
+  const directoryFilters = [
+    { id: "all", label: "All", count: statusCounts?.all ?? null },
+    { id: "owed", label: "Owed", count: owedById ? owedById.size : null },
+    { id: "inactive", label: "Inactive", count: statusCounts?.inactive ?? null },
+    { id: "blocked", label: "Blocked", count: statusCounts?.blocked ?? null },
   ] as const;
 
   return (
@@ -1071,8 +1161,7 @@ export default function SuppliersPage() {
           canWrite={canWrite}
           canOpenNewSupply={canOpenNewSupply}
           listLoadingInitial={listLoadingInitial}
-          totalCount={listTotalElements}
-          receiveTillHref={detail ? supplierReceivePath(detail) : null}
+          totalCount={statusCounts?.all ?? listTotalElements}
           onNewSupplier={() => {
             skipCreateDrawerResetAfterCreate.current = false;
             setCreateDrawerOpen(true);
@@ -1088,13 +1177,17 @@ export default function SuppliersPage() {
         ) : null}
 
         <div
-          className={cn(supWorkspaceShell, isLg ? "min-h-0 flex-1" : undefined)}
+          className={cn(
+            supWorkspaceShell,
+            "rounded-none border-0 lg:h-auto",
+            isLg ? "min-h-0 flex-1" : undefined,
+          )}
         >
           <div
             className={cn(
               "grid min-h-0",
               isLg
-                ? "min-h-0 flex-1 grid-cols-[minmax(16rem,min(24rem,38%))_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] items-stretch overflow-hidden"
+                ? "min-h-0 flex-1 grid-cols-[minmax(20rem,min(36rem,48%))_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] items-stretch overflow-hidden"
                 : "gap-0",
             )}
           >
@@ -1124,7 +1217,7 @@ export default function SuppliersPage() {
                       dashboardInputClass(listLoadingInitial),
                       "h-8 rounded-xl border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white pl-9 text-sm focus-visible:border-[var(--pos-primary,#0f766e)] focus-visible:ring-0",
                     )}
-                    placeholder="Search name or code…"
+                    placeholder="Search by name, phone or category"
                     value={listSearch}
                     onChange={(e) => setListSearch(e.target.value)}
                     aria-label="Search suppliers"
@@ -1136,20 +1229,35 @@ export default function SuppliersPage() {
                     role="group"
                     aria-label="Filter by status"
                   >
-                    {statusOptions.map((opt) => {
-                      const active = statusFilter === opt.value;
+                    {directoryFilters.map((opt) => {
+                      const active =
+                        opt.id === "owed"
+                          ? rosterLens === "owed"
+                          : rosterLens === "" &&
+                            statusFilter === (opt.id === "all" ? "" : opt.id);
                       return (
                         <button
-                          key={opt.value || "all"}
+                          key={opt.id}
                           type="button"
                           disabled={listLoadingInitial}
-                          onClick={() => setStatusFilter(opt.value)}
+                          onClick={() => {
+                            if (opt.id === "owed") {
+                              setRosterLens("owed");
+                              setStatusFilter("");
+                              return;
+                            }
+                            setRosterLens("");
+                            setStatusFilter(opt.id === "all" ? "" : opt.id);
+                          }}
                           className={cn(
                             active ? supChipActive : supChipIdle,
-                            "h-7 px-2 text-[11px]",
+                            "h-7 gap-1 px-2 text-[11px]",
                           )}
                         >
                           {opt.label}
+                          {opt.count != null ? (
+                            <span className="tabular-nums">{opt.count}</span>
+                          ) : null}
                         </button>
                       );
                     })}
@@ -1186,7 +1294,8 @@ export default function SuppliersPage() {
 
               <VirtualizedSupplierList
                 compact={isLg}
-                rows={rows}
+                rows={directoryRows}
+                owedById={owedById}
                 selectedId={selectedId}
                 totalLoaded={rows.length}
                 totalElements={listTotalElements}
@@ -1211,7 +1320,7 @@ export default function SuppliersPage() {
                     canWrite={canWrite}
                     canOpenNewSupply={canOpenNewSupply}
                     canReadCatalog={canReadCatalog}
-                    totalCount={listTotalElements}
+                    totalCount={statusCounts?.all ?? listTotalElements}
                     suggestions={rows}
                     onSelectSupplier={(id) => void onSelectSupplier(id)}
                     onNewSupplier={() => {
@@ -1219,6 +1328,14 @@ export default function SuppliersPage() {
                       setCreateDrawerOpen(true);
                     }}
                     onNewSupply={() => setNewSupplyOpen(true)}
+                    currency={currency}
+                    totalOwed={
+                      owedById
+                        ? Array.from(owedById.values()).reduce((sum, value) => sum + value, 0)
+                        : null
+                    }
+                    owedSupplierCount={owedById?.size ?? 0}
+                    dueThisWeek={dueThisWeek}
                   />
                 </aside>
               ) : (
@@ -1423,7 +1540,7 @@ export default function SuppliersPage() {
               canWrite={canWrite}
               canOpenNewSupply={canOpenNewSupply}
               canReadCatalog={canReadCatalog}
-              totalCount={listTotalElements}
+              totalCount={statusCounts?.all ?? listTotalElements}
               suggestions={rows}
               onSelectSupplier={(id) => void onSelectSupplier(id)}
               onNewSupplier={() => {
@@ -1431,6 +1548,14 @@ export default function SuppliersPage() {
                 setCreateDrawerOpen(true);
               }}
               onNewSupply={() => setNewSupplyOpen(true)}
+              currency={currency}
+              totalOwed={
+                owedById
+                  ? Array.from(owedById.values()).reduce((sum, value) => sum + value, 0)
+                  : null
+              }
+              owedSupplierCount={owedById?.size ?? 0}
+              dueThisWeek={dueThisWeek}
             />
           </div>
         ) : null}

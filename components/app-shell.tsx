@@ -69,6 +69,14 @@ import {
 } from "@/components/providers/tenant-provider";
 import { NotificationBell } from "@/components/notification-bell";
 import { FindAPage } from "@/components/shell/find-a-page";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { NavTabStrip } from "@/components/shell/nav-tab-strip";
 import { foldTabbedItems, resolveStripTabs, STRIP_SECTION_IDS } from "@/lib/nav/tab-groups";
 import {
@@ -1609,7 +1617,7 @@ export function AppShell({ children }: AppShellProps) {
       links.push(
         foodOnlyShop
           ? { href: APP_ROUTES.restaurantCounter, label: "Counter", shortLabel: "Till", icon: UtensilsCrossed }
-          : { href: APP_ROUTES.cashier, label: "Sell", icon: ScanLine },
+          : { href: APP_ROUTES.cashier, label: "Till", icon: ScanLine },
       );
     }
     if (canAccessGrocery && !isButcherPosEnabled(mergedFeatureFlags)) {
@@ -2154,15 +2162,10 @@ export function AppShell({ children }: AppShellProps) {
               <p className="min-w-0 truncate text-[13px] font-medium text-foreground">
                 {headerSubtitle ? headerSubtitle : ""}
               </p>
-              {currentBranch ? (
-                <span className="flex shrink-0 items-center gap-1 text-[11px] text-muted-foreground">
-                  <MapPin className="size-3 shrink-0" aria-hidden />
-                  {currentBranch.name}
-                </span>
-              ) : null}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
+              <div className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <button
                 type="button"
                 onClick={() => setFindOpen(true)}
@@ -2311,10 +2314,26 @@ export function AppShell({ children }: AppShellProps) {
                   )}
                 </select>
               ) : null}
+              </div>
 
-              <Button variant="outline" onClick={onLogout}>
-                Log out
-              </Button>
+              <span id="kiosk-guide-launch" className="contents" />
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border/80 text-[12px] font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B]/30"
+                  aria-label="Account"
+                >
+                  {userInitial}
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel className="text-[13px] font-medium normal-case tracking-normal text-foreground">
+                    {userDisplayName}
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => void onLogout()}>
+                    Log out
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </header>
         </ChromeSlot>

@@ -23,11 +23,8 @@ export function SupplierPageLayout({
       )}
       style={PROCUREMENT_VARS}
     >
-      <div className="relative flex min-h-0 flex-1 flex-col gap-3">
-        <div className="shrink-0 overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] shadow-none">
-          <ProcurementHubNav />
-        </div>
-
+      <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-white">
+        <ProcurementHubNav />
         {children}
       </div>
     </div>

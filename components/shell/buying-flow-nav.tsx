@@ -168,10 +168,12 @@ export function BuyingFlowNav({
   items,
   activeIndex,
   badgeByHref,
+  onDismiss,
 }: {
   items: readonly FlowItem[];
   activeIndex: number;
   badgeByHref?: Readonly<Record<string, number>>;
+  onDismiss?: () => void;
 }) {
   const stepCount = items.length;
   const progressIndex = activeIndex < 0 ? 0 : activeIndex;
@@ -188,9 +190,19 @@ export function BuyingFlowNav({
     >
       <li className="flex items-center justify-between gap-2 border-b border-dashed border-[color-mix(in_srgb,var(--order-ink,#15231f)_16%,transparent)] px-2.5 py-2">
         <span className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[color-mix(in_srgb,var(--order-ink,#15231f)_55%,transparent)]">
-          Your route
+          Getting started
         </span>
-        <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tabular-nums text-[var(--pos-primary,#0f766e)]">
+        <span className="inline-flex items-center gap-2">
+          {onDismiss ? (
+            <button
+              type="button"
+              onClick={onDismiss}
+              className="text-[11px] font-semibold text-[var(--pos-primary,#0f766e)]"
+            >
+              Hide
+            </button>
+          ) : null}
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-semibold tabular-nums text-[var(--pos-primary,#0f766e)]">
           <span
             className="h-1 w-10 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_16%,transparent)]"
             aria-hidden
@@ -207,6 +219,7 @@ export function BuyingFlowNav({
             />
           </span>
           {progressLabel}
+          </span>
         </span>
       </li>
 
