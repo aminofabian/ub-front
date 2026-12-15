@@ -139,11 +139,27 @@ export function ShopStorefrontComingSoon(props: ShopStorefrontComingSoonProps) {
       </header>
       <Hero
         content={props.content}
-        photos={photos}
-        manager={manager}
-        landing={landing}
-        onPhoto={onPhoto}
+        glance={showHow}
+        paysWithMpesa={paysWithMpesa}
       />
+      {photos.hero ? (
+        <PhotoFrame
+          src={photos.hero}
+          alt={props.content.displayName}
+          className={styles.heroPhoto}
+          sizes="(min-width: 800px) 72rem, 100vw"
+        >
+          {manager ? (
+            <PhotoActions
+              slot="cover"
+              url={photos.hero}
+              landing={landing}
+              compact
+              onPhoto={onPhoto}
+            />
+          ) : null}
+        </PhotoFrame>
+      ) : null}
       {props.content.shelf.length > 0 ? (
         <Shelf
           content={props.content}
@@ -155,7 +171,6 @@ export function ShopStorefrontComingSoon(props: ShopStorefrontComingSoonProps) {
           totalCount={props.totalCount ?? null}
         />
       ) : null}
-      {showHow ? <HowItWorks place={props.content.footerPlace} /> : null}
       {props.content.services.length > 0 ? (
         <ServiceList services={props.content.services} />
       ) : null}
@@ -182,7 +197,9 @@ export function ShopStorefrontComingSoon(props: ShopStorefrontComingSoonProps) {
           {props.content.displayName}
           {props.content.footerPlace ? ` · ${props.content.footerPlace}` : ""}
         </span>
-        {paysWithMpesa ? <span>M-Pesa ready</span> : null}
+        <nav className={styles.footLinks} aria-label="Shop">
+          <LandingAccountAction className={styles.footLink} />
+        </nav>
       </footer>
     </OrderFrame>
     </ComingSoonOrderProvider>
@@ -233,9 +250,10 @@ function ListNavButton() {
 }
 
 function Wordmark({ name, logoUrl }: { name: string; logoUrl?: string | null }) {
+  const mark = name.trim().charAt(0).toLocaleUpperCase() || "S";
   if (logoUrl?.trim()) {
     return (
-      <a className={styles.wordmark} href="#top" aria-label={name}>
+      <a className={styles.brand} href="#top" aria-label={name}>
         <Image
           src={logoUrl}
           alt=""
@@ -248,7 +266,10 @@ function Wordmark({ name, logoUrl }: { name: string; logoUrl?: string | null }) 
     );
   }
   return (
-    <a className={styles.wordmark} href="#top">
+    <a className={styles.brand} href="#top">
+      <span className={styles.brandMark} aria-hidden>
+        {mark}
+      </span>
       {name}
     </a>
   );
@@ -411,16 +432,12 @@ function PhotoActions({
 
 function Hero({
   content,
-  photos,
-  manager,
-  landing,
-  onPhoto,
+  glance,
+  paysWithMpesa,
 }: {
   content: ComingSoonEditorialContent;
-  photos: ComingSoonEditorialContent["photos"];
-  manager: boolean;
-  landing: LandingContent | null;
-  onPhoto: (slot: ComingSoonPhotoSlot, next: LandingContent) => void;
+  glance: boolean;
+  paysWithMpesa: boolean;
 }) {
   const shopNamed = content.headline.mode === "shop";
   const title = shopNamed
@@ -429,9 +446,9 @@ function Hero({
   const place = content.footerPlace;
   const facts = content.chips.filter((chip) => chip.kind !== "products");
   const whatsApp = content.contactHref?.startsWith("http") ? content.contactHref : null;
-  const tiles = content.heroCells.slice(0, 4);
+  const lede = openingLede(content, paysWithMpesa);
   return (
-    <section className={styles.hero} aria-label={content.displayName}>
+    <section className={cn(styles.hero, !glance && styles.heroSolo)} aria-label={content.displayName}>
       <div className={styles.heroCopy}>
         {place ? (
           <p className={styles.badge}>
@@ -439,17 +456,21 @@ function Hero({
             Opening in {place}
           </p>
         ) : null}
-        <h1 className={styles.title}>{title}</h1>
-        {content.description && content.description !== title ? (
-          <p className={styles.lede}>{content.description}</p>
-        ) : null}
+        <h1 className={cn(styles.title, styles.serif)}>
+          <HeroTitle shopNamed={shopNamed} title={title} lines={content.headline.lines} />
+        </h1>
+        {lede && lede !== title ? <p className={styles.lede}>{lede}</p> : null}
         <div className={styles.actions}>
+          <HeroOrderAction href={whatsApp} />
           {content.shelf.length > 0 ? (
-            <a className={styles.primary} href={`#${SHELF_ID}`}>
-              Browse the shop
+            <a className={glance ? styles.stageGhost : styles.secondary} href={`#${SHELF_ID}`}>
+              See the shop
+            </a>
+          ) : glance ? (
+            <a className={styles.stageGhost} href={`#${HOW_ID}`}>
+              See how it works
             </a>
           ) : null}
-          <HeroOrderAction href={whatsApp} />
         </div>
         {facts.length > 0 ? (
           <ul className={styles.facts}>
@@ -462,36 +483,149 @@ function Hero({
           </ul>
         ) : null}
       </div>
-      {photos.hero ? (
-        <PhotoFrame src={photos.hero} alt={content.displayName} className={styles.heroMedia} sizes="(min-width: 800px) 40vw, 100vw">
-          {manager ? (
-            <PhotoActions slot="cover" url={photos.hero} landing={landing} compact onPhoto={onPhoto} />
-          ) : null}
-        </PhotoFrame>
-      ) : tiles.length > 0 ? (
-        <HeroTiles tiles={tiles} />
+      {glance ? (
+        <TillSlip
+          shopName={content.displayName}
+          items={content.shelf}
+          place={place}
+          paysWithMpesa={paysWithMpesa}
+        />
       ) : null}
     </section>
   );
 }
 
-function HeroTiles({ tiles }: { tiles: ComingSoonEditorialContent["heroCells"] }) {
+function HeroTitle({
+  shopNamed,
+  title,
+  lines,
+}: {
+  shopNamed: boolean;
+  title: string;
+  lines: readonly string[];
+}) {
+  if (shopNamed) {
+    return (
+      <>
+        Everyday essentials, <em>ready when you are.</em>
+      </>
+    );
+  }
+  const words = title.split(/\s+/).filter(Boolean);
+  if (lines.length < 2 && words.length < 4) return title;
+  const accentCount = lines.length > 1 ? lines[lines.length - 1].split(/\s+/).length : Math.ceil(words.length / 2);
+  const lead = words.slice(0, Math.max(1, words.length - accentCount)).join(" ");
+  const accent = words.slice(Math.max(1, words.length - accentCount)).join(" ");
   return (
-    <div className={styles.tiles}>
-      {tiles.map((tile, index) => {
-        const tone = TILE_TONES[index % TILE_TONES.length];
-        return (
-          <article
-            key={`${tile.name}-${index}`}
-            className={cn(styles.tile, index === 1 && styles.tileDown, index === 2 && styles.tileUp)}
-            style={{ background: tone.bg, color: tone.fg }}
-          >
-            <span className={styles.tileLabel}>{tile.name}</span>
-            {tile.price ? <span className={styles.tilePrice}>{tile.price}</span> : null}
-          </article>
-        );
-      })}
-    </div>
+    <>
+      {lead} <em>{accent}</em>
+    </>
+  );
+}
+
+function openingLede(content: ComingSoonEditorialContent, paysWithMpesa: boolean): string {
+  const generic = `${content.displayName} is opening online.`;
+  if (content.description.trim() !== generic) return content.description;
+  const whatsApp = Boolean(content.contactHref?.startsWith("http"));
+  const place = content.footerPlace;
+  if (!whatsApp) return generic;
+  if (paysWithMpesa && place) {
+    return `${generic} Send your list on WhatsApp, pay with M-Pesa, and collect it in ${place}.`;
+  }
+  if (paysWithMpesa) return `${generic} Send your list on WhatsApp and pay with M-Pesa.`;
+  if (place) return `${generic} Send your list on WhatsApp and collect it in ${place}.`;
+  return `${generic} Send your list on WhatsApp.`;
+}
+
+function orderSteps(place: string | null, paysWithMpesa: boolean, hasShelf: boolean) {
+  const collect = place
+    ? `Pay by M-Pesa and collect your order in ${place}.`
+    : "Pay by M-Pesa and collect your order.";
+  const first = hasShelf
+    ? {
+        title: "Pick your items",
+        body: "Add what you need. Your list stays on this page until you send it.",
+      }
+    : {
+        title: "Tell us what you need",
+        body: "Message the shop with your list. Nothing else to install.",
+      };
+  return [
+    first,
+    {
+      title: "Message us on WhatsApp",
+      body: "Send the whole list in one message. We confirm stock and your total.",
+    },
+    paysWithMpesa
+      ? { title: "Pay with M-Pesa", body: collect }
+      : {
+          title: "We confirm the total",
+          body: place ? `We confirm stock, then you collect in ${place}.` : "We confirm stock and how you pay.",
+        },
+  ];
+}
+
+function TillSlip({
+  shopName,
+  items,
+  place,
+  paysWithMpesa,
+}: {
+  shopName: string;
+  items: readonly ComingSoonShelfItem[];
+  place: string | null;
+  paysWithMpesa: boolean;
+}) {
+  const order = useComingSoonOrder();
+  const preview = items.slice(0, 4);
+  const steps = orderSteps(place, paysWithMpesa, preview.length > 0);
+  const rest = items.length - preview.length;
+  return (
+    <aside id={HOW_ID} className={styles.till} aria-label="Order slip">
+      <p className={styles.tillShop}>{shopName}</p>
+      <p className={styles.tillKicker}>Order slip</p>
+      {preview.length > 0 ? (
+        <ul className={styles.tillLines}>
+          {preview.map((item) => (
+            <li key={item.id}>
+              <span className={styles.tillName}>{item.name}</span>
+              {item.price ? <span className={styles.tillPrice}>{item.price}</span> : null}
+              <ShelfOrderControl
+                item={item}
+                quantity={order.quantityOf(item.id)}
+                enabled
+                onAdd={() => order.add(item)}
+                onSet={(next) => order.setQuantity(item.id, next)}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <ol className={styles.tillSteps}>
+          {steps.map((step, index) => (
+            <li key={step.title}>
+              <span>{index + 1}</span>
+              <div>
+                <strong>{step.title}</strong>
+                <span>{step.body}</span>
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className={styles.tillFoot}>
+        {preview.length > 0
+          ? "Add what you need. The list stays on this page until you send it."
+          : "Send the whole list in one WhatsApp message."}
+        {paysWithMpesa ? " Pay with M-Pesa." : ""}
+        {place ? ` Collect in ${place}.` : ""}
+      </p>
+      {rest > 0 ? (
+        <a className={styles.tillMore} href={`#${SHELF_ID}`}>
+          {rest === 1 ? "1 more in the shop" : `${rest} more in the shop`}
+        </a>
+      ) : null}
+    </aside>
   );
 }
 
@@ -499,13 +633,13 @@ function HeroOrderAction({ href }: { href: string | null }) {
   const order = useComingSoonOrder();
   if (order.lines.length > 0) {
     return (
-      <button type="button" className={styles.secondary} onClick={() => order.setOpen(true)}>
+      <button type="button" className={styles.gold} onClick={() => order.setOpen(true)}>
         Send the list
       </button>
     );
   }
   if (!href) return null;
-  return <ShopContact href={href} label="Order on WhatsApp" kind="secondary" />;
+  return <ShopContact href={href} label="Order on WhatsApp" kind="gold" />;
 }
 
 function Shelf({
@@ -686,31 +820,6 @@ function ShelfStatus({
   return null;
 }
 
-function HowItWorks({ place }: { place: string | null }) {
-  const collect = place
-    ? `Pay by M-Pesa and collect your order in ${place}.`
-    : "Pay by M-Pesa and collect your order.";
-  const steps = [
-    { title: "Pick your items", body: "Add what you need. Your list stays on this page until you send it." },
-    { title: "Message us on WhatsApp", body: "Send the whole list in one message. We confirm stock and your total." },
-    { title: "Pay with M-Pesa", body: collect },
-  ];
-  return (
-    <section id={HOW_ID} className={styles.block} aria-labelledby="how-heading">
-      <h2 id="how-heading">Order in three steps</h2>
-      <ol className={styles.steps}>
-        {steps.map((step, index) => (
-          <li key={step.title} className={styles.step}>
-            <span className={styles.stepNo}>{index + 1}</span>
-            <h3>{step.title}</h3>
-            <p>{step.body}</p>
-          </li>
-        ))}
-      </ol>
-    </section>
-  );
-}
-
 function ServiceList({ services }: { services: ComingSoonEditorialContent["services"] }) {
   return (
     <section id={SERVICES_ID} className={styles.block} aria-labelledby="services-heading">
@@ -811,10 +920,10 @@ function Visit({
 }) {
   const place = content.footerPlace;
   const heading = content.visitTitle || (place ? `Find us in ${place}` : content.address || content.displayName);
-  const action = content.contactHref?.startsWith("http")
-    ? "Chat on WhatsApp"
-    : content.ctaLabel || content.contactLabel;
-  const detail = [content.address, content.hours].filter((line) => line && line !== heading);
+  const whatsApp = content.contactHref?.startsWith("http");
+  const action = whatsApp ? "Chat on WhatsApp" : content.ctaLabel || content.contactLabel;
+  const prompt = whatsApp ? "Have a question about stock or collection? Chat with us on WhatsApp." : null;
+  const detail = [prompt, content.address, content.hours].filter((line) => line && line !== heading);
   return (
     <section id={VISIT_ID} className={styles.visit} aria-labelledby="visit-heading">
       <div className={styles.visitBand}>

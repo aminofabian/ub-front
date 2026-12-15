@@ -2,8 +2,8 @@ import type { CSSProperties } from "react";
 
 import { pickReadableTextColor } from "@/lib/branding-color-presets";
 
-const DEFAULT_PRIMARY = "#0D9488";
-const DEFAULT_ACCENT = "#14B8A6";
+const DEFAULT_PRIMARY = "#0B4A33";
+const DEFAULT_ACCENT = "#F0B54C";
 
 /** Fixed neutrals — body copy and surfaces stay readable on any brand primary. */
 const NEUTRAL_INK = "#1a1814";
