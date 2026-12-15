@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useMediaLg } from "@/hooks/use-media-lg";
 
 /**
- * Receive-stock lines layout. Shelf is the picture-tile grid, ledger is the
+ * Receive-stock lines layout. Shelf is the product-tile grid, ledger is the
  * spreadsheet table. Ledger only applies at lg+ — phones keep the shelf cards.
  * Preference is per browser.
  */

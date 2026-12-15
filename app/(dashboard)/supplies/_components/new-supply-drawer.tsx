@@ -2433,7 +2433,7 @@ export function NewSupplyDrawer({
                       ) : (
                         <>
                           {!receiveIsLedger ? (
-                            <div className="grid min-h-0 flex-1 content-start gap-1.5 overflow-auto p-2 lg:auto-rows-max lg:grid-cols-[repeat(auto-fit,minmax(9rem,1fr))] lg:gap-2 lg:p-2.5">
+                            <div className="grid min-h-0 flex-1 content-start items-start justify-start gap-2 overflow-auto p-2 lg:auto-rows-max lg:grid-cols-[repeat(auto-fill,minmax(12.75rem,14.5rem))] lg:gap-2.5 lg:p-2.5">
                             {visibleRows.map((row) => {
                               const p = linePayload(row);
                               const pack = rowPack(row);
@@ -2628,6 +2628,7 @@ export function NewSupplyDrawer({
                                       row={row}
                                       label={rowLabel(row)}
                                       barcode={rowBarcode(row)}
+                                      sku={rowSku(row)}
                                       thumbUrl={posTileThumbUrl(
                                         rowLabel(row),
                                         row.item?.thumbnailUrl ??

@@ -1,8 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import type { ReactNode } from "react";
-import { Package, Trash2 } from "lucide-react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Info, Package, Plus, Trash2, X } from "lucide-react";
 
 import type { ItemLinkPackOfferRecord } from "@/lib/api";
 import type { ItemSummaryRecord } from "@/lib/api";
@@ -36,6 +36,7 @@ type SupplyShelfTileProps = {
   row: DraftLineRow;
   label: string;
   barcode: string;
+  sku?: string | null;
   thumbUrl?: string | null;
   busy: boolean;
   canSetSellPrice: boolean;
@@ -77,6 +78,50 @@ function initialOf(label: string): string {
   return (label.trim().slice(0, 1) || "?").toUpperCase();
 }
 
+function stepQty(raw: string, delta: number): string {
+  const n = Number(raw.trim().replace(/,/g, ""));
+  const base = Number.isFinite(n) && n > 0 ? n : 0;
+  const next = Math.round((base + delta) * 10000) / 10000;
+  if (next <= 0) return "";
+  return Number.isInteger(next) ? String(next) : String(next);
+}
+
+function moneyLabel(n: number | null): string {
+  if (n == null || !Number.isFinite(n)) return "—";
+  return n.toLocaleString("en-KE", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function ShelfBarcode({ value }: { value: string }) {
+  const bars = useMemo(() => {
+    const seed = value.replace(/\s+/g, "") || "000000000000";
+    return Array.from(seed)
+      .slice(0, 28)
+      .map((ch) => {
+        const n = ch.charCodeAt(0);
+        return { width: (n % 3) + 1, height: 62 + (n % 38) };
+      });
+  }, [value]);
+  return (
+    <div className="border border-border bg-background px-2 py-1.5">
+      <div className="flex h-7 items-end justify-center gap-px overflow-hidden" aria-hidden>
+        {bars.map((bar, index) => (
+          <span
+            key={index}
+            className="block shrink-0 bg-foreground"
+            style={{ width: `${bar.width}px`, height: `${bar.height}%` }}
+          />
+        ))}
+      </div>
+      <p className="mt-1 truncate text-center font-mono text-[10px] font-semibold tracking-[0.14em] text-foreground">
+        {value}
+      </p>
+    </div>
+  );
+}
+
 function ShelfField({
   label,
   children,
@@ -86,7 +131,7 @@ function ShelfField({
 }) {
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="px-0.5 text-[9px] font-bold uppercase tracking-[0.06em] text-muted-foreground">
+      <span className="px-0.5 text-[9px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
         {label}
       </span>
       {children}
@@ -95,14 +140,15 @@ function ShelfField({
 }
 
 /**
- * Dense shelf tile for receiving on a wide screen: a full-width photo, a fixed
- * name/stock block, then a 2×2 field grid. The same structure on every tile
- * keeps rows and the field edges aligned.
+ * Product tile in the receive grid. The front is the photo, the name, and the
+ * receive fields. The back, opened like a cashier tile, shows the barcode,
+ * stock, and a quantity you can type — including a large count.
  */
 export function SupplyShelfTile({
   row,
   label,
   barcode,
+  sku = null,
   thumbUrl = null,
   busy,
   canSetSellPrice,
@@ -135,75 +181,55 @@ export function SupplyShelfTile({
   onFocusCost,
   onFocusRetail,
 }: SupplyShelfTileProps) {
-  const hasQty = qty != null && qty > 0;
+  const [flipped, setFlipped] = useState(false);
+  const hasBarcode = barcode !== "—";
+  const code = hasBarcode ? barcode : sku && sku !== "—" ? sku : null;
+  const receiving = qty != null && qty > 0 ? formatQtyValue(qty) : "0";
 
   return (
     <article
       className={cn(
-        "group relative flex min-w-0 flex-col overflow-hidden border border-border bg-card",
-        "transition-[border-color,box-shadow] duration-150",
-        isReady
-          ? "border-primary/45 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--primary)_22%,transparent)]"
-          : "hover:border-foreground/20",
+        "pos-flip-wrap group relative flex min-w-0 flex-col overflow-hidden border border-border bg-card",
+        "transition-[border-color] duration-150",
+        isReady ? "border-primary/45" : "hover:border-foreground/20",
       )}
     >
       <div
+        className={cn("flex min-w-0 flex-col", flipped && "invisible")}
+        aria-hidden={flipped}
+      >
+      <div
         className={cn(
-          "relative aspect-[16/10] w-full overflow-hidden border-b border-border/60",
+          "relative aspect-[5/4] w-full overflow-hidden",
           thumbUrl
-            ? "bg-muted/20"
+            ? "bg-muted/30"
             : "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,white)]",
         )}
       >
         {thumbUrl ? (
-          <span className="absolute inset-0 m-1.5">
-            <Image
-              src={thumbUrl}
-              alt=""
-              fill
-              sizes="(max-width: 1280px) 16vw, 200px"
-              className="object-contain"
-              unoptimized
-            />
-          </span>
+          <Image
+            src={thumbUrl}
+            alt=""
+            fill
+            sizes="220px"
+            className="object-contain p-2"
+            unoptimized
+          />
         ) : (
           <span
-            className="absolute inset-0 flex items-center justify-center text-[2.4rem] font-normal leading-none text-[color-mix(in_srgb,var(--pos-primary,#0f766e)_50%,transparent)]"
-            style={{
-              fontFamily:
-                'var(--font-cormorant), Georgia, "Times New Roman", serif',
-            }}
+            className="absolute inset-0 flex items-center justify-center text-[2rem] font-semibold text-[color-mix(in_srgb,var(--pos-primary,#0f766e)_45%,transparent)]"
             aria-hidden
           >
             {initialOf(label)}
           </span>
         )}
-
         {isReady ? (
-          <span className="absolute left-1.5 top-1.5 bg-primary px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.06em] text-primary-foreground">
+          <span className="absolute bottom-1.5 right-1.5 bg-primary px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.04em] text-primary-foreground">
             Ready
           </span>
         ) : null}
-
-        {hasQty && packMode == null ? (
-          <span className="absolute bottom-1.5 left-1.5 bg-foreground/85 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-background">
-            ×{formatQtyValue(qty)}
-          </span>
-        ) : null}
-
-        <button
-          type="button"
-          className="absolute right-1.5 top-1.5 flex size-6 items-center justify-center border border-border/60 bg-background/90 text-muted-foreground opacity-0 shadow-sm transition-[opacity,color,background-color] hover:border-destructive/40 hover:bg-destructive hover:text-destructive-foreground focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
-          disabled={busy}
-          aria-label={`Remove ${label}`}
-          title="Remove line"
-          onClick={onRemove}
-        >
-          <Trash2 className="size-3.5" />
-        </button>
       </div>
-
-      <div className="flex min-h-0 flex-1 flex-col gap-1.5 p-2">
+      <div className="flex min-w-0 flex-col gap-1.5 p-2">
         <div className="min-w-0">
           {row.source === "adhoc" ? (
             <ProductPickCell
@@ -215,66 +241,72 @@ export function SupplyShelfTile({
             />
           ) : (
             <p
-              className="line-clamp-2 min-h-[2.2em] break-words text-[12px] font-semibold leading-tight tracking-tight text-foreground"
+              className="line-clamp-2 min-h-[2.2em] text-[13px] font-semibold leading-tight text-foreground"
               title={label}
             >
               {label}
             </p>
           )}
-          <p
-            className="mt-0.5 flex min-w-0 items-center gap-1 truncate text-[10px] tabular-nums text-muted-foreground"
-            title={barcode !== "—" ? barcode : undefined}
-          >
+          <p className="mt-0.5 truncate text-[10px] tabular-nums text-muted-foreground">
             {stock != null ? (
               <>
-                <Package className="size-2.5 shrink-0 opacity-60" aria-hidden />
                 <span
                   className={cn(
-                    stock <= 0 &&
-                      "font-semibold text-red-700 dark:text-red-300",
+                    stock <= 0 && "font-semibold text-red-700 dark:text-red-300",
                   )}
                 >
-                  {formatQtyValue(stock)}
+                  {formatQtyValue(stock)} on hand
                 </span>
                 {stockAfter != null && qty != null ? (
                   <span className="font-semibold text-primary">
+                    {" "}
                     → {formatQtyValue(stockAfter)}
                   </span>
                 ) : null}
-                {barcode !== "—" ? (
-                  <span className="truncate opacity-70">· {barcode}</span>
-                ) : null}
               </>
-            ) : barcode !== "—" ? (
-              barcode
-            ) : null}
+            ) : (
+              "Stock unknown"
+            )}
           </p>
         </div>
-
-        <div className="mt-auto grid grid-cols-2 gap-1 border-t border-border/50 pt-1.5">
-          <ShelfField label="Qty">
-            <SupplyQtyCell
-              compact
-              quiet
-              value={row.qtyStr}
-              onChange={onQtyChange}
-              onUnitCostChange={onUnitChange}
-              disabled={busy}
-              isReady={isReady}
-              packDefaults={packDefaults}
-              packSkuHint={packSkuHint}
-              initialPackPrice={packMode ? row.unitStr : null}
-              knownEachPrice={packMode ? null : row.unitStr}
-              packMode={packMode}
-              onPackModeChange={onPackModeChange}
-              savedOptions={savedOptions}
-              onPackOptionIdChange={onPackOptionIdChange}
-              onPackModalOpenChange={onPackModalOpenChange}
-              canSavePackOption={canSavePackOption}
-              onEnterCost={onFocusCost}
-              onEnterNext={onQtyEnterNext}
-            />
-          </ShelfField>
+        <div className="flex items-end gap-1">
+          <div className="min-w-0 flex-1">
+            <ShelfField label="Qty">
+              <SupplyQtyCell
+                compact
+                quiet
+                value={row.qtyStr}
+                onChange={onQtyChange}
+                onUnitCostChange={onUnitChange}
+                disabled={busy}
+                isReady={isReady}
+                packDefaults={packDefaults}
+                packSkuHint={packSkuHint}
+                initialPackPrice={packMode ? row.unitStr : null}
+                knownEachPrice={packMode ? null : row.unitStr}
+                packMode={packMode}
+                onPackModeChange={onPackModeChange}
+                savedOptions={savedOptions}
+                onPackOptionIdChange={onPackOptionIdChange}
+                onPackModalOpenChange={onPackModalOpenChange}
+                canSavePackOption={canSavePackOption}
+                onEnterCost={onFocusCost}
+                onEnterNext={onQtyEnterNext}
+              />
+            </ShelfField>
+          </div>
+          <button
+            type="button"
+            className="mb-0.5 flex size-7 shrink-0 items-center justify-center bg-foreground text-background disabled:opacity-40"
+            disabled={busy}
+            aria-label={`Add one ${label}`}
+            title="Add one. Type the field for a large quantity."
+            onClick={() => onQtyChange(stepQty(row.qtyStr, 1))}
+          >
+            <Plus className="size-3.5" aria-hidden />
+          </button>
+        </div>
+        <div className="grid grid-cols-2 gap-1">
           <ShelfField label="Cost">
             <SupplyCostCell
               compact
@@ -285,19 +317,6 @@ export function SupplyShelfTile({
               referenceCost={referenceCost}
               packMode={packMode}
               unitEach={unitCost}
-              onEnterNext={onFocusRetail}
-            />
-          </ShelfField>
-          <ShelfField label="Total">
-            <SupplyLineTotalCell
-              compact
-              quiet
-              total={lineTotal}
-              qty={qty}
-              unitCost={unitCost}
-              isReady={isReady}
-              disabled={busy}
-              onUnitCostChange={onUnitChange}
               onEnterNext={onFocusRetail}
             />
           </ShelfField>
@@ -316,6 +335,162 @@ export function SupplyShelfTile({
               onEnterNext={onQtyEnterNext}
             />
           </ShelfField>
+          <div className="col-span-2">
+            <ShelfField label="Total">
+              <SupplyLineTotalCell
+                compact
+                quiet
+                total={lineTotal}
+                qty={qty}
+                unitCost={unitCost}
+                isReady={isReady}
+                disabled={busy}
+                onUnitCostChange={onUnitChange}
+                onEnterNext={onFocusRetail}
+              />
+            </ShelfField>
+          </div>
+        </div>
+      </div>
+      <button
+        type="button"
+        className="absolute left-1.5 top-1.5 z-20 inline-flex size-6 items-center justify-center bg-background/90 text-foreground shadow-sm"
+        aria-label={`Details and barcode for ${label}`}
+        aria-expanded={flipped}
+        title="Details and barcode"
+        onClick={() => setFlipped(true)}
+      >
+        <Info className="size-3.5" aria-hidden />
+      </button>
+      <button
+        type="button"
+        className="absolute right-1.5 top-1.5 z-20 flex size-6 items-center justify-center bg-background/90 text-muted-foreground opacity-0 transition-opacity hover:bg-destructive hover:text-destructive-foreground focus-visible:opacity-100 group-focus-within:opacity-100 group-hover:opacity-100"
+        disabled={busy}
+        aria-label={`Remove ${label}`}
+        title="Remove line"
+        onClick={onRemove}
+      >
+        <Trash2 className="size-3.5" />
+      </button>
+      </div>
+
+      <div
+        className="pos-flip-back overflow-auto"
+        data-open={flipped ? "true" : "false"}
+        aria-hidden={!flipped}
+      >
+        <div className="flex h-full min-h-0 flex-col bg-card">
+          <div className="flex items-start justify-between gap-2 border-b border-border bg-primary px-2 py-1.5 text-primary-foreground">
+            <p className="line-clamp-2 min-w-0 text-[12px] font-semibold leading-tight">
+              {label}
+            </p>
+            <button
+              type="button"
+              className="inline-flex size-6 shrink-0 items-center justify-center border border-primary-foreground/40"
+              aria-label="Close product details"
+              onClick={() => setFlipped(false)}
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          </div>
+          <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-auto p-2">
+            {code ? (
+              <ShelfBarcode value={code} />
+            ) : (
+              <p className="border border-dashed border-border px-2 py-2 text-center text-[11px] text-muted-foreground">
+                No barcode
+              </p>
+            )}
+            {hasBarcode && sku && sku !== "—" && sku !== barcode ? (
+              <p className="truncate text-[10px] text-muted-foreground">
+                SKU <span className="font-mono text-foreground">{sku}</span>
+              </p>
+            ) : null}
+            <dl className="grid grid-cols-2 gap-x-2 gap-y-1 text-[11px]">
+              <div>
+                <dt className="text-[9px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  On hand
+                </dt>
+                <dd className="font-semibold tabular-nums">
+                  {stock != null ? formatQtyValue(stock) : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[9px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  After
+                </dt>
+                <dd className="font-semibold tabular-nums text-primary">
+                  {stockAfter != null && qty != null ? formatQtyValue(stockAfter) : "—"}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[9px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  Cost
+                </dt>
+                <dd className="font-mono tabular-nums">{moneyLabel(unitCost)}</dd>
+              </div>
+              <div>
+                <dt className="text-[9px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  Sell
+                </dt>
+                <dd className="font-mono tabular-nums">
+                  {row.sellPriceStr.trim() || "—"}
+                  {sellUnitLabel ? ` / ${sellUnitLabel}` : ""}
+                </dd>
+              </div>
+            </dl>
+            {packSkuHint ? (
+              <p className="flex items-center gap-1 text-[10px] text-muted-foreground">
+                <Package className="size-3 shrink-0" aria-hidden />
+                {packSkuHint}
+              </p>
+            ) : null}
+            <div className="mt-auto border-t border-border pt-2">
+              <label className="block">
+                <span className="text-[9px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                  Receiving
+                </span>
+                <input
+                  value={row.qtyStr}
+                  disabled={busy}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="0"
+                  aria-label={`Quantity received for ${label}`}
+                  onChange={(event) =>
+                    onQtyChange(event.target.value.replace(/[^0-9.]/g, ""))
+                  }
+                  onFocus={(event) => event.currentTarget.select()}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      onFocusCost?.();
+                      setFlipped(false);
+                    }
+                  }}
+                  className="mt-1 h-10 w-full border border-border bg-background px-2 text-lg font-semibold tabular-nums text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                />
+              </label>
+              <p className="mt-1 text-[10px] tabular-nums text-muted-foreground">
+                {receiving} on this delivery
+                {lineTotal != null ? ` · ${moneyLabel(lineTotal)} KES` : ""}
+              </p>
+              <div className="mt-1.5 flex gap-1">
+                {[1, 10, 100].map((step) => (
+                  <button
+                    key={step}
+                    type="button"
+                    disabled={busy}
+                    className="h-7 flex-1 border border-border text-[11px] font-semibold tabular-nums hover:bg-muted"
+                    onClick={() => onQtyChange(stepQty(row.qtyStr, step))}
+                  >
+                    +{step}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </article>

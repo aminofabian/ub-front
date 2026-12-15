@@ -400,7 +400,7 @@ export function SupplyLinesToolbar({
                 aria-pressed={active}
                 title={
                   opt.id === "shelf"
-                    ? "Shelves of product tiles"
+                    ? "Product tiles"
                     : "Spreadsheet list for dense catalogs"
                 }
                 onClick={() => onLayoutChange(opt.id)}
