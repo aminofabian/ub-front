@@ -12,15 +12,13 @@ import { resolvePostAuthDestination } from "@/lib/post-auth-destination";
 
 type Door = {
   href: string;
-  title: string;
-  detail: string;
+  label: string;
   signedIn: boolean;
 };
 
 const SIGNED_OUT: Door = {
   href: LANDING_STAFF_LOGIN_HREF,
-  title: "Shop or cashier",
-  detail: "Staff sign in",
+  label: "Staff",
   signedIn: false,
 };
 
@@ -52,8 +50,7 @@ export function ComingSoonStaffDoor() {
 
   return (
     <a className={styles.staffDoor} href={door.href} onClick={onClick}>
-      <span className={styles.staffDoorTitle}>{door.title}</span>
-      <span className={styles.staffDoorDetail}>{door.detail}</span>
+      {door.label}
     </a>
   );
 }
@@ -64,7 +61,7 @@ async function loadStaffDoor(): Promise<Door> {
     const business = await fetchBusiness({ toast: false }).catch(() => null);
     const href = resolvePostAuthDestination(me, APP_ROUTES.business, business);
     if (isShopperPath(href)) return SIGNED_OUT;
-    return { href, signedIn: true, ...staffDoorCopy(href) };
+    return { href, signedIn: true, label: staffDoorLabel(href) };
   } catch {
     return SIGNED_OUT;
   }
@@ -74,12 +71,12 @@ function isShopperPath(href: string): boolean {
   return href === "/" || href.startsWith("/shop");
 }
 
-function staffDoorCopy(href: string): { title: string; detail: string } {
+function staffDoorLabel(href: string): string {
   if (href.startsWith(APP_ROUTES.cashier) || href.startsWith(APP_ROUTES.shifts)) {
-    return { title: "Open the cashier", detail: "Clock in, then sell" };
+    return "Open the cashier";
   }
   if (href.startsWith(APP_ROUTES.business) || href.startsWith(APP_ROUTES.overview)) {
-    return { title: "Open the shop", detail: "Business" };
+    return "Open the shop";
   }
-  return { title: "Open your work", detail: "Staff" };
+  return "Open your work";
 }
