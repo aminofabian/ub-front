@@ -12,6 +12,7 @@ import type { SupplyPackMode } from "@/lib/supply-pack-math";
 import { ProductPickCell } from "./product-pick-cell";
 import {
   SupplyCostCell,
+  SupplyExpiryCell,
   SupplyLineTotalCell,
   SupplyQtyCell,
 } from "./supply-line-metric-cells";
@@ -68,6 +69,11 @@ type SupplyShelfTileProps = {
   onQtyEnterNext?: () => void;
   onFocusCost?: () => void;
   onFocusRetail?: () => void;
+  expiry?: string;
+  lot?: string;
+  receivedYmd?: string;
+  onExpiryChange?: (value: string) => void;
+  onLotChange?: (value: string) => void;
 };
 
 function formatQtyValue(n: number): string {
@@ -180,6 +186,11 @@ export function SupplyShelfTile({
   onQtyEnterNext,
   onFocusCost,
   onFocusRetail,
+  expiry = "",
+  lot = "",
+  receivedYmd = "",
+  onExpiryChange,
+  onLotChange,
 }: SupplyShelfTileProps) {
   const [flipped, setFlipped] = useState(false);
   const hasBarcode = barcode !== "—";
@@ -444,6 +455,32 @@ export function SupplyShelfTile({
                 <Package className="size-3 shrink-0" aria-hidden />
                 {packSkuHint}
               </p>
+            ) : null}
+            {onExpiryChange ? (
+              <div className="border-t border-border pt-2">
+                <SupplyExpiryCell
+                  value={expiry}
+                  onChange={onExpiryChange}
+                  disabled={busy}
+                  baseYmd={receivedYmd}
+                  label="Expires"
+                />
+                <label className="mt-1.5 block">
+                  <span className="text-[9px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">
+                    Lot
+                  </span>
+                  <input
+                    value={lot}
+                    disabled={busy}
+                    maxLength={64}
+                    autoComplete="off"
+                    placeholder="Lot no."
+                    aria-label={`Lot number for ${label}`}
+                    onChange={(event) => onLotChange?.(event.target.value)}
+                    className="mt-0.5 h-8 w-full border border-border bg-background px-2 font-mono text-[12px] text-foreground outline-none placeholder:font-sans focus-visible:ring-2 focus-visible:ring-primary/40"
+                  />
+                </label>
+              </div>
             ) : null}
             <div className="mt-auto border-t border-border pt-2">
               <label className="block">

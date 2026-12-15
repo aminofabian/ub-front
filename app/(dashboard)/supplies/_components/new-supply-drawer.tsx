@@ -136,7 +136,10 @@ import {
   SupplyShelfPriceCell,
   type ShelfPriceHint,
 } from "./supply-shelf-price-cell";
-import { SupplyDrawerSummaryPanel } from "./supply-drawer-summary";
+import {
+  SupplyDrawerSummaryPanel,
+  type SupplySlipLine,
+} from "./supply-drawer-summary";
 import { SupplyReceiptDrawer } from "./supply-receipt-drawer";
 import { formatSupplyMoneyCompact } from "./supplies-shared";
 
@@ -162,6 +165,7 @@ function focusNsdField(rowKey: string, field: NsdField) {
     // that is actually on screen.
     const root =
       Array.from(roots).find((node) => node.offsetParent !== null) ?? roots[0];
+    root.scrollIntoView({ block: "nearest" });
     const el = root.querySelector(`[data-nsd-${field}]`) as HTMLElement | null;
     if (!el) {
       return;
@@ -1522,6 +1526,43 @@ export function NewSupplyDrawer({
     };
   }, [rows]);
 
+  const slipLines = useMemo((): SupplySlipLine[] => {
+    const lines: SupplySlipLine[] = [];
+    for (const row of rows) {
+      const pack = rowPack(row);
+      const entry = supplyEntryQty(row.qtyStr, pack);
+      if (entry == null) continue;
+      const total = supplyLineTotal(row.qtyStr, row.unitStr, pack);
+      const unit = pack ? parseNonNeg(row.unitStr) : supplyUnitCost(row.unitStr, pack);
+      const noun = pack ? supplyPackUnitLabel(pack) : "each";
+      const exp = row.expiry.trim();
+      lines.push({
+        key: row.key,
+        label: rowLabel(row),
+        thumbUrl: posTileThumbUrl(
+          rowLabel(row),
+          row.item?.thumbnailUrl ?? row.link?.thumbnailUrl,
+        ),
+        qtyLabel: Number.isInteger(entry) ? String(entry) : entry.toFixed(2),
+        unitLabel: unit != null ? `${unit.toFixed(2)} / ${noun}` : "—",
+        totalLabel:
+          total != null
+            ? total.toLocaleString("en-KE", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })
+            : "—",
+        ready: linePayload(row) != null,
+        expiryLabel: exp.length >= 8 ? exp : null,
+      });
+    }
+    return lines;
+  }, [rows]);
+
+  const focusSlipLine = useCallback((key: string) => {
+    focusNsdField(key, "qty");
+  }, []);
+
   // Pack lines always price sell per pack. Lift a leftover each price (15 next
   // to a 430 tray) so the field, margin, and sell total stay in one unit.
   const packSellHealKey = rows
@@ -2271,7 +2312,7 @@ export function NewSupplyDrawer({
               />
             </div>
           ) : (
-            <div className="grid min-h-0 flex-1 gap-2 lg:grid-cols-[minmax(0,1fr)_min(14rem,22%)] lg:items-stretch">
+            <div className="grid min-h-0 flex-1 gap-2 lg:grid-cols-[minmax(0,1fr)_minmax(15.5rem,18rem)] lg:items-stretch">
               <div className="flex min-h-0 min-w-0 flex-col gap-2">
                 <DeliverySetupSection
                   layout="strip"
@@ -2729,6 +2770,27 @@ export function NewSupplyDrawer({
                                       }
                                       onFocusRetail={() =>
                                         focusNsdField(row.key, "retail")
+                                      }
+                                      expiry={row.expiry}
+                                      lot={row.lot ?? ""}
+                                      receivedYmd={receivedYmd}
+                                      onExpiryChange={(value) =>
+                                        setRows((prev) =>
+                                          prev.map((r) =>
+                                            r.key === row.key
+                                              ? { ...r, expiry: value }
+                                              : r,
+                                          ),
+                                        )
+                                      }
+                                      onLotChange={(value) =>
+                                        setRows((prev) =>
+                                          prev.map((r) =>
+                                            r.key === row.key
+                                              ? { ...r, lot: value }
+                                              : r,
+                                          ),
+                                        )
                                       }
                                     />
                                   </div>
@@ -3261,15 +3323,17 @@ export function NewSupplyDrawer({
             </div>
 
             <SupplyDrawerSummaryPanel
-              className="hidden h-full min-h-0 lg:flex lg:sticky lg:top-0"
+              className="hidden h-full min-h-0 lg:flex"
               supplierName={supplier?.name ?? null}
               branchName={selectedBranchName}
+              lines={slipLines}
               lineStats={lineStats}
               estimatedProfit={estimatedProfit}
               extrasTotal={extrasTotal}
               canPost={canPost}
               currency={currency}
               onEditExtras={focusExtraCosts}
+              onOpenLine={focusSlipLine}
             />
           </div>
           )}
