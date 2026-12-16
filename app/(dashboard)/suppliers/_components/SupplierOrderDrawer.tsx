@@ -903,7 +903,7 @@ export function SupplierOrderDrawer({
                         {line.evidence}
                       </p>
                       <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        Usual purchase {toNumber(line.historicalAvgQty)} ·{" "}
+                        Usual purchase {Math.ceil(toNumber(line.historicalAvgQty))} ·{" "}
                         {line.purchaseCount} past purchase
                         {line.purchaseCount === 1 ? "" : "s"} ·{" "}
                         {toNumber(line.inboundQty)} on open orders
@@ -916,7 +916,7 @@ export function SupplierOrderDrawer({
                       className="px-2 py-2 text-right tabular-nums"
                       title={
                         line.estimatedReorderLevel
-                          ? "Estimated from the average of this supplier's recent purchases"
+                          ? "Estimated at half the average of this supplier's recent purchases (rounded up)"
                           : undefined
                       }
                     >

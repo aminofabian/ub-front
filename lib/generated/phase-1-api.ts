@@ -38861,7 +38861,7 @@ export interface components {
             lineTotal?: number;
             stockOnHand?: number;
             reorderLevel?: number;
-            /** @description True when reorderLevel was estimated from the usual purchase because no reorder / minimum level is configured. */
+            /** @description True when reorderLevel was estimated as half the usual purchase (rounded up) because no reorder / minimum level is configured. */
             estimatedReorderLevel?: boolean;
             inboundQty?: number;
             historicalAvgQty?: number;
