@@ -131,6 +131,7 @@ import {
 } from "./cashier-cart-drawer";
 import { CashierCartSidePanel } from "./cashier-cart-side-panel";
 import { CashierCounterStage } from "./cashier-counter-stage";
+import { CashierReplenishFlow } from "./cashier-replenish-flow";
 import { CashierTableDialog } from "./cashier-table-dialog";
 import {
   CashierTableRail,
@@ -461,6 +462,8 @@ export type CashierPosLayoutProps = {
   canWriteOrderPad?: boolean;
   /** Path A supplier Order drawer (place PO + WhatsApp). */
   allowSupplierOrder?: boolean;
+  /** Cashier automatic supplier ordering (draft from supplier history and stock). */
+  allowSupplierAutoOrder?: boolean;
   /** Confirm Path A purchase orders from the till. */
   allowOrderConfirm?: boolean;
   /** One-tap Clear sale beside Checkout / Pay (tenant setting). */
@@ -1905,6 +1908,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     allowOrderPad = false,
     canWriteOrderPad = false,
     allowSupplierOrder = false,
+    allowSupplierAutoOrder = false,
     allowOrderConfirm = false,
     allowClearSale = true,
     allowClearAllSales = false,
@@ -4522,21 +4526,31 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       </WhenOpened>
 
       <WhenOpened open={supplierOrderOpen}>
-        <TenantOrderDrawer
-          open={supplierOrderOpen}
-          onOpenChange={(o) => {
-            setSupplierOrderOpen(o);
-            if (!o) window.requestAnimationFrame(() => focusSearch());
-          }}
-          onOpenConfirm={
-            allowOrderConfirm
-              ? () => {
-                  setSupplierOrderOpen(false);
-                  setOrderConfirmOpen(true);
-                }
-              : undefined
-          }
-        />
+        {allowSupplierAutoOrder ? (
+          <CashierReplenishFlow
+            open={supplierOrderOpen}
+            onOpenChange={(o) => {
+              setSupplierOrderOpen(o);
+              if (!o) window.requestAnimationFrame(() => focusSearch());
+            }}
+          />
+        ) : (
+          <TenantOrderDrawer
+            open={supplierOrderOpen}
+            onOpenChange={(o) => {
+              setSupplierOrderOpen(o);
+              if (!o) window.requestAnimationFrame(() => focusSearch());
+            }}
+            onOpenConfirm={
+              allowOrderConfirm
+                ? () => {
+                    setSupplierOrderOpen(false);
+                    setOrderConfirmOpen(true);
+                  }
+                : undefined
+            }
+          />
+        )}
       </WhenOpened>
 
       <CashierOrderConfirmDrawer

@@ -117,6 +117,7 @@ import {
   canOverrideOutOfStockSale,
 } from "@/lib/inventory-access";
 import {
+  canGenerateSupplierOrders,
   canLinkSupplierProducts,
   canWriteSuppliers,
 } from "@/lib/supplier-access";
@@ -594,9 +595,19 @@ export function QuickSaleWorkspace({
     Permission.OrderPadWrite,
   );
   /** Path A supplier Order drawer (PO + WhatsApp) — separate from the pad. */
-  const allowSupplierOrder =
+  const allowSupplierOrderDesk =
     hasPermission(me?.permissions, Permission.PurchasingPathAWrite) &&
     featureFlags[POS_CASHIER_CAPABILITY_FLAGS.orderPad] !== false;
+  /**
+   * Cashiers without Path A purchasing write get the automatic reorder flow
+   * (supplier history + stock → draft) when the owner enables it. They are
+   * shown the same "Order" till tool, so the entry is where staff expect it.
+   */
+  const allowSupplierAutoOrder =
+    variant === "cashier" &&
+    canGenerateSupplierOrders(me, business) &&
+    !hasPermission(me?.permissions, Permission.PurchasingPathAWrite);
+  const allowSupplierOrder = allowSupplierOrderDesk || allowSupplierAutoOrder;
   const allowOrderConfirm =
     hasPermission(me?.permissions, Permission.PurchasingPathAWrite) &&
     featureFlags[POS_CASHIER_CAPABILITY_FLAGS.orderConfirm] !== false;
@@ -6354,6 +6365,7 @@ export function QuickSaleWorkspace({
         allowOrderPad={allowOrderPad}
         canWriteOrderPad={canWriteOrderPad}
         allowSupplierOrder={allowSupplierOrder}
+        allowSupplierAutoOrder={allowSupplierAutoOrder}
         allowOrderConfirm={allowOrderConfirm}
         allowClearSale={allowClearSale}
         allowClearAllSales={allowClearAllSales}

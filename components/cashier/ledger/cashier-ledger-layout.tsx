@@ -46,6 +46,7 @@ import { AirtimeQuickAction } from "@/components/airtime/airtime-quick-action";
 import { BarcodeScanner } from "@/components/barcode-scanner";
 import { useDashboard } from "@/components/dashboard-provider";
 import { TenantOrderDrawer } from "@/components/order/tenant-order-drawer";
+import { CashierReplenishFlow } from "@/components/cashier/cashier-replenish-flow";
 import { OrderPadDrawer } from "@/components/order-pad/order-pad-drawer";
 import { PosVariantPicker } from "@/components/cashier/pos-variant-picker";
 import { CashierCartDrawer } from "@/components/cashier/cashier-cart-drawer";
@@ -196,6 +197,7 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
     allowOrderPad = false,
     canWriteOrderPad = false,
     allowSupplierOrder = false,
+    allowSupplierAutoOrder = false,
     allowOrderConfirm = false,
     allowClearSale = true,
     allowClearAllSales = false,
@@ -2100,18 +2102,25 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
         canWrite={canWriteOrderPad}
       />
 
-      <TenantOrderDrawer
-        open={supplierOrderOpen}
-        onOpenChange={setSupplierOrderOpen}
-        onOpenConfirm={
-          allowOrderConfirm
-            ? () => {
-                setSupplierOrderOpen(false);
-                setOrderConfirmOpen(true);
-              }
-            : undefined
-        }
-      />
+      {allowSupplierAutoOrder ? (
+        <CashierReplenishFlow
+          open={supplierOrderOpen}
+          onOpenChange={setSupplierOrderOpen}
+        />
+      ) : (
+        <TenantOrderDrawer
+          open={supplierOrderOpen}
+          onOpenChange={setSupplierOrderOpen}
+          onOpenConfirm={
+            allowOrderConfirm
+              ? () => {
+                  setSupplierOrderOpen(false);
+                  setOrderConfirmOpen(true);
+                }
+              : undefined
+          }
+        />
+      )}
 
       <CashierOrderConfirmDrawer open={orderConfirmOpen} onOpenChange={setOrderConfirmOpen} />
 
