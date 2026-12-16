@@ -1,10 +1,11 @@
 import type { BatchLineFilter } from "@/lib/count-cycle/filter-batch-lines";
 import type { BatchShelf } from "@/lib/count-cycle/group-batch-lines";
+import { shelfIsClear } from "@/lib/count-cycle/count-run";
 import { KioskTicket } from "@/components/ui/kiosk-ticket";
 import { cn } from "@/lib/utils";
 
 import type { CountRowFocus } from "../_hooks/use-count-row-focus";
-import { BatchCountRow } from "./batch-count-row";
+import { BatchCountGridCard, BatchCountRow } from "./batch-count-row";
 import { COUNT_TONE } from "./count-tone";
 
 const EMPTY_COPY: Record<BatchLineFilter, string> = {
@@ -23,6 +24,8 @@ type Props = {
   register: CountRowFocus["register"];
   onCommit: (lineId: string, qty: number) => Promise<boolean>;
   onNext: (lineId: string) => void;
+  display: "list" | "grid";
+  stampId: string | null;
 };
 
 /** The batch walked shelf by shelf, each shelf headed by its category. */
@@ -35,6 +38,8 @@ export function BatchShelfList({
   register,
   onCommit,
   onNext,
+  display,
+  stampId,
 }: Props) {
   if (shelves.length === 0) {
     return (
@@ -46,13 +51,37 @@ export function BatchShelfList({
 
   return (
     <div className={cn("flex flex-col gap-1 pb-2", COUNT_TONE.surface)}>
-      {shelves.map((shelf, index) => (
+      {shelves.map((shelf, index) => {
+        const clear = shelfIsClear(shelf.lines);
+        return (
         <section key={`${shelf.category}-${index}`} aria-label={shelf.category} className="px-3 py-1.5">
           <KioskTicket
             dense
             title={shelf.category}
-            meta={`${shelf.lines.length} ${shelf.lines.length === 1 ? 'product' : 'products'}`}
+            meta={
+              clear ? (
+                <span className="clerk-stamp">Shelf clear</span>
+              ) : (
+                `${shelf.lines.length} ${shelf.lines.length === 1 ? "product" : "products"}`
+              )
+            }
           >
+            {display === "grid" ? (
+              <div className="grid grid-cols-2 gap-2 p-2 sm:grid-cols-3 md:grid-cols-4">
+                {shelf.lines.map((line) => (
+                  <BatchCountGridCard
+                    key={line.lineId}
+                    line={line}
+                    showSystemStock={showSystemStock}
+                    saving={savingLineIds.has(line.lineId)}
+                    inputRef={register(line.lineId)}
+                    onCommit={onCommit}
+                    onNext={onNext}
+                    justLanded={stampId === line.lineId}
+                  />
+                ))}
+              </div>
+            ) : (
             <ul className={cn("divide-y", COUNT_TONE.divide)}>
               {shelf.lines.map((line) => (
                 <li key={line.lineId}>
@@ -63,13 +92,16 @@ export function BatchShelfList({
                     inputRef={register(line.lineId)}
                     onCommit={onCommit}
                     onNext={onNext}
+                    justLanded={stampId === line.lineId}
                   />
                 </li>
               ))}
             </ul>
+            )}
           </KioskTicket>
         </section>
-      ))}
+        );
+      })}
     </div>
   );
 }

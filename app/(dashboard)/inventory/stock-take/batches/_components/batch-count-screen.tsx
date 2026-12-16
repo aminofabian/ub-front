@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { DashboardFeedback } from "@/components/dashboard-page-ui";
@@ -19,9 +20,20 @@ type Props = {
   onFinished: (cycle: CountCycleRecord, batchNumber: number) => void;
 };
 
+const DISPLAY_KEY = "kiosk.batch-count.display";
+
 /** The counting floor for one batch: shelf-ordered list, a box per product, finish pinned. */
 export function BatchCountScreen({ sessionId, onBack, onFinished }: Props) {
-  const { counting, view, register, commit, next, finishBatch } = useBatchCounting(
+  const [display, setDisplay] = useState<"list" | "grid">("list");
+  useEffect(() => {
+    const stored = window.localStorage.getItem(DISPLAY_KEY);
+    if (stored === "grid" || stored === "list") setDisplay(stored);
+  }, []);
+  const onDisplayChange = (next: "list" | "grid") => {
+    setDisplay(next);
+    window.localStorage.setItem(DISPLAY_KEY, next);
+  };
+  const { counting, view, register, commit, next, finishBatch, run } = useBatchCounting(
     sessionId,
     onFinished,
   );
@@ -57,13 +69,7 @@ export function BatchCountScreen({ sessionId, onBack, onFinished }: Props) {
   }
 
   return (
-    <div
-      className={cn(
-        "flex flex-col",
-        "h-[calc(100dvh-var(--shell-bottom-inset,0px)-3.25rem)]",
-        "max-h-[calc(100dvh-var(--shell-bottom-inset,0px)-3.25rem)]",
-      )}
-    >
+    <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0">
         <BatchCountHeader
           batchNumber={batch.batchNumber}
@@ -74,12 +80,19 @@ export function BatchCountScreen({ sessionId, onBack, onFinished }: Props) {
           query={view.query}
           onQueryChange={view.setQuery}
           onBack={onBack}
+          display={display}
+          onDisplayChange={onDisplayChange}
+          streak={run.streak}
+          callout={run.callout}
         />
       </div>
       {counting.error ? (
         <DashboardFeedback kind="error" text={counting.error} className="mx-3 mt-2 shrink-0" />
       ) : null}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div
+        data-count-list
+        className="min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain"
+      >
         <BatchShelfList
           shelves={view.shelves}
           emptyCopy={view.query.trim() ? "No products match that search." : undefined}
@@ -89,6 +102,8 @@ export function BatchCountScreen({ sessionId, onBack, onFinished }: Props) {
           register={register}
           onCommit={commit}
           onNext={next}
+          display={display}
+          stampId={run.stampId}
         />
       </div>
       <div className="shrink-0">

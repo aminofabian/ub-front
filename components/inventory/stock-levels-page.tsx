@@ -16,6 +16,8 @@ import {
   ArrowUp,
   ArrowUpDown,
   Check,
+  LayoutGrid,
+  LayoutList,
   Lock,
   Minus,
   Moon,
@@ -51,6 +53,7 @@ import {
   fetchItemsPage,
   fetchPriceStatusCounts,
   fetchSuppliers,
+  itemListThumbnailUrl,
   patchItem,
   postBatchDecrease,
   postStockIncrease,
@@ -108,12 +111,38 @@ import {
 import { useStockColumnWidths } from "./use-stock-column-widths";
 import { StockPriceListDownload } from "./stock-price-list-download";
 import {
+  sentinelIsNearEnd,
+  stockPageHasMore,
+} from "./stock-levels-paging";
+import { kioskPlaceholderWashClass } from "@/components/cashier/kiosk-listing-styles";
+import { posTileThumbUrl } from "@/lib/pos-tile-thumb";
+import {
   SalesPeriodChip,
   salesSurface,
 } from "@/components/sales/sales-surface";
 import themeStyles from "./stock-board-theme.module.css";
 
 const PAGE_SIZE = 50;
+
+/** Stop requesting pages when the server keeps returning rows we already have. */
+const EMPTY_PAGE_LIMIT = 3;
+
+/**
+ * Nearest ancestor that actually scrolls vertically. The stock table sets
+ * overflow-x, which makes it a scroll container too — skip boxes that only
+ * overflow horizontally so paging follows the dashboard main.
+ */
+function verticalScrollParent(node: HTMLElement | null): HTMLElement | null {
+  let el = node?.parentElement ?? null;
+  while (el && el !== document.body) {
+    const overflowY = getComputedStyle(el).overflowY;
+    const scrollsY =
+      overflowY === "auto" || overflowY === "scroll" || overflowY === "overlay";
+    if (scrollsY && el.scrollHeight > el.clientHeight + 8) return el;
+    el = el.parentElement;
+  }
+  return null;
+}
 
 /** Sort keys shown in the stock toolbar / column headers. */
 type StockSortKey =
@@ -231,6 +260,7 @@ type StockRow = {
   buyPrice: number | null;
   /** Package variants hold stock on a parent SKU, so inline editing is disabled. */
   editable: boolean;
+  thumbnailUrl: string | null;
 };
 
 function toNum(n: number | string | null | undefined): number | null {
@@ -329,6 +359,7 @@ function mapItemToStockRow(
     sellPrice: toNum(item.bundlePrice),
     buyPrice: toNum(item.buyingPrice),
     editable: !item.packageVariant,
+    thumbnailUrl: itemListThumbnailUrl(item),
   };
 }
 
@@ -468,6 +499,16 @@ const stockInk = "text-[var(--order-ink,#15231f)]";
 
 const stockHair =
   "border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)]";
+
+/**
+ * Horizontal pan only. overflow-x:auto otherwise becomes a vertical scrollport
+ * too, and a wheel or finger over the sheet never reaches the page — so the
+ * next-page sentinel stays off screen.
+ */
+const stockTableScroll = cn(
+  sheetStyles.shell,
+  "hidden overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x md:block",
+);
 
 function isOutOfStock(stock: number): boolean {
   return stock <= 0;
@@ -736,6 +777,177 @@ function StockMobileCard({
         </div>
       </button>
     </article>
+  );
+}
+
+type StockDisplayMode = "list" | "grid";
+
+function StockDisplayToggle({
+  value,
+  onChange,
+  size,
+}: {
+  value: StockDisplayMode;
+  onChange: (next: StockDisplayMode) => void;
+  size: "touch" | "compact";
+}) {
+  const touch = size === "touch";
+  const option = (mode: StockDisplayMode, label: string, icon: ReactNode) => {
+    const selected = value === mode;
+    return (
+      <button
+        type="button"
+        aria-pressed={selected}
+        aria-label={label}
+        onClick={() => onChange(mode)}
+        className={cn(
+          "inline-flex items-center justify-center transition-colors",
+          touch ? "h-12 w-11" : "size-7",
+          selected
+            ? "bg-[var(--order-ink,#15231f)] text-[var(--op-bg,#f4f6f0)]"
+            : cn(stockInk, "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_6%,transparent)]"),
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#0f766e)]",
+        )}
+      >
+        {icon}
+      </button>
+    );
+  };
+  return (
+    <div
+      role="group"
+      aria-label="Stock display"
+      className={cn(
+        "inline-flex shrink-0 overflow-hidden rounded-xl border bg-[var(--op-surface)]",
+        stockHair,
+      )}
+    >
+      {option("list", "List", <LayoutList className={touch ? "size-4" : "size-3.5"} aria-hidden />)}
+      {option("grid", "Grid", <LayoutGrid className={touch ? "size-4" : "size-3.5"} aria-hidden />)}
+    </div>
+  );
+}
+
+/** Cashier-style product tile: photo, name, sell price, on-hand qty. */
+function StockGridCard({
+  row,
+  currency,
+  canWrite,
+  canCatalogWrite,
+  onOpenEdit,
+}: StockMobileCardProps) {
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const { out, low, loss } = stockStatusMeta(row);
+  const canEditStock = canWrite && row.editable;
+  const canOpen = canEditStock || canCatalogWrite;
+  const thumb = photoFailed ? null : posTileThumbUrl(row.name, row.thumbnailUrl);
+  const qty = row.stock.toLocaleString("en-KE");
+
+  return (
+    <button
+      type="button"
+      onClick={
+        canOpen
+          ? () => onOpenEdit(canEditStock ? "stock" : "catalog")
+          : undefined
+      }
+      disabled={!canOpen}
+      className={cn(
+        "group flex h-full min-w-0 flex-col overflow-hidden rounded-none border text-left transition-colors",
+        "border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] bg-[var(--op-surface)]",
+        "hover:border-[color-mix(in_srgb,var(--order-ink,#15231f)_22%,transparent)]",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#0f766e)]",
+        "disabled:cursor-default",
+        out && "opacity-70",
+        loss && "bg-[var(--bs-warn-bg,#fffbeb)]",
+      )}
+      aria-label={
+        canOpen
+          ? `Edit ${row.name}, ${qty} in stock, sell ${fmtMoney(row.sellPrice, currency)}`
+          : `${row.name}, ${qty} in stock`
+      }
+    >
+      <span
+        className={cn(
+          "relative block aspect-[4/3] w-full shrink-0 border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]",
+          "bg-[color-mix(in_srgb,var(--op-bg,#f4f6f0)_70%,var(--op-surface))]",
+        )}
+      >
+        {thumb ? (
+          <img
+            src={thumb}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={() => setPhotoFailed(true)}
+            className="absolute inset-0 size-full object-contain p-1.5 motion-safe:transition-transform motion-safe:duration-300 motion-safe:group-hover:scale-[1.04]"
+          />
+        ) : (
+          <span
+            className={cn(
+              "flex size-full items-center justify-center bg-gradient-to-br",
+              kioskPlaceholderWashClass(row.name),
+            )}
+            aria-hidden
+          >
+            <Package className="size-7 opacity-55" strokeWidth={1.5} />
+          </span>
+        )}
+        <span
+          className={cn(
+            "absolute right-1.5 top-1.5 z-[1] inline-flex h-5 min-w-5 items-center justify-center px-1.5 text-[10px] font-semibold tabular-nums",
+            out
+              ? "bg-[var(--bs-bad,#c62835)] text-white"
+              : low
+                ? "bg-[var(--bs-warn,#a66a00)] text-white"
+                : "bg-[#121A16] text-[#F4F1EA]",
+          )}
+        >
+          {qty}
+        </span>
+        {out || low ? (
+          <span
+            className={cn(
+              "absolute bottom-1.5 left-1.5 z-[1] px-1 py-px text-[8px] font-semibold uppercase tracking-wide",
+              out
+                ? "bg-[var(--order-ink,#15231f)] text-[var(--op-bg,#f4f6f0)]"
+                : "bg-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,var(--op-surface))] text-[var(--order-ink,#15231f)]",
+            )}
+          >
+            {out ? "Out" : "Low"}
+          </span>
+        ) : null}
+      </span>
+      <span className="flex min-h-[4.25rem] flex-1 flex-col justify-center gap-0.5 px-2 pb-2 pt-1.5">
+        <span
+          className={cn(
+            "line-clamp-2 text-left text-[12px] font-semibold leading-snug sm:text-[13px]",
+            stockInk,
+          )}
+        >
+          {row.name}
+        </span>
+        {row.shelfName || row.categoryName ? (
+          <span className={cn("truncate text-[10px]", stockMute)}>
+            {[row.shelfName, row.categoryName].filter(Boolean).join(" · ")}
+          </span>
+        ) : null}
+        <span className="flex items-baseline justify-between gap-1">
+          <span className={cn("truncate font-mono text-[12px] font-semibold tabular-nums", stockInk)}>
+            {fmtMoney(row.sellPrice, currency)}
+          </span>
+          {loss ? (
+            <span className="shrink-0 text-[9px] font-semibold uppercase tracking-[0.06em] text-[var(--bs-warn,#a16207)]">
+              Loss
+            </span>
+          ) : row.buyPrice != null ? (
+            <span className={cn("shrink-0 text-[10px] tabular-nums", stockMute)}>
+              {fmtMoney(row.buyPrice, currency)}
+            </span>
+          ) : null}
+        </span>
+      </span>
+    </button>
   );
 }
 
@@ -1510,7 +1722,7 @@ function StockSkeletonBlock({ rows }: { rows: number }) {
         ))}
       </div>
 
-      <div className={cn(sheetStyles.shell, "hidden md:block overflow-x-auto")}>
+      <div className={cn(sheetStyles.shell, stockTableScroll)}>
         <table
           className="table-fixed border-collapse"
           style={{ width: "var(--stock-table-min-width)" }}
@@ -1600,6 +1812,17 @@ export function StockLevelsPage() {
       window.localStorage.setItem(themeKey, next);
       return next;
     });
+  }, []);
+
+  const displayKey = "kiosk.stock-levels.display";
+  const [display, setDisplay] = useState<StockDisplayMode>("list");
+  useEffect(() => {
+    const stored = window.localStorage.getItem(displayKey);
+    if (stored === "grid" || stored === "list") setDisplay(stored);
+  }, []);
+  const setDisplayMode = useCallback((next: StockDisplayMode) => {
+    setDisplay(next);
+    window.localStorage.setItem(displayKey, next);
   }, []);
 
   const { me, business, setBranchId: setHeaderBranchId } = useDashboard();
@@ -1737,6 +1960,9 @@ export function StockLevelsPage() {
   const hasMoreRef = useRef(false);
   const loadingMoreRef = useRef(false);
   const loadMoreRef = useRef<() => void>(() => {});
+  const rowIdsRef = useRef(new Set<string>());
+  const emptyPageStreakRef = useRef(0);
+  const [listEpoch, setListEpoch] = useState(0);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const { guideRef, beginResize, resetColumn } =
@@ -2213,6 +2439,7 @@ export function StockLevelsPage() {
       const branch = branchId.trim();
       if (!branch) {
         setRows([]);
+        rowIdsRef.current = new Set();
         setLowStockProducts([]);
         setHasMore(false);
         hasMoreRef.current = false;
@@ -2278,30 +2505,44 @@ export function StockLevelsPage() {
             ),
           );
 
+        const seen = opts.reset ? new Set<string>() : rowIdsRef.current;
+        const extra = opts.reset
+          ? mapped
+          : mapped.filter((row) => !seen.has(row.id));
         if (opts.reset) {
+          rowIdsRef.current = new Set(mapped.map((row) => row.id));
           setRows(mapped);
-        } else {
-          setRows((prev) => {
-            const seen = new Set(prev.map((r) => r.id));
-            const next = [...prev];
-            for (const row of mapped) {
-              if (!seen.has(row.id)) next.push(row);
-            }
-            return next;
-          });
+        } else if (extra.length > 0) {
+          for (const row of extra) rowIdsRef.current.add(row.id);
+          setRows((prev) => [...prev, ...extra]);
         }
 
         pageRef.current = page;
-        const more = !result.last;
+        const pageSize = result.size > 0 ? result.size : PAGE_SIZE;
+        let more = stockPageHasMore({
+          page,
+          pageSize,
+          totalElements: result.totalElements ?? 0,
+          contentLength: result.content.length,
+          last: result.last,
+        });
+        if (extra.length === 0 && more) {
+          emptyPageStreakRef.current += 1;
+          if (emptyPageStreakRef.current >= EMPTY_PAGE_LIMIT) more = false;
+        } else {
+          emptyPageStreakRef.current = 0;
+        }
         hasMoreRef.current = more;
         setHasMore(more);
         setTotalElements(result.totalElements ?? 0);
+        setListEpoch((n) => n + 1);
       } catch (e) {
         if (opts.reset) {
           setError(
             e instanceof Error ? e.message : "Failed to load stock levels.",
           );
           setRows([]);
+          rowIdsRef.current = new Set();
           setHasMore(false);
           hasMoreRef.current = false;
           setTotalElements(0);
@@ -2427,23 +2668,60 @@ export function StockLevelsPage() {
     const sentinel = sentinelRef.current;
     if (!sentinel) return;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
+    const scroller =
+      verticalScrollParent(sentinel) ?? sentinel.closest("main");
+    let frame = 0;
+    const check = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const scrollerBottom = scroller
+          ? scroller.getBoundingClientRect().bottom
+          : window.innerHeight;
+        const rootBottom = Math.min(scrollerBottom, window.innerHeight);
+        if (
+          sentinelIsNearEnd(sentinel.getBoundingClientRect().top, rootBottom)
+        ) {
           loadMoreRef.current();
         }
-      },
-      {
-        root: null,
-        // Prefetch well before the bottom so new rows are ready by the time
-        // the user reaches them — keeps momentum scrolling smooth.
-        rootMargin: "1600px 0px",
-        threshold: 0,
-      },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [loading, hasMore, filteredRows.length, rows.length]);
+      });
+    };
+
+    const targets = new Set<EventTarget>([window]);
+    if (scroller) targets.add(scroller);
+    const main = sentinel.closest("main");
+    if (main) targets.add(main);
+    for (const target of targets) {
+      target.addEventListener("scroll", check, { passive: true });
+    }
+    window.addEventListener("resize", check);
+    check();
+    return () => {
+      cancelAnimationFrame(frame);
+      for (const target of targets) {
+        target.removeEventListener("scroll", check);
+      }
+      window.removeEventListener("resize", check);
+    };
+  }, [loading, hasMore, rows.length, listEpoch, display]);
+
+  useEffect(() => {
+    const shell = shellRef.current;
+    if (!shell || display !== "list") return;
+    const onWheel = (event: WheelEvent) => {
+      const line = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
+      const deltaY = event.deltaY * line;
+      const deltaX = event.deltaX * line;
+      if (deltaY === 0 || Math.abs(deltaY) <= Math.abs(deltaX)) return;
+      if (shell.scrollHeight > shell.clientHeight + 1) return;
+      const scroller =
+        verticalScrollParent(shell.parentElement) ?? shell.closest("main");
+      if (!scroller) return;
+      scroller.scrollTop += deltaY;
+      event.preventDefault();
+    };
+    shell.addEventListener("wheel", onWheel, { passive: false });
+    return () => shell.removeEventListener("wheel", onWheel);
+  }, [display, loading, filteredRows.length]);
 
   const stockCounts = useMemo(
     () => ({
@@ -2750,7 +3028,11 @@ export function StockLevelsPage() {
               [
                 activeBranchName,
                 itemTypeLabel,
-                canWrite ? "Tap a row to edit" : null,
+                canWrite
+                  ? display === "grid"
+                    ? "Tap a product to edit"
+                    : "Tap a row to edit"
+                  : null,
               ]
                 .filter(Boolean)
                 .join(" · ") || "Choose a branch to see in-store stock"
@@ -2848,6 +3130,11 @@ export function StockLevelsPage() {
                   <span className="absolute right-2 top-2 size-2 rounded-full bg-[var(--pos-primary,#0f766e)] ring-2 ring-white" />
                 ) : null}
               </button>
+              <StockDisplayToggle
+                value={display}
+                onChange={setDisplayMode}
+                size="touch"
+              />
               <button
                 type="button"
                 onClick={() => void load()}
@@ -3084,6 +3371,11 @@ export function StockLevelsPage() {
                 align="end"
               />
 
+              <StockDisplayToggle
+                value={display}
+                onChange={setDisplayMode}
+                size="compact"
+              />
               <button
                 type="button"
                 onClick={() => void load()}
@@ -3172,7 +3464,7 @@ export function StockLevelsPage() {
               )}
             >
               <span className="font-semibold text-[var(--pos-primary,#0f766e)]">
-                Tap any row to edit
+                {display === "grid" ? "Tap a product to edit" : "Tap any row to edit"}
               </span>
               <span className={stockMute}>
                 {" "}
@@ -3239,6 +3531,21 @@ export function StockLevelsPage() {
             </div>
           ) : (
             <div className="pb-4 selection:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_16%,transparent)]">
+              {display === "grid" ? (
+                <div className="grid grid-cols-2 gap-2 p-2 sm:grid-cols-3 sm:gap-2.5 sm:p-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                  {filteredRows.map((row) => (
+                    <StockGridCard
+                      key={row.id}
+                      row={row}
+                      currency={currency}
+                      canWrite={canWrite}
+                      canCatalogWrite={canCatalogWrite}
+                      onOpenEdit={(focus) => startEdit(row, focus)}
+                    />
+                  ))}
+                </div>
+              ) : (
+              <>
               {/* Mobile / tablet: stacked cards — edit stock without horizontal scroll */}
               <div
                 className={cn(
@@ -3261,7 +3568,7 @@ export function StockLevelsPage() {
               {/* Desktop: full spreadsheet */}
               <div
                 ref={shellRef}
-                className={cn(sheetStyles.shell, "hidden md:block overflow-x-auto")}
+                className={stockTableScroll}
               >
                 <div
                   ref={guideRef}
@@ -3369,6 +3676,8 @@ export function StockLevelsPage() {
                   </tbody>
                 </table>
               </div>
+              </>
+              )}
 
               {loadingMore ? <StockMoreSkeleton /> : null}
               <div ref={sentinelRef} className="h-8 w-full" aria-hidden />

@@ -13,6 +13,7 @@ type Props = {
   inputRef: (input: HTMLInputElement | null) => void;
   onCommit: (qty: number) => Promise<boolean>;
   onNext: () => void;
+  className?: string;
 };
 
 function asDraft(qty: number | string | null): string {
@@ -20,7 +21,7 @@ function asDraft(qty: number | string | null): string {
 }
 
 /** Thumb-sized count box: saves on blur, Enter saves and moves to the next product. */
-export function CountQtyInput({ label, savedQty, inputRef, onCommit, onNext }: Props) {
+export function CountQtyInput({ label, savedQty, inputRef, onCommit, onNext, className }: Props) {
   const [draft, setDraft] = useState(() => asDraft(savedQty));
   const lastSent = useRef<number | null>(savedQty == null ? null : Number(savedQty));
   const parsed = parseCountInput(draft);
@@ -66,6 +67,7 @@ export function CountQtyInput({ label, savedQty, inputRef, onCommit, onNext }: P
           ? "border-[color-mix(in_srgb,var(--op-accent,#1d4b3b)_42%,var(--op-surface,#fcfaf5))]"
           : null,
         !invalid && savedQty == null ? COUNT_TONE.hair : null,
+        className,
       )}
     />
   );

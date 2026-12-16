@@ -8,6 +8,7 @@ import type {
 
 import { buildDayTiles } from "./build-day-tiles";
 import { cycleDayTileInput } from "./cycle-day-tile-input";
+import { countRunCallout, shelfIsClear } from "./count-run";
 import { filterBatchLines } from "./filter-batch-lines";
 import { formatCountDay } from "./format-count-day";
 import { groupBatchLines } from "./group-batch-lines";
@@ -16,6 +17,21 @@ import { parseCountInput } from "./parse-count-input";
 import { projectCountPlan } from "./project-count-plan";
 import { rankReviewLines } from "./rank-review-lines";
 import { toFullCountProgress } from "./to-full-count-progress";
+
+describe("count run", () => {
+  test("speaks only on the milestone counts", () => {
+    expect(countRunCallout(4)).toBeNull();
+    expect(countRunCallout(5)).toBe("Warming up");
+    expect(countRunCallout(10)).toBe("In the groove");
+    expect(countRunCallout(11)).toBeNull();
+  });
+
+  test("a shelf is clear only when every line has a count", () => {
+    expect(shelfIsClear([])).toBe(false);
+    expect(shelfIsClear([{ countedQty: 1 }, { countedQty: null }])).toBe(false);
+    expect(shelfIsClear([{ countedQty: 0 }, { countedQty: "2" }])).toBe(true);
+  });
+});
 
 function line(
   lineId: string,

@@ -41,10 +41,10 @@ export function CountBatchesPageClient() {
   return (
     <div
       className={cn(
-        "premium-stock-portal premium-portal relative mx-auto flex w-full min-w-0 flex-col bg-[var(--op-bg)]",
+        "premium-stock-portal premium-portal bg-[var(--op-bg)]",
         onFloor
-          ? "max-w-4xl px-0 pb-[calc(var(--shell-bottom-inset,0px)+0.25rem)] pt-0"
-          : "max-w-3xl gap-3 px-3 pb-[calc(var(--shell-bottom-inset,0px)+1.5rem)] pt-3 sm:px-4 sm:pt-4",
+          ? "absolute inset-x-3 top-2 bottom-[var(--shell-bottom-inset)] flex min-h-0 flex-col overflow-hidden sm:inset-x-4 sm:top-3 xl:inset-6"
+          : "relative mx-auto flex w-full min-w-0 max-w-3xl flex-col gap-3 px-3 pb-[calc(var(--shell-bottom-inset,0px)+1.5rem)] pt-3 sm:px-4 sm:pt-4",
       )}
       style={{ ...OPERATOR_SURFACE_STYLE, ...PROCUREMENT_VARS }}
     >
@@ -96,7 +96,7 @@ export function CountBatchesPageClient() {
       ) : null}
 
       {route.countingId ? (
-        <div className="min-w-0 overflow-hidden border-y border-[var(--op-rule)] bg-[var(--op-surface)] sm:rounded-[2px] sm:border">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-[var(--op-surface)]">
           <BatchCountScreen
             sessionId={route.countingId}
             onBack={route.backHome}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, Search } from "lucide-react";
+import { ChevronLeft, LayoutGrid, LayoutList, Search } from "lucide-react";
 
 import type { BatchLineFilter } from "@/lib/count-cycle/filter-batch-lines";
 import { cn } from "@/lib/utils";
@@ -17,12 +17,15 @@ type Props = {
   query: string;
   onQueryChange: (query: string) => void;
   onBack: () => void;
+  display: "list" | "grid";
+  onDisplayChange: (display: "list" | "grid") => void;
+  streak: number;
+  callout: string | null;
 };
 
 /** Sticky top of the counting floor: which batch, how far, find & narrow. */
 export function BatchCountHeader(props: Props) {
   const share = props.total > 0 ? props.counted / props.total : 0;
-  const pct = Math.round(share * 100);
 
   return (
     <header
@@ -53,16 +56,29 @@ export function BatchCountHeader(props: Props) {
         >
           Batch {props.batchNumber}
         </h2>
-        <p
-          className={cn(
-            "min-w-[4.5rem] text-right text-[17px] font-semibold tabular-nums tracking-tight",
-            COUNT_TONE.ink,
-          )}
-          aria-label={`${props.counted} of ${props.total} counted`}
-        >
-          {props.counted}
-          <span className={COUNT_TONE.faint}>/{props.total}</span>
-        </p>
+        <div className="min-w-[4.75rem] text-right" aria-live="polite">
+          <p
+            className={cn(
+              "text-[17px] font-semibold tabular-nums tracking-tight",
+              COUNT_TONE.ink,
+            )}
+            aria-label={`${props.counted} of ${props.total} counted`}
+          >
+            <span key={props.counted} className="clerk-stamp">
+              {props.counted}
+            </span>
+            <span className={COUNT_TONE.faint}>/{props.total}</span>
+          </p>
+          {props.callout ? (
+            <p key={props.streak} className={cn("clerk-stamp text-[11px] font-semibold", COUNT_TONE.teal)}>
+              {props.callout}
+            </p>
+          ) : props.streak >= 2 ? (
+            <p className={cn("text-[11px] font-semibold tabular-nums", COUNT_TONE.teal)}>
+              Run {props.streak}
+            </p>
+          ) : null}
+        </div>
       </div>
 
       <div
@@ -75,14 +91,15 @@ export function BatchCountHeader(props: Props) {
       >
         <div
           className={cn(
-            "h-full rounded-[1px] transition-[width] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none",
+            "h-full w-full origin-left rounded-[1px] transition-transform duration-[220ms] ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none",
             COUNT_TONE.tealFill,
           )}
-          style={{ width: `${pct}%` }}
+          style={{ transform: `scaleX(${share})` }}
         />
       </div>
 
-      <label className="relative block">
+      <div className="flex items-center gap-2">
+      <label className="relative block min-w-0 flex-1">
         <span className="sr-only">Find a product in this batch</span>
         <Search
           className={cn(
@@ -95,7 +112,7 @@ export function BatchCountHeader(props: Props) {
           type="search"
           value={props.query}
           onChange={(e) => props.onQueryChange(e.target.value)}
-          placeholder="Name, SKU or barcode"
+          placeholder="Name or barcode"
           enterKeyHint="search"
           className={cn(
             "h-11 w-full rounded-[2px] border bg-[var(--op-surface,#fcfaf5)] pl-9 pr-3 text-[16px]",
@@ -106,6 +123,38 @@ export function BatchCountHeader(props: Props) {
           )}
         />
       </label>
+      <div
+        role="group"
+        aria-label="Count display"
+        className={cn("inline-flex h-11 shrink-0 overflow-hidden rounded-[2px] border", COUNT_TONE.hair)}
+      >
+        {(
+          [
+            ["list", "List", LayoutList],
+            ["grid", "Grid", LayoutGrid],
+          ] as const
+        ).map(([mode, label, Icon]) => {
+          const selected = props.display === mode;
+          return (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={selected}
+              aria-label={label}
+              onClick={() => props.onDisplayChange(mode)}
+              className={cn(
+                "inline-flex w-11 items-center justify-center",
+                selected
+                  ? "bg-[var(--op-ink,#121a16)] text-[var(--op-surface,#fcfaf5)]"
+                  : COUNT_TONE.ink,
+              )}
+            >
+              <Icon className="size-4" aria-hidden />
+            </button>
+          );
+        })}
+      </div>
+      </div>
 
       <FilterChips
         value={props.filter}

@@ -13,13 +13,14 @@ type Props = {
 
 function finishCopy(counted: number, total: number): string {
   if (counted === 0) return "Count at least one product to finish this batch.";
-  if (counted >= total) return `All ${total} counted. Finish to hand the batch to a manager.`;
+  if (counted >= total) return "Batch clear. Hand it to a manager.";
   const left = total - counted;
-  return `${left} still to count. Finish now and ${left === 1 ? "it goes" : "they go"} to the front of tomorrow's batch.`;
+  return `${left} still on the shelf. Finish now and ${left === 1 ? "it goes" : "they go"} to the front of tomorrow's batch.`;
 }
 
 /** Pinned end-of-floor bar — always in thumb reach on the phone. */
 export function BatchFinishPanel({ counted, total, finishing, onFinish }: Props) {
+  const clear = total > 0 && counted >= total;
   return (
     <section
       className={cn(
@@ -28,7 +29,13 @@ export function BatchFinishPanel({ counted, total, finishing, onFinish }: Props)
         COUNT_TONE.hair,
       )}
     >
-      <p className={cn("text-[12.5px] leading-snug", COUNT_TONE.mute)}>
+      <p
+        key={clear ? "clear" : "open"}
+        className={cn(
+          "text-[12.5px] leading-snug",
+          clear ? cn("clerk-stamp font-semibold", COUNT_TONE.teal) : COUNT_TONE.mute,
+        )}
+      >
         {finishCopy(counted, total)}
       </p>
       <button
@@ -38,7 +45,7 @@ export function BatchFinishPanel({ counted, total, finishing, onFinish }: Props)
         onClick={onFinish}
       >
         {finishing ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-        Finish batch
+        {clear ? "Hand it over" : "Finish batch"}
       </button>
     </section>
   );

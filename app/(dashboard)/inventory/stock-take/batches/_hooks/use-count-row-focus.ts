@@ -27,8 +27,27 @@ export function useCountRowFocus(): CountRowFocus {
       return;
     }
     next.focus({ preventScroll: true });
-    next.scrollIntoView({ block: "center", behavior: "smooth" });
+    scrollInputIntoList(next);
   }, []);
 
   return { register, focusAfter };
+}
+
+/**
+ * The product list is its own scroller, nested in the dashboard scroller.
+ * scrollIntoView follows the outer one, so Enter leaves the next box off screen.
+ */
+function scrollInputIntoList(input: HTMLInputElement) {
+  const scroller = input.closest("[data-count-list]");
+  if (!(scroller instanceof HTMLElement)) {
+    input.scrollIntoView({ block: "center" });
+    return;
+  }
+  const inputRect = input.getBoundingClientRect();
+  const rootRect = scroller.getBoundingClientRect();
+  const top =
+    scroller.scrollTop +
+    (inputRect.top - rootRect.top) -
+    (rootRect.height - inputRect.height) / 2;
+  scroller.scrollTo({ top: Math.max(0, top) });
 }
