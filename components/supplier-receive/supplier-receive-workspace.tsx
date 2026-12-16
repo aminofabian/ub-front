@@ -21,6 +21,7 @@ import {
   PackagePlus,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   ShoppingCart,
   Trash2,
@@ -37,6 +38,7 @@ import {
 import { useDashboard } from "@/components/dashboard-provider";
 import { CashierCreateProductModal } from "@/components/cashier/cashier-create-product-modal";
 import { SupplierReceiveLinkModal } from "@/components/supplier-receive/supplier-receive-link-modal";
+import { SupplierOrderDrawer } from "@/app/(dashboard)/suppliers/_components/SupplierOrderDrawer";
 import { SupplyInvoiceReceipt } from "@/components/supplier-receive/supply-invoice-receipt";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,7 +74,10 @@ import {
   resolveStockHolderForEdit,
   setCatalogOnHandStock,
 } from "@/lib/set-on-hand-stock";
-import { canLinkSupplierProducts } from "@/lib/supplier-access";
+import {
+  canGenerateSupplierOrders,
+  canLinkSupplierProducts,
+} from "@/lib/supplier-access";
 import {
   isSupplierIdSegment,
   resolveSupplierFromSlug,
@@ -1858,6 +1863,11 @@ export function SupplierReceiveWorkspace({
     Permission.CatalogItemsWrite,
   );
   const canLinkProducts = canLinkSupplierProducts(me, business);
+  const canGenerateOrder = canGenerateSupplierOrders(me, business);
+  const canSendOrder = hasPermission(
+    me?.permissions,
+    Permission.PurchasingPathAWrite,
+  );
   const canAccess = canPathBWrite && canViewSuppliers;
   const activeBranchName =
     branches.find((b) => b.id === branchId)?.name?.trim() || "";
@@ -1887,6 +1897,7 @@ export function SupplierReceiveWorkspace({
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [createProductOpen, setCreateProductOpen] = useState(false);
   const [linkProductsOpen, setLinkProductsOpen] = useState(false);
+  const [orderDrawerOpen, setOrderDrawerOpen] = useState(false);
   /** When false, tile/parent edit controls stay hidden even for admins. */
   const [adminEditOn, setAdminEditOn] = useState(false);
   const [lastInvoice, setLastInvoice] =
@@ -2974,6 +2985,17 @@ export function SupplierReceiveWorkspace({
                     Link
                   </button>
                 ) : null}
+                {canGenerateOrder && supplier ? (
+                  <button
+                    type="button"
+                    onClick={() => setOrderDrawerOpen(true)}
+                    className={CHIP_ACCENT}
+                    title="Generate a draft supplier order from this supplier's history and what is low in stock"
+                  >
+                    <RefreshCw className="size-3" aria-hidden />
+                    Generate order
+                  </button>
+                ) : null}
                 {isDrawer && onClose ? (
                   <button type="button" onClick={onClose} className={CHIP_IDLE}>
                     <X className="size-3" aria-hidden />
@@ -3207,6 +3229,19 @@ export function SupplierReceiveWorkspace({
               }
               await reloadLinks();
             })();
+          }}
+        />
+      ) : null}
+
+      {canGenerateOrder && supplier ? (
+        <SupplierOrderDrawer
+          open={orderDrawerOpen}
+          supplier={supplier}
+          branchId={branchId?.trim() || ""}
+          canSend={canSendOrder}
+          onClose={() => setOrderDrawerOpen(false)}
+          onOrderChanged={() => {
+            void reloadLinks();
           }}
         />
       ) : null}
