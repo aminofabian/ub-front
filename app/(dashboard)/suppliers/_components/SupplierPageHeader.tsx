@@ -1,25 +1,27 @@
 "use client";
 
-import { PackagePlus, Plus } from "lucide-react";
-
 import { useSessionBranch } from "@/hooks/use-session-scope";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-import { HAIRLINE, supBtnPrimary } from "./supplier-ui-tokens";
+import { SupplierDeskActions } from "./supplier-desk-actions";
+import { HAIRLINE } from "./supplier-ui-tokens";
 
 export function SupplierPageHeader({
   canWrite,
   canOpenNewSupply,
-  listLoadingInitial,
+  canOrder,
+  listLoadingInitial: _listLoadingInitial,
   totalCount,
+  supplierId,
   onNewSupplier,
   onNewSupply,
 }: {
   canWrite: boolean;
   canOpenNewSupply: boolean;
+  canOrder: boolean;
   listLoadingInitial: boolean;
   totalCount?: number;
+  supplierId?: string | null;
   onNewSupplier: () => void;
   onNewSupply: () => void;
 }) {
@@ -48,34 +50,15 @@ export function SupplierPageHeader({
         ) : null}
       </div>
 
-      {canWrite || canOpenNewSupply ? (
-        <div className="flex shrink-0 items-center gap-2">
-          {canOpenNewSupply ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-9 gap-1.5 rounded-[2px] px-3 text-[13px] font-semibold shadow-none"
-              onClick={onNewSupply}
-            >
-              <PackagePlus className="size-3.5" aria-hidden />
-              Record delivery
-            </Button>
-          ) : null}
-          {canWrite ? (
-            <Button
-              type="button"
-              size="sm"
-              className={cn(supBtnPrimary, "h-9 px-3 text-[13px]")}
-              disabled={listLoadingInitial}
-              onClick={onNewSupplier}
-            >
-              <Plus className="size-3.5" aria-hidden />
-              New supplier
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
+      <SupplierDeskActions
+        className="w-full overflow-hidden rounded-[2px] border lg:hidden"
+        canOrder={canOrder}
+        canSupply={canOpenNewSupply}
+        canCreate={canWrite}
+        supplierId={supplierId}
+        onSupply={onNewSupply}
+        onCreate={onNewSupplier}
+      />
     </header>
   );
 }

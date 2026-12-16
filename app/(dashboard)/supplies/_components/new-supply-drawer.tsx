@@ -120,6 +120,8 @@ import {
   supplyPackSell,
   supplyPackUnitLabel,
   supplyRetailRevenue,
+  pieceEntryBreakdown,
+  postedPackSkuQty,
   supplyStockQty,
   supplyUnitCost,
   toCatalogSellPrice,
@@ -385,22 +387,75 @@ function rowStock(row: SupplyDraftRow): number | null {
 }
 
 /**
- * True when the line's product is itself a multi-unit pack (Tray, Crate…). Its qty is already
- * counted in packs and the server expands it to base units, so it must never get a
- * second pack on top (2 trays × 30 → 60 → ×30 again = 1,800).
+ * True when the line's product is itself a multi-unit pack (Tray, Crate…).
+ * The grid counts that line in singles. Save divides by the pack size so the
+ * server's one expansion puts those singles on the shelf, not singles × size.
  */
+function rowPackSkuSource(row: SupplyDraftRow) {
+  if (row.item) return row.item;
+  if (!row.link) return null;
+  return {
+    packageVariant: row.link.packageVariant,
+    variantOfItemId: row.link.variantOfItemId,
+    packageUnitsPerSale: row.link.packageUnitsPerSale,
+    variantName: row.link.variantName,
+  };
+}
+
 function rowIsPackSku(row: SupplyDraftRow): boolean {
-  if (row.item) return isMultiUnitPackSku(row.item);
-  return row.link?.packageVariant === true;
+  return isMultiUnitPackSku(rowPackSkuSource(row));
+}
+
+/** Base units in one of this SKU (30 for a tray). Null when it is not a multi-unit pack. */
+function rowUnitsPerSale(row: SupplyDraftRow): number | null {
+  if (!rowIsPackSku(row)) return null;
+  const raw =
+    row.item?.packageUnitsPerSale ??
+    row.link?.packageUnitsPerSale ??
+    null;
+  const n = raw == null || raw === "" ? NaN : Number(raw);
+  return Number.isFinite(n) && n > 1 ? n : null;
+}
+
+/**
+ * Quantity in this SKU's own unit. Singles typed on a tray are divided by the
+ * tray size so the server's one expansion lands back on those singles.
+ */
+function postedCatalogQty(row: SupplyDraftRow): number | null {
+  const buying = rowPack(row);
+  if (buying) return supplyStockQty(row.qtyStr, buying);
+  const typed = parsePositiveQty(row.qtyStr);
+  if (typed == null) return null;
+  const countingPacks = Boolean(
+    row.packMode && row.packMode.unitsPerPack > 1,
+  );
+  return postedPackSkuQty(typed, rowUnitsPerSale(row), countingPacks);
+}
+
+/** "300 singles · 10 trays" while a pack SKU is counted in singles. */
+function rowReceiveCaption(row: SupplyDraftRow): string | null {
+  if (row.packMode && row.packMode.unitsPerPack > 1) return null;
+  const units = rowUnitsPerSale(row);
+  const typed = parsePositiveQty(row.qtyStr);
+  if (units == null || typed == null) return null;
+  const name =
+    row.link?.variantName?.trim() ||
+    row.item?.variantName?.trim() ||
+    "tray";
+  return pieceEntryBreakdown(typed, units, name);
 }
 
 /** "1 tray = 30 pcs" for pack-SKU lines; null otherwise. */
 function rowPackSkuHint(row: SupplyDraftRow): string | null {
   if (!rowIsPackSku(row)) return null;
+  const source = row.item ?? row.link;
   return (
-    packSkuContentsLabel(
-      row.item ?? { packageVariant: true, variantName: row.link?.variantName },
-    ) ?? "Already a pack"
+    packSkuContentsLabel({
+      packageVariant: source?.packageVariant,
+      variantOfItemId: source?.variantOfItemId,
+      packageUnitsPerSale: source?.packageUnitsPerSale,
+      variantName: source?.variantName,
+    }) ?? "Already a pack"
   );
 }
 
@@ -487,11 +542,15 @@ function rowCatalogPack(
 }
 
 function rowPackDefaults(row: SupplyDraftRow) {
+  const units = rowUnitsPerSale(row);
   return resolveSupplyPackDefaults({
     productLabel: rowLabel(row) === "—" ? null : rowLabel(row),
-    packUnit: row.link?.packUnit,
-    packSize: row.link?.packSize,
-    packageUnitsPerSale: row.item?.packageUnitsPerSale,
+    packUnit: rowIsPackSku(row)
+      ? row.link?.variantName || row.item?.variantName || row.link?.packUnit
+      : row.link?.packUnit,
+    packSize: units ?? row.link?.packSize,
+    packageUnitsPerSale:
+      row.item?.packageUnitsPerSale ?? row.link?.packageUnitsPerSale,
   });
 }
 
@@ -2008,7 +2067,7 @@ export function NewSupplyDrawer({
       const postBody = {
         lines: synced.map(({ row, serverLineId }) => {
           const pack = rowPack(row);
-          const qty = supplyStockQty(row.qtyStr, pack) ?? 0;
+          const qty = postedCatalogQty(row) ?? 0;
           const exp = row.expiry.trim();
           return {
             lineId: serverLineId,
@@ -2481,10 +2540,12 @@ export function NewSupplyDrawer({
                               const stock = rowStock(row);
                               const qty = supplyStockQty(row.qtyStr, pack);
                               const entryQty = supplyEntryQty(row.qtyStr, pack);
+                              const catalogQty = postedCatalogQty(row);
                               const stockAfter =
-                                stock != null && qty != null
-                                  ? stock + qty
+                                stock != null && catalogQty != null
+                                  ? stock + catalogQty
                                   : null;
+                              const countNote = rowReceiveCaption(row);
                               const iid = rowItemId(row);
                               const hint = iid ? rowPricing[iid] : undefined;
                               const unitCost = supplyUnitCost(
@@ -2774,6 +2835,7 @@ export function NewSupplyDrawer({
                                       expiry={row.expiry}
                                       lot={row.lot ?? ""}
                                       receivedYmd={receivedYmd}
+                                      countNote={countNote}
                                       onExpiryChange={(value) =>
                                         setRows((prev) =>
                                           prev.map((r) =>
@@ -2895,10 +2957,12 @@ export function NewSupplyDrawer({
                                     row.qtyStr,
                                     pack,
                                   );
+                                  const catalogQty = postedCatalogQty(row);
                                   const stockAfter =
-                                    stock != null && qty != null
-                                      ? stock + qty
+                                    stock != null && catalogQty != null
+                                      ? stock + catalogQty
                                       : null;
+                                  const countNote = rowReceiveCaption(row);
                                   const iid = rowItemId(row);
                                   const hint = iid
                                     ? rowPricing[iid]
@@ -3024,7 +3088,7 @@ export function NewSupplyDrawer({
                                                   ? stock
                                                   : stock.toFixed(1)}
                                                 {stockAfter != null &&
-                                                qty != null
+                                                catalogQty != null
                                                   ? ` → ${
                                                       Number.isInteger(
                                                         stockAfter,
@@ -3033,6 +3097,11 @@ export function NewSupplyDrawer({
                                                         : stockAfter.toFixed(1)
                                                     }`
                                                   : ""}
+                                              </p>
+                                            ) : null}
+                                            {countNote ? (
+                                              <p className="mt-0.5 text-[10px] font-medium tabular-nums text-primary">
+                                                {countNote}
                                               </p>
                                             ) : null}
                                           </div>

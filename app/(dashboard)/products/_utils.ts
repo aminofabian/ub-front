@@ -188,20 +188,84 @@ export function isPackUnits(units: number | null | undefined): boolean {
   return units != null && Number.isFinite(units) && units > 1;
 }
 
-/** Short catalog chip: "50/pack". */
-export function packChipLabel(units: number | null | undefined): string {
-  if (units == null || !(units > 0)) return "Pack";
+/** Words a shop already uses for a pack. The last match in a name wins ("Large tray" → tray). */
+export const PACK_TYPE_CHOICES = [
+  "carton",
+  "crate",
+  "tray",
+  "bunch",
+  "sack",
+  "bale",
+  "box",
+  "dozen",
+  "bundle",
+  "punnet",
+  "net",
+  "roll",
+] as const;
+
+const PACK_TYPE_IDS = new Set<string>(PACK_TYPE_CHOICES);
+
+export function packNounOf(
+  row:
+    | {
+        packagingUnitName?: string | null;
+        variantName?: string | null;
+      }
+    | null
+    | undefined,
+): string {
+  const explicit = row?.packagingUnitName?.trim().toLowerCase();
+  if (explicit) return explicit.split(/\s+/)[0] || "pack";
+  const variant = row?.variantName?.trim().toLowerCase() ?? "";
+  const words = variant.split(/[^a-z]+/).filter(Boolean);
+  for (let i = words.length - 1; i >= 0; i -= 1) {
+    if (PACK_TYPE_IDS.has(words[i])) return words[i];
+  }
+  if (words.length === 1 && words[0].length <= 16) return words[0];
+  return "pack";
+}
+
+/** carton → cartons, bunch → bunches, tray → trays. One stays singular. */
+export function pluralPackNoun(noun: string, count: number): string {
+  const one = noun.trim().toLowerCase() || "pack";
+  if (Math.abs(count - 1) < 0.0001) return one;
+  if (one === "dozen") return "dozen";
+  if (/(s|x|z|ch|sh)$/.test(one)) return `${one}es`;
+  if (/[^aeiou]y$/.test(one)) return `${one.slice(0, -1)}ies`;
+  return `${one}s`;
+}
+
+/** "3 cartons remaining", "1 tray remaining", "No crates left". */
+export function packsRemainingLabel(count: number, noun: string): string {
+  if (!(count > 0)) {
+    return `No ${pluralPackNoun(noun, 2)} left`;
+  }
+  const shown = Number.isInteger(count)
+    ? count.toLocaleString()
+    : count.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  return `${shown} ${pluralPackNoun(noun, count)} remaining`;
+}
+
+/** Short catalog chip: "30/carton". */
+export function packChipLabel(
+  units: number | null | undefined,
+  noun?: string | null,
+): string {
+  if (units == null || !(units > 0)) return noun?.trim() || "Pack";
   if (!isPackUnits(units)) return "Each";
   const shown = Number.isInteger(units)
     ? String(units)
     : units.toLocaleString(undefined, { maximumFractionDigits: 2 });
-  return `${shown}/pack`;
+  const word = (noun?.trim().toLowerCase() || "pack").split(/\s+/)[0];
+  return `${shown}/${word}`;
 }
 
 /** "1 pack = 50 Eggs" — the line a shop owner should see for a pack. */
 export function packEqualsLabel(
   units: number | null | undefined,
   source?: string | null,
+  noun?: string | null,
 ): string {
   const name = source?.trim();
   if (units == null || !(units > 0)) {
@@ -213,14 +277,19 @@ export function packEqualsLabel(
   const shown = Number.isInteger(units)
     ? units.toLocaleString()
     : units.toLocaleString(undefined, { maximumFractionDigits: 2 });
-  return name ? `1 pack = ${shown} ${name}` : `1 pack = ${shown}`;
+  const word = (noun?.trim().toLowerCase() || "pack").split(/\s+/)[0] || "pack";
+  return name ? `1 ${word} = ${shown} ${name}` : `1 ${word} = ${shown}`;
 }
 
-export function packEditHint(unitsRaw: string, source?: string | null): string {
+export function packEditHint(
+  unitsRaw: string,
+  source?: string | null,
+  noun?: string | null,
+): string {
   const units = toNumber(unitsRaw);
   const name = source?.trim() || "the product";
   if (units != null && units > 1) {
-    return `${packEqualsLabel(units, name)}. Each sale takes that many off the shelf.`;
+    return `${packEqualsLabel(units, name, noun)}. Each sale takes that many off the shelf.`;
   }
   if (units === 1) {
     return `Sells one ${name} at a time from the same shelf — not a pack.`;
@@ -280,6 +349,9 @@ export function formatStockLabel(
         baseStockQty?: number | string | null;
         packageUnitsPerSale?: number | string | null;
         packagingUnitQty?: number | string | null;
+        packagingUnitName?: string | null;
+        variantName?: string | null;
+        parentName?: string | null;
       }
     | null
     | undefined,
@@ -297,10 +369,16 @@ export function formatStockLabel(
       return each != null ? each.toLocaleString() : "—";
     }
     if (pkgs == null && base == null) return "—";
+    const noun = packNounOf(row);
     const pkgPart =
-      pkgs != null ? countLabel(pkgs, "pack", "packs") : "—";
+      pkgs != null ? packsRemainingLabel(pkgs, noun) : "—";
     if (base != null) {
-      return `${pkgPart} · ${countLabel(base, "unit", "units")}`;
+      const held = row.parentName?.trim() || "units";
+      const baseWord = held === "units" ? (base === 1 ? "unit" : "units") : held;
+      const baseShown = Number.isInteger(base)
+        ? base.toLocaleString()
+        : base.toLocaleString(undefined, { maximumFractionDigits: 2 });
+      return `${pkgPart} · ${baseShown} ${baseWord}`;
     }
     return pkgPart;
   }
@@ -352,6 +430,7 @@ export type SellingUnitSource = {
   packageVariant?: boolean;
   packageUnitsPerSale?: number | string | null;
   packagingUnitQty?: number | string | null;
+  packagingUnitName?: string | null;
   stockQty?: number | string | null;
   baseStockQty?: number | string | null;
 };
@@ -581,10 +660,15 @@ function packQtyPresentation(
   if (whole == null) {
     return { label: "—", title: takes, note: null };
   }
-  const packs = countLabel(whole, "pack", "packs");
+  const packs = packsRemainingLabel(whole, packNounOf(row));
   const held = roundShelfQty(whole * units);
+  const noun = pluralPackNoun(packNounOf(row), whole);
   if (base == null) {
-    return { label: formatShelfQty(whole), title: `${packs}. ${takes}`, note: null };
+    return {
+      label: formatShelfQty(whole),
+      title: `${packs}. ${takes}`,
+      note: whole > 0 ? noun : "none left",
+    };
   }
   const ofBase =
     Math.abs(base - held) > 0.0001
@@ -593,7 +677,7 @@ function packQtyPresentation(
   return {
     label: formatShelfQty(whole),
     title: `${packs} · ${ofBase}. ${takes}`,
-    note: `of ${formatShelfQty(base)}`,
+    note: whole > 0 ? `${noun} left` : "none left",
   };
 }
 
@@ -684,7 +768,7 @@ export function buildCreateVariantBody(
     const body: CreateVariantPayload = {
       variantName,
       packageVariant: true,
-      packagingUnitName: variantName,
+      packagingUnitName: draft.packagingUnitName?.trim() || variantName,
       packagingUnitQty: units,
       bundleQty: 1,
       isWeighed: false,

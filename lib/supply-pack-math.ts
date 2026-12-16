@@ -259,6 +259,37 @@ export function toPackEntry(
   return { qtyStr: nextQty, unitStr: nextCost };
 }
 
+/**
+ * Catalog quantity to post for a pack SKU when the line was typed in singles.
+ * The server expands a tray by its size once, so 300 eggs of a 30-egg tray
+ * must be posted as 10 trays — the shelf then holds 300 singles and 10 trays.
+ * A line already counted in trays (`countingPacks`) is posted as typed.
+ */
+export function postedPackSkuQty(
+  typedQty: number,
+  unitsPerSale: number | null | undefined,
+  countingPacks: boolean,
+): number {
+  if (!(typedQty > 0)) return typedQty;
+  if (countingPacks) return typedQty;
+  const units = unitsPerSale == null ? NaN : Number(unitsPerSale);
+  if (!Number.isFinite(units) || units <= 1) return typedQty;
+  return Math.round((typedQty / units) * 10000) / 10000;
+}
+
+/** "300 singles · 10 trays" for a piece-counted pack line. */
+export function pieceEntryBreakdown(
+  typedQty: number,
+  unitsPerSale: number,
+  packName: string,
+): string | null {
+  if (!(typedQty > 0) || !(unitsPerSale > 1)) return null;
+  const packs = Math.round((typedQty / unitsPerSale) * 10000) / 10000;
+  const name = packName.trim().toLowerCase() || "tray";
+  const word = Math.abs(packs - 1) < 0.0001 ? name : `${name}s`;
+  return `${formatSupplyQty(typedQty)} singles · ${formatSupplyQty(packs)} ${word}`;
+}
+
 /** Expand pack entry back to pieces and unit cost. */
 export function toUnitEntry(
   qtyStr: string,

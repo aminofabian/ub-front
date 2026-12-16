@@ -143,6 +143,7 @@ import { foodTillKind } from "@/lib/food-till";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { resolveActiveNavSectionId } from "@/lib/nav-active-section";
+import { shellPageTitle } from "@/lib/shell-page-titles";
 import { cn } from "@/lib/utils";
 import {
   OPERATOR_SURFACE_CLASS,
@@ -430,6 +431,26 @@ function isNavItemVisible(item: NavItem, gate: NavGate): boolean {
     if (gate.canViewOrderPad) {
       allowed.push(APP_ROUTES.inventoryOrderPad);
       allowed.push(APP_ROUTES.inventoryStockTakeRestock);
+    }
+    // V76 gives the stock manager inventory.transfer and the stock-manager
+    // role's job includes moving stock between branches. Without this the
+    // redirect effect bounces /inventory/transfers back to Stock levels.
+    if (gate.canViewInventoryTransfers) {
+      allowed.push(APP_ROUTES.inventoryTransfers);
+    }
+    if (gate.canViewSupplyBatches) {
+      allowed.push(APP_ROUTES.inventorySupplyBatches);
+    }
+    if (gate.canViewInventoryValuation) {
+      allowed.push(APP_ROUTES.inventoryValuation);
+    }
+    if (gate.canApproveStockTake) {
+      allowed.push(
+        APP_ROUTES.inventoryStockTakeDailyAuditReview,
+        APP_ROUTES.inventoryStockTakeInvestigations,
+        APP_ROUTES.inventoryStockTakeReconciliation,
+        APP_ROUTES.inventoryStockTakeRestockOrders,
+      );
     }
     if (gate.stockManagerStoreRoom && gate.canViewStoreRoom) {
       allowed.push(APP_ROUTES.store);
@@ -908,7 +929,6 @@ export function AppShell({ children }: AppShellProps) {
   const {
     business,
     me,
-    loading,
     canListUsers,
     canViewPayroll,
     canViewPayrollSelf,
@@ -1589,9 +1609,11 @@ export function AppShell({ children }: AppShellProps) {
 
   const userDisplayName = me?.name?.trim() || me?.email?.trim() || tenantTitle;
 
-  const headerSubtitle = loading
-    ? "Loading session…"
-    : [business?.name, userDisplayName].filter(Boolean).join(" · ");
+  const headerPageTitle =
+    pathname === APP_ROUTES.inventoryStock &&
+    searchParams.get("view") === "levels"
+      ? "Inventory"
+      : shellPageTitle(pathname);
 
   const userInitial = userDisplayName.charAt(0).toUpperCase();
 
@@ -1945,6 +1967,11 @@ export function AppShell({ children }: AppShellProps) {
 
   // ── Phase 9: multi_branch gate ────────────────────────────────────────
   const multiBranch = mergedFeatureFlags.multi_branch !== false;
+  const branchLockedForRole =
+    isStockManager || isCashier || isButcherCashier || isGroceryClerk;
+  const showBranchPicker =
+    !branchLockedForRole &&
+    (multiBranch || (canManageBusinessSettings && branches.length === 0));
 
   // ── current selections for header display ─────────────────────────────────
   const currentBranch = branches.find((b) => b.id === branchId);
@@ -2007,6 +2034,23 @@ export function AppShell({ children }: AppShellProps) {
       if (canViewOrderPad) {
         allowed.push(APP_ROUTES.inventoryOrderPad);
         allowed.push(APP_ROUTES.inventoryStockTakeRestock);
+      }
+      if (canViewInventoryTransfers) {
+        allowed.push(APP_ROUTES.inventoryTransfers);
+      }
+      if (canViewSupplyBatches) {
+        allowed.push(APP_ROUTES.inventorySupplyBatches);
+      }
+      if (canViewInventoryValuation) {
+        allowed.push(APP_ROUTES.inventoryValuation);
+      }
+      if (canApproveStockTake) {
+        allowed.push(
+          APP_ROUTES.inventoryStockTakeDailyAuditReview,
+          APP_ROUTES.inventoryStockTakeInvestigations,
+          APP_ROUTES.inventoryStockTakeReconciliation,
+          APP_ROUTES.inventoryStockTakeRestockOrders,
+        );
       }
       // Must mirror `isNavItemVisible`: adding the nav item without this makes the
       // item bounce straight back to Stock levels.
@@ -2154,172 +2198,188 @@ export function AppShell({ children }: AppShellProps) {
         <ChromeSlot slot="desktop">
           <header
             className={cn(
-              "h-11 items-center justify-between gap-3 border-b bg-background px-4",
+              "h-12 items-center justify-between gap-4 border-b border-[var(--op-rule,rgba(18,26,22,0.1))] bg-[var(--op-bg,#f4f1ea)] px-4",
               desktopChromeVisible,
             )}
           >
-            <div className="flex min-w-0 items-baseline gap-2">
-              <p className="min-w-0 truncate text-[13px] font-medium text-foreground">
-                {headerSubtitle ? headerSubtitle : ""}
+            <div className="flex min-w-0 items-baseline gap-2.5">
+              <p className="truncate font-serif text-[1.35rem] leading-none text-[var(--op-ink,#121a16)]">
+                {headerPageTitle}
               </p>
+              {business?.name ? (
+                <span className="truncate text-[10.5px] font-medium text-[var(--op-muted,#556159)]">
+                  {business.name}
+                </span>
+              ) : null}
             </div>
 
             <div className="flex min-w-0 flex-1 items-center justify-end gap-2">
-              <div className="flex min-w-0 items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              <button
-                type="button"
-                onClick={() => setFindOpen(true)}
-                className="inline-flex h-8 items-center gap-2 rounded-[2px] border border-border/80 bg-background px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:border-[#1D4B3B]/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B]/30"
-                aria-label={`Find a page (${findShortcutLabel})`}
-                aria-keyshortcuts="Meta+K Control+K /"
-              >
-                <Search className="size-3.5" aria-hidden />
-                Find
-                <kbd className="font-mono text-[10px] text-muted-foreground/80">
-                  {findShortcutLabel}
-                </kbd>
-              </button>
-              <HeaderPosLinks
-                links={headerPosLinks}
-                pathname={pathname}
-                variant="desktop"
-              />
-              {showOwnerKioskPay ? (
-                <ChromeSlot slot="desktop">
-                  <KioskPayHeaderBalance
-                    canWithdraw={canWritePaymentGateways}
-                    currencyFallback={business?.currency?.trim() || "KES"}
+              <div className="flex min-w-0 items-center gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {/* Scope: where the day is being worked. */}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  {branchLockedForRole ? (
+                    currentBranch ? (
+                      <span
+                        className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.1))] bg-transparent px-2 text-xs font-medium text-[var(--op-muted,#556159)]"
+                        title="Branch switching is disabled for your role"
+                      >
+                        <Lock className="size-3" aria-hidden />
+                        <MapPin className="size-3.5" aria-hidden />
+                        {currentBranch.name}
+                      </span>
+                    ) : null
+                  ) : showBranchPicker ? (
+                    <BranchSwitcher
+                      branches={branches}
+                      branchId={branchId}
+                      onChange={setBranchId}
+                      loading={branchesLoading}
+                      canManage={canManageBusinessSettings}
+                      onCreated={handleBranchCreated}
+                    />
+                  ) : currentBranch ? (
+                    <span className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.1))] bg-transparent px-2 text-xs font-medium text-[var(--op-muted,#556159)]">
+                      <MapPin className="size-3.5" aria-hidden />
+                      {currentBranch.name}
+                    </span>
+                  ) : null}
+
+                  {/* Item type selector */}
+                  {departmentLocked && currentItemType ? (
+                    <span
+                      className="inline-flex h-8 max-w-[11rem] items-center gap-1.5 truncate rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.1))] bg-transparent px-2 text-xs font-medium text-[var(--op-muted,#556159)]"
+                      title="Department switching is disabled for your role"
+                    >
+                      <Lock className="size-3 shrink-0" aria-hidden />
+                      {currentItemType.label}
+                    </span>
+                  ) : (
+                    <select
+                      className="h-8 max-w-[11rem] rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.1))] bg-transparent px-2 text-xs font-medium text-[var(--op-ink,#121a16)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent,#1d4b3b)]/30 disabled:opacity-50"
+                      value={itemTypeId}
+                      onChange={(e) => setItemTypeId(e.target.value)}
+                      disabled={itemTypesLoading || itemTypes.length === 0}
+                      aria-label="Select department"
+                    >
+                      {itemTypes.length === 0 ? (
+                        <option value="">
+                          {itemTypesLoading ? "Loading…" : "No departments"}
+                        </option>
+                      ) : (
+                        <>
+                          <option value="">{ALL_DEPARTMENTS_LABEL}</option>
+                          {itemTypes.map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.label}
+                              {t.isDefault ? " ★" : ""}
+                            </option>
+                          ))}
+                        </>
+                      )}
+                    </select>
+                  )}
+
+                  {showShelfZonePicker ? (
+                    <select
+                      className="h-8 max-w-[11rem] rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.1))] bg-transparent px-2 text-xs font-medium text-[var(--op-ink,#121a16)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent,#1d4b3b)]/30 disabled:opacity-50"
+                      value={aisleId}
+                      onChange={(e) => setAisleId(e.target.value)}
+                      disabled={
+                        aislesLoading ||
+                        (itemTypeId.trim() ? departmentScoped.loading : false) ||
+                        activeAisles.length === 0
+                      }
+                      aria-label="Select shelf zone"
+                      title={
+                        itemTypeId.trim() && !departmentScoped.loading
+                          ? "Zones with products in the selected department"
+                          : undefined
+                      }
+                    >
+                      {activeAisles.length === 0 ? (
+                        <option value="">
+                          {aislesLoading || departmentScoped.loading
+                            ? "Loading…"
+                            : itemTypeId.trim()
+                              ? "No zones in department"
+                              : "No shelf zones"}
+                        </option>
+                      ) : (
+                        <>
+                          <option value="">{ALL_SHELF_ZONES_LABEL}</option>
+                          {showUnassignedOption ? (
+                            <option value={UNASSIGNED_SHELF_ZONE_VALUE}>
+                              No shelf zone
+                            </option>
+                          ) : null}
+                          {activeAisles.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.name} ({a.code})
+                              {itemTypeId.trim() ? ` · ${a.productCount}` : ""}
+                            </option>
+                          ))}
+                        </>
+                      )}
+                    </select>
+                  ) : null}
+                </div>
+
+                <span
+                  className="mx-0.5 h-5 w-px shrink-0 bg-[var(--op-rule,rgba(18,26,22,0.1))]"
+                  aria-hidden
+                />
+
+                {/* Tools: the day's shortcuts and the shop's money. */}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setFindOpen(true)}
+                    className="inline-flex h-8 items-center gap-2 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.1))] bg-transparent px-2.5 text-xs font-medium text-[var(--op-muted,#556159)] transition-colors hover:bg-[var(--op-surface,#fcfaf5)] hover:text-[var(--op-ink,#121a16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent,#1d4b3b)]/30"
+                    aria-label={`Find a page (${findShortcutLabel})`}
+                    aria-keyshortcuts="Meta+K Control+K /"
+                  >
+                    <Search className="size-3.5" aria-hidden />
+                    Find
+                    <kbd className="font-mono text-[10px] text-[var(--op-muted,#556159)]">
+                      {findShortcutLabel}
+                    </kbd>
+                  </button>
+                  <HeaderPosLinks
+                    links={headerPosLinks}
+                    pathname={pathname}
                     variant="desktop"
                   />
-                </ChromeSlot>
-              ) : null}
-              <ChromeSlot slot="desktop">
-                <SmsCreditsHeader
-                  canBuy={canBuySmsCredits}
-                  canViewLedger={canViewSmsCreditLedger}
-                  defaultPhone={me?.phone}
-                  variant="desktop"
-                />
-              </ChromeSlot>
-              <ChromeSlot slot="desktop">
-                <NotificationBell />
-              </ChromeSlot>
-              {/* Phase 9: Branch selector — hidden for stock managers, cashiers and grocery clerks who are locked to their assigned branch */}
-              {isStockManager ||
-              isCashier ||
-              isButcherCashier ||
-              isGroceryClerk ? (
-                currentBranch ? (
-                  <span
-                    className="inline-flex items-center gap-1.5 h-8 px-2 text-xs font-medium text-muted-foreground border rounded-md bg-muted/30 cursor-not-allowed"
-                    title="Branch switching is disabled for your role"
-                  >
-                    <Lock className="size-3" aria-hidden />
-                    <MapPin className="size-3.5" aria-hidden />
-                    {currentBranch.name}
-                  </span>
-                ) : null
-              ) : multiBranch ||
-                (canManageBusinessSettings && branches.length === 0) ? (
-                <BranchSwitcher
-                  branches={branches}
-                  branchId={branchId}
-                  onChange={setBranchId}
-                  loading={branchesLoading}
-                  canManage={canManageBusinessSettings}
-                  onCreated={handleBranchCreated}
-                />
-              ) : currentBranch ? (
-                <span className="inline-flex items-center gap-1.5 h-8 px-2 text-xs font-medium text-muted-foreground border rounded-md bg-muted/30">
-                  <MapPin className="size-3.5" aria-hidden />
-                  {currentBranch.name}
-                </span>
-              ) : null}
-
-              {/* Item type selector */}
-              {departmentLocked && currentItemType ? (
-                <span
-                  className="inline-flex h-8 max-w-[11rem] items-center gap-1.5 truncate rounded-md border bg-muted/30 px-2 text-xs font-medium text-muted-foreground"
-                  title="Department switching is disabled for your role"
-                >
-                  <Lock className="size-3 shrink-0" aria-hidden />
-                  {currentItemType.label}
-                </span>
-              ) : (
-                <select
-                  className="h-8 max-w-[11rem] rounded-md border bg-background px-2 text-xs font-medium text-foreground shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
-                  value={itemTypeId}
-                  onChange={(e) => setItemTypeId(e.target.value)}
-                  disabled={itemTypesLoading || itemTypes.length === 0}
-                  aria-label="Select department"
-                >
-                  {itemTypes.length === 0 ? (
-                    <option value="">
-                      {itemTypesLoading ? "Loading…" : "No departments"}
-                    </option>
-                  ) : (
-                    <>
-                      <option value="">{ALL_DEPARTMENTS_LABEL}</option>
-                      {itemTypes.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          {t.label}
-                          {t.isDefault ? " ★" : ""}
-                        </option>
-                      ))}
-                    </>
-                  )}
-                </select>
-              )}
-
-              {showShelfZonePicker ? (
-                <select
-                  className="h-8 max-w-[11rem] rounded-md border bg-background px-2 text-xs font-medium text-foreground shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-50"
-                  value={aisleId}
-                  onChange={(e) => setAisleId(e.target.value)}
-                  disabled={
-                    aislesLoading ||
-                    (itemTypeId.trim() ? departmentScoped.loading : false) ||
-                    activeAisles.length === 0
-                  }
-                  aria-label="Select shelf zone"
-                  title={
-                    itemTypeId.trim() && !departmentScoped.loading
-                      ? "Zones with products in the selected department"
-                      : undefined
-                  }
-                >
-                  {activeAisles.length === 0 ? (
-                    <option value="">
-                      {aislesLoading || departmentScoped.loading
-                        ? "Loading…"
-                        : itemTypeId.trim()
-                          ? "No zones in department"
-                          : "No shelf zones"}
-                    </option>
-                  ) : (
-                    <>
-                      <option value="">{ALL_SHELF_ZONES_LABEL}</option>
-                      {showUnassignedOption ? (
-                        <option value={UNASSIGNED_SHELF_ZONE_VALUE}>
-                          No shelf zone
-                        </option>
-                      ) : null}
-                      {activeAisles.map((a) => (
-                        <option key={a.id} value={a.id}>
-                          {a.name} ({a.code})
-                          {itemTypeId.trim() ? ` · ${a.productCount}` : ""}
-                        </option>
-                      ))}
-                    </>
-                  )}
-                </select>
-              ) : null}
+                  {showOwnerKioskPay ? (
+                    <ChromeSlot slot="desktop">
+                      <KioskPayHeaderBalance
+                        canWithdraw={canWritePaymentGateways}
+                        currencyFallback={business?.currency?.trim() || "KES"}
+                        variant="desktop"
+                      />
+                    </ChromeSlot>
+                  ) : null}
+                  <ChromeSlot slot="desktop">
+                    <SmsCreditsHeader
+                      canBuy={canBuySmsCredits}
+                      canViewLedger={canViewSmsCreditLedger}
+                      defaultPhone={me?.phone}
+                      variant="desktop"
+                    />
+                  </ChromeSlot>
+                  <ChromeSlot slot="desktop">
+                    <NotificationBell />
+                  </ChromeSlot>
+                </div>
               </div>
 
+              <span
+                className="h-5 w-px shrink-0 bg-[var(--op-rule,rgba(18,26,22,0.1))]"
+                aria-hidden
+              />
               <span id="kiosk-guide-launch" className="contents" />
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-full border border-border/80 text-[12px] font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B]/30"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.1))] bg-[var(--op-surface,#fcfaf5)] text-[12px] font-semibold text-[var(--op-accent,#1d4b3b)] transition-colors hover:bg-[var(--op-accent-soft,#eef3ef)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent,#1d4b3b)]/30"
                   aria-label="Account"
                 >
                   {userInitial}
@@ -2347,13 +2407,16 @@ export function AppShell({ children }: AppShellProps) {
               faviconUrl={business?.branding?.faviconUrl}
               primaryColor={business?.branding?.primaryColor}
               storeTypes={business?.profile?.storeTypes}
-              pageTitle={
-                pathname === APP_ROUTES.inventoryStock &&
-                searchParams.get("view") === "levels"
-                  ? "Inventory"
-                  : undefined
-              }
+              pageTitle={headerPageTitle}
               branchName={currentBranch?.name}
+              branchId={branchId}
+              branches={branches}
+              branchesLoading={branchesLoading}
+              branchLocked={branchLockedForRole}
+              showBranchPicker={showBranchPicker}
+              canManageBranches={canManageBusinessSettings}
+              onBranchChange={setBranchId}
+              onBranchCreated={handleBranchCreated}
               departmentName={currentItemType?.label ?? ALL_DEPARTMENTS_LABEL}
               shelfZoneName={
                 aisleId === UNASSIGNED_SHELF_ZONE_VALUE
@@ -2464,21 +2527,12 @@ export function AppShell({ children }: AppShellProps) {
             searchSections={visibleSections}
             pathname={pathname}
             branchName={currentBranch?.name}
-            branchLocked={
-              isStockManager || isCashier || isButcherCashier || isGroceryClerk
-            }
+            branchLocked={branchLockedForRole}
             branches={branches}
             branchId={branchId}
             branchesLoading={branchesLoading}
             onBranchChange={setBranchId}
-            showBranchPicker={
-              !isStockManager &&
-              !isCashier &&
-              !isButcherCashier &&
-              !isGroceryClerk &&
-              (multiBranch ||
-                (canManageBusinessSettings && branches.length === 0))
-            }
+            showBranchPicker={showBranchPicker}
             canManageBranches={canManageBusinessSettings}
             onBranchCreated={handleBranchCreated}
             itemTypes={itemTypes}

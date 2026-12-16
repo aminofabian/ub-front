@@ -32,7 +32,7 @@ import { canEditStockLevels } from "@/lib/inventory-access";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { setCatalogOnHandStock } from "@/lib/set-on-hand-stock";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { salesHair, salesHairDivide } from "@/components/sales/sales-surface";
+import { salesHair } from "@/components/sales/sales-surface";
 
 function activityImageSrc(
   imageKey: string | null | undefined,
@@ -710,7 +710,7 @@ export function ActivityVelocityBoard({
     <div className="space-y-4">
       {pulse.items.length > 0 ? (
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:overflow-visible">
-          <span className="flex shrink-0 items-center gap-1.5 self-center text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">
+          <span className="flex shrink-0 items-center gap-1.5 self-center text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)]">
             <Gauge className="size-3" aria-hidden />
             {pulse.title}
           </span>
@@ -721,10 +721,10 @@ export function ActivityVelocityBoard({
               title={row.itemName}
               onClick={() => onSelectItem(row.itemId)}
               className={cn(
-                "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors active:scale-[0.98]",
+                "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors",
                 tone === "up"
-                  ? "border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_40%,transparent)] bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_6%,white)] text-[var(--pos-primary,#0f766e)] hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_10%,white)]"
-                  : "border-[#9a2e16]/35 bg-[color-mix(in_srgb,#9a2e16_6%,white)] text-[#9a2e16] hover:bg-[color-mix(in_srgb,#9a2e16_10%,white)]",
+                  ? "border-[var(--bs-accent-line)] bg-[var(--bs-accent-soft)] text-[var(--bs-good)]"
+                  : "border-[var(--bs-bad)]/35 bg-[color-mix(in_srgb,var(--bs-bad)_8%,transparent)] text-[var(--bs-bad)]",
               )}
             >
               {tone === "up" ? (
@@ -752,10 +752,10 @@ export function ActivityVelocityBoard({
               onClick={() => setFocus(option.id)}
               aria-pressed={focus === option.id}
               className={cn(
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold transition-colors",
+                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold transition-colors",
                 focus === option.id
-                  ? "border-[var(--pos-primary,#0f766e)] bg-[var(--pos-primary,#0f766e)] text-white"
-                  : cn("border bg-white text-muted-foreground hover:text-foreground", salesHair),
+                  ? "border-[var(--bs-accent)] bg-[var(--bs-accent)] text-[var(--bs-accent-ink)]"
+                  : "border-[var(--bs-line-2)] bg-[var(--bs-panel)] text-[var(--bs-muted-4)] hover:text-[var(--bs-ink)]",
               )}
             >
               {option.label}
@@ -766,7 +766,7 @@ export function ActivityVelocityBoard({
       ) : null}
 
       {sorted.length === 0 ? (
-        <div className="py-10 text-center text-sm text-muted-foreground">
+        <div className="py-10 text-center text-sm text-[var(--bs-muted)]">
           {search.trim() ? (
             "No products match your search."
           ) : focus !== "all" ? (
@@ -775,7 +775,7 @@ export function ActivityVelocityBoard({
               <button
                 type="button"
                 onClick={() => setFocus("all")}
-                className="text-[12px] font-semibold text-[var(--pos-primary,#0f766e)]"
+                className="text-[12px] font-semibold text-[var(--bs-accent)]"
               >
                 Show every product
               </button>
@@ -795,8 +795,8 @@ export function ActivityVelocityBoard({
                 className={cn(
                   "h-8 shrink-0 rounded-full border px-3 text-[11px] font-semibold transition-colors",
                   sortKey === "itemName"
-                    ? "border-[var(--pos-primary,#0f766e)] bg-[var(--pos-primary,#0f766e)] text-white"
-                    : cn("border bg-muted/30 text-muted-foreground", salesHair),
+                    ? "border-[var(--bs-accent)] bg-[var(--bs-accent)] text-[var(--bs-accent-ink)]"
+                    : "border-[var(--bs-line-2)] bg-[var(--bs-panel)] text-[var(--bs-muted)]",
                 )}
               >
                 A–Z
@@ -811,8 +811,8 @@ export function ActivityVelocityBoard({
                   className={cn(
                     "h-8 shrink-0 rounded-full border px-3 text-[11px] font-semibold transition-colors",
                     sortKey === col.key
-                      ? "border-[var(--pos-primary,#0f766e)] bg-[var(--pos-primary,#0f766e)] text-white"
-                      : cn("border bg-muted/30 text-muted-foreground", salesHair),
+                      ? "border-[var(--bs-accent)] bg-[var(--bs-accent)] text-[var(--bs-accent-ink)]"
+                      : "border-[var(--bs-line-2)] bg-[var(--bs-panel)] text-[var(--bs-muted)]",
                   )}
                 >
                   {col.label}
@@ -823,9 +823,7 @@ export function ActivityVelocityBoard({
 
             <ul
               className={cn(
-                "divide-y overflow-hidden rounded-xl border bg-white",
-                salesHair,
-                salesHairDivide,
+                "divide-y divide-[var(--bs-line)] overflow-hidden bg-[var(--bs-panel)]",
               )}
             >
               {sorted.map((row, idx) => {
@@ -866,24 +864,24 @@ export function ActivityVelocityBoard({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-[14px] font-semibold tracking-tight text-foreground">
+                            <p className="truncate text-[14px] font-semibold tracking-tight text-[var(--bs-ink)]">
                               {row.itemName}
                             </p>
                             {signal === "empty" || signal === "short" ? (
-                              <p className="mt-0.5 text-[11px] font-semibold text-[#9a2e16]">
+                              <p className="mt-0.5 text-[11px] font-semibold text-[var(--bs-bad)]">
                                 {cover}
                               </p>
                             ) : row.sku ? (
-                              <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/50">
+                              <p className="mt-0.5 text-[9.5px] uppercase tracking-[0.08em] text-[var(--bs-faint-2)]">
                                 {row.sku}
                               </p>
                             ) : null}
                           </div>
                           <div className="shrink-0 text-right">
-                            <p className="font-mono text-[18px] font-bold leading-none tabular-nums tracking-tight text-foreground">
+                            <p className="font-mono text-[18px] font-bold leading-none tabular-nums tracking-tight text-[var(--bs-ink-strong)]">
                               {formatQty(focusQty)}
                             </p>
-                            <p className="mt-0.5 text-[10px] font-medium text-muted-foreground/65">
+                            <p className="mt-0.5 text-[10px] font-medium text-[var(--bs-muted)]">
                               {focusCol.label}
                               {focusRev > 0
                                 ? ` · ${formatMoneyCompact(focusRev)}`
@@ -920,8 +918,8 @@ export function ActivityVelocityBoard({
                                   className={cn(
                                     "w-full rounded-sm transition-[height,background-color] duration-300 ease-out",
                                     active
-                                      ? "bg-[var(--pos-primary,#0f766e)]"
-                                      : "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_25%,transparent)]",
+                                      ? "bg-[var(--bs-accent)]"
+                                      : "bg-[var(--bs-line-strong)]",
                                   )}
                                   style={{ height: `${pct}%` }}
                                 />
@@ -929,8 +927,8 @@ export function ActivityVelocityBoard({
                                   className={cn(
                                     "text-[8px] font-semibold tracking-[-0.02em]",
                                     active
-                                      ? "text-[var(--pos-primary,#0f766e)]"
-                                      : "text-muted-foreground/45",
+                                      ? "text-[var(--bs-accent)]"
+                                      : "text-[var(--bs-faint-2)]",
                                   )}
                                 >
                                   {col.label === "Yesterday"
@@ -943,13 +941,13 @@ export function ActivityVelocityBoard({
                         </div>
 
                         <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-medium text-muted-foreground/70">
+                          <span className="font-medium text-[var(--bs-muted)]">
                             On shelf{" "}
-                            <span className="font-mono tabular-nums text-foreground/85">
+                            <span className="font-mono tabular-nums text-[var(--bs-ink)]">
                               {formatQty(row.currentStock)}
                             </span>
                             {cover && signal !== "empty" && signal !== "short" ? (
-                              <span className="ml-1.5 text-muted-foreground/55">
+                              <span className="ml-1.5 text-[var(--bs-faint-2)]">
                                 · {cover}
                               </span>
                             ) : null}
@@ -959,8 +957,8 @@ export function ActivityVelocityBoard({
                               className={cn(
                                 "inline-flex items-center gap-0.5 font-mono tabular-nums",
                                 vsYday > 0
-                                  ? "text-[var(--pos-primary,#0f766e)]"
-                                  : "text-[#9a2e16]",
+                                  ? "text-[var(--bs-good)]"
+                                  : "text-[var(--bs-bad)]",
                               )}
                             >
                               {vsYday > 0 ? (
@@ -972,7 +970,7 @@ export function ActivityVelocityBoard({
                               {formatQty(vsYday)} vs yday
                             </span>
                           ) : (
-                            <span className="text-muted-foreground/40">
+                            <span className="text-[var(--bs-faint-2)]">
                               flat vs yday
                             </span>
                           )}
@@ -982,10 +980,7 @@ export function ActivityVelocityBoard({
                       <button
                         type="button"
                         onClick={() => setEditingRow(row)}
-                        className={cn(
-                          "flex size-11 shrink-0 items-center justify-center self-center rounded-xl border bg-muted/25 text-foreground/70 transition-colors active:scale-95 active:bg-muted/50",
-                          salesHair,
-                        )}
+                        className="flex size-11 shrink-0 items-center justify-center self-center rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-cell)] text-[var(--bs-ink-soft)]"
                         aria-label={`Edit ${row.itemName}`}
                       >
                         <Pencil className="size-4" />
@@ -1001,12 +996,12 @@ export function ActivityVelocityBoard({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-xs">
               <thead>
-                <tr className="border-b-2 border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-left">
-                  <th className="sticky left-0 z-10 bg-white pb-2.5 pt-1 pl-1">
+                <tr className="border-b border-[var(--bs-line-strong)] text-left text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)]">
+                  <th className="sticky left-0 z-10 bg-[var(--bs-panel-2)] px-3 py-2.5">
                     <button
                       type="button"
                       onClick={() => onSort("itemName")}
-                      className="text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 hover:text-foreground"
+                      className="text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)] hover:text-[var(--bs-ink)]"
                     >
                       Product
                       {sortKey === "itemName"
@@ -1019,13 +1014,13 @@ export function ActivityVelocityBoard({
                   {COLUMNS.map((col) => (
                     <th
                       key={col.key}
-                      className="px-1.5 pb-2.5 pt-1 text-right"
+                      className="px-1.5 py-2.5 text-right"
                       title={col.hint}
                     >
                       <button
                         type="button"
                         onClick={() => onSort(col.key)}
-                        className="w-full text-right text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 hover:text-foreground"
+                        className="w-full text-right text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)] hover:text-[var(--bs-ink)]"
                       >
                         {col.label}
                         {sortKey === col.key
@@ -1037,12 +1032,12 @@ export function ActivityVelocityBoard({
                     </th>
                   ))}
                   <th
-                    className="px-1.5 pb-2.5 pt-1 text-right text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70"
+                    className="px-1.5 py-2.5 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)]"
                     title="On the shelf now, and days left at the recent selling pace"
                   >
                     On shelf
                   </th>
-                  <th className="w-8 pb-2.5 pt-1" />
+                    <th className="w-8 py-2.5" />
                 </tr>
               </thead>
               <tbody>
@@ -1053,28 +1048,27 @@ export function ActivityVelocityBoard({
                   <tr
                     key={row.itemId}
                     className={cn(
-                      "group cursor-pointer transition-colors",
-                      "hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_4%,white)]",
+                      "group cursor-pointer border-b border-[var(--bs-line)] transition-colors last:border-b-0 hover:bg-[var(--bs-hover)]",
                       signal === "empty"
-                        ? "bg-[color-mix(in_srgb,#9a2e16_7%,white)]"
+                        ? "bg-[color-mix(in_srgb,var(--bs-bad)_8%,transparent)]"
                         : signal === "short"
-                          ? "bg-[color-mix(in_srgb,#b45309_7%,white)]"
+                          ? "bg-[color-mix(in_srgb,var(--bs-warn)_8%,transparent)]"
                           : idx % 2 === 0
                             ? "bg-transparent"
-                            : "bg-muted/[0.08]",
+                            : "bg-[var(--bs-panel)]",
                     )}
                     onClick={() => onSelectItem(row.itemId)}
                   >
-                    <td className="sticky left-0 z-[1] bg-inherit py-2.5 pl-1 pr-2">
-                      <p className="max-w-[16rem] truncate text-[13px] font-medium tracking-[-0.01em] text-foreground">
+                    <td className="sticky left-0 z-[1] bg-inherit px-3 py-2.5">
+                      <p className="max-w-[16rem] truncate text-[12.5px] font-semibold text-[var(--bs-ink)] sm:text-[13px]">
                         {row.itemName}
                       </p>
                       {signal === "empty" || signal === "short" ? (
-                        <p className="text-[11px] font-semibold text-[#9a2e16]">
+                        <p className="text-[11px] font-semibold text-[var(--bs-bad)]">
                           {cover}
                         </p>
                       ) : row.sku ? (
-                        <p className="font-mono text-[10px] text-muted-foreground/50">
+                        <p className="mt-0.5 truncate text-[9.5px] uppercase tracking-[0.08em] text-[var(--bs-faint-2)]">
                           {row.sku}
                         </p>
                       ) : null}
@@ -1097,18 +1091,18 @@ export function ActivityVelocityBoard({
                       return (
                         <td key={col.key} className="px-1.5 py-2 text-right">
                           <div className="ml-auto flex w-[4rem] flex-col items-end gap-0.5">
-                            <span className="font-mono text-[11px] font-semibold tabular-nums text-foreground">
+                            <span className="font-mono text-[12px] font-bold tabular-nums text-[var(--bs-ink)]">
                               {formatQty(qty)}
                             </span>
-                            <span className="font-mono text-[9px] tabular-nums text-muted-foreground/48">
+                            <span className="font-mono text-[9px] tabular-nums text-[var(--bs-muted)]">
                               {formatMoneyCompact(rev)}
                             </span>
                             <span
-                              className="mt-0.5 h-0.5 w-full overflow-hidden rounded-full bg-muted/40"
+                              className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-[var(--bs-line)]"
                               aria-hidden
                             >
                               <span
-                                className="block h-full rounded-full bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_45%,transparent)]"
+                                className="block h-full rounded-full bg-[var(--bs-accent)]"
                                 style={{ width: `${pct}%` }}
                               />
                             </span>
@@ -1117,7 +1111,7 @@ export function ActivityVelocityBoard({
                       );
                     })}
                     <td className="px-1.5 py-2 text-right">
-                      <span className="block font-mono text-[12px] font-semibold tabular-nums text-foreground">
+                      <span className="block font-mono text-[12px] font-bold tabular-nums text-[var(--bs-ink)]">
                         {formatQty(row.currentStock)}
                       </span>
                       {cover ? (
@@ -1125,8 +1119,8 @@ export function ActivityVelocityBoard({
                           className={cn(
                             "mt-0.5 block text-[10px] font-medium tabular-nums",
                             signal === "empty" || signal === "short"
-                              ? "text-[#9a2e16]"
-                              : "text-muted-foreground/60",
+                              ? "text-[var(--bs-bad)]"
+                              : "text-[var(--bs-muted)]",
                           )}
                         >
                           {cover}
@@ -1140,7 +1134,7 @@ export function ActivityVelocityBoard({
                           e.stopPropagation();
                           setEditingRow(row);
                         }}
-                        className="flex size-7 items-center justify-center rounded-xl text-muted-foreground/40 transition-all hover:bg-muted/60 hover:text-foreground group-hover:text-muted-foreground"
+                        className="flex size-7 items-center justify-center rounded-lg text-[var(--bs-faint)] transition-colors hover:bg-[var(--bs-hover)] hover:text-[var(--bs-ink)]"
                         title="Edit stock, prices, photo"
                       >
                         <Pencil className="size-3.5" />

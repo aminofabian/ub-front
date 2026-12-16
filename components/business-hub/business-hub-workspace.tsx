@@ -13,6 +13,7 @@ import {
   ClipboardList,
   CreditCard,
   BedDouble,
+  MapPin,
   Package,
   Plus,
   Receipt,
@@ -1350,6 +1351,11 @@ export function BusinessHubWorkspace() {
       canWriteFinanceExpenses || canReadFinanceExpenses
         ? { href: APP_ROUTES.expenses, label: "Add expense", hint: "Log a cost", icon: Receipt, group: "Money" }
         : null;
+    // Owners need a visible way to add or manage locations without going through the header
+    // menu. Keep it near the front so it survives the shortcut limit on busy shops.
+    const branchesLink: JumpInLink | null = canManageBusinessSettings
+      ? { href: APP_ROUTES.branches, label: "Branches", hint: "Locations, tills and receipts", icon: MapPin, group: "People" }
+      : null;
 
     const links: JumpInLink[] = [];
     if (foodOnly) {
@@ -1412,7 +1418,12 @@ export function BusinessHubWorkspace() {
         links.push({ href: APP_ROUTES.users, label: "Staff", hint: "Roles, access, staff", icon: Users, group: "People" });
       }
     }
-    const all = [...supplierLinks, ...(lodgingLink ? [lodgingLink] : []), ...links];
+    const all = [
+      ...supplierLinks,
+      ...(lodgingLink ? [lodgingLink] : []),
+      ...(branchesLink ? [branchesLink] : []),
+      ...links,
+    ];
     const seen = new Set<string>();
     return all.filter((link) => {
       if (seen.has(link.href)) return false;

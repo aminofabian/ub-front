@@ -21,6 +21,26 @@ export function stockPageHasMore(input: {
   return !input.last && input.contentLength > 0;
 }
 
+/**
+ * Finger travel before a swipe on the stock sheet picks an axis.
+ * Shorter moves stay taps, so a row still opens the editor.
+ */
+export const STOCK_SHEET_PAN_SLOP_PX = 8;
+
+/**
+ * Horizontal wins only when it is clearly the larger travel. A vertical
+ * finger on the sheet has to scroll the page; the sheet itself only pans
+ * sideways.
+ */
+export function lockSheetPanAxis(
+  dx: number,
+  dy: number,
+  slop = STOCK_SHEET_PAN_SLOP_PX,
+): "x" | "y" | null {
+  if (Math.abs(dx) < slop && Math.abs(dy) < slop) return null;
+  return Math.abs(dy) >= Math.abs(dx) ? "y" : "x";
+}
+
 /** True when the sentinel is inside the scrollport, or within `margin` px below it. */
 export function sentinelIsNearEnd(
   sentinelTop: number,

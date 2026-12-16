@@ -62,7 +62,7 @@ export function billingChipClass(
     "active:scale-[0.98]",
     variant === "desktop"
       ? cn(
-          "h-8 max-w-[14rem] rounded-md border bg-background pl-2.5 pr-1 text-xs shadow-sm",
+          "h-8 max-w-[14rem] rounded-[2px] border bg-transparent pl-2.5 pr-1 text-xs",
           t.ring,
           t.text,
         )

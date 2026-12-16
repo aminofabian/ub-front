@@ -54,8 +54,7 @@ export function buildCreateUserPayload(draft: UserDraft): CreateUserDraftResult 
   return {
     ok: true,
     payload: { ...shared, sendInvite: true, status: "invited" },
-    success:
-      "Invitation sent. The user will get an email to set their password.",
+    success: "Invite sent. They will get an email to set their password.",
   };
 }
 
@@ -75,7 +74,7 @@ function pinCreatePayload(
   return {
     ok: true,
     payload: { ...shared, pin: draft.pin.trim(), status: "active" },
-    success: "User created with a PIN.",
+    success: "Added to the team with a till PIN.",
   };
 }
 
@@ -95,6 +94,6 @@ function passwordCreatePayload(
   return {
     ok: true,
     payload: { ...shared, password: draft.password, status: "active" },
-    success: "User created. They can sign in with the password you set.",
+    success: "Added to the team. They can sign in with the password you set.",
   };
 }

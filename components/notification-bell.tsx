@@ -22,12 +22,12 @@ export function NotificationBell() {
     <button
       type="button"
       onClick={() => requestToggleNotifications()}
-      className="relative flex size-9 items-center justify-center rounded-lg transition-colors hover:bg-muted"
+      className="relative flex size-9 items-center justify-center rounded-[2px] transition-colors hover:bg-[var(--op-surface,#fcfaf5)]"
       aria-label={`Notifications${unreadCount > 0 ? ` (${unreadCount} unread)` : ""}`}
     >
-      <Bell className="size-5 text-muted-foreground" />
+      <Bell className="size-[18px] text-[var(--op-muted,#556159)]" />
       {unreadCount > 0 ? (
-        <span className="absolute -right-0.5 -top-0.5 flex size-4 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white">
+        <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-[2px] bg-[var(--op-highlight,#a55237)] px-1 text-[10px] font-semibold text-white">
           {unreadCount > 9 ? "9+" : unreadCount}
         </span>
       ) : null}

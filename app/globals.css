@@ -662,76 +662,14 @@
     --tablet-header-paper: #121a16;
 }
 
-.tablet-header-wash {
-    background:
-        radial-gradient(
-            120% 80% at 100% 0%,
-            color-mix(in srgb, var(--tablet-header-accent, #0f766e) 16%, transparent),
-            transparent 55%
-        ),
-        linear-gradient(
-            105deg,
-            transparent 40%,
-            color-mix(in srgb, var(--tablet-header-leaf, #1f4d3a) 6%, transparent) 100%
-        );
-}
-
-.tablet-header-hatch {
-    background-image: repeating-linear-gradient(
-        -18deg,
-        transparent 0,
-        transparent 7px,
-        color-mix(in srgb, var(--tablet-header-ink, #14201b) 4.5%, transparent) 7px,
-        color-mix(in srgb, var(--tablet-header-ink, #14201b) 4.5%, transparent) 8px
-    );
-}
-
-.tablet-header-stamp {
-    animation: tablet-header-stamp-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-.tablet-header-cut {
-    clip-path: polygon(0 0, 100% 0, 0 100%);
-}
-
-.tablet-header-logo {
-    animation: tablet-header-logo-in 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
-}
-
-.tablet-header-brand {
-    animation: tablet-header-brand-in 0.65s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
-}
-
-.tablet-header-aisle {
-    animation: tablet-header-meta-in 0.55s ease-out 0.16s both;
-}
-
-.tablet-header-lip {
-    height: 3px;
-    background: color-mix(in srgb, var(--tablet-header-ink, #14201b) 12%, transparent);
-}
-
-.tablet-header-lip-fill {
-    display: block;
-    height: 100%;
-    width: 100%;
-    transform-origin: left center;
-    background: linear-gradient(
-        90deg,
-        var(--tablet-header-accent, #0f766e),
-        color-mix(in srgb, var(--tablet-header-accent, #0f766e) 55%, var(--tablet-header-leaf, #1f4d3a))
-    );
-    animation: tablet-header-lip-draw 0.7s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
-}
-
 /* Point at the branch picker while the missing-location banner is up. */
-html[data-branch-nudge="pick"] select[data-shell-branch-select] {
+html[data-branch-nudge="pick"] [data-shell-branch-select] {
     border-color: var(--primary);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 38%, transparent);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-    html[data-branch-nudge="pick"] select[data-shell-branch-select] {
+    html[data-branch-nudge="pick"] [data-shell-branch-select] {
         animation: branch-select-nudge 1.6s ease-in-out 2;
     }
 }
@@ -743,71 +681,6 @@ html[data-branch-nudge="pick"] select[data-shell-branch-select] {
     }
     50% {
         box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 18%, transparent);
-    }
-}
-
-@keyframes tablet-header-stamp-in {
-    from {
-        opacity: 0;
-        transform: translateX(-0.75rem);
-    }
-    to {
-        opacity: 1;
-        transform: translateX(0);
-    }
-}
-
-@keyframes tablet-header-logo-in {
-    from {
-        opacity: 0;
-        transform: scale(0.92);
-    }
-    to {
-        opacity: 1;
-        transform: scale(1);
-    }
-}
-
-@keyframes tablet-header-brand-in {
-    from {
-        opacity: 0;
-        letter-spacing: 0.08em;
-        transform: translateY(0.35rem);
-    }
-    to {
-        opacity: 1;
-        letter-spacing: -0.02em;
-        transform: translateY(0);
-    }
-}
-
-@keyframes tablet-header-meta-in {
-    from {
-        opacity: 0;
-        transform: translateY(0.4rem);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
-@keyframes tablet-header-lip-draw {
-    from {
-        transform: scaleX(0);
-    }
-    to {
-        transform: scaleX(1);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .tablet-header-stamp,
-    .tablet-header-logo,
-    .tablet-header-brand,
-    .tablet-header-aisle,
-    .tablet-header-lip-fill {
-        animation: none !important;
     }
 }
 
@@ -7016,29 +6889,6 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
   }
 }
 
-/* ── Buying route sidebar (order → confirm → pay) ─────────────── */
-@keyframes buying-flow-dash {
-  to {
-    stroke-dashoffset: -16;
-  }
-}
-
-.buying-flow-arrow__shaft {
-  stroke-dashoffset: 0;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .buying-flow-arrow--live .buying-flow-arrow__shaft {
-    animation: buying-flow-dash 1.1s linear infinite;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .buying-flow-arrow--live .buying-flow-arrow__shaft {
-    animation: none;
-  }
-}
-
 /* ── Action buttons: tactile press + travelling light ─────────────
    One authored motion for the checkout's primary actions. On pointer
    enter a soft glint crosses the button once; on press the button sinks
@@ -7811,12 +7661,6 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
     border-bottom: 1px solid var(--op-rule);
 }
 
-.tablet-header-wash,
-.tablet-header-hatch,
-.tablet-header-lip {
-    display: none;
-}
-
 .tablet-header-stamp {
     background: var(--op-accent);
 }
@@ -7827,24 +7671,11 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
     letter-spacing: -0.01em !important;
 }
 
-.tablet-header-page {
-    display: none;
-}
-
-.tablet-header-aisle > div p {
+.tablet-header-title {
     font-family: var(--font-cormorant), Georgia, serif !important;
     font-size: clamp(1.4rem, 2vw, 1.7rem) !important;
     font-weight: 400 !important;
     letter-spacing: -0.02em !important;
-}
-
-.tablet-header-aisle > p {
-    font-family: var(--font-manrope), system-ui, sans-serif !important;
-    font-size: 10.5px !important;
-    font-weight: 500 !important;
-    letter-spacing: 0.02em !important;
-    text-transform: none !important;
-    color: var(--op-muted) !important;
 }
 
 .tablet-header-tools {

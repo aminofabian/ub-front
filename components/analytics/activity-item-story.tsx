@@ -459,15 +459,12 @@ export function ActivityItemStory({
     <div className="space-y-4">
       {/* Search */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+        <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--bs-faint-2)]" aria-hidden />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search a product — e.g. Eggs…"
-          className={cn(
-            "h-12 w-full rounded-xl border bg-muted/30 pl-9 pr-3 text-[16px] outline-none transition-colors focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/30 sm:h-10 sm:text-sm",
-            salesHair,
-          )}
+          className="h-12 w-full rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-panel)] pl-9 pr-3 text-[16px] text-[var(--bs-ink)] outline-none placeholder:text-[var(--bs-faint-2)] focus:border-[var(--bs-accent)] sm:h-10 sm:text-sm"
         />
         {query.trim().length >= 2 ? (
           <div
@@ -777,7 +774,7 @@ function Kpi({
   hint?: string;
 }) {
   return (
-    <div className={cn("rounded-xl border bg-white px-3 py-2.5", salesHair)}>
+    <div className="rounded-xl border border-[var(--bs-line)] bg-[var(--bs-panel)] px-3 py-2.5 text-[var(--bs-ink)]">
       <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">
         <Icon className="size-3" aria-hidden />
         {label}

@@ -173,7 +173,7 @@ export function SupplierPurchaseHistorySection({
     <SupSection
       compact={compact}
       title={compact ? "Purchases" : "Purchase history"}
-      hint="Posted invoices and what you still owe this vendor."
+      hint="Deliveries already recorded, and what you still owe."
       className={compact ? "rounded-2xl" : undefined}
       action={
         totalCount > 0 ? (

@@ -1,6 +1,9 @@
 /* Stock table spreadsheet columns — tracks come from CSS vars set on the shell. */
 
 .shell {
+  /* Hit targets are the cells. Safari reads touch-action from the cell, not
+     only the scroller, and would otherwise keep a vertical finger here. */
+  touch-action: none;
   --stock-col-product: 176px;
   --stock-col-family: 112px;
   --stock-col-variant: 96px;
@@ -13,6 +16,10 @@
   --stock-col-edit: 84px;
   --stock-table-min-width: 1108px;
   position: relative;
+}
+
+.shell :is(table, thead, tbody, tr, th, td) {
+  touch-action: none;
 }
 
 .shell[data-resizing="true"] {

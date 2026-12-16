@@ -25,7 +25,8 @@ import {
   type ExistingFamilyOption,
 } from "./_components/FamilyRosterPad";
 import { type VariantDraft, emptyVariantDraft } from "./_types";
-import { formatAmount, toNumber } from "./_utils";
+import { formatAmount, PACK_TYPE_CHOICES, toNumber } from "./_utils";
+import { PackTypePicker } from "./_components/pack-type-picker";
 import { StockIncreaseFields } from "./_components/StockIncreaseFields";
 import { SearchableSelect } from "./_components/SearchableSelect";
 import { categorySelectOptions } from "./_components/category-select-options";
@@ -484,6 +485,25 @@ function VariantRowFields({
 
           {row.isPackageVariant ? (
             <>
+              <PackTypePicker
+                value={row.packagingUnitName}
+                onChange={(next) => {
+                  const previous = row.packagingUnitName.trim().toLowerCase();
+                  const name = row.variantName.trim().toLowerCase();
+                  const known = (PACK_TYPE_CHOICES as readonly string[]).includes(name);
+                  const replaceName = !name || name === previous || known;
+                  onPatch({
+                    packagingUnitName: next,
+                    ...(replaceName
+                      ? {
+                          variantName: next
+                            ? next.charAt(0).toUpperCase() + next.slice(1)
+                            : "",
+                        }
+                      : {}),
+                  });
+                }}
+              />
               <Label
                 required
                 label={`How many ${familyPrefix || "units"} leave the shelf`}

@@ -19795,7 +19795,39 @@ export interface paths {
         };
         get: operations["inventoryMovements"];
         put?: never;
-        post?: never;
+        post: operations["ingestInventoryMovements"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/desktop/sync/order-pad": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["orderPad"];
+        put?: never;
+        post: operations["ingestOrderPad"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/desktop/sync/grocery-invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["groceryInvoices"];
+        put?: never;
+        post: operations["ingestGroceryInvoices"];
         delete?: never;
         options?: never;
         head?: never;
@@ -37814,6 +37846,7 @@ export interface components {
             roleKey?: string;
             passwordHash?: string;
             pinHash?: string;
+            itemTypeIds?: string[];
         };
         TaxRateData: {
             id?: string;
@@ -37836,6 +37869,103 @@ export interface components {
             referenceId?: string;
             /** Format: date-time */
             createdAt?: string;
+        };
+        InventoryMovementPushRequest: {
+            movements: components["schemas"]["StockAction"][];
+        };
+        StockAction: {
+            id: string;
+            itemId: string;
+            branchId: string;
+            movementType: string;
+            referenceType: string;
+            referenceId: string;
+            quantityDelta: number;
+            unitCost?: number;
+            reason?: string;
+            wastageReason?: string;
+            notes?: string;
+        };
+        InventoryMovementPushAck: {
+            acceptedIds?: string[];
+            rejectedIds?: string[];
+        };
+        OrderPadSyncSnapshot: {
+            items: components["schemas"]["OrderPadData"][];
+        };
+        OrderPadData: {
+            id: string;
+            branchId: string;
+            itemId?: string;
+            itemName: string;
+            quantity?: number;
+            note?: string;
+            ordered?: boolean;
+            orderedBy?: string;
+            /** Format: date-time */
+            orderedAt?: string;
+            createdBy: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            deletedAt?: string;
+        };
+        OrderPadSyncAck: {
+            acceptedIds?: string[];
+            rejectedIds?: string[];
+        };
+        GroceryInvoiceSyncSnapshot: {
+            invoices: components["schemas"]["GroceryInvoiceSyncData"][];
+        };
+        GroceryInvoiceSyncData: {
+            id: string;
+            branchId: string;
+            status: string;
+            barcodeCode: string;
+            subtotal: number;
+            grandTotal: number;
+            createdBy: string;
+            cancelledBy?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
+            cancelledReason?: string;
+            paidBy?: string;
+            /** Format: date-time */
+            paidAt?: string;
+            saleId?: string;
+            lockedBy?: string;
+            /** Format: date-time */
+            lockedAt?: string;
+            /** Format: date-time */
+            lockExpiresAt?: string;
+            /** Format: date-time */
+            expiresAt: string;
+            notes?: string;
+            customerPhone?: string;
+            customerId?: string;
+            tradeAccountId?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            lines?: components["schemas"]["GroceryInvoiceSyncLine"][];
+        };
+        GroceryInvoiceSyncLine: {
+            id: string;
+            itemId: string;
+            itemName: string;
+            /** Format: int32 */
+            lineIndex?: number;
+            quantity: number;
+            unitName: string;
+            unitPrice: number;
+            lineTotal: number;
+        };
+        GroceryInvoiceSyncAck: {
+            acceptedIds?: string[];
+            rejectedIds?: string[];
         };
         CloudCustomerSyncSnapshot: {
             customers?: components["schemas"]["CloudCustomerData"][];
@@ -73042,6 +73172,126 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["InventoryMovementSyncSnapshot"];
+                };
+            };
+        };
+    };
+    ingestInventoryMovements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InventoryMovementPushRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["InventoryMovementPushAck"];
+                };
+            };
+        };
+    };
+    orderPad: {
+        parameters: {
+            query?: {
+                since?: string;
+                sinceId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderPadSyncSnapshot"];
+                };
+            };
+        };
+    };
+    ingestOrderPad: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderPadSyncSnapshot"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OrderPadSyncAck"];
+                };
+            };
+        };
+    };
+    groceryInvoices: {
+        parameters: {
+            query?: {
+                since?: string;
+                sinceId?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GroceryInvoiceSyncSnapshot"];
+                };
+            };
+        };
+    };
+    ingestGroceryInvoices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroceryInvoiceSyncSnapshot"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GroceryInvoiceSyncAck"];
                 };
             };
         };

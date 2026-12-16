@@ -173,9 +173,11 @@ describe("inventory-access", () => {
       APP_ROUTES.inventoryRestock,
       APP_ROUTES.inventoryMissingBarcodes,
       APP_ROUTES.inventoryStockTake,
+      APP_ROUTES.inventorySupplyBatches,
+      APP_ROUTES.inventoryValuation,
+      APP_ROUTES.inventoryTransfers,
     ]);
     expect(managerLinks).not.toContain(APP_ROUTES.products);
-    expect(managerLinks).not.toContain(APP_ROUTES.inventorySupplyBatches);
 
     const clerkLinks = inventoryQuickLinksForUser(groceryClerk).map(
       (link) => link.href,
@@ -249,7 +251,7 @@ describe("inventory-access", () => {
 
     expect(filtered).toContain(APP_ROUTES.inventoryStock);
     expect(filtered).toContain(`${APP_ROUTES.inventoryStockTake}?review=1`);
-    expect(filtered).not.toContain(APP_ROUTES.inventorySupplyBatches);
+    expect(filtered).toContain(APP_ROUTES.inventorySupplyBatches);
     expect(filtered).not.toContain(APP_ROUTES.products);
   });
 });

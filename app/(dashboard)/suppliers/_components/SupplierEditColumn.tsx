@@ -53,6 +53,7 @@ import {
   supTableHead,
   supTableRow,
 } from "./supplier-ui-tokens";
+import { SupplierPlacementFields } from "./supplier-placement";
 
 export function SupplierEditColumn({
   detail,
@@ -74,6 +75,10 @@ export function SupplierEditColumn({
   selectedInvoiceId = null,
   onSelectInvoice,
   purchaseHistoryRefreshKey = 0,
+  departments = [],
+  categories = [],
+  placementBusy = false,
+  onSavePlacement,
 }: {
   detail: SupplierRecord | null;
   contacts: SupplierContactRecord[];
@@ -102,6 +107,10 @@ export function SupplierEditColumn({
   selectedInvoiceId?: string | null;
   onSelectInvoice?: (order: SupplierPurchaseHistoryOrderRecord) => void;
   purchaseHistoryRefreshKey?: number;
+  departments?: ReadonlyArray<{ id: string; label: string; active: boolean }>;
+  categories?: readonly string[];
+  placementBusy?: boolean;
+  onSavePlacement?: (patch: { supplierType?: string; itemTypeId?: string }) => void;
 }) {
   const compact = variant === "sidebar";
   const [inviteBusy, setInviteBusy] = useState(false);
@@ -131,7 +140,7 @@ export function SupplierEditColumn({
       <SupEmptyState
         icon={Building2}
         title="No supplier selected"
-        description="Choose a vendor from the directory to view profile, contacts, and purchase history."
+        description="Pick a supplier from the list to see their details, what you owe, and past orders."
         className="min-h-48 border-0 bg-transparent"
       />
     );
@@ -188,6 +197,19 @@ export function SupplierEditColumn({
                 </span>
               ) : null}
             </div>
+            {canWrite && onSavePlacement && !isPlaceholderSupplier ? (
+              <SupplierPlacementFields
+                supplierType={detail.supplierType}
+                itemTypeId={detail.itemTypeId}
+                categories={categories}
+                departments={departments}
+                disabled={placementBusy}
+                onCategory={(category) =>
+                  onSavePlacement({ supplierType: category || "distributor" })
+                }
+                onDepartment={(itemTypeId) => onSavePlacement({ itemTypeId })}
+              />
+            ) : null}
 
             {canWrite &&
             onEditProfile &&
@@ -278,6 +300,21 @@ export function SupplierEditColumn({
             : "contents",
         )}
       >
+        {!compact && canWrite && onSavePlacement && !isPlaceholderSupplier ? (
+          <div className="rounded-2xl bg-white px-3 py-3 ring-1 ring-black/[0.05]">
+            <SupplierPlacementFields
+              supplierType={detail.supplierType}
+              itemTypeId={detail.itemTypeId}
+              categories={categories}
+              departments={departments}
+              disabled={placementBusy}
+              onCategory={(category) =>
+                onSavePlacement({ supplierType: category || "distributor" })
+              }
+              onDepartment={(itemTypeId) => onSavePlacement({ itemTypeId })}
+            />
+          </div>
+        ) : null}
         {!compact ? (
           <div className="overflow-hidden rounded-2xl ring-1 ring-black/[0.05]">
             <table className={cn(supKvTable, "rounded-none border-0")}>
@@ -1278,7 +1315,7 @@ function SupplierCommercialSection({
   ];
 
   return (
-    <SupSection compact={compact} title="Commercial" bodyClassName="p-0">
+    <SupSection compact={compact} title="Payment terms" bodyClassName="p-0">
       <SupFieldTable rows={rows} />
     </SupSection>
   );

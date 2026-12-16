@@ -38,8 +38,18 @@ describe("shared selling units", () => {
         baseStockQty: 150,
         packagingUnitQty: 30,
       }),
-    ).toBe("5 packs · 150 units");
+    ).toBe("5 packs remaining · 150 units");
+    expect(
+      formatStockLabel({
+        packageVariant: true,
+        stockQty: 3,
+        baseStockQty: 90,
+        packagingUnitQty: 30,
+        packagingUnitName: "carton",
+      }),
+    ).toBe("3 cartons remaining · 90 units");
     expect(packChipLabel(30)).toBe("30/pack");
+    expect(packChipLabel(30, "carton")).toBe("30/carton");
     expect(isPackUnits(30)).toBe(true);
   });
 
@@ -232,8 +242,8 @@ describe("catalog qty for a shared shelf", () => {
     ).toEqual({
       label: "5",
       title:
-        "5 packs · 150 of 168 Eggs Large. 1 sale takes 30 Eggs Large",
-      note: "of 168",
+        "5 trays remaining · 150 of 168 Eggs Large. 1 sale takes 30 Eggs Large",
+      note: "trays left",
     });
   });
 

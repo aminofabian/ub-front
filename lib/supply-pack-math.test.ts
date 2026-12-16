@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 
 import {
+  pieceEntryBreakdown,
+  postedPackSkuQty,
   sellLooksLikePiecePrice,
   supplyEntryQty,
   supplyLineTotal,
@@ -113,6 +115,14 @@ describe("supply pack math", () => {
       qtyStr: "12",
       unitStr: "4.17",
     });
+  });
+
+  it("posts singles on a tray as that many trays, not singles times the tray", () => {
+    expect(postedPackSkuQty(300, 30, false)).toBe(10);
+    expect(postedPackSkuQty(10, 30, true)).toBe(10);
+    expect(postedPackSkuQty(300, 1, false)).toBe(300);
+    expect(postedPackSkuQty(300, null, false)).toBe(300);
+    expect(pieceEntryBreakdown(300, 30, "Tray")).toBe("300 singles · 10 trays");
   });
 
   it("labels a posted receipt's packaging snapshot", () => {

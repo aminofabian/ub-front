@@ -1,6 +1,10 @@
 import { describe, expect, it } from "bun:test";
 
-import { sentinelIsNearEnd, stockPageHasMore } from "./stock-levels-paging";
+import {
+  lockSheetPanAxis,
+  sentinelIsNearEnd,
+  stockPageHasMore,
+} from "./stock-levels-paging";
 
 describe("stockPageHasMore", () => {
   it("loads the next page while the total is larger than what this page covers", () => {
@@ -64,6 +68,18 @@ describe("stockPageHasMore", () => {
         last: true,
       }),
     ).toBe(false);
+  });
+});
+
+describe("lockSheetPanAxis", () => {
+  it("stays a tap until the finger has clearly moved", () => {
+    expect(lockSheetPanAxis(4, 6)).toBeNull();
+  });
+
+  it("gives a vertical swipe to the page and a horizontal swipe to the sheet", () => {
+    expect(lockSheetPanAxis(2, 24)).toBe("y");
+    expect(lockSheetPanAxis(24, 2)).toBe("x");
+    expect(lockSheetPanAxis(12, 12)).toBe("y");
   });
 });
 

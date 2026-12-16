@@ -122,7 +122,13 @@ import {
   type GroceryCounterMode,
 } from "@/lib/grocery-counter-access";
 import { hasPermission, Permission } from "@/lib/permissions";
-import { dispatchTillPrint, fetchBranches, fetchCurrentShift, patchBranch } from "@/lib/api";
+import {
+  dispatchTillPrint,
+  fetchBranches,
+  fetchCurrentShift,
+  patchBranch,
+  patchDesktopClerkPolicy,
+} from "@/lib/api";
 import {
   clerkCounterPolicy,
   type ClerkCounterPolicy,
@@ -756,14 +762,22 @@ export function GroceryWorkspace() {
       setServerPolicy(next);
       policyBusyRef.current = true;
       setPolicyBusy(true);
-      void patchBranch(bid, {
-        receipt: {
-          clerkSellEnabled: next.sellEnabled,
-          clerkForwardEnabled: next.forwardEnabled,
-          clerkPrintReceipt: next.printReceipt,
-          clerkPrintUserId: next.printUserId ?? "",
-        },
-      })
+      const savePolicy = IS_DESKTOP
+        ? patchDesktopClerkPolicy(bid, {
+            sellEnabled: next.sellEnabled,
+            forwardEnabled: next.forwardEnabled,
+            printReceipt: next.printReceipt,
+            printUserId: next.printUserId ?? null,
+          })
+        : patchBranch(bid, {
+            receipt: {
+              clerkSellEnabled: next.sellEnabled,
+              clerkForwardEnabled: next.forwardEnabled,
+              clerkPrintReceipt: next.printReceipt,
+              clerkPrintUserId: next.printUserId ?? "",
+            },
+          });
+      void savePolicy
         .catch((error) => {
           setServerPolicy(previous);
           toast.error(

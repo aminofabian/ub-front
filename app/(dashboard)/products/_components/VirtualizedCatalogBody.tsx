@@ -709,9 +709,13 @@ export const VirtualizedCatalogBody = forwardRef<
                               title={packEqualsLabel(
                                 toNumber(row.packageUnitsPerSale),
                                 row.parentName,
+                                row.packagingUnitName || row.variantName,
                               )}
                             >
-                              {packChipLabel(toNumber(row.packageUnitsPerSale))}
+                              {packChipLabel(
+                                toNumber(row.packageUnitsPerSale),
+                                row.packagingUnitName || row.variantName,
+                              )}
                             </span>
                           ) : null}
                           {row.aisleCode?.trim() ? (

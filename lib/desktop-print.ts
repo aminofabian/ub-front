@@ -233,6 +233,29 @@ function warnNoDesktopPrinterOnce(): void {
   );
 }
 
+/** Encode raw ESC/POS for the desktop backend's JSON print endpoint. */
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+/**
+ * Send client-rendered ESC/POS through the shop computer. A LAN till cannot
+ * reach the shop PC's sidecar on 127.0.0.1:19500; the backend forwards these
+ * bytes to that sidecar, which owns the configured receipt printer.
+ */
+async function printEscPosOnDesktop(raw: Uint8Array): Promise<void> {
+  await apiRequest<void>("/api/v1/desktop/devices/print/raw", {
+    method: "POST",
+    body: { dataBase64: bytesToBase64(raw) },
+    toast: false,
+  });
+}
+
 /**
  * Print a completed sale on the configured ESC/POS printer.
  *
@@ -559,6 +582,29 @@ export async function printGroceryInvoiceReceipt(
 ): Promise<boolean> {
   const quiet = Boolean(opts?.quiet);
 
+  if (IS_DESKTOP) {
+    if (!(await desktopPrinterIsConfigured())) {
+      if (!quiet) {
+        toast.message(
+          "No receipt printer configured — set one under Settings → Desktop & LAN → Printer.",
+          { duration: 9_000 },
+        );
+      }
+      return false;
+    }
+    try {
+      const raw = buildGroceryInvoiceEscPos(snapshot, widthMm);
+      await printEscPosOnDesktop(raw);
+      if (!quiet) toast.success("Invoice sent to receipt printer.");
+      return true;
+    } catch (e) {
+      const msg =
+        e instanceof Error ? e.message : "Could not print department invoice.";
+      if (!quiet) toast.error(msg, { duration: 10_000 });
+      return false;
+    }
+  }
+
   const resolved = await resolvePrinterTarget(printer);
   const cupsName = resolved?.cupsName?.trim() || "";
   const host = resolved?.host?.trim() || "";
@@ -615,6 +661,29 @@ export async function printSupplyInvoiceReceipt(
   opts?: { quiet?: boolean },
 ): Promise<boolean> {
   const quiet = Boolean(opts?.quiet);
+
+  if (IS_DESKTOP) {
+    if (!(await desktopPrinterIsConfigured())) {
+      if (!quiet) {
+        toast.message(
+          "Supply posted. No receipt printer configured — set one under Settings → Desktop & LAN → Printer.",
+          { duration: 9_000 },
+        );
+      }
+      return false;
+    }
+    try {
+      const raw = buildSupplyInvoiceEscPos(snapshot, widthMm);
+      await printEscPosOnDesktop(raw);
+      if (!quiet) toast.success("Supply invoice sent to printer.");
+      return true;
+    } catch (e) {
+      const msg =
+        e instanceof Error ? e.message : "Could not print supply invoice.";
+      if (!quiet) toast.error(msg, { duration: 10_000 });
+      return false;
+    }
+  }
 
   const resolved = await resolvePrinterTarget(printer);
   const cupsName = resolved?.cupsName?.trim() || "";
@@ -679,11 +748,39 @@ export async function printTillSlip(
   opts?: { quiet?: boolean },
 ): Promise<TillSlipPrintResult> {
   const quiet = Boolean(opts?.quiet);
+  const label =
+    kind === "invoice" ? "Receipt" : kind === "receipt" ? "Goods receipt" : "Purchase order";
+
+  if (IS_DESKTOP) {
+    if (!(await desktopPrinterIsConfigured())) {
+      if (!quiet) {
+        toast.message(
+          `${label} is on this till, but no receipt printer is set. Set one under Settings → Desktop & LAN → Printer.`,
+          { duration: 12_000 },
+        );
+      }
+      return "failed";
+    }
+    try {
+      const raw = buildTillSlipEscPos(slip, kind, widthMm);
+      await printEscPosOnDesktop(raw);
+      if (!quiet) toast.success(`${label} ${slip.reference} printed.`);
+      return "printed";
+    } catch (e) {
+      if (!quiet) {
+        const msg =
+          e instanceof Error
+            ? e.message
+            : `Could not print ${label.toLowerCase()}.`;
+        toast.error(msg, { duration: 10_000 });
+      }
+      return "failed";
+    }
+  }
+
   const resolved = await resolvePrinterTarget(printer);
   let cupsName = resolved?.cupsName?.trim() || "";
   const host = resolved?.host?.trim() || "";
-  const label =
-    kind === "invoice" ? "Receipt" : kind === "receipt" ? "Goods receipt" : "Purchase order";
 
   // Same machine as Sell: if the branch name is missing, use the printer
   // the local helper already detected.

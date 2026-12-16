@@ -109,10 +109,10 @@ export function HeaderPosLinks({
               key={href}
               href={href}
               className={cn(
-                "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-semibold transition-colors",
+                "inline-flex h-8 items-center gap-1.5 rounded-[2px] border px-2.5 text-xs font-semibold transition-colors",
                 active
-                  ? "border-primary/30 bg-primary/10 text-primary"
-                  : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  ? "border-[var(--op-accent,#1d4b3b)]/35 bg-[var(--op-accent-soft,#eef3ef)] text-[var(--op-accent,#1d4b3b)]"
+                  : "border-[var(--op-rule,rgba(18,26,22,0.1))] bg-transparent text-[var(--op-muted,#556159)] hover:bg-[var(--op-surface,#fcfaf5)] hover:text-[var(--op-ink,#121a16)]",
               )}
               aria-current={active ? "page" : undefined}
             >
@@ -170,6 +170,14 @@ type TabletAppHeaderProps = {
   storeTypes?: readonly string[] | null;
   pageTitle?: string;
   branchName?: string | null;
+  branchId?: string;
+  branches?: readonly BranchRecord[];
+  branchesLoading?: boolean;
+  branchLocked?: boolean;
+  showBranchPicker?: boolean;
+  canManageBranches?: boolean;
+  onBranchChange?: (branchId: string) => void;
+  onBranchCreated?: (branch: BranchRecord) => void | Promise<void>;
   departmentName?: string | null;
   shelfZoneName?: string | null;
   userInitial: string;
@@ -188,6 +196,14 @@ export function TabletAppHeader({
   storeTypes,
   pageTitle,
   branchName,
+  branchId = "",
+  branches = [],
+  branchesLoading = false,
+  branchLocked = false,
+  showBranchPicker = false,
+  canManageBranches = false,
+  onBranchChange,
+  onBranchCreated,
   departmentName,
   shelfZoneName,
   userInitial,
@@ -199,9 +215,41 @@ export function TabletAppHeader({
   const title = pageTitle ?? shellPageTitle(pathname);
   const accent = primaryColor?.trim() || "#1D4B3B";
 
-  const placeLine = [branchName?.trim(), departmentName?.trim(), shelfZoneName?.trim()]
+  const meta = [
+    businessName?.trim() && businessName.trim() !== tenantTitle.trim()
+      ? businessName.trim()
+      : null,
+    departmentName?.trim(),
+    shelfZoneName?.trim(),
+  ]
     .filter(Boolean)
     .join(" · ");
+
+  const branchLabel = branchName?.trim() ?? "";
+  // One control for both phone and tablet. Only the panel placement changes
+  // with the viewport (see BranchSwitcher).
+  const branchControl =
+    showBranchPicker && onBranchChange ? (
+      <BranchSwitcher
+        variant="masthead"
+        branches={branches}
+        branchId={branchId}
+        onChange={onBranchChange}
+        loading={branchesLoading}
+        canManage={canManageBranches}
+        onCreated={onBranchCreated}
+        className="max-w-full"
+      />
+    ) : branchLabel ? (
+      <span className="inline-flex h-8 max-w-[13rem] items-center gap-1.5 text-[11px] font-medium text-[var(--op-muted,#556159)]">
+        {branchLocked ? (
+          <Lock className="size-3 shrink-0" aria-hidden />
+        ) : (
+          <MapPin className="size-3 shrink-0" aria-hidden />
+        )}
+        <span className="truncate">{branchLabel}</span>
+      </span>
+    ) : null;
 
   return (
     <header
@@ -215,10 +263,10 @@ export function TabletAppHeader({
         } as CSSProperties
       }
     >
-      {/* Phone: flat app bar. Sm+: market fascia. */}
-      <div className="relative border-b border-[var(--tablet-header-ink)]/12 bg-white sm:hidden">
-        <div className="flex h-14 items-center gap-2.5 px-3 sm:h-12">
-          <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden bg-[var(--tablet-header-leaf)]">
+      {/* Phone: one quiet app bar with the page and its branch. */}
+      <div className="relative border-b border-[var(--op-rule,rgba(18,26,22,0.1))] bg-[var(--op-bg,#f4f1ea)] sm:hidden">
+        <div className="flex h-[3.75rem] items-center gap-2.5 px-3">
+          <div className="relative flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[var(--op-accent,#1d4b3b)]">
             <TenantLogo
               brand={tenantTitle}
               logoUrl={logoUrl}
@@ -229,20 +277,16 @@ export function TabletAppHeader({
             />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate font-heading text-[1.05rem] font-semibold leading-none tracking-tight text-[var(--tablet-header-ink)]">
+            <p className="truncate font-serif text-[1.15rem] leading-none text-[var(--op-ink,#121a16)]">
               {title}
             </p>
-            {placeLine ? (
-              <p className="mt-0.5 truncate text-[10px] text-[var(--tablet-header-ink)]/50">
-                {placeLine}
-              </p>
-            ) : (
-              <p className="mt-0.5 truncate text-[10px] text-[var(--tablet-header-ink)]/50">
-                {tenantTitle}
-              </p>
-            )}
+            {branchControl ? (
+              <div className="mt-1 flex min-w-0 items-center">
+                {branchControl}
+              </div>
+            ) : null}
           </div>
-          <div className="flex shrink-0 items-center">
+          <div className="flex shrink-0 items-center gap-1">
             {/* Phone keeps only the badge + menu. Kiosk Pay / SMS credits move
                 into the More sheet's Wallet band so the title is never squeezed. */}
             <ChromeSlot slot="phone">
@@ -252,26 +296,18 @@ export function TabletAppHeader({
               type="button"
               onClick={onOpenMore}
               aria-label="Open menu"
-              className="ml-1 inline-flex size-11 items-center justify-center rounded-full bg-[color-mix(in_srgb,var(--tablet-header-accent,#1D4B3B)_12%,white)] text-[13px] font-semibold text-[var(--tablet-header-accent,#1D4B3B)]"
+              className="inline-flex size-9 items-center justify-center rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.1))] bg-[var(--op-surface,#fcfaf5)] text-[12px] font-semibold text-[var(--op-accent,#1d4b3b)] transition-colors hover:bg-[var(--op-accent-soft,#eef3ef)]"
             >
               {userInitial}
             </button>
           </div>
         </div>
-        <div
-          className="h-0.5 w-full"
-          style={{ background: accent }}
-          aria-hidden
-        />
       </div>
 
-      <div className="tablet-header-fascia relative hidden overflow-hidden border-b border-[var(--tablet-header-ink)]/15 sm:block">
-        <div className="tablet-header-wash pointer-events-none absolute inset-0" aria-hidden />
-        <div className="tablet-header-hatch pointer-events-none absolute inset-0 opacity-[0.35]" aria-hidden />
-
-        <div className="relative flex min-h-[3.75rem] items-stretch">
-          <div className="tablet-header-stamp flex shrink-0 items-center gap-3 bg-[var(--tablet-header-leaf)] px-4 py-2.5 text-[var(--tablet-header-paper)]">
-            <div className="tablet-header-logo relative flex size-11 shrink-0 items-center justify-center overflow-hidden bg-[var(--tablet-header-paper)]">
+      <div className="tablet-header-fascia relative hidden border-b sm:block">
+        <div className="relative flex min-h-[4.25rem] items-stretch">
+          <div className="tablet-header-stamp flex shrink-0 items-center gap-3 px-4 py-2.5 text-[var(--tablet-header-paper)]">
+            <div className="tablet-header-logo relative flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[var(--tablet-header-paper)]">
               <TenantLogo
                 brand={tenantTitle}
                 logoUrl={logoUrl}
@@ -285,42 +321,34 @@ export function TabletAppHeader({
                 aria-hidden
               />
             </div>
-            <div className="min-w-0 max-w-[16rem]">
-              <h1 className="tablet-header-brand truncate font-heading text-[1.55rem] font-semibold leading-[0.95] tracking-[-0.02em]">
+            <div className="min-w-0 max-w-[15rem]">
+              <h1 className="tablet-header-brand truncate font-serif text-[1.45rem] leading-none tracking-[-0.02em]">
                 {tenantTitle}
               </h1>
             </div>
           </div>
 
-          <div
-            className="tablet-header-cut relative w-4 shrink-0 bg-[var(--tablet-header-leaf)]"
-            aria-hidden
-          />
-
-          <div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2">
+          <div className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2 sm:px-4">
             <div className="tablet-header-aisle min-w-0 flex-1">
-              <div className="flex min-w-0 items-baseline gap-x-2 gap-y-0.5">
-                <span className="tablet-header-page font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--tablet-header-accent)]">
-                  Aisle
-                </span>
-                <p className="truncate font-heading text-[1.35rem] font-semibold leading-none tracking-tight text-[var(--tablet-header-ink)]">
+              <div className="flex min-w-0 items-baseline">
+                <p className="tablet-header-title truncate font-serif text-[1.45rem] leading-none text-[var(--tablet-header-ink)]">
                   {title}
                 </p>
               </div>
-              {placeLine ? (
-                <p className="mt-1 truncate font-mono text-[10px] uppercase tracking-[0.12em] text-[var(--tablet-header-ink)]/55">
-                  {placeLine}
-                  {businessName?.trim() && businessName !== tenantTitle
-                    ? ` · ${businessName.trim()}`
-                    : ""}
-                </p>
-              ) : null}
+              <div className="mt-1 flex min-w-0 items-center gap-2">
+                {branchControl}
+                {meta ? (
+                  <span className="min-w-0 truncate text-[10.5px] font-medium text-[var(--op-muted,#556159)]">
+                    {meta}
+                  </span>
+                ) : null}
+              </div>
             </div>
 
-            <div className="tablet-header-tools flex shrink-0 items-stretch self-stretch border border-[var(--tablet-header-ink)]/12 bg-[var(--tablet-header-paper)]/70">
+            <div className="tablet-header-tools flex shrink-0 items-center gap-1 self-stretch">
               <HeaderPosLinks links={posLinks} pathname={pathname} />
               {headerTools}
-              <span className="tablet-header-tool inline-flex items-center justify-center border-l border-[var(--tablet-header-ink)]/12 px-1.5">
+              <span className="tablet-header-tool inline-flex items-center justify-center px-0.5">
                 <ChromeSlot slot="tablet">
                   <NotificationBell />
                 </ChromeSlot>
@@ -329,16 +357,12 @@ export function TabletAppHeader({
                 type="button"
                 onClick={onOpenMore}
                 aria-label="Open menu"
-                className="tablet-header-avatar inline-flex size-11 shrink-0 cursor-pointer items-center justify-center self-center rounded-full bg-[color-mix(in_srgb,var(--tablet-header-accent,#1D4B3B)_12%,white)] text-sm font-semibold text-[var(--tablet-header-accent,#1D4B3B)] transition-colors hover:bg-[color-mix(in_srgb,var(--tablet-header-accent,#1D4B3B)_20%,white)]"
+                className="tablet-header-avatar inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.1))] bg-[var(--op-surface,#fcfaf5)] text-[12px] font-semibold text-[var(--op-accent,#1d4b3b)] transition-colors hover:bg-[var(--op-accent-soft,#eef3ef)]"
               >
                 {userInitial}
               </button>
             </div>
           </div>
-        </div>
-
-        <div className="tablet-header-lip" aria-hidden>
-          <span className="tablet-header-lip-fill" />
         </div>
       </div>
     </header>

@@ -43,6 +43,10 @@ export type VirtualizedSupplierListProps = {
   currency?: string;
   /** Open balance by supplier id. Null while that figure is still loading. */
   owedById?: ReadonlyMap<string, number> | null;
+  /** When set, an owed balance can be marked paid from the row. */
+  canPay?: boolean;
+  emptyTitle?: string;
+  emptyDescription?: string;
 };
 
 /**
@@ -68,6 +72,9 @@ export function VirtualizedSupplierList({
   compact = false,
   currency = "KES",
   owedById = null,
+  canPay = false,
+  emptyTitle = "No suppliers match",
+  emptyDescription = "Try a different name, or show everyone.",
 }: VirtualizedSupplierListProps) {
   const parentRef = useRef<HTMLDivElement>(null);
   const rowPx = compact ? ROW_PX_COMPACT : ROW_PX_DEFAULT;
@@ -127,15 +134,15 @@ export function VirtualizedSupplierList({
         )}
         tabIndex={-1}
         role="listbox"
-        aria-label="Suppliers directory"
+        aria-label="Supplier list"
       >
         {loadingInitial && rows.length === 0 ? (
           <SupLoadingBlock label="Loading suppliers…" className="py-8" />
         ) : rows.length === 0 ? (
           <SupEmptyState
             icon={BookUser}
-            title="No suppliers match"
-            description='Try a different search, or set status to "All".'
+            title={emptyTitle}
+            description={emptyDescription}
             className="m-0 border-0 bg-transparent"
           />
         ) : (
@@ -225,12 +232,26 @@ export function VirtualizedSupplierList({
                   <span className="hidden truncate text-[12px] text-muted-foreground sm:block">
                     {category ?? "—"}
                   </span>
-                  <span className="truncate text-right text-[12px] font-medium tabular-nums text-foreground">
-                    {owedById == null
-                      ? "—"
-                      : owed != null && owed > 0.009
-                        ? formatMoney(owed, currency)
-                        : "Settled"}
+                  <span className="flex min-w-0 flex-col items-end">
+                    <span className="max-w-full truncate text-right text-[12px] font-medium tabular-nums text-foreground">
+                      {owedById == null
+                        ? "—"
+                        : owed != null && owed > 0.009
+                          ? formatMoney(owed, currency)
+                          : "Settled"}
+                    </span>
+                    {canPay && owed != null && owed > 0.009 ? (
+                      <button
+                        type="button"
+                        className="text-[11px] font-semibold text-[var(--pos-primary,#1D4B3B)] underline-offset-2 hover:underline"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          onRowClick(row.id);
+                        }}
+                      >
+                        Pay
+                      </button>
+                    ) : null}
                   </span>
                   {showActions ? (
                     <span

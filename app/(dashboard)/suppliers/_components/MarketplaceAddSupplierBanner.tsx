@@ -34,9 +34,9 @@ export function MarketplaceAddSupplierBanner({
         />
         <p className="text-[12px] leading-snug text-muted-foreground">
           <span className="font-medium text-foreground">
-            Looking for a vendor on Kiosk?
+            Looking for a supplier on Kiosk?
           </span>{" "}
-          Search the marketplace by product or vendor and preview their shelf.
+          Search by product or name and see what they sell.
         </p>
       </div>
       {onBrowseMarketplace ? (

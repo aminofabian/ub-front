@@ -209,7 +209,7 @@ export function SupplierAttachStep({
           <p className="mt-1.5 text-[12px] leading-snug text-muted-foreground">
             {shelf?.alreadyConnected ? (
               <>
-                Already in your directory.{" "}
+                Already on your list.{" "}
                 {shelf.localSupplierId && onOpenSupplier ? (
                   <button
                     type="button"

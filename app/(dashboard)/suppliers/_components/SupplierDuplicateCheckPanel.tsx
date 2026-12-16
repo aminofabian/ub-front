@@ -38,7 +38,7 @@ type Props = {
 
 function sourceLabel(match: SupplierDuplicateMatch): string {
   if (match.source === "marketplace") return "Global supplier";
-  if (match.source === "own_business") return "Already in your directory";
+  if (match.source === "own_business") return "Already on your list";
   if (match.source === "platform") return "Used by another shop";
   return "Possible platform match";
 }

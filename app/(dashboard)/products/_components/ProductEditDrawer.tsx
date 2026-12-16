@@ -40,6 +40,7 @@ import {
   usesSharedPackageStock,
 } from "../_utils";
 import { PackHowItWorksButton } from "./PackHowItWorks";
+import { PackTypePicker } from "./pack-type-picker";
 import { ProductFormField } from "./ProductFormField";
 import { SearchableSelect } from "./SearchableSelect";
 import { categorySelectOptions } from "./category-select-options";
@@ -814,7 +815,11 @@ export function ProductEditDrawer({
                     required={dr.packageVariant ?? d.packageVariant}
                     hint={
                       (dr.packageVariant ?? d.packageVariant)
-                        ? packEditHint(dr.packagingUnitQtyStr, familyName)
+                        ? packEditHint(
+                            dr.packagingUnitQtyStr,
+                            familyName,
+                            dr.packagingUnitName || d.packagingUnitName,
+                          )
                         : "1 means you sell it one at a time."
                     }
                   >
@@ -851,6 +856,18 @@ export function ProductEditDrawer({
                       takes the number above off that shelf.
                     </span>
                   </label>
+                  {(dr.packageVariant ?? d.packageVariant) ? (
+                    <PackTypePicker
+                      value={dr.packagingUnitName || d.packagingUnitName || ""}
+                      onHand={toNumber(d.stockQty)}
+                      onChange={(next) =>
+                        detail.setPatchDraft((p) => ({
+                          ...p,
+                          packagingUnitName: next,
+                        }))
+                      }
+                    />
+                  ) : null}
                   {flippingToPack && ownStockOnFlip > 0 ? (
                     <label className="flex cursor-pointer items-start gap-2 rounded-none border border-amber-500/30 bg-amber-500/[0.08] px-3 py-2.5">
                       <input

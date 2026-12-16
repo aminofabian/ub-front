@@ -43,12 +43,17 @@ import {
   fetchSupplierContacts,
   fetchSupplierItemLinks,
   fetchSuppliersPage,
+  fetchCategories,
   fetchOpenSupplierInvoices,
+  postSupplierPayment,
+  patchItem,
   patchSupplier,
   patchSupplierContact,
   postItemSupplierLinkSetPrimary,
+  type CategoryRecord,
   type CreateSupplierContactPayload,
   type CreateSupplierPayload,
+  type OpenSupplierInvoiceRow,
   type SupplierContactRecord,
   type SupplierItemLinkRecord,
   type SupplierPurchaseHistoryOrderRecord,
@@ -59,7 +64,9 @@ import {
   canLinkSupplierProducts,
   canWriteSuppliers,
 } from "@/lib/supplier-access";
-import { cn } from "@/lib/utils";
+import { allocateOpenBalance } from "@/lib/supplier-pay";
+import { supplierCategoryLabel } from "@/lib/supplier-roster";
+import { cn, formatMoney } from "@/lib/utils";
 import type {
   MarketplaceAttachResult,
   SupplierDuplicateMatch,
@@ -86,7 +93,13 @@ import {
   SupDrawerFooter,
   SupMobileSelectionBar,
 } from "./_components/supplier-layout-primitives";
+import {
+  SupplierColumnSwitch,
+  SupplierLinkedProducts,
+} from "./_components/supplier-linked-products";
+import { SupplierDeskActions } from "./_components/supplier-desk-actions";
 import { SupplierPageHeader } from "./_components/SupplierPageHeader";
+import { SupplierPayStrip } from "./_components/supplier-pay-strip";
 import { SupplierPageLayout } from "./_components/supplier-page-layout";
 import { SupplierWorkspaceEmpty } from "./_components/SupplierWorkspaceEmpty";
 import { AdvanceDepositDrawer } from "../supplies/_components/advance-deposit-drawer";
@@ -147,6 +160,7 @@ export default function SuppliersPage() {
     canViewSuppliers,
     canViewCategories,
     canViewMarketplace,
+    itemTypes,
   } = useDashboard();
   const stockBranchId = headerBranchId?.trim() || undefined;
   const canRead = hasPermission(me?.permissions, Permission.SuppliersRead);
@@ -164,6 +178,10 @@ export default function SuppliersPage() {
   const canReadCatalog = hasPermission(
     me?.permissions,
     Permission.CatalogItemsRead,
+  );
+  const canWriteItems = hasPermission(
+    me?.permissions,
+    Permission.CatalogItemsWrite,
   );
   const canLinkProducts = canLinkSupplierProducts(me, business);
   const canConnectMarketplace = hasPermission(
@@ -186,8 +204,13 @@ export default function SuppliersPage() {
   const [debouncedListSearch, setDebouncedListSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [rosterLens, setRosterLens] = useState<"" | "owed">("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [departmentFilter, setDepartmentFilter] = useState("");
+  const [openInvoices, setOpenInvoices] = useState<OpenSupplierInvoiceRow[]>([]);
+  const [payingSupplierId, setPayingSupplierId] = useState<string | null>(null);
   const [owedById, setOwedById] = useState<Map<string, number> | null>(null);
   const [dueThisWeek, setDueThisWeek] = useState(0);
+  const [placementBusy, setPlacementBusy] = useState(false);
   const [statusCounts, setStatusCounts] = useState<{
     all: number;
     inactive: number;
@@ -217,6 +240,8 @@ export default function SuppliersPage() {
   const [contactDraft, setContactDraft] =
     useState<CreateSupplierContactPayload>(EMPTY_CONTACT_DRAFT);
   const [itemLinks, setItemLinks] = useState<SupplierItemLinkRecord[]>([]);
+  const [columnPane, setColumnPane] = useState<"details" | "products">("details");
+  const [productCategories, setProductCategories] = useState<CategoryRecord[]>([]);
   const [linksBusy, setLinksBusy] = useState(false);
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
   const [newSupplyOpen, setNewSupplyOpen] = useState(false);
@@ -329,48 +354,105 @@ export default function SuppliersPage() {
     };
   }, [rows.length]);
 
-  useEffect(() => {
+  const payablesRequest = useRef(0);
+  const refreshPayables = useCallback(async () => {
     if (!canReadPayables) {
+      setOpenInvoices([]);
       setOwedById(new Map());
       setDueThisWeek(0);
       return;
     }
-    let cancelled = false;
+    const request = ++payablesRequest.current;
     const today = nairobiDate(0);
     const nextWeek = nairobiDate(7);
-    void fetchOpenSupplierInvoices()
-      .then((invoices) => {
-        if (cancelled) return;
-        const map = new Map<string, number>();
-        let due = 0;
-        for (const invoice of invoices) {
-          const open = Number(invoice.openBalance);
-          if (Number.isFinite(open) && open > 0.009) {
-            map.set(invoice.supplierId, (map.get(invoice.supplierId) ?? 0) + open);
-          }
-          const dueDate = invoice.dueDate?.slice(0, 10);
-          if (dueDate && dueDate >= today && dueDate < nextWeek) due += 1;
+    try {
+      const invoices = await fetchOpenSupplierInvoices();
+      if (request !== payablesRequest.current) return;
+      const map = new Map<string, number>();
+      let due = 0;
+      for (const invoice of invoices) {
+        const open = Number(invoice.openBalance);
+        if (Number.isFinite(open) && open > 0.009) {
+          map.set(invoice.supplierId, (map.get(invoice.supplierId) ?? 0) + open);
         }
-        setOwedById(map);
-        setDueThisWeek(due);
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setOwedById(new Map());
-          setDueThisWeek(0);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+        const dueDate = invoice.dueDate?.slice(0, 10);
+        if (dueDate && dueDate >= today && dueDate < nextWeek) due += 1;
+      }
+      setOpenInvoices(invoices);
+      setOwedById(map);
+      setDueThisWeek(due);
+    } catch {
+      if (request !== payablesRequest.current) return;
+      setOpenInvoices([]);
+      setOwedById(new Map());
+      setDueThisWeek(0);
+    }
   }, [canReadPayables]);
+
+  useEffect(() => {
+    void refreshPayables();
+  }, [refreshPayables]);
+
+  const onMarkPaid = useCallback(
+    async (supplierId: string, amount: number, method: string) => {
+      const allocations = allocateOpenBalance(openInvoices, supplierId, amount);
+      const paymentAmount = allocations.reduce((sum, line) => sum + line.amount, 0);
+      setPayingSupplierId(supplierId);
+      setFeedback(null);
+      try {
+        await postSupplierPayment({
+          supplierId,
+          paidAt: new Date().toISOString(),
+          paymentMethod: method,
+          paymentAmount: Number(paymentAmount.toFixed(2)),
+          creditApplied: 0,
+          allocations,
+          notifySupplier: false,
+        });
+        const supplier = rows.find((row) => row.id === supplierId);
+        setFeedback({
+          kind: "success",
+          text: `Recorded ${formatMoney(paymentAmount, currency)} for ${supplier?.name?.trim() || "the supplier"}.`,
+        });
+        await refreshPayables();
+        setPurchaseHistoryKey((key) => key + 1);
+      } finally {
+        setPayingSupplierId(null);
+      }
+    },
+    [currency, openInvoices, refreshPayables, rows],
+  );
+
+  const categoryOptions = useMemo(() => {
+    const labels = new Set<string>();
+    let hasNone = false;
+    for (const row of rows) {
+      const label = supplierCategoryLabel(row.supplierType);
+      if (label) labels.add(label);
+      else hasNone = true;
+    }
+    return {
+      labels: [...labels].sort((a, b) => a.localeCompare(b)),
+      hasNone,
+    };
+  }, [rows]);
 
   const directoryRows = useMemo(
     () =>
-      rosterLens === "owed"
-        ? rows.filter((row) => (owedById?.get(row.id) ?? 0) > 0.009)
-        : rows,
-    [rows, rosterLens, owedById],
+      rows.filter((row) => {
+        if (rosterLens === "owed" && (owedById?.get(row.id) ?? 0) <= 0.009) {
+          return false;
+        }
+        const category = supplierCategoryLabel(row.supplierType);
+        if (categoryFilter === "__none__") {
+          if (category) return false;
+        } else if (categoryFilter && category !== categoryFilter) {
+          return false;
+        }
+        if (departmentFilter && row.itemTypeId !== departmentFilter) return false;
+        return true;
+      }),
+    [rows, rosterLens, owedById, categoryFilter, departmentFilter],
   );
 
   const refreshFullDirectory = useCallback(async () => {
@@ -598,14 +680,14 @@ export default function SuppliersPage() {
     (row: SupplierRecord) => {
       if (!canWrite) return;
       if (row.code?.trim() === "SYS-UNASSIGNED") {
-        toast.error("Cannot delete the system unassigned supplier.");
+        toast.error("This one stays. It holds products that are not linked to a supplier yet.");
         return;
       }
       showThemedConfirmToast({
         id: `delete-supplier-${row.id}`,
         title: `Delete supplier “${row.name}”?`,
         description:
-          "They will be removed from the directory. This cannot be undone from here.",
+          "They come off your list. You cannot undo this here.",
         confirmLabel: "Delete",
         onConfirm: async () => {
           setDeletingSupplierId(row.id);
@@ -794,6 +876,34 @@ export default function SuppliersPage() {
     void onSelectSupplier(id);
   };
 
+  const onSavePlacement = async (patch: {
+    supplierType?: string;
+    itemTypeId?: string;
+  }) => {
+    if (!selectedId) return;
+    setPlacementBusy(true);
+    setFeedback(null);
+    try {
+      const next = await patchSupplier(selectedId, patch);
+      setDetail(next);
+      setRows((previous) =>
+        previous.map((row) =>
+          row.id === next.id
+            ? { ...row, supplierType: next.supplierType, itemTypeId: next.itemTypeId }
+            : row,
+        ),
+      );
+      setPatchDraft(supplierRecordToProfileDraft(next));
+    } catch (error) {
+      setFeedback({
+        kind: "error",
+        text: error instanceof Error ? error.message : "Could not update the supplier.",
+      });
+    } finally {
+      setPlacementBusy(false);
+    }
+  };
+
   const onPatchSave = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!selectedId || !patchDraft.name.trim()) {
@@ -930,6 +1040,58 @@ export default function SuppliersPage() {
       /* keep existing list */
     }
   }, [selectedId, canReadCatalog, stockBranchId]);
+
+  useEffect(() => {
+    if (!canReadCatalog) return;
+    let cancelled = false;
+    void fetchCategories()
+      .then((list) => {
+        if (!cancelled) setProductCategories(list);
+      })
+      .catch(() => {
+        if (!cancelled) setProductCategories([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canReadCatalog]);
+
+  const onChangeProductCategory = async (itemId: string, categoryId: string) => {
+    if (!canWriteItems) return;
+    await patchItem(itemId, { categoryId });
+    const next = categoryId.trim() ? categoryId.trim() : null;
+    setItemLinks((previous) =>
+      previous.map((link) => (link.itemId === itemId ? { ...link, categoryId: next } : link)),
+    );
+  };
+
+  const onMoveAllProductCategories = async (categoryId: string) => {
+    if (!canWriteItems) return;
+    const targets = itemLinks.filter((link) => link.categoryId !== categoryId);
+    let moved = 0;
+    try {
+      for (const link of targets) {
+        await patchItem(link.itemId, { categoryId });
+        moved += 1;
+        setItemLinks((previous) =>
+          previous.map((row) => (row.itemId === link.itemId ? { ...row, categoryId } : row)),
+        );
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not change the category.";
+      throw new Error(moved > 0 ? `Moved ${moved}. ${message}` : message);
+    }
+    const name =
+      productCategories.find((category) => category.id === categoryId)?.name?.trim() ||
+      "that category";
+    setFeedback({
+      kind: "success",
+      text:
+        targets.length === 0
+          ? `Every linked product is already in ${name}.`
+          : `Moved ${moved} product${moved === 1 ? "" : "s"} to ${name}.`,
+    });
+  };
 
   const prevStockBranchRef = useRef(stockBranchId);
   useEffect(() => {
@@ -1142,9 +1304,18 @@ export default function SuppliersPage() {
     );
   }
 
+  const listIsUnfiltered =
+    !listSearch.trim() &&
+    !categoryFilter &&
+    !departmentFilter &&
+    !statusFilter &&
+    !rosterLens;
+  const shopHasNoSuppliers =
+    (statusCounts?.all ?? listTotalElements) === 0 && listIsUnfiltered;
+
   const directoryFilters = [
     { id: "all", label: "All", count: statusCounts?.all ?? null },
-    { id: "owed", label: "Owed", count: owedById ? owedById.size : null },
+    { id: "owed", label: "To pay", count: owedById ? owedById.size : null },
     { id: "inactive", label: "Inactive", count: statusCounts?.inactive ?? null },
     { id: "blocked", label: "Blocked", count: statusCounts?.blocked ?? null },
   ] as const;
@@ -1160,8 +1331,10 @@ export default function SuppliersPage() {
         <SupplierPageHeader
           canWrite={canWrite}
           canOpenNewSupply={canOpenNewSupply}
+          canOrder={canOrder}
           listLoadingInitial={listLoadingInitial}
           totalCount={statusCounts?.all ?? listTotalElements}
+          supplierId={selectedId}
           onNewSupplier={() => {
             skipCreateDrawerResetAfterCreate.current = false;
             setCreateDrawerOpen(true);
@@ -1217,7 +1390,7 @@ export default function SuppliersPage() {
                       dashboardInputClass(listLoadingInitial),
                       "h-8 rounded-xl border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white pl-9 text-sm focus-visible:border-[var(--pos-primary,#0f766e)] focus-visible:ring-0",
                     )}
-                    placeholder="Search by name, phone or category"
+                    placeholder="Name, phone, or category"
                     value={listSearch}
                     onChange={(e) => setListSearch(e.target.value)}
                     aria-label="Search suppliers"
@@ -1290,11 +1463,54 @@ export default function SuppliersPage() {
                     ) : null}
                   </Button>
                 </div>
+                <div className="flex min-w-0 gap-1.5">
+                  <select
+                    className="h-7 min-w-0 flex-1 rounded-[2px] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-1.5 text-[11px] text-foreground focus-visible:border-[var(--pos-primary,#1D4B3B)] focus-visible:outline-none disabled:opacity-50"
+                    aria-label="Filter by category"
+                    value={categoryFilter}
+                    disabled={listLoadingInitial}
+                    onChange={(event) => setCategoryFilter(event.target.value)}
+                  >
+                    <option value="">All categories</option>
+                    {categoryOptions.labels.map((label) => (
+                      <option key={label} value={label}>
+                        {label}
+                      </option>
+                    ))}
+                    {categoryOptions.hasNone ? (
+                      <option value="__none__">No category</option>
+                    ) : null}
+                  </select>
+                  {itemTypes.some((type) => type.active) ? (
+                    <select
+                      className="h-7 min-w-0 flex-1 rounded-[2px] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-1.5 text-[11px] text-foreground focus-visible:border-[var(--pos-primary,#1D4B3B)] focus-visible:outline-none disabled:opacity-50"
+                      aria-label="Filter by department"
+                      value={departmentFilter}
+                      disabled={listLoadingInitial}
+                      onChange={(event) => setDepartmentFilter(event.target.value)}
+                    >
+                      <option value="">All departments</option>
+                      {itemTypes
+                        .filter((type) => type.active)
+                        .map((type) => (
+                          <option key={type.id} value={type.id}>
+                            {type.label}
+                          </option>
+                        ))}
+                    </select>
+                  ) : null}
+                </div>
               </div>
 
               <VirtualizedSupplierList
                 compact={isLg}
                 rows={directoryRows}
+                emptyTitle={shopHasNoSuppliers ? "No suppliers yet" : "No suppliers match"}
+                emptyDescription={
+                  shopHasNoSuppliers
+                    ? "Add a supplier. That is who you order from."
+                    : "Try a different name, or show everyone."
+                }
                 owedById={owedById}
                 selectedId={selectedId}
                 totalLoaded={rows.length}
@@ -1309,6 +1525,7 @@ export default function SuppliersPage() {
                 loadingMore={listLoadingMore}
                 hasMore={!listLast}
                 onLoadMore={loadMoreDirectory}
+                canPay={canDeposit}
               />
 
             </div>
@@ -1316,6 +1533,16 @@ export default function SuppliersPage() {
             {isLg ? (
               !detail ? (
                 <aside className="flex min-h-0 flex-col overflow-hidden border-l border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white">
+                  <SupplierDeskActions
+                    canOrder={canOrder}
+                    canSupply={canOpenNewSupply}
+                    canCreate={canWrite}
+                    onSupply={() => setNewSupplyOpen(true)}
+                    onCreate={() => {
+                      skipCreateDrawerResetAfterCreate.current = false;
+                      setCreateDrawerOpen(true);
+                    }}
+                  />
                   <SupplierWorkspaceEmpty
                     canWrite={canWrite}
                     canOpenNewSupply={canOpenNewSupply}
@@ -1345,6 +1572,25 @@ export default function SuppliersPage() {
                       "flex min-h-0 flex-col overflow-hidden border-l border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white",
                     )}
                   >
+                    <SupplierDeskActions
+                      canOrder={canOrder}
+                      canSupply={canOpenNewSupply}
+                      canCreate={canWrite}
+                      supplierId={detail.id}
+                      onSupply={() => setNewSupplyOpen(true)}
+                      onCreate={() => {
+                        skipCreateDrawerResetAfterCreate.current = false;
+                        setCreateDrawerOpen(true);
+                      }}
+                    />
+                    {canDeposit && (owedById?.get(detail.id) ?? 0) > 0.009 ? (
+                      <SupplierPayStrip
+                        owed={owedById?.get(detail.id) ?? 0}
+                        currency={currency}
+                        busy={payingSupplierId === detail.id}
+                        onPay={(amount, method) => onMarkPaid(detail.id, amount, method)}
+                      />
+                    ) : null}
                     <div className={cn(supPanelHeader)}>
                       <div className="flex min-w-0 items-center gap-2">
                         <span className={supPanelHeaderIcon()}>
@@ -1358,55 +1604,30 @@ export default function SuppliersPage() {
                             />
                           </p>
                         </div>
-                        {canReadCatalog ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-7 shrink-0 gap-1 rounded-xl px-2 text-[11px]"
-                            onClick={() => setCatalogDrawerOpen(true)}
-                          >
-                            <Link2 className="size-3" aria-hidden />
-                            Catalog
-                          </Button>
-                        ) : null}
                       </div>
                     </div>
-                    {canOrder || canOpenNewSupply ? (
-                      <div
-                        className={cn(
-                          "flex shrink-0 flex-wrap gap-1.5 border-b px-3 py-2",
-                          HAIRLINE,
-                        )}
-                      >
-                        {canOrder ? (
-                          <Button
-                            asChild
-                            size="sm"
-                            className={cn(supBtnPrimary, "h-8 gap-1 px-2.5 text-[12px]")}
-                          >
-                            <Link href={newOrderHref(detail.id)}>
-                              <ShoppingCart className="size-3.5" aria-hidden />
-                              New order
-                            </Link>
-                          </Button>
-                        ) : null}
-                        {canOpenNewSupply ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="h-8 gap-1 rounded-xl px-2.5 text-[12px] font-medium shadow-none"
-                            title="Records what arrived straight into stock — no purchase order needed."
-                            onClick={() => setNewSupplyOpen(true)}
-                          >
-                            <PackagePlus className="size-3.5" aria-hidden />
-                            Record supplies directly
-                          </Button>
-                        ) : null}
-                      </div>
+                    {canReadCatalog ? (
+                      <SupplierColumnSwitch
+                        pane={columnPane}
+                        productCount={itemLinks.length}
+                        onChange={setColumnPane}
+                      />
                     ) : null}
                     <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-0">
+                      {canReadCatalog && columnPane === "products" ? (
+                        <SupplierLinkedProducts
+                          key={detail.id}
+                          supplierType={detail.supplierType}
+                          links={itemLinks}
+                          linksBusy={linksBusy}
+                          categories={productCategories}
+                          canWriteItems={canWriteItems}
+                          canLinkProducts={canLinkProducts}
+                          onChangeCategory={onChangeProductCategory}
+                          onMoveAll={onMoveAllProductCategories}
+                          onLinkProducts={() => setCatalogDrawerOpen(true)}
+                        />
+                      ) : (
                       <SupplierEditColumn
                         variant="sidebar"
                         detail={detail}
@@ -1442,6 +1663,10 @@ export default function SuppliersPage() {
                               }
                             : undefined
                         }
+                        departments={itemTypes}
+                        categories={rows.map((row) => row.supplierType)}
+                        placementBusy={placementBusy}
+                        onSavePlacement={canWrite ? onSavePlacement : undefined}
                         onEditProfile={
                           canWrite
                             ? () => {
@@ -1458,6 +1683,7 @@ export default function SuppliersPage() {
                         onDeleteContact={canWrite ? onDeleteContact : undefined}
                         deletingContactId={deletingContactId}
                       />
+                      )}
                     </div>
                   </aside>
                 </>
@@ -1465,6 +1691,15 @@ export default function SuppliersPage() {
             ) : null}
           </div>
         </div>
+
+        {!isLg && detail && canDeposit && (owedById?.get(detail.id) ?? 0) > 0.009 ? (
+          <SupplierPayStrip
+            owed={owedById?.get(detail.id) ?? 0}
+            currency={currency}
+            busy={payingSupplierId === detail.id}
+            onPay={(amount, method) => onMarkPaid(detail.id, amount, method)}
+          />
+        ) : null}
 
         {!isLg && detail ? (
           <SupMobileSelectionBar
@@ -1479,7 +1714,7 @@ export default function SuppliersPage() {
               >
                 <Link href={newOrderHref(detail.id)}>
                   <ShoppingCart className="size-4" aria-hidden />
-                  New order
+                  Order goods
                 </Link>
               </Button>
             ) : null}
@@ -1489,11 +1724,11 @@ export default function SuppliersPage() {
                 variant={canOrder ? "outline" : "default"}
                 size="sm"
                 className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl"
-                title="Records what arrived straight into stock — no purchase order needed."
+                title="Puts what arrived into stock. You do not need an order first."
                 onClick={() => setNewSupplyOpen(true)}
               >
                 <PackagePlus className="size-4" aria-hidden />
-                Record supplies directly
+                Record a delivery
               </Button>
             ) : null}
             <Button
@@ -1512,7 +1747,10 @@ export default function SuppliersPage() {
                 variant="outline"
                 size="sm"
                 className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl"
-                onClick={() => setCatalogDrawerOpen(true)}
+                onClick={() => {
+                  setColumnPane("products");
+                  setEditDrawerOpen(true);
+                }}
               >
                 <Link2 className="size-4" aria-hidden />
                 Products
@@ -1565,8 +1803,8 @@ export default function SuppliersPage() {
               open={editDrawerOpen}
               onOpenChange={setEditDrawerOpen}
               title="Supplier details"
-              description="Overview, commercial data, and contacts. Use the buttons below to edit the profile or manage contacts."
-              contextLabel="Supplier record"
+              description="Name, phone, what you owe, and who to call."
+              contextLabel="Supplier"
               icon={<PencilLine className="size-5 text-primary" aria-hidden />}
               width="wide"
               footer={
@@ -1581,14 +1819,14 @@ export default function SuppliersPage() {
                       type="button"
                       variant="outline"
                       className="h-12 w-full gap-1.5 rounded-xl px-4 font-medium sm:h-9 sm:w-auto"
-                      title="Records what arrived straight into stock — no purchase order needed."
+                      title="Puts what arrived into stock. You do not need an order first."
                       onClick={() => {
                         setEditDrawerOpen(false);
                         setNewSupplyOpen(true);
                       }}
                     >
                       <PackagePlus className="size-4" aria-hidden />
-                      Record supplies directly
+                      Record a delivery
                     </Button>
                   ) : null}
                   {detail && canOrder ? (
@@ -1598,13 +1836,39 @@ export default function SuppliersPage() {
                     >
                       <Link href={newOrderHref(detail.id)}>
                         <ShoppingCart className="size-4" aria-hidden />
-                        New order
+                        Order goods
                       </Link>
                     </Button>
                   ) : null}
                 </SupDrawerFooter>
               }
             >
+              {canReadCatalog ? (
+                <SupplierColumnSwitch
+                  pane={columnPane}
+                  productCount={itemLinks.length}
+                  onChange={setColumnPane}
+                />
+              ) : null}
+              {canReadCatalog && columnPane === "products" && detail ? (
+                <div className="flex min-h-[60vh] flex-col">
+                  <SupplierLinkedProducts
+                    key={detail.id}
+                    supplierType={detail.supplierType}
+                    links={itemLinks}
+                    linksBusy={linksBusy}
+                    categories={productCategories}
+                    canWriteItems={canWriteItems}
+                    canLinkProducts={canLinkProducts}
+                    onChangeCategory={onChangeProductCategory}
+                    onMoveAll={onMoveAllProductCategories}
+                    onLinkProducts={() => {
+                      setEditDrawerOpen(false);
+                      setCatalogDrawerOpen(true);
+                    }}
+                  />
+                </div>
+              ) : (
               <SupplierEditColumn
                 detail={detail}
                 contacts={contacts}
@@ -1632,6 +1896,10 @@ export default function SuppliersPage() {
                       }
                     : undefined
                 }
+                departments={itemTypes}
+                categories={rows.map((row) => row.supplierType)}
+                placementBusy={placementBusy}
+                onSavePlacement={canWrite ? onSavePlacement : undefined}
                 onEditProfile={
                   canWrite
                     ? () => {
@@ -1670,6 +1938,7 @@ export default function SuppliersPage() {
                   detail ? deletingSupplierId === detail.id : false
                 }
               />
+              )}
             </FormDrawer>
 
             <FormDrawer
@@ -1755,7 +2024,7 @@ export default function SuppliersPage() {
               >
                 <FormDrawerFields
                   legend="Supplier profile"
-                  hint="All changes save to this supplier record and sync to the directory list."
+                  hint="Saves their details and updates the list."
                 >
                   <SupplierProfileFields
                     draft={patchDraft}
@@ -1830,8 +2099,8 @@ export default function SuppliersPage() {
               attachReport
                 ? "Here is what happened to each of their products."
                 : attachCandidate
-                  ? "Choose which of their products to bring into your shop."
-                  : "Name first. Add how you pay them so Supplies → Pay is one tap later."
+                  ? "Choose which of their products to stock in your shop."
+                  : "Start with their name. Add how you pay them so paying later is one tap."
             }
             contextLabel="Purchasing"
             icon={<Truck className="size-5 text-primary" aria-hidden />}
@@ -1843,10 +2112,8 @@ export default function SuppliersPage() {
                   onCancel={() => onCreateDrawerOpenChange(false)}
                   submitLabel={
                     createIdentityConflict
-                      ? "Already in your directory"
-                      : canViewMarketplace
-                        ? "Create global supplier"
-                        : "Create supplier"
+                      ? "Already on your list"
+                      : "Add supplier"
                   }
                   submitForm="new-supplier-form"
                   submitDisabled={Boolean(createIdentityConflict)}

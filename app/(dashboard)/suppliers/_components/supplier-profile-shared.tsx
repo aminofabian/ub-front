@@ -138,7 +138,7 @@ export function SupplierProfileFields({
       <div className="space-y-3">
         <SupFormSection
           title="Who you buy from"
-          hint="A name is enough to start. Phone helps catch duplicates and becomes the order number."
+          hint="A name is enough to start. A phone number helps you avoid adding them twice."
         >
           <SupFormTable>
             <SupFormRow label="Supplier name" required>
@@ -153,7 +153,7 @@ export function SupplierProfileFields({
             </SupFormRow>
             <SupFormRow
               label="Phone"
-              hint="WhatsApp / call line — also used to spot duplicates."
+              hint="The number you call or WhatsApp."
             >
               <input
                 className={cn(supFormCellInput, "tabular-nums")}
@@ -198,7 +198,7 @@ export function SupplierProfileFields({
 
         <SupFormSection
           title="How you pay them"
-          hint="Pick a destination now — Supplies → Pay can Send Money in one tap. Skip if you only need the name."
+          hint="Optional. Add M-Pesa or a bank account so you can pay them in one tap."
         >
           <div className="p-2.5">
             <SupplierPayoutChooser
@@ -238,7 +238,7 @@ export function SupplierProfileFields({
             hint="Optional — you can add these any time from the supplier’s profile."
           >
             <SupFormTable>
-              <SupFormRow label="Vendor code">
+              <SupFormRow label="Your code">
                 <input
                   className={supFormCellInput}
                   value={draft.code}
@@ -275,7 +275,7 @@ export function SupplierProfileFields({
                   ))}
                 </select>
               </SupFormRow>
-              <SupFormRow label="VAT / tax ID" hint="Also helps match existing vendors.">
+              <SupFormRow label="VAT / tax ID" hint="Also helps match a supplier you already have.">
                 <input
                   className={supFormCellInput}
                   value={draft.vatPin}
@@ -295,7 +295,7 @@ export function SupplierProfileFields({
                     }
                   />
                   <span className="text-sm text-foreground">
-                    Tax exempt vendor
+                    Tax exempt
                   </span>
                 </label>
               </SupFormRow>
@@ -366,11 +366,11 @@ export function SupplierProfileFields({
   return (
     <div>
       <SupFormSection
-        title="Identity & status"
-        hint="How this vendor appears in your directory and records."
+        title="Name and status"
+        hint="How this supplier shows on your list."
       >
         <SupFormTable>
-          <SupFormRow label="Legal / display name" required>
+          <SupFormRow label="Name" required>
             <input
               className={supFormCellInput}
               value={draft.name}
@@ -379,7 +379,7 @@ export function SupplierProfileFields({
               required
             />
           </SupFormRow>
-          <SupFormRow label="Vendor code">
+          <SupFormRow label="Your code">
             <input
               className={supFormCellInput}
               value={draft.code}
@@ -450,7 +450,7 @@ export function SupplierProfileFields({
                 checked={draft.taxExempt}
                 onChange={(e) => onDraftChange({ taxExempt: e.target.checked })}
               />
-              <span className="text-sm text-foreground">Tax exempt vendor</span>
+              <span className="text-sm text-foreground">Tax exempt</span>
             </label>
           </SupFormRow>
           <SupFormRow
@@ -506,7 +506,7 @@ export function SupplierProfileFields({
 
       <SupFormSection
         title="How you pay them"
-        hint="Send Money destination for Supplies → Pay. Optional bank notes stay on the record."
+        hint="M-Pesa or bank details, so you can pay them from here."
       >
         <div className="p-2.5">
           <SupplierPayoutChooser

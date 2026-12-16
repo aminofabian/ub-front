@@ -68,8 +68,8 @@ export function SupplierGuideDrawer({ trigger }: { trigger?: ReactNode }) {
               The complete supplier flow
             </DialogTitle>
             <DialogDescription>
-              From first vendor to final payment, in four stages. The full guide
-              with screenshots is one tap away.
+              From the first supplier to the last payment, in four steps. The full
+              guide with screenshots is one tap away.
             </DialogDescription>
           </DialogHeader>
 

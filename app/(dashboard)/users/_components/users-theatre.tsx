@@ -37,21 +37,6 @@ function userInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-function statusBadgeClass(status: string): string {
-  switch (status) {
-    case "active":
-      return "border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_40%,transparent)] bg-[var(--pos-primary,#0f766e)] text-white";
-    case "invited":
-      return "border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-transparent text-muted-foreground";
-    case "suspended":
-      return "border-[#9a2e16]/35 bg-transparent text-[#9a2e16]";
-    case "locked":
-      return "border-[#9a2e16]/35 bg-[color-mix(in_srgb,#9a2e16_8%,white)] text-[#9a2e16]";
-    default:
-      return "border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-transparent text-muted-foreground";
-  }
-}
-
 function roleUsesDepartmentAssignments(roleKey?: string): boolean {
   return roleKey?.trim().toLowerCase() === "grocery_clerk";
 }
@@ -546,21 +531,15 @@ export function UsersTheatre(props: UsersTheatreProps) {
         onOpenChange={(open) => {
           if (!open) props.onCloseEditor();
         }}
-        contextLabel="Team member"
+        contextLabel="Edit"
         title={selectedUser?.name ?? "Person"}
-        description={
-          selectedUser
-            ? [accountEmailLabel(selectedUser.email), selectedUser.role?.name ?? null]
-                .filter(Boolean)
-                .join(" · ")
-            : undefined
-        }
+        description="Change their job, shop, or how they sign in."
         headerDensity="compact"
         bodyLayout="fill"
         appearance="sharp"
       >
         {selectedUser ? (
-          <div className="flex h-[min(82dvh,42rem)] min-h-0 flex-col overflow-hidden bg-white sm:h-auto sm:min-h-0 sm:flex-1">
+          <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-white">
             <UserInspectPanel user={selectedUser} {...props} />
           </div>
         ) : null}
@@ -644,12 +623,23 @@ function UserInspectPanel({
   const deptDirty =
     JSON.stringify([...deptDraft].sort()) !==
     JSON.stringify([...(user.itemTypeIds ?? [])].sort());
-  const credentialsBusy =
-    passwordEditUserId === user.id ||
-    pinEditUserId === user.id ||
-    pinViewUserId === user.id ||
-    savingPasswordId === user.id ||
-    savingPinId === user.id;
+  const identityDirty =
+    (canUpdate && nameDirty) ||
+    (canAssign && roleDirty) ||
+    (canUpdate && branchDirty) ||
+    (canUpdate && usesDepartments && deptDirty);
+  const savingIdentity =
+    savingNameId === user.id ||
+    savingRoleId === user.id ||
+    savingBranchId === user.id ||
+    savingDeptId === user.id;
+
+  const saveIdentity = async () => {
+    if (canUpdate && nameDirty) await onSaveName(user.id);
+    if (canAssign && roleDirty) await onAssignRole(user.id);
+    if (canUpdate && branchDirty) await onSaveBranch(user.id);
+    if (canUpdate && usesDepartments && deptDirty) await onSaveDepartments(user.id);
+  };
 
   const labelById = useMemo(() => {
     const map = new Map<string, string>();
@@ -667,169 +657,73 @@ function UserInspectPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
-      <div className="shrink-0 border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] px-3 py-3">
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Dossier
-        </p>
-        <h3
-          className="mt-1 truncate text-[1.35rem] font-semibold leading-none tracking-[-0.03em] text-foreground"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {user.name}
-        </h3>
-        <p className="mt-1.5 truncate text-[11px] text-muted-foreground">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-4 py-4">
+        <p className="text-[13px] text-muted-foreground">
           {accountEmailLabel(user.email)}
+          {" · "}
+          <span className="capitalize">{user.status}</span>
+          {user.hasPin ? " · PIN set" : " · No PIN"}
         </p>
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          <span
-            className={cn(
-              "inline-flex items-center rounded-none border px-1.5 py-0.5 text-[10px] font-semibold capitalize tracking-[-0.02em]",
-              statusBadgeClass(user.status),
-            )}
-          >
-            {user.status}
-          </span>
-          {user.hasPin ? (
-            <span className="inline-flex size-5 items-center justify-center bg-muted/60 text-muted-foreground" title="PIN set">
-              <Hash className="size-3" aria-hidden />
-            </span>
-          ) : null}
-        </div>
         {canUpdate && isSuspendedStatus(user.status) ? (
-          <div className="mt-3">
-            <ReactivateUserButton
-              busy={reactivatingId === user.id}
-              disabled={deletingId === user.id}
-              label={`Reactivate ${accountHandle(user)}`}
-              onClick={() => onReactivate(user.id)}
-            />
-          </div>
+          <ReactivateUserButton
+            busy={reactivatingId === user.id}
+            disabled={deletingId === user.id}
+            label={`Reactivate ${accountHandle(user)}`}
+            onClick={() => onReactivate(user.id)}
+          />
         ) : null}
-      </div>
-
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-2.5 py-2.5 sm:px-3">
         {canUpdate || canAssign ? (
-          <section className="space-y-2">
+          <section className="space-y-3">
             {canUpdate ? (
-              <label className="block space-y-0.5">
+              <label className="block space-y-1">
                 <FieldLabel>Name</FieldLabel>
-                <div className="flex gap-1.5">
-                  <input
-                    className={cn(dashboardInputClass(), "h-8 flex-1 text-[13px]")}
-                    value={nameDraft}
-                    onChange={(e) => onEditingName(user.id, e.target.value)}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-8 shrink-0 gap-1 rounded-none px-2.5 text-xs shadow-none"
-                    disabled={!nameDirty || savingNameId === user.id}
-                    onClick={() => onSaveName(user.id)}
-                  >
-                    {savingNameId === user.id ? (
-                      <Loader2 className="size-3 animate-spin" aria-hidden />
-                    ) : (
-                      <Save className="size-3" aria-hidden />
-                    )}
-                    Save
-                  </Button>
-                </div>
+                <input
+                  className={cn(dashboardInputClass(), "h-9 text-[13px]")}
+                  value={nameDraft}
+                  onChange={(e) => onEditingName(user.id, e.target.value)}
+                />
               </label>
             ) : null}
 
             {canAssign ? (
-              <label className="block space-y-0.5">
-                <FieldLabel>Role</FieldLabel>
-                <div className="flex gap-1.5">
-                  <select
-                    className={cn(dashboardSelectClass(), "h-8 flex-1 text-[13px]")}
-                    value={roleDraft}
-                    onChange={(e) => onRoleChange(user.id, e.target.value)}
-                  >
-                    {roles.map((role) => (
-                      <option key={role.id} value={role.id}>
-                        {departmentHeadRoleLabel(role.name, role.key)}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-8 shrink-0 gap-1 rounded-none px-2.5 text-xs shadow-none"
-                    disabled={!roleDirty || savingRoleId === user.id}
-                    onClick={() => onAssignRole(user.id)}
-                  >
-                    {savingRoleId === user.id ? (
-                      <Loader2 className="size-3 animate-spin" aria-hidden />
-                    ) : (
-                      <Save className="size-3" aria-hidden />
-                    )}
-                    Save
-                  </Button>
-                </div>
+              <label className="block space-y-1">
+                <FieldLabel>Job</FieldLabel>
+                <select
+                  className={cn(dashboardSelectClass(), "h-9 text-[13px]")}
+                  value={roleDraft}
+                  onChange={(e) => onRoleChange(user.id, e.target.value)}
+                >
+                  {roles.map((role) => (
+                    <option key={role.id} value={role.id}>
+                      {departmentHeadRoleLabel(role.name, role.key)}
+                    </option>
+                  ))}
+                </select>
               </label>
             ) : null}
 
             {canUpdate ? (
-              <label className="block space-y-0.5">
-                <FieldLabel>Branch</FieldLabel>
-                <div className="flex gap-1.5">
-                  <select
-                    className={cn(dashboardSelectClass(), "h-8 flex-1 text-[13px]")}
-                    value={branchDraft}
-                    onChange={(e) => onBranchChange(user.id, e.target.value)}
-                  >
-                    <option value="">No branch</option>
-                    {branches.map((branch) => (
-                      <option key={branch.id} value={branch.id}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="h-8 shrink-0 gap-1 rounded-none px-2.5 text-xs shadow-none"
-                    disabled={!branchDirty || savingBranchId === user.id}
-                    onClick={() => onSaveBranch(user.id)}
-                  >
-                    {savingBranchId === user.id ? (
-                      <Loader2 className="size-3 animate-spin" aria-hidden />
-                    ) : (
-                      <Save className="size-3" aria-hidden />
-                    )}
-                    Save
-                  </Button>
-                </div>
+              <label className="block space-y-1">
+                <FieldLabel>Shop</FieldLabel>
+                <select
+                  className={cn(dashboardSelectClass(), "h-9 text-[13px]")}
+                  value={branchDraft}
+                  onChange={(e) => onBranchChange(user.id, e.target.value)}
+                >
+                  <option value="">All shops</option>
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
+                    </option>
+                  ))}
+                </select>
               </label>
             ) : null}
-          </section>
-        ) : (
-          <p className={dashboardHintClass()}>
-            You can view this person, but you need write access to edit them.
-          </p>
-        )}
 
-        {canUpdate && usesDepartments ? (
-          <section className="space-y-1.5 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2%,white)] p-2">
-            <div className="flex items-center justify-between gap-2">
-              <FieldLabel>Departments</FieldLabel>
-              <Button
-                type="button"
-                size="sm"
-                className="h-7 gap-1 rounded-none px-2 text-[11px] shadow-none"
-                disabled={!deptDirty || savingDeptId === user.id}
-                onClick={() => onSaveDepartments(user.id)}
-              >
-                {savingDeptId === user.id ? (
-                  <Loader2 className="size-3 animate-spin" aria-hidden />
-                ) : (
-                  <Save className="size-3" aria-hidden />
-                )}
-                Save
-              </Button>
-            </div>
-            <div className="flex flex-wrap gap-1.5">
+            {canUpdate && usesDepartments ? (
+              <div className="space-y-1.5">
+                <FieldLabel>Departments</FieldLabel>
+                <div className="flex flex-wrap gap-1.5">
               {itemTypes
                 .filter((t) => t.active || deptDraft.includes(t.id))
                 .map((t) => {
@@ -857,12 +751,31 @@ function UserInspectPanel({
                 })}
             </div>
             {deptDraft.length === 0 ? (
-              <p className="text-[10px] text-[#9a2e16]">
-                None selected — this clerk will see no catalog items.
+              <p className="text-[12px] text-[#9a2e16]">
+                None selected. This person will not see any products.
               </p>
             ) : null}
+              </div>
+            ) : null}
+
+            <Button
+              type="button"
+              size="sm"
+              className="h-9 rounded-[2px] px-3 text-[13px] shadow-none"
+              disabled={!identityDirty || savingIdentity}
+              onClick={() => void saveIdentity()}
+            >
+              {savingIdentity ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              ) : null}
+              Save changes
+            </Button>
           </section>
-        ) : null}
+        ) : (
+          <p className={dashboardHintClass()}>
+            You can view this person, but you need write access to edit them.
+          </p>
+        )}
 
         {canTogglePayroll && user.role?.key !== "buyer" ? (
           <label className="flex cursor-pointer items-center justify-between gap-2 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] px-2 py-2">
@@ -882,7 +795,7 @@ function UserInspectPanel({
 
         {canUpdate && passwordEditUserId === user.id ? (
           <section className="space-y-1.5 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] p-2">
-            <FieldLabel>New password</FieldLabel>
+            <FieldLabel>Change password</FieldLabel>
             <input
               type="password"
               autoComplete="new-password"
@@ -940,7 +853,7 @@ function UserInspectPanel({
 
         {canUpdate && pinEditUserId === user.id ? (
           <section className="space-y-1.5 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] p-2">
-            <FieldLabel>New PIN</FieldLabel>
+            <FieldLabel>New till PIN</FieldLabel>
             <input
               type="text"
               inputMode="numeric"
@@ -1062,75 +975,99 @@ function UserInspectPanel({
       passwordEditUserId !== user.id &&
       pinEditUserId !== user.id &&
       pinViewUserId !== user.id ? (
-        <div className="shrink-0 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] px-2.5 py-2 sm:px-3">
-          <div className="inline-flex w-full flex-wrap items-center gap-0.5 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2.5%,white)] p-0.5">
-            {canReadStaffProfile ? (
-              <ActionIconButton
-                icon={IdCard}
-                label={`Staff profile for ${accountHandle(user)}`}
-                onClick={() => onOpenProfile(user)}
-              />
-            ) : null}
-            {canUpdate ? (
-              <>
-                <ActionIconButton
-                  icon={KeyRound}
-                  label={`Set password for ${accountHandle(user)}`}
-                  disabled={credentialsBusy}
-                  onClick={() => onBeginPasswordEdit(user.id)}
-                />
-                <ActionIconButton
-                  icon={Hash}
-                  label={`Set PIN for ${accountHandle(user)}`}
-                  disabled={credentialsBusy}
-                  onClick={() => onBeginPinEdit(user.id)}
-                />
-                {user.hasPin ? (
-                  <ActionIconButton
-                    icon={Eye}
-                    label={`View PIN for ${accountHandle(user)}`}
-                    disabled={credentialsBusy}
-                    onClick={() => onViewPin(user.id)}
-                  />
-                ) : null}
-                {user.id !== currentUserId ? (
-                  <ActionIconButton
-                    icon={signingOutId === user.id ? Loader2 : LogOut}
-                    label={`Sign ${accountHandle(user)} out of all devices`}
-                    spinning={signingOutId === user.id}
-                    disabled={credentialsBusy || signingOutId === user.id}
-                    onClick={() => onForceLogout(user.id, accountHandle(user))}
-                  />
-                ) : null}
-              </>
-            ) : null}
-            {canDeactivate && !isSuspendedStatus(user.status) ? (
-              <ActionIconButton
-                icon={deactivatingId === user.id ? Loader2 : UserX}
-                label={`Deactivate ${accountHandle(user)}`}
-                tone="danger"
-                spinning={deactivatingId === user.id}
-                disabled={deactivatingId === user.id || deletingId === user.id}
-                onClick={() => onDeactivate(user.id)}
-              />
-            ) : null}
-            {canDeactivate &&
-            user.id !== currentUserId &&
-            !isProtectedFromDelete(user.role?.key) ? (
-              <ActionIconButton
-                icon={deletingId === user.id ? Loader2 : Trash2}
-                label={`Delete ${accountHandle(user)}`}
-                tone="danger"
-                spinning={deletingId === user.id}
-                disabled={
-                  deletingId === user.id ||
-                  deactivatingId === user.id ||
-                  reactivatingId === user.id
-                }
-                onClick={() => onDelete(user.id, accountHandle(user))}
-              />
-            ) : null}
-          </div>
+        <div className="grid max-h-[46%] shrink-0 grid-cols-2 gap-1.5 overflow-y-auto overscroll-contain border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 py-2.5">
+          <p className="col-span-2 px-1 text-[13px] font-medium text-foreground">Sign-in</p>
+          {canUpdate ? (
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center gap-2 rounded-[2px] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-2.5 text-left text-[13px] font-medium hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)]"
+              onClick={() => onBeginPasswordEdit(user.id)}
+            >
+              <KeyRound className="size-3.5" aria-hidden />
+              Change password
+            </button>
+          ) : null}
+          {canUpdate ? (
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center gap-2 rounded-[2px] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-2.5 text-left text-[13px] font-medium hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)]"
+              onClick={() => onBeginPinEdit(user.id)}
+            >
+              <Hash className="size-3.5" aria-hidden />
+              {user.hasPin ? "Reset PIN" : "Set a PIN"}
+            </button>
+          ) : null}
+          {canUpdate && user.hasPin ? (
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center gap-2 rounded-[2px] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-2.5 text-left text-[13px] font-medium hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)]"
+              onClick={() => onViewPin(user.id)}
+            >
+              <Eye className="size-3.5" aria-hidden />
+              Show PIN
+            </button>
+          ) : null}
+          {canReadStaffProfile ? (
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center gap-2 rounded-[2px] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-2.5 text-left text-[13px] font-medium hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)]"
+              onClick={() => onOpenProfile(user)}
+            >
+              <IdCard className="size-3.5" aria-hidden />
+              Staff profile
+            </button>
+          ) : null}
+          {canUpdate && user.id !== currentUserId ? (
+            <button
+              type="button"
+              className="col-span-2 flex min-h-11 w-full items-center gap-2 rounded-[2px] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-2.5 text-left text-[13px] font-medium hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)] disabled:opacity-50"
+              disabled={signingOutId === user.id}
+              onClick={() => onForceLogout(user.id, accountHandle(user))}
+            >
+              {signingOutId === user.id ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              ) : (
+                <LogOut className="size-3.5" aria-hidden />
+              )}
+              Sign out of every device
+            </button>
+          ) : null}
+          {canDeactivate && !isSuspendedStatus(user.status) ? (
+            <button
+              type="button"
+              className="col-span-2 flex min-h-11 w-full items-center gap-2 rounded-[2px] border border-[#9a2e16]/25 px-2.5 text-left text-[13px] font-medium text-[#9a2e16] hover:bg-[#9a2e16]/5 disabled:opacity-50"
+              disabled={deactivatingId === user.id || deletingId === user.id}
+              onClick={() => onDeactivate(user.id)}
+            >
+              {deactivatingId === user.id ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              ) : (
+                <UserX className="size-3.5" aria-hidden />
+              )}
+              Deactivate
+            </button>
+          ) : null}
+          {canDeactivate &&
+          user.id !== currentUserId &&
+          !isProtectedFromDelete(user.role?.key) ? (
+            <button
+              type="button"
+              className="col-span-2 flex min-h-11 w-full items-center gap-2 rounded-[2px] border border-[#9a2e16]/25 px-2.5 text-left text-[13px] font-medium text-[#9a2e16] hover:bg-[#9a2e16]/5 disabled:opacity-50"
+              disabled={
+                deletingId === user.id ||
+                deactivatingId === user.id ||
+                reactivatingId === user.id
+              }
+              onClick={() => onDelete(user.id, accountHandle(user))}
+            >
+              {deletingId === user.id ? (
+                <Loader2 className="size-3.5 animate-spin" aria-hidden />
+              ) : (
+                <Trash2 className="size-3.5" aria-hidden />
+              )}
+              Remove from the team
+            </button>
+          ) : null}
         </div>
       ) : null}
     </div>

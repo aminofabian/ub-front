@@ -586,7 +586,7 @@ export function SmsCreditsHeader({
           SMS
         </span>
         {depleted && canBuy ? (
-          <span className="ml-0.5 inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md bg-red-600 px-2 text-[10px] font-bold text-white shadow-sm">
+          <span className="ml-0.5 inline-flex h-6 shrink-0 items-center gap-0.5 rounded-[2px] bg-[var(--op-highlight,#a55237)] px-2 text-[10px] font-bold text-white">
             <Plus className="size-3" aria-hidden /> Buy
           </span>
         ) : (

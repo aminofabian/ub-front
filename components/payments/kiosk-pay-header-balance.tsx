@@ -207,7 +207,7 @@ export function KioskPayHeaderBalance({
     <div
       className={cn(
         variant === "desktop"
-          ? "inline-flex h-8 max-w-[18rem] items-center gap-1.5 rounded-none border bg-background pl-2.5 pr-1 text-xs font-semibold shadow-none"
+          ? "inline-flex h-8 max-w-[18rem] items-center gap-1.5 rounded-[2px] border bg-transparent pl-2.5 pr-1 text-xs font-semibold"
           : "tablet-header-tool inline-flex h-full items-center gap-1.5 border-l border-[var(--tablet-header-ink)]/12 pl-2.5 pr-1 text-[11px] font-semibold text-[var(--tablet-header-ink)]",
         className,
       )}

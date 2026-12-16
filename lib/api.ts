@@ -995,6 +995,8 @@ export type ItemSummaryRecord = {
   packageVariant?: boolean;
   /** Base units per package sold (e.g. 30 eggs per tray). */
   packageUnitsPerSale?: number | string | null;
+  /** Shelf word for one pack: carton, crate, tray, bunch. */
+  packagingUnitName?: string | null;
   /** Parent on-hand in base units when branch stock was requested. */
   baseStockQty?: number | string | null;
   brand?: string | null;
@@ -1988,6 +1990,8 @@ export type SupplierItemLinkRecord = {
   packageUnitsPerSale?: number | string | null;
   /** Catalog department (item type) of the linked item. */
   itemTypeId?: string | null;
+  /** Merchandising category of the linked item. */
+  categoryId?: string | null;
   /** Offered pack shapes for this link. */
   packs?: ItemLinkPackOfferRecord[];
   version?: number;
@@ -4427,10 +4431,39 @@ export async function patchBranch(
   branchId: string,
   body: PatchBranchPayload,
 ): Promise<void> {
-  await request(`${API_ROUTES.branches}/${branchId}`, {
+  // A desktop receipt edit has to be written to the online shop first;
+  // otherwise the next master sync replaces it with the older cloud copy.
+  // Branch-name/address-only edits keep the ordinary local path.
+  const path =
+    IS_DESKTOP && body.receipt
+      ? `/api/v1/desktop/branches/${encodeURIComponent(branchId)}`
+      : `${API_ROUTES.branches}/${branchId}`;
+  await request(path, {
     method: "PATCH",
     body,
   });
+}
+
+/**
+ * Desktop only: write the clerk's sell/forward/print switches to the online
+ * shop first and then to the local branch. This keeps the next master sync
+ * from replacing the local choice with the older cloud value. Local-only tills
+ * apply the same request locally; a linked till fails closed when the online
+ * shop cannot be reached or refuses it.
+ */
+export async function patchDesktopClerkPolicy(
+  branchId: string,
+  policy: {
+    sellEnabled: boolean;
+    forwardEnabled: boolean;
+    printReceipt: boolean;
+    printUserId: string | null;
+  },
+): Promise<void> {
+  await request(
+    `/api/v1/desktop/branches/${encodeURIComponent(branchId)}/clerk-policy`,
+    { method: "POST", body: policy },
+  );
 }
 
 export async function fetchRoles(): Promise<RoleRecord[]> {
@@ -14558,6 +14591,8 @@ export type SupplierRecord = {
   deletedAt?: string | null;
   /** Markup on cost. Wins over the category and department when this supplier is chosen. */
   defaultMarkupPct?: number | string | null;
+  /** Shop department. Empty means every department. */
+  itemTypeId?: string | null;
 };
 
 export type SupplierContactRecord = {
@@ -14610,6 +14645,8 @@ export type PatchSupplierPayload = {
   payoutPaybillAccount?: string | null;
   defaultMarkupPct?: number | null;
   clearDefaultMarkup?: boolean;
+  /** Shop department. Blank clears it. */
+  itemTypeId?: string | null;
 };
 
 export type CreateSupplierContactPayload = {

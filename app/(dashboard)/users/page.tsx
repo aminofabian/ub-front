@@ -1108,7 +1108,7 @@ export default function UsersPage() {
           open={inviteDrawerOpen}
           onOpenChange={onInviteDrawerOpenChange}
           title="Add staff"
-          description="Create the account with a password you choose, an email invite, or a till PIN."
+          description="Name them, choose the job, then how they sign in."
           contextLabel="Team"
           icon={<UserPlus className="size-5 text-primary" aria-hidden />}
           width="large"
@@ -1142,7 +1142,7 @@ export default function UsersPage() {
                 ) : (
                   <>
                     <UserPlus className="size-4" aria-hidden />
-                    Create user
+                    {draft.credentialMethod === "invite" ? "Send invite" : "Add staff"}
                   </>
                 )}
               </Button>
@@ -1151,208 +1151,230 @@ export default function UsersPage() {
         >
           <form
             id="invite-user-form"
-            className="flex h-[calc(92dvh-13.5rem)] min-h-0 w-full flex-col overflow-hidden sm:h-full sm:min-h-0 sm:flex-1 sm:flex-row"
+            className="flex h-[calc(92dvh-13.5rem)] min-h-0 w-full flex-col overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-width:thin] sm:h-full sm:px-6"
             onSubmit={onCreateUser}
           >
-            <section
-              aria-labelledby="invite-user-role"
-              className="flex h-[46%] min-h-0 w-full shrink-0 flex-col overflow-hidden border-b border-[var(--op-rule)] sm:h-full sm:w-[19.5rem] sm:border-b-0 sm:border-r"
-            >
-              <p
-                id="invite-user-role"
-                className="shrink-0 px-4 pb-2 pt-3 text-[11px] font-semibold tracking-tight text-foreground/70"
-              >
-                Role
-              </p>
-              <RolePicker
-                roles={rolesToOffer}
-                business={business}
-                value={draft.roleId}
-                onChange={(roleId) => setDraft((previous) => ({ ...previous, roleId }))}
-                disabled={creating}
-              />
-            </section>
-            <section
-              aria-labelledby="invite-user-account"
-              className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-color:rgba(18,26,22,0.28)_transparent] [scrollbar-width:thin] sm:px-6"
-            >
-              <p
-                id="invite-user-account"
-                className="text-[11px] font-semibold tracking-tight text-foreground/70"
-              >
-                Account
-              </p>
-              <p className="mb-3 mt-1 text-[12px] leading-snug text-muted-foreground">
-                Email must be unique in this workspace.
-              </p>
-              <div className="grid gap-3 md:grid-cols-2">
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-                  Full name
-                  <input
-                    className={dashboardInputClass()}
-                    placeholder="Jane Doe"
-                    value={draft.name}
-                    onChange={(event) =>
-                      setDraft((previous) => ({
-                        ...previous,
-                        name: event.target.value,
-                      }))
-                    }
-                    required
-                    autoComplete="name"
-                    aria-label="New user name"
+            <div className="mx-auto flex w-full max-w-lg flex-col gap-5">
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-foreground">
+                Name
+                <input
+                  className={dashboardInputClass()}
+                  placeholder="Their name"
+                  value={draft.name}
+                  onChange={(event) =>
+                    setDraft((previous) => ({
+                      ...previous,
+                      name: event.target.value,
+                    }))
+                  }
+                  required
+                  autoComplete="name"
+                  aria-label="New staff name"
+                />
+              </label>
+
+              <div className="flex flex-col gap-1.5">
+                <p className="text-[13px] font-medium text-foreground">What will they do?</p>
+                <div className="flex h-64 flex-col overflow-hidden rounded-[2px] border border-[var(--op-rule)]">
+                  <RolePicker
+                    roles={rolesToOffer}
+                    business={business}
+                    value={draft.roleId}
+                    onChange={(roleId) => setDraft((previous) => ({ ...previous, roleId }))}
+                    disabled={creating}
                   />
-                </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-                  Email
-                  <input
-                    className={dashboardInputClass()}
-                    placeholder="jane@company.com"
-                    type="email"
-                    value={draft.email}
-                    onChange={(event) =>
-                      setDraft((previous) => ({
-                        ...previous,
-                        email: event.target.value,
-                      }))
-                    }
-                    required
-                    autoComplete="email"
-                    aria-label="New user email"
-                  />
-                </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-                  Branch
-                  <select
-                    className={dashboardSelectClass()}
-                    value={draft.branchId}
-                    onChange={(event) =>
-                      setDraft((previous) => ({
-                        ...previous,
-                        branchId: event.target.value,
-                      }))
-                    }
-                    aria-label="Branch for new user"
-                    disabled={!isOwner}
-                  >
-                    <option value="">No branch (all)</option>
-                    {branches.map((branch) => (
-                      <option key={branch.id} value={branch.id}>
-                        {branch.name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-                  Sign-in method
-                  <select
-                    className={dashboardSelectClass()}
-                    value={draft.credentialMethod}
-                    onChange={(event) =>
-                      setDraft((previous) => ({
-                        ...previous,
-                        credentialMethod: event.target
-                          .value as CredentialMethod,
-                        pin: "",
-                        password: "",
-                        passwordConfirm: "",
-                      }))
-                    }
-                    aria-label="Sign-in method for new user"
-                  >
-                    <option value="password">Password (they can sign in now)</option>
-                    <option value="invite">
-                      Email invite (sets own password)
+                </div>
+              </div>
+
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-foreground">
+                Email
+                <input
+                  className={dashboardInputClass()}
+                  placeholder="Email address"
+                  type="email"
+                  value={draft.email}
+                  onChange={(event) =>
+                    setDraft((previous) => ({
+                      ...previous,
+                      email: event.target.value,
+                    }))
+                  }
+                  required
+                  autoComplete="email"
+                  aria-label="New staff email"
+                />
+                <span className="text-[12px] font-normal text-muted-foreground">
+                  Each person needs their own email.
+                </span>
+              </label>
+
+              <label className="flex flex-col gap-1.5 text-[13px] font-medium text-foreground">
+                Shop
+                <select
+                  className={dashboardSelectClass()}
+                  value={draft.branchId}
+                  onChange={(event) =>
+                    setDraft((previous) => ({
+                      ...previous,
+                      branchId: event.target.value,
+                    }))
+                  }
+                  aria-label="Shop for new staff"
+                  disabled={!isOwner}
+                >
+                  <option value="">All shops</option>
+                  {branches.map((branch) => (
+                    <option key={branch.id} value={branch.id}>
+                      {branch.name}
                     </option>
-                    <option value="pin">PIN (kiosk / cashier)</option>
-                  </select>
-                </label>
-                {draft.credentialMethod === "password" ? (
-                  <>
-                    <p className="text-[11px] font-normal leading-snug text-muted-foreground md:col-span-2">
-                      At least {MIN_PASSWORD_LENGTH} characters. They can sign in with this right away.
-                    </p>
-                    <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-                      Password
+                  ))}
+                </select>
+              </label>
+
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-1 text-[13px] font-medium text-foreground">
+                  How will they sign in?
+                </legend>
+                {(
+                  [
+                    {
+                      id: "pin" as const,
+                      title: "Till PIN",
+                      detail: "A short number on the till.",
+                    },
+                    {
+                      id: "password" as const,
+                      title: "Password",
+                      detail: "You choose it. They can sign in now.",
+                    },
+                    {
+                      id: "invite" as const,
+                      title: "Email link",
+                      detail: "They set their own password.",
+                    },
+                  ]
+                ).map((method) => {
+                  const selected = draft.credentialMethod === method.id;
+                  return (
+                    <label
+                      key={method.id}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-3 rounded-[2px] border px-3 py-2.5",
+                        selected
+                          ? "border-[var(--pos-primary,#1D4B3B)] bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_6%,white)]"
+                          : "border-[var(--op-rule)]",
+                      )}
+                    >
                       <input
-                        className={dashboardInputClass()}
-                        type="password"
-                        autoComplete="new-password"
-                        value={draft.password}
-                        onChange={(event) =>
+                        type="radio"
+                        name="credential-method"
+                        className="mt-1 accent-[var(--pos-primary,#1D4B3B)]"
+                        checked={selected}
+                        onChange={() =>
                           setDraft((previous) => ({
                             ...previous,
-                            password: event.target.value,
+                            credentialMethod: method.id,
+                            pin: "",
+                            password: "",
+                            passwordConfirm: "",
                           }))
                         }
-                        required
-                        minLength={MIN_PASSWORD_LENGTH}
-                        aria-label="Password for new user"
                       />
+                      <span>
+                        <span className="block text-[13px] font-semibold text-foreground">
+                          {method.title}
+                        </span>
+                        <span className="block text-[12px] text-muted-foreground">
+                          {method.detail}
+                        </span>
+                      </span>
                     </label>
-                    <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
-                      Confirm password
-                      <input
-                        className={dashboardInputClass()}
-                        type="password"
-                        autoComplete="new-password"
-                        value={draft.passwordConfirm}
-                        onChange={(event) =>
-                          setDraft((previous) => ({
-                            ...previous,
-                            passwordConfirm: event.target.value,
-                          }))
-                        }
-                        required
-                        minLength={MIN_PASSWORD_LENGTH}
-                        aria-label="Confirm password for new user"
-                      />
-                    </label>
-                  </>
-                ) : null}
-                {draft.credentialMethod === "pin" ? (
-                  <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground md:col-span-2">
-                    PIN{" "}
-                    <span className="font-normal text-muted-foreground/80">
-                      (4–6 digits, required for PIN login on a branch)
-                    </span>
+                  );
+                })}
+              </fieldset>
+
+              {draft.credentialMethod === "password" ? (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="flex flex-col gap-1.5 text-[13px] font-medium text-foreground">
+                    Password
                     <input
                       className={dashboardInputClass()}
-                      placeholder="e.g. 4821"
-                      inputMode="numeric"
-                      pattern="\d{4,6}"
-                      value={draft.pin}
+                      type="password"
+                      autoComplete="new-password"
+                      value={draft.password}
                       onChange={(event) =>
                         setDraft((previous) => ({
                           ...previous,
-                          pin: event.target.value,
+                          password: event.target.value,
                         }))
                       }
-                      aria-label="PIN for cashier-style user"
+                      required
+                      minLength={MIN_PASSWORD_LENGTH}
+                      aria-label="Password for new staff"
                     />
                   </label>
-                ) : null}
-                {draft.credentialMethod === "invite" ? (
-                  <p className="rounded-none bg-muted/50 px-3 py-2 text-xs text-muted-foreground md:col-span-2">
-                    We&apos;ll email this person a secure link to set their own
-                    password. They can sign in once they&apos;ve set it.
-                  </p>
-                ) : null}
-                {serviceShop ? (
-                  <div className="border-t border-[var(--op-rule)] pt-3 md:col-span-2">
-                    <UserPayFields
-                      pay={pay}
-                      onPayChange={setPay}
-                      joinPayMode={draft.joinPayMode}
-                      onJoinPayModeChange={(joinPayMode) => setDraft((previous) => ({ ...previous, joinPayMode }))}
-                      canSetSalary={canSetSalary}
-                      canSetCommission={canSetCommission}
-                      disabled={creating}
+                  <label className="flex flex-col gap-1.5 text-[13px] font-medium text-foreground">
+                    Confirm password
+                    <input
+                      className={dashboardInputClass()}
+                      type="password"
+                      autoComplete="new-password"
+                      value={draft.passwordConfirm}
+                      onChange={(event) =>
+                        setDraft((previous) => ({
+                          ...previous,
+                          passwordConfirm: event.target.value,
+                        }))
+                      }
+                      required
+                      minLength={MIN_PASSWORD_LENGTH}
+                      aria-label="Confirm password for new staff"
                     />
-                  </div>
-                ) : (
-                <label className="flex flex-col gap-1.5 border-t border-[var(--op-rule)] pt-3 text-xs font-medium text-muted-foreground md:col-span-2">
-                  First month salary
+                  </label>
+                  <p className="text-[12px] text-muted-foreground sm:col-span-2">
+                    At least {MIN_PASSWORD_LENGTH} characters.
+                  </p>
+                </div>
+              ) : null}
+
+              {draft.credentialMethod === "pin" ? (
+                <label className="flex flex-col gap-1.5 text-[13px] font-medium text-foreground">
+                  PIN
+                  <input
+                    className={dashboardInputClass()}
+                    placeholder="4 to 6 digits"
+                    inputMode="numeric"
+                    pattern="\d{4,6}"
+                    value={draft.pin}
+                    onChange={(event) =>
+                      setDraft((previous) => ({
+                        ...previous,
+                        pin: event.target.value,
+                      }))
+                    }
+                    aria-label="Till PIN for new staff"
+                  />
+                  <span className="text-[12px] font-normal text-muted-foreground">
+                    They need a shop selected. The PIN only works there.
+                  </span>
+                </label>
+              ) : null}
+
+              {serviceShop ? (
+                <div className="border-t border-[var(--op-rule)] pt-4">
+                  <UserPayFields
+                    pay={pay}
+                    onPayChange={setPay}
+                    joinPayMode={draft.joinPayMode}
+                    onJoinPayModeChange={(joinPayMode) => setDraft((previous) => ({ ...previous, joinPayMode }))}
+                    canSetSalary={canSetSalary}
+                    canSetCommission={canSetCommission}
+                    disabled={creating}
+                  />
+                </div>
+              ) : (
+                <label className="flex flex-col gap-1.5 border-t border-[var(--op-rule)] pt-4 text-[13px] font-medium text-foreground">
+                  First month&apos;s pay
                   <select
                     className={dashboardSelectClass()}
                     value={draft.joinPayMode}
@@ -1362,7 +1384,7 @@ export default function UsersPage() {
                         joinPayMode: event.target.value as JoinPayMode,
                       }))
                     }
-                    aria-label="First month salary calculation for new user"
+                    aria-label="First month pay for new staff"
                   >
                     {JOIN_PAY_MODES.map((option) => (
                       <option key={option.value} value={option.value}>
@@ -1370,14 +1392,12 @@ export default function UsersPage() {
                       </option>
                     ))}
                   </select>
-                  <span className="font-normal text-[11px] text-muted-foreground/90">
-                    How their first month is calculated. Salaries unlock on the
-                    25th — before that, the month shows zero for everyone.
+                  <span className="text-[12px] font-normal text-muted-foreground">
+                    {JOIN_PAY_MODES.find((option) => option.value === draft.joinPayMode)?.hint}
                   </span>
                 </label>
-                )}
-              </div>
-            </section>
+              )}
+            </div>
           </form>
         </FormDrawer>
       ) : null}

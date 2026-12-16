@@ -615,6 +615,7 @@ function SubNavPanel({
 
   const groups = useMemo(() => groupNavItems(filteredItems), [filteredItems]);
   const hasLabeledGroups = groups.some((group) => group.label);
+  const hasFlow = section.items.some((item) => item.flow);
 
   return (
     <aside
@@ -650,7 +651,7 @@ function SubNavPanel({
                 <p className="text-sm font-semibold tracking-tight text-foreground">
                   {section.title}
                 </p>
-                {section.blurb ? (
+                {section.blurb && !hasFlow ? (
                   <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
                     {section.blurb}
                   </p>

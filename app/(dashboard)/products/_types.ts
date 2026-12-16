@@ -179,6 +179,8 @@ export type VariantDraft = {
   /** Package variant: deducts stock from parent using unitsPerPackage. */
   isPackageVariant: boolean;
   unitsPerPackage: string;
+  /** Shelf word for the pack: carton, crate, tray, bunch… */
+  packagingUnitName: string;
   /** Local file chosen for this new size. Not sent on the create payload. */
   imageFile: File | null;
   /** Object URL for `imageFile`. Revoke with `releaseVariantDraftPreviews`. */
@@ -213,6 +215,7 @@ const VARIANT_DRAFT_FIELDS: Omit<VariantDraft, "sellEffectiveFrom"> = {
   openingUnitCost: "",
   isPackageVariant: false,
   unitsPerPackage: "",
+  packagingUnitName: "",
   imageFile: null,
   imagePreview: null,
 };

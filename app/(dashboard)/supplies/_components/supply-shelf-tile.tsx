@@ -74,6 +74,8 @@ type SupplyShelfTileProps = {
   receivedYmd?: string;
   onExpiryChange?: (value: string) => void;
   onLotChange?: (value: string) => void;
+  /** "300 singles · 10 trays" while a pack is counted in singles. */
+  countNote?: string | null;
 };
 
 function formatQtyValue(n: number): string {
@@ -191,6 +193,7 @@ export function SupplyShelfTile({
   receivedYmd = "",
   onExpiryChange,
   onLotChange,
+  countNote = null,
 }: SupplyShelfTileProps) {
   const [flipped, setFlipped] = useState(false);
   const hasBarcode = barcode !== "—";
@@ -279,6 +282,11 @@ export function SupplyShelfTile({
               "Stock unknown"
             )}
           </p>
+          {countNote ? (
+            <p className="mt-0.5 text-[10px] font-medium tabular-nums text-primary">
+              {countNote}
+            </p>
+          ) : null}
         </div>
         <div className="flex items-end gap-1">
           <div className="min-w-0 flex-1">

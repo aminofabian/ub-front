@@ -111,6 +111,7 @@ import {
 import { useStockColumnWidths } from "./use-stock-column-widths";
 import { StockPriceListDownload } from "./stock-price-list-download";
 import {
+  lockSheetPanAxis,
   sentinelIsNearEnd,
   stockPageHasMore,
 } from "./stock-levels-paging";
@@ -501,13 +502,14 @@ const stockHair =
   "border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)]";
 
 /**
- * Horizontal pan only. overflow-x:auto otherwise becomes a vertical scrollport
- * too, and a wheel or finger over the sheet never reaches the page — so the
- * next-page sentinel stays off screen.
+ * Sideways pan only. overflow-x:auto makes this a scrollport, and iPad Safari
+ * then keeps the finger here — including a vertical swipe — so the page never
+ * moves. touch-action: none stops Safari choosing this sheet as the scroller.
+ * The touch handler pans the page vertically and the sheet horizontally.
  */
 const stockTableScroll = cn(
   sheetStyles.shell,
-  "hidden overflow-x-auto overflow-y-hidden overscroll-x-contain touch-pan-x md:block",
+  "hidden overflow-x-auto overflow-y-hidden overscroll-x-contain touch-none md:block",
 );
 
 function isOutOfStock(stock: number): boolean {
@@ -2707,20 +2709,141 @@ export function StockLevelsPage() {
   useEffect(() => {
     const shell = shellRef.current;
     if (!shell || display !== "list") return;
+
+    const pageScroller = () =>
+      verticalScrollParent(shell.parentElement) ?? shell.closest("main");
+
     const onWheel = (event: WheelEvent) => {
       const line = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? window.innerHeight : 1;
       const deltaY = event.deltaY * line;
       const deltaX = event.deltaX * line;
       if (deltaY === 0 || Math.abs(deltaY) <= Math.abs(deltaX)) return;
       if (shell.scrollHeight > shell.clientHeight + 1) return;
-      const scroller =
-        verticalScrollParent(shell.parentElement) ?? shell.closest("main");
+      const scroller = pageScroller();
       if (!scroller) return;
       scroller.scrollTop += deltaY;
       event.preventDefault();
     };
+
+    // Safari will not move another scroller while this sheet owns the finger.
+    // touch-action: none (on the shell) leaves the gesture to this handler.
+    let startX = 0;
+    let startY = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let lastT = 0;
+    let velocityX = 0;
+    let velocityY = 0;
+    let axis: "x" | "y" | null = null;
+    let ignore = false;
+    let fling = 0;
+
+    const stopFling = () => {
+      if (!fling) return;
+      cancelAnimationFrame(fling);
+      fling = 0;
+    };
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) {
+        ignore = true;
+        axis = null;
+        return;
+      }
+      const target = event.target;
+      ignore =
+        target instanceof Element &&
+        Boolean(
+          target.closest(
+            '[role="separator"], input, textarea, select, [contenteditable="true"]',
+          ),
+        );
+      if (ignore) return;
+      stopFling();
+      const touch = event.touches[0];
+      startX = lastX = touch.clientX;
+      startY = lastY = touch.clientY;
+      lastT = event.timeStamp;
+      velocityX = 0;
+      velocityY = 0;
+      axis = null;
+    };
+
+    const onTouchMove = (event: TouchEvent) => {
+      if (ignore || event.touches.length !== 1) return;
+      const touch = event.touches[0];
+      if (!axis) {
+        axis = lockSheetPanAxis(touch.clientX - startX, touch.clientY - startY);
+        if (!axis) return;
+      }
+      const now = event.timeStamp;
+      const dt = Math.max(now - lastT, 1);
+      if (axis === "y") {
+        if (shell.scrollHeight > shell.clientHeight + 1) return;
+        const scroller = pageScroller();
+        if (!scroller) return;
+        if (event.cancelable) event.preventDefault();
+        const dy = touch.clientY - lastY;
+        velocityY = dy / dt;
+        scroller.scrollTop -= dy;
+      } else {
+        if (event.cancelable) event.preventDefault();
+        const dx = touch.clientX - lastX;
+        velocityX = dx / dt;
+        shell.scrollLeft -= dx;
+      }
+      lastX = touch.clientX;
+      lastY = touch.clientY;
+      lastT = now;
+    };
+
+    const onTouchEnd = (event: TouchEvent) => {
+      const ended = axis;
+      const scroller =
+        !ignore && ended === "y"
+          ? pageScroller()
+          : !ignore && ended === "x"
+            ? shell
+            : null;
+      const heldStill = event.timeStamp - lastT > 48;
+      const velocity = heldStill ? 0 : ended === "y" ? velocityY : velocityX;
+      ignore = false;
+      axis = null;
+      if (!scroller || !ended || Math.abs(velocity) < 0.05) return;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      let v = velocity;
+      let prev = performance.now();
+      const tick = (now: number) => {
+        const dt = now - prev;
+        prev = now;
+        if (ended === "y") scroller.scrollTop -= v * dt;
+        else scroller.scrollLeft -= v * dt;
+        v *= Math.exp(-dt / 280);
+        if (Math.abs(v) > 0.02) fling = requestAnimationFrame(tick);
+        else fling = 0;
+      };
+      fling = requestAnimationFrame(tick);
+    };
+
+    const onTouchCancel = () => {
+      ignore = false;
+      axis = null;
+      stopFling();
+    };
+
     shell.addEventListener("wheel", onWheel, { passive: false });
-    return () => shell.removeEventListener("wheel", onWheel);
+    shell.addEventListener("touchstart", onTouchStart, { passive: true });
+    shell.addEventListener("touchmove", onTouchMove, { passive: false });
+    shell.addEventListener("touchend", onTouchEnd);
+    shell.addEventListener("touchcancel", onTouchCancel);
+    return () => {
+      stopFling();
+      shell.removeEventListener("wheel", onWheel);
+      shell.removeEventListener("touchstart", onTouchStart);
+      shell.removeEventListener("touchmove", onTouchMove);
+      shell.removeEventListener("touchend", onTouchEnd);
+      shell.removeEventListener("touchcancel", onTouchCancel);
+    };
   }, [display, loading, filteredRows.length]);
 
   const stockCounts = useMemo(

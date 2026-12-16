@@ -190,8 +190,9 @@ type SupplyQtyCellProps = CompactProps & {
   quiet?: boolean;
   /**
    * Set when the line's product is itself a pack (tray, crate…), e.g. "1 tray = 30 pcs".
-   * Qty is then already counted in packs, so the "count as packs" toggle is hidden —
-   * packing a pack would multiply the stock twice.
+   * The icon still opens the pack sheet. Applying a second pack is ignored:
+   * the line is already counted in singles, and save converts those singles
+   * into this pack so stock is not multiplied twice.
    */
   packSkuHint?: string | null;
 };
@@ -318,18 +319,6 @@ export function SupplyQtyCell({
             ×{formatSupplyQty(packSize)}
           </button>
         ) : null}
-        {packSkuHint ? (
-          <span
-            className={cn(
-              "inline-flex shrink-0 items-center justify-center rounded-sm text-muted-foreground",
-              touch ? "size-8" : compact ? "size-5" : "size-6",
-            )}
-            title={`${packSkuHint}. This product is already a pack — type how many you received.`}
-            aria-label={packSkuHint}
-          >
-            <Package className={touch ? "size-3.5" : "size-3"} aria-hidden />
-          </span>
-        ) : (
         <button
           type="button"
           className={cn(
@@ -342,17 +331,24 @@ export function SupplyQtyCell({
           )}
           disabled={disabled}
           title={
-            packed
-              ? "Counting packs. Click to count pieces instead."
-              : "Sold as a pack — set size, then type packs on the line."
+            packSkuHint
+              ? `${packSkuHint}. Quantity is singles — open to see the pack.`
+              : packed
+                ? "Counting packs. Click to count pieces instead."
+                : "Sold as a pack — set size, then type packs on the line."
           }
-          aria-label={packed ? "Turn off pack counting" : "Count as packs"}
+          aria-label={
+            packSkuHint
+              ? `Open pack size. ${packSkuHint}`
+              : packed
+                ? "Turn off pack counting"
+                : "Count as packs"
+          }
           aria-pressed={packed}
-          onClick={togglePack}
+          onClick={packSkuHint ? openPackSheet : togglePack}
         >
           <Package className={touch ? "size-3.5" : "size-3"} aria-hidden />
         </button>
-        )}
       </div>
       {!quiet && !touch ? (
         <div className="flex min-h-[0.875rem] min-w-0 flex-wrap items-center gap-1 leading-none">
@@ -404,6 +400,9 @@ export function SupplyQtyCell({
         savedOptions={savedOptions}
         canSavePackOption={canSavePackOption}
         onApply={(result) => {
+          // A tray is already a pack. Applying another size would multiply
+          // the singles the operator just typed. The sheet can still open.
+          if (packSkuHint) return;
           onPackOptionIdChange?.(result.packOptionId ?? null);
           onPackModeChange?.({
             unitsPerPack: result.unitsPerPack,
