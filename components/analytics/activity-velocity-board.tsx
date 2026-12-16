@@ -724,7 +724,7 @@ export function ActivityVelocityBoard({
                 "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors",
                 tone === "up"
                   ? "border-[var(--bs-accent-line)] bg-[var(--bs-accent-soft)] text-[var(--bs-good)]"
-                  : "border-[var(--bs-bad)]/35 bg-[color-mix(in_srgb,var(--bs-bad)_8%,transparent)] text-[var(--bs-bad)]",
+                  : "border-[var(--bs-bad,#c62835)]/35 bg-[color-mix(in_srgb,var(--bs-bad,#c62835)_8%,transparent)] text-[var(--bs-bad,#c62835)]",
               )}
             >
               {tone === "up" ? (
@@ -1050,9 +1050,9 @@ export function ActivityVelocityBoard({
                     className={cn(
                       "group cursor-pointer border-b border-[var(--bs-line)] transition-colors last:border-b-0 hover:bg-[var(--bs-hover)]",
                       signal === "empty"
-                        ? "bg-[color-mix(in_srgb,var(--bs-bad)_8%,transparent)]"
+                        ? "bg-[color-mix(in_srgb,var(--bs-bad,#c62835)_8%,transparent)]"
                         : signal === "short"
-                          ? "bg-[color-mix(in_srgb,var(--bs-warn)_8%,transparent)]"
+                          ? "bg-[color-mix(in_srgb,var(--bs-warn,#a66a00)_8%,transparent)]"
                           : idx % 2 === 0
                             ? "bg-transparent"
                             : "bg-[var(--bs-panel)]",
