@@ -79,6 +79,7 @@ export type InventoryForm = {
   allowStockPageForStockManager: boolean;
   allowSupplierWriteForStockManager: boolean;
   allowSupplierWriteForCashier: boolean;
+  allowSupplierOrderGenerationForCashier: boolean;
   allowLinkProductsForStockManager: boolean;
   allowLinkProductsForCashier: boolean;
   allowReceiveForCashier: boolean;
@@ -267,6 +268,7 @@ export const DEFAULT_INVENTORY: InventoryForm = {
   allowStockPageForStockManager: true,
   allowSupplierWriteForStockManager: false,
   allowSupplierWriteForCashier: false,
+  allowSupplierOrderGenerationForCashier: false,
   allowLinkProductsForStockManager: false,
   allowLinkProductsForCashier: false,
   /** Match backend: receive stock defaults on for cashier / stock manager / grocery. */
@@ -506,6 +508,9 @@ export function inventoryFromRecord(b: BusinessRecord | null): InventoryForm {
     ),
     allowSupplierWriteForCashier: Boolean(
       b?.inventory?.suppliers?.allowSupplierWriteForCashier,
+    ),
+    allowSupplierOrderGenerationForCashier: Boolean(
+      b?.inventory?.suppliers?.allowSupplierOrderGenerationForCashier,
     ),
     allowLinkProductsForStockManager: Boolean(
       b?.inventory?.suppliers?.allowLinkProductsForStockManager,

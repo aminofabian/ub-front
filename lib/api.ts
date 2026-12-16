@@ -1319,6 +1319,8 @@ export type SuppliersAccessSettingsRecord = {
   allowSupplierWriteForCashier?: boolean;
   allowLinkProductsForStockManager?: boolean;
   allowLinkProductsForCashier?: boolean;
+  /** Owner switch: cashiers may generate, review, download and share supplier orders. */
+  allowSupplierOrderGenerationForCashier?: boolean;
 };
 
 export type ReceiveStockSettingsRecord = {
@@ -1650,6 +1652,7 @@ export type SuppliersAccessPatchPayload = {
   allowSupplierWriteForCashier?: boolean;
   allowLinkProductsForStockManager?: boolean;
   allowLinkProductsForCashier?: boolean;
+  allowSupplierOrderGenerationForCashier?: boolean;
 };
 
 export type ReceiveStockPatchPayload = {
@@ -4582,6 +4585,13 @@ export type StoreItemRecord = {
   quantity: number;
   expiryDate: string | null;
   buyingPrice: number | string | null;
+  minStockLevel?: number | string | null;
+  reorderLevel?: number | string | null;
+  /** Earliest active batch expiry, or the row's own expiry date when not linked. */
+  earliestExpiryDate?: string | null;
+  lowStock?: boolean;
+  /** Estimated cost of what is on hand. */
+  stockValue?: number | string | null;
   /** Live on-hand read from inventory; null while the row is not linked. */
   inventoryQuantity: number | string | null;
   /** Name of the linked product, so a renamed row still says what it tracks. */
@@ -4648,6 +4658,7 @@ export type StoreRoomReason =
   | "theft"
   | "staff_use"
   | "count_correction"
+  | "count_surplus"
   | "other"
   | "received_into_room"
   | "from_purchase_order";
@@ -4668,6 +4679,8 @@ export type StoreRoomMovementRecord = {
   stockEffect: StoreRoomStockEffect;
   status: StoreRoomMovementStatus;
   quantity: number | string;
+  /** Estimated cost of this applied movement, when a buying price was known. */
+  value?: number | string | null;
   note: string | null;
   /** The `stock_movements` row this produced, if it moved stock. */
   movementId: string | null;
@@ -4691,13 +4704,14 @@ export type StoreRoomActivityRecord = {
     takeOuts: number;
     putIns: number;
     stockLossQuantity: number | string;
+    stockLossValue?: number | string;
     /** Waiting on a decision — stock has NOT moved for these. */
     pending: number;
   };
   /** Filter options actually present in the window. */
   facets: {
-    actors: { userId: string; name: string; count: number }[];
-    reasons: { reason: StoreRoomReason; count: number }[];
+    actors: { userId: string; name: string; count: number; lossValue?: number | string }[];
+    reasons: { reason: StoreRoomReason; count: number; lossValue?: number | string }[];
   };
   movements: StoreRoomMovementRecord[];
 };
@@ -4723,6 +4737,7 @@ export async function fetchStoreRoomActivity(params?: {
   createdBy?: string;
   direction?: StoreRoomDirection;
   status?: StoreRoomMovementStatus;
+  branchId?: string | null;
 }): Promise<StoreRoomActivityRecord> {
   const q = new URLSearchParams();
   if (params?.from) q.set("from", params.from);
@@ -4732,6 +4747,8 @@ export async function fetchStoreRoomActivity(params?: {
   if (params?.createdBy) q.set("createdBy", params.createdBy);
   if (params?.direction) q.set("direction", params.direction);
   if (params?.status) q.set("status", params.status);
+  const branchId = params?.branchId?.trim();
+  if (branchId) q.set("branchId", branchId);
   const qs = q.toString();
   return request<StoreRoomActivityRecord>(
     `${API_ROUTES.storeRoomMovements}${qs ? `?${qs}` : ""}`,
@@ -4752,6 +4769,10 @@ export async function postStoreRoomMovement(
     method: "POST",
     body,
     toast: false,
+    idempotencyKey:
+      typeof crypto !== "undefined" && "randomUUID" in crypto
+        ? crypto.randomUUID()
+        : `store-movement-${Date.now()}`,
   });
 }
 
@@ -4847,24 +4868,42 @@ export async function fetchStoreItems(opts?: {
   );
 }
 
-export async function fetchStoreRoomSettings(): Promise<StoreRoomSettingsRecord> {
-  return request<StoreRoomSettingsRecord>(API_ROUTES.storeRoomSettings);
+export async function fetchStoreRoomSettings(opts?: {
+  branchId?: string | null;
+}): Promise<StoreRoomSettingsRecord> {
+  const params = new URLSearchParams();
+  const branchId = opts?.branchId?.trim();
+  if (branchId) params.set("branchId", branchId);
+  const qs = params.toString();
+  return request<StoreRoomSettingsRecord>(
+    `${API_ROUTES.storeRoomSettings}${qs ? `?${qs}` : ""}`,
+  );
 }
 
 /**
  * Records the standalone-vs-connected choice, sets or clears the approval threshold,
  * or both. Sending only a threshold leaves the mode alone.
  */
-export async function updateStoreRoomSettings(patch: {
-  mode?: StoreRoomMode;
-  approvalThreshold?: number;
-  clearApprovalThreshold?: boolean;
-  requireSeparateApprover?: boolean;
-}): Promise<StoreRoomSettingsRecord> {
-  return request<StoreRoomSettingsRecord>(API_ROUTES.storeRoomSettings, {
-    method: "PUT",
-    body: patch,
-  });
+export async function updateStoreRoomSettings(
+  patch: {
+    mode?: StoreRoomMode;
+    approvalThreshold?: number;
+    clearApprovalThreshold?: boolean;
+    requireSeparateApprover?: boolean;
+  },
+  opts?: { branchId?: string | null },
+): Promise<StoreRoomSettingsRecord> {
+  const params = new URLSearchParams();
+  const branchId = opts?.branchId?.trim();
+  if (branchId) params.set("branchId", branchId);
+  const qs = params.toString();
+  return request<StoreRoomSettingsRecord>(
+    `${API_ROUTES.storeRoomSettings}${qs ? `?${qs}` : ""}`,
+    {
+      method: "PUT",
+      body: patch,
+    },
+  );
 }
 
 export async function createStoreItem(
@@ -4906,8 +4945,15 @@ export async function updateStoreItem(
   );
 }
 
-export async function deleteStoreItem(id: string): Promise<void> {
-  await request(`${API_ROUTES.storeItems}/${encodeURIComponent(id)}`, {
+export async function deleteStoreItem(
+  id: string,
+  opts?: { branchId?: string | null },
+): Promise<void> {
+  const params = new URLSearchParams();
+  const branchId = opts?.branchId?.trim();
+  if (branchId) params.set("branchId", branchId);
+  const qs = params.toString();
+  await request(`${API_ROUTES.storeItems}/${encodeURIComponent(id)}${qs ? `?${qs}` : ""}`, {
     method: "DELETE",
   });
 }
@@ -13709,6 +13755,181 @@ export async function postPathAPurchaseOrderSendToSupplier(
   return request<PathAPurchaseOrderDetailRecord>(
     `${PATH_A_PURCHASE_ORDERS}/${encodeURIComponent(purchaseOrderId.trim())}/send-to-supplier`,
     { method: "POST", toast: opts?.toast },
+  );
+}
+
+// ── Supplier replenishment ("Generate Order") ──────────────────────────────
+
+const supplierReplenishmentPath = (supplierId: string) =>
+  `/api/v1/suppliers/${encodeURIComponent(supplierId.trim())}/replenishment-orders`;
+
+export type SupplierReplenishmentLineRecord = {
+  id: string;
+  itemId: string;
+  itemName: string;
+  sku: string | null;
+  unit: string | null;
+  qtyOrdered: number | string;
+  qtyReceived: number | string;
+  unitEstimatedCost: number | string;
+  lineTotal: number | string;
+  stockOnHand: number | string;
+  reorderLevel: number | string | null;
+  inboundQty: number | string;
+  historicalAvgQty: number | string;
+  purchaseCount: number;
+  evidence: string;
+};
+
+export type SupplierReplenishmentOrderRecord = {
+  id: string;
+  poNumber: string;
+  supplierId: string;
+  supplierName: string;
+  branchId: string;
+  branchName: string | null;
+  status: string;
+  source: string;
+  notes: string | null;
+  expectedDate: string | null;
+  createdAt: string | null;
+  editable: boolean;
+  total: number | string;
+  lineCount: number;
+  lines: SupplierReplenishmentLineRecord[];
+};
+
+export type SupplierReplenishmentSkippedRecord = {
+  itemId: string;
+  itemName: string;
+  reason: string;
+};
+
+export type SupplierReplenishmentGenerateRecord = {
+  order: SupplierReplenishmentOrderRecord | null;
+  reusedExistingDraft: boolean;
+  message: string;
+  consideredCount: number;
+  lowStockCount: number;
+  skipped: SupplierReplenishmentSkippedRecord[];
+};
+
+export type SupplierOrderActivityRecord = {
+  event: string;
+  createdAt: string;
+  actorUserId: string | null;
+  detail: string | null;
+};
+
+export type SupplierReplenishmentHistoryRowRecord = {
+  id: string;
+  poNumber: string;
+  status: string;
+  createdAt: string;
+  total: number | string;
+  lineCount: number;
+  activities: SupplierOrderActivityRecord[];
+};
+
+/** Generate (or re-open) the waiting draft supplier order for one supplier + branch. */
+export async function postSupplierReplenishmentOrder(
+  supplierId: string,
+  body: { branchId: string },
+): Promise<SupplierReplenishmentGenerateRecord> {
+  return request<SupplierReplenishmentGenerateRecord>(
+    supplierReplenishmentPath(supplierId),
+    { method: "POST", body },
+  );
+}
+
+export async function fetchSupplierReplenishmentOrders(
+  supplierId: string,
+  opts?: { toast?: boolean },
+): Promise<SupplierReplenishmentHistoryRowRecord[]> {
+  return request<SupplierReplenishmentHistoryRowRecord[]>(
+    supplierReplenishmentPath(supplierId),
+    { toast: opts?.toast },
+  );
+}
+
+export async function fetchSupplierReplenishmentOrder(
+  supplierId: string,
+  purchaseOrderId: string,
+): Promise<SupplierReplenishmentOrderRecord> {
+  return request<SupplierReplenishmentOrderRecord>(
+    `${supplierReplenishmentPath(supplierId)}/${encodeURIComponent(purchaseOrderId.trim())}`,
+  );
+}
+
+export async function addSupplierReplenishmentLine(
+  supplierId: string,
+  purchaseOrderId: string,
+  body: { itemId: string; qtyOrdered: number | string; unitEstimatedCost: number | string },
+): Promise<SupplierReplenishmentOrderRecord> {
+  return request<SupplierReplenishmentOrderRecord>(
+    `${supplierReplenishmentPath(supplierId)}/${encodeURIComponent(purchaseOrderId.trim())}/lines`,
+    { method: "POST", body },
+  );
+}
+
+export async function patchSupplierReplenishmentLine(
+  supplierId: string,
+  purchaseOrderId: string,
+  lineId: string,
+  body: { qtyOrdered?: number | string; unitEstimatedCost?: number | string },
+): Promise<SupplierReplenishmentOrderRecord> {
+  return request<SupplierReplenishmentOrderRecord>(
+    `${supplierReplenishmentPath(supplierId)}/${encodeURIComponent(purchaseOrderId.trim())}/lines/${encodeURIComponent(lineId.trim())}`,
+    { method: "PATCH", body },
+  );
+}
+
+export async function deleteSupplierReplenishmentLine(
+  supplierId: string,
+  purchaseOrderId: string,
+  lineId: string,
+): Promise<SupplierReplenishmentOrderRecord> {
+  return request<SupplierReplenishmentOrderRecord>(
+    `${supplierReplenishmentPath(supplierId)}/${encodeURIComponent(purchaseOrderId.trim())}/lines/${encodeURIComponent(lineId.trim())}`,
+    { method: "DELETE" },
+  );
+}
+
+export async function recordSupplierReplenishmentActivity(
+  supplierId: string,
+  purchaseOrderId: string,
+  body: { event: "downloaded" | "shared" | "sent"; detail?: string | null },
+): Promise<SupplierOrderActivityRecord> {
+  return request<SupplierOrderActivityRecord>(
+    `${supplierReplenishmentPath(supplierId)}/${encodeURIComponent(purchaseOrderId.trim())}/activity`,
+    { method: "POST", body, toast: false },
+  );
+}
+
+export type SupplierReplenishmentPrintRecord = {
+  jobIds: string[];
+  tills?: { userId: string; name: string; online: boolean }[];
+};
+
+/** Print the saved order to one cashier till (the till's receipt printer). */
+export async function postSupplierReplenishmentPrint(
+  supplierId: string,
+  purchaseOrderId: string,
+  body: { targetUserIds: string[] },
+): Promise<SupplierReplenishmentPrintRecord> {
+  return request<SupplierReplenishmentPrintRecord>(
+    `${supplierReplenishmentPath(supplierId)}/${encodeURIComponent(purchaseOrderId.trim())}/print`,
+    { method: "POST", body },
+  );
+}
+
+export async function discardSupplierReplenishmentDraft(
+  supplierId: string,
+  purchaseOrderId: string,
+): Promise<SupplierReplenishmentOrderRecord> {
+  return request<SupplierReplenishmentOrderRecord>(
+    `${supplierReplenishmentPath(supplierId)}/${encodeURIComponent(purchaseOrderId.trim())}/discard`,
+    { method: "POST" },
   );
 }
 

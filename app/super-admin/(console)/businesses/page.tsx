@@ -4,25 +4,18 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Building2,
+  Ban,
   Check,
   Copy,
+  CreditCard,
   ExternalLink,
-  Mail,
   MessageCircle,
   MessagesSquare,
   RefreshCw,
   Trash2,
 } from "lucide-react";
 
-import {
-  DASHBOARD_MAX_WIDE,
-  DashboardFeedback,
-  DashboardPageHero,
-  dashboardHintClass,
-  dashboardInputClass,
-  dashboardLabelClass,
-} from "@/components/dashboard-page-ui";
+import { DashboardFeedback } from "@/components/dashboard-page-ui";
 import {
   showThemedConfirmToast,
   showThemedErrorToast,
@@ -38,6 +31,7 @@ import {
   type SaPrinterSummary,
   type SaSupportPresencePayload,
   type SaTenantDeviceSummary,
+  blockSaBusiness,
   createSaBusiness,
   deleteSaBusiness,
   ensureSaTenantSupportThread,
@@ -48,7 +42,6 @@ import {
   fetchSaSupportPresence,
   reactivateSaBusinessSubscription,
 } from "@/lib/super-admin-api";
-import { cn } from "@/lib/utils";
 
 import {
   BusinessesTheatre,
@@ -67,9 +60,11 @@ import {
   filtersToSearch,
   formatAgo,
   isSuspendedTenant,
+  paginateTenants,
   presenceOf,
   segmentCounts,
   sortTenants,
+  tenantPageFromSearch,
   whatsappHref,
 } from "./_components/tenant-filters";
 
@@ -78,7 +73,10 @@ const ARRIVAL_HIGHLIGHT_MS = 45_000;
 const ARRIVAL_LISTED_MS = 120_000;
 
 const PRIMARY_BTN =
-  "h-8 rounded-[2px] bg-primary px-3.5 text-primary-foreground shadow-none hover:bg-[#163B2E]";
+  "h-9 rounded-[10px] bg-[#1a3328] px-4 text-[13px] font-semibold text-white shadow-sm hover:bg-[#142a20]";
+
+const FIELD_LABEL = "text-[12px] font-medium text-[#5c5c5c]";
+const FIELD_INPUT = "h-9 rounded-[10px] border-border/80 bg-[#fafafa] text-[13px]";
 
 function slugifyName(name: string) {
   return name
@@ -131,6 +129,7 @@ export default function SuperAdminBusinessesPage() {
   const [timezone, setTimezone] = useState("Africa/Nairobi");
   const [tier, setTier] = useState("starter");
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [blockingId, setBlockingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
@@ -141,6 +140,11 @@ export default function SuperAdminBusinessesPage() {
     typeof window === "undefined"
       ? DEFAULT_FILTERS
       : filtersFromSearch(window.location.search),
+  );
+  const [page, setPage] = useState(() =>
+    typeof window === "undefined"
+      ? 1
+      : tenantPageFromSearch(window.location.search),
   );
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [stuckIds, setStuckIds] = useState<Set<string>>(() => new Set());
@@ -337,13 +341,15 @@ export default function SuperAdminBusinessesPage() {
 
   // Mirror the filters into the address bar without adding history entries.
   useEffect(() => {
-    const query = filtersToSearch(filters);
+    const params = new URLSearchParams(filtersToSearch(filters));
+    if (page > 1) params.set("page", String(page));
+    const query = params.toString();
     const { pathname, search, hash } = window.location;
     const next = `${pathname}${query ? `?${query}` : ""}${hash}`;
     if (next !== `${pathname}${search}${hash}`) {
       window.history.replaceState(null, "", next);
     }
-  }, [filters]);
+  }, [filters, page]);
 
   const presenceIndex = useMemo(
     () =>
@@ -367,6 +373,17 @@ export default function SuperAdminBusinessesPage() {
       ),
     [rows, filters, filterContext],
   );
+  const pagination = useMemo(
+    () => paginateTenants(visibleRows, page),
+    [visibleRows, page],
+  );
+  useEffect(() => {
+    // A filter, refresh or presence change can remove the leaf you were on.
+    // Wait for the first load: an empty list before it settles is not a
+    // reason to throw away a page number from a shared link.
+    if (!loadedOnce.current) return;
+    if (pagination.page !== page) setPage(pagination.page);
+  }, [loading, pagination.page, page]);
   const onlineIds = useMemo(
     () =>
       rows
@@ -397,10 +414,12 @@ export default function SuperAdminBusinessesPage() {
 
   const updateFilters = useCallback((patch: Partial<TenantFilters>) => {
     setFilters((current) => ({ ...current, ...patch }));
+    setPage(1);
   }, []);
   // Clearing filters leaves the chosen sort order alone.
   const resetFilters = useCallback(() => {
     setFilters((current) => ({ ...DEFAULT_FILTERS, sort: current.sort }));
+    setPage(1);
   }, []);
 
   const tiers = useMemo(() => {
@@ -477,6 +496,40 @@ export default function SuperAdminBusinessesPage() {
     }
   };
 
+  const performBlockTenant = async (b: SaBusinessRow) => {
+    if (blockingId) return;
+    setDeleteError("");
+    setBlockingId(b.id);
+    try {
+      const blocked = await blockSaBusiness(b.id);
+      setRows((prev) =>
+        prev.map((row) => (row.id === b.id ? { ...row, ...blocked } : row)),
+      );
+      showThemedSuccessToast(
+        `${b.name} is blocked. Its shop name and owner contact details can no longer be used to sign up.`,
+      );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not block this tenant.";
+      setDeleteError(message);
+      showThemedErrorToast(message);
+    } finally {
+      setBlockingId(null);
+    }
+  };
+
+  const onBlockTenant = (b: SaBusinessRow) => {
+    showThemedConfirmToast({
+      id: `block-sa-business-${b.id}`,
+      title: `Permanently block “${b.name}”?`,
+      description:
+        "This turns the shop off and signs everyone out. The shop name, owner emails and owner phone numbers are blacklisted and can never sign up again, even for a new shop. This cannot be undone from the console.",
+      confirmLabel: "Block permanently",
+      confirmVariant: "destructive",
+      onConfirm: () => performBlockTenant(b),
+    });
+  };
+
   const performActivate = async (b: SaBusinessRow) => {
     if (activatingId) return;
     setActivatingId(b.id);
@@ -535,8 +588,13 @@ export default function SuperAdminBusinessesPage() {
     );
   };
 
-  const selectVisible = (checked: boolean) => {
-    setSelectedIds(checked ? visibleRows.map((row) => row.id) : []);
+  const selectPage = (checked: boolean) => {
+    const ids = pagination.rows.map((row) => row.id);
+    setSelectedIds((prev) =>
+      checked
+        ? [...new Set([...prev, ...ids])]
+        : prev.filter((id) => !ids.includes(id)),
+    );
   };
 
   // "Tell me when they come online": a notice fires once, on their next arrival.
@@ -595,188 +653,170 @@ export default function SuperAdminBusinessesPage() {
     selected?.kind === "create" ? (
       <form
         id="sa-create-tenant"
-        className="space-y-3"
+        className="space-y-6"
         onSubmit={(e) => void onCreate(e)}
       >
-        <div className="space-y-1.5">
-          <Label htmlFor="sa-new-name" className={dashboardLabelClass()}>
-            Name
-          </Label>
-          <Input
-            id="sa-new-name"
-            className={dashboardInputClass()}
-            value={name}
-            onChange={(ev) => {
-              const next = ev.target.value;
-              setName(next);
-              if (!slugTouched.current) setSlug(slugifyName(next));
-            }}
-            autoComplete="off"
-            autoFocus
-            required
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="sa-new-slug" className={dashboardLabelClass()}>
-            Slug
-          </Label>
-          <Input
-            id="sa-new-slug"
-            className={dashboardInputClass()}
-            value={slug}
-            onChange={(ev) => {
-              slugTouched.current = true;
-              setSlug(ev.target.value);
-            }}
-            placeholder="acme-kiosk"
-            pattern="[a-zA-Z0-9-]+"
-            required
-          />
-          {slug.trim() ? (
-            <p className={cn(dashboardHintClass(), "font-mono text-[10px]")}>
-              {slugDerivedShopUrl(slug)}
+        <section className="space-y-4">
+          <div>
+            <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+              Shop identity
+            </h3>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
+              The name customers see and the address they use to reach the shop.
             </p>
-          ) : null}
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="sa-new-domain" className={dashboardLabelClass()}>
-            Custom domain{" "}
-            <span className="font-normal text-muted-foreground">(optional)</span>
-          </Label>
-          <Input
-            id="sa-new-domain"
-            className={dashboardInputClass()}
-            value={primaryDomain}
-            onChange={(ev) => setPrimaryDomain(ev.target.value)}
-            placeholder="shop.acme.co.ke"
-          />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <div className="space-y-1.5">
-            <Label htmlFor="sa-new-currency" className={dashboardLabelClass()}>
-              Currency
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="sa-new-name" className={FIELD_LABEL}>
+              Name
             </Label>
             <Input
-              id="sa-new-currency"
-              className={dashboardInputClass()}
-              value={currency}
-              onChange={(ev) => setCurrency(ev.target.value)}
-              maxLength={3}
+              id="sa-new-name"
+              className={FIELD_INPUT}
+              value={name}
+              onChange={(ev) => {
+                const next = ev.target.value;
+                setName(next);
+                if (!slugTouched.current) setSlug(slugifyName(next));
+              }}
+              autoComplete="off"
+              autoFocus
+              required
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="sa-new-country" className={dashboardLabelClass()}>
-              Country
+          <div className="space-y-2">
+            <Label htmlFor="sa-new-slug" className={FIELD_LABEL}>
+              Slug
             </Label>
             <Input
-              id="sa-new-country"
-              className={dashboardInputClass()}
-              value={countryCode}
-              onChange={(ev) => setCountryCode(ev.target.value)}
-              maxLength={2}
+              id="sa-new-slug"
+              className={FIELD_INPUT}
+              value={slug}
+              onChange={(ev) => {
+                slugTouched.current = true;
+                setSlug(ev.target.value);
+              }}
+              placeholder="acme-kiosk"
+              pattern="[a-zA-Z0-9-]+"
+              required
             />
+            {slug.trim() ? (
+              <p className="font-mono text-[11px] text-muted-foreground">
+                {slugDerivedShopUrl(slug)}
+              </p>
+            ) : null}
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="sa-new-tz" className={dashboardLabelClass()}>
-              Timezone
+          <div className="space-y-2">
+            <Label htmlFor="sa-new-domain" className={FIELD_LABEL}>
+              Custom domain{" "}
+              <span className="font-normal text-muted-foreground">
+                (optional)
+              </span>
             </Label>
             <Input
-              id="sa-new-tz"
-              className={dashboardInputClass()}
-              value={timezone}
-              onChange={(ev) => setTimezone(ev.target.value)}
+              id="sa-new-domain"
+              className={FIELD_INPUT}
+              value={primaryDomain}
+              onChange={(ev) => setPrimaryDomain(ev.target.value)}
+              placeholder="shop.acme.co.ke"
             />
           </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="sa-new-tier" className={dashboardLabelClass()}>
-              Tier
-            </Label>
-            <Input
-              id="sa-new-tier"
-              className={dashboardInputClass()}
-              value={tier}
-              onChange={(ev) => setTier(ev.target.value)}
-            />
+        </section>
+
+        <section className="space-y-4 border-t border-border/60 pt-5">
+          <div>
+            <h3 className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+              Regional defaults
+            </h3>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
+              These can be changed later from the tenant’s manage page.
+            </p>
           </div>
-        </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <Label htmlFor="sa-new-currency" className={FIELD_LABEL}>
+                Currency
+              </Label>
+              <Input
+                id="sa-new-currency"
+                className={FIELD_INPUT}
+                value={currency}
+                onChange={(ev) => setCurrency(ev.target.value)}
+                maxLength={3}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sa-new-country" className={FIELD_LABEL}>
+                Country
+              </Label>
+              <Input
+                id="sa-new-country"
+                className={FIELD_INPUT}
+                value={countryCode}
+                onChange={(ev) => setCountryCode(ev.target.value)}
+                maxLength={2}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sa-new-tz" className={FIELD_LABEL}>
+                Timezone
+              </Label>
+              <Input
+                id="sa-new-tz"
+                className={FIELD_INPUT}
+                value={timezone}
+                onChange={(ev) => setTimezone(ev.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="sa-new-tier" className={FIELD_LABEL}>
+                Tier
+              </Label>
+              <Input
+                id="sa-new-tier"
+                className={FIELD_INPUT}
+                value={tier}
+                onChange={(ev) => setTier(ev.target.value)}
+              />
+            </div>
+          </div>
+        </section>
         {formError ? (
-          <DashboardFeedback kind="error" text={formError} />
+          <DashboardFeedback
+            kind="error"
+            text={formError}
+            className="rounded-[12px]"
+          />
         ) : null}
       </form>
     ) : selectedBusiness ? (
-      <div className="space-y-3">
-        <dl className="divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] text-[12px]">
-          {(
-            [
-              [
-                "Status",
-                `${
-                  isSuspendedTenant(selectedBusiness)
-                    ? "Suspended"
-                    : selectedBusiness.active
-                      ? "Active"
-                      : "Inactive"
-                }${stuckIds.has(selectedBusiness.id) ? " · stuck" : ""}`,
-              ],
-              ["Live", selectedLiveText],
-              ["Tier", selectedBusiness.subscriptionTier],
-              [
-                "Owner",
-                selectedBusiness.ownerName?.trim() ||
-                  selectedBusiness.ownerEmail?.trim() ||
-                  "—",
-              ],
-              ...(selectedBusiness.ownerEmail?.trim() &&
-              selectedBusiness.ownerName?.trim()
-                ? [["Email", selectedBusiness.ownerEmail.trim()] as const]
-                : []),
-              ["Phone", selectedBusiness.ownerPhone?.trim() || "—"],
-              ["Created", formatTenantDateTime(selectedBusiness.createdAt)],
-            ] as const
-          ).map(([label, value]) => (
-            <div
-              key={label}
-              className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0"
-            >
-              <dt className="shrink-0 text-muted-foreground">{label}</dt>
-              <dd className="max-w-[65%] break-words text-right font-medium">
-                {label === "Tier" ? (
-                  <span className="capitalize">{value}</span>
-                ) : (
-                  value
-                )}
-              </dd>
+      <div className="space-y-6">
+        {selectedBusiness.blockedAt ? (
+          <div className="flex items-start gap-2.5 border-b border-border/60 pb-4">
+            <Ban className="mt-0.5 size-4 shrink-0 text-[#A55237]" aria-hidden />
+            <div>
+              <p className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+                Permanently blocked
+              </p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
+                This shop is off, its sessions are revoked, and its name plus
+                owner contacts cannot be used to sign up again.
+              </p>
             </div>
-          ))}
-          <div className="flex items-center justify-between gap-3 py-2 last:pb-0">
-            <dt className="shrink-0 text-muted-foreground">ID</dt>
-            <dd className="flex min-w-0 items-center gap-1.5">
-              <code className="truncate font-mono text-[11px]">
-                {selectedBusiness.id}
-              </code>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-7 shrink-0 rounded-[2px] px-1.5"
-                onClick={() => void copyId(selectedBusiness.id)}
-                aria-label="Copy tenant ID"
-              >
-                {copiedId === selectedBusiness.id ? (
-                  <Check className="size-3.5" />
-                ) : (
-                  <Copy className="size-3.5" />
-                )}
-              </Button>
-            </dd>
           </div>
-        </dl>
-
-        <div className="flex flex-wrap gap-2 pt-1">
-          {isSuspendedTenant(selectedBusiness) ? (
+        ) : isSuspendedTenant(selectedBusiness) ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+                Billing hold
+              </p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
+                Sign-in and the storefront are paused.
+              </p>
+            </div>
             <Button
               type="button"
-              className={PRIMARY_BTN}
+              variant="outline"
+              className="h-8 rounded-[10px] border-[#1a3328]/20 bg-[#f4f9f6] px-3 text-[12px] font-semibold text-[#1a3328] hover:bg-[#eaf3ee] hover:text-[#1a3328]"
               disabled={activatingId !== null}
               onClick={() => onActivateTenant(selectedBusiness)}
             >
@@ -784,11 +824,14 @@ export default function SuperAdminBusinessesPage() {
                 ? "Activating…"
                 : "Activate"}
             </Button>
-          ) : null}
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-2 gap-2">
           <Button
             type="button"
             variant="outline"
-            className="h-8 gap-1.5 rounded-[2px]"
+            className="h-9 justify-start gap-2 rounded-[10px] border-border/80 bg-white px-3 text-[12.5px] font-medium"
             disabled={chatBusyId !== null}
             onClick={() => void onMessageTenant(selectedBusiness)}
           >
@@ -803,10 +846,14 @@ export default function SuperAdminBusinessesPage() {
             <Button
               type="button"
               variant="outline"
-              className="h-8 gap-1.5 rounded-[2px]"
+              className="h-9 justify-start gap-2 rounded-[10px] border-border/80 bg-white px-3 text-[12.5px] font-medium"
               asChild
             >
-              <a href={selectedWhatsapp} target="_blank" rel="noopener noreferrer">
+              <a
+                href={selectedWhatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <MessageCircle className="size-3.5" />
                 WhatsApp
               </a>
@@ -815,7 +862,7 @@ export default function SuperAdminBusinessesPage() {
           <Button
             type="button"
             variant="outline"
-            className="h-8 gap-1.5 rounded-[2px]"
+            className="h-9 justify-start gap-2 rounded-[10px] border-border/80 bg-white px-3 text-[12.5px] font-medium"
             asChild
           >
             <a
@@ -830,31 +877,116 @@ export default function SuperAdminBusinessesPage() {
           <Button
             type="button"
             variant="outline"
-            className="h-8 rounded-[2px]"
+            className="h-9 justify-start gap-2 rounded-[10px] border-border/80 bg-white px-3 text-[12.5px] font-medium"
             asChild
           >
             <Link href={`${tenantManageHref(selectedBusiness)}#sa-subscription`}>
-              Plan
+              <CreditCard className="size-3.5" />
+              Plan & billing
             </Link>
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-8 rounded-[2px] text-[#9a2e16] hover:text-[#9a2e16]"
-            disabled={deletingId !== null}
-            onClick={() => onDeleteTenant(selectedBusiness)}
-          >
-            {deletingId === selectedBusiness.id ? (
-              <RefreshCw className="size-3.5 animate-spin" />
-            ) : (
-              <Trash2 className="size-3.5" />
-            )}
-            Remove
-          </Button>
+        </div>
+
+        <dl className="grid grid-cols-2 gap-x-5 gap-y-4">
+          {(
+            [
+              [
+                "Owner",
+                selectedBusiness.ownerName?.trim() ||
+                  selectedBusiness.ownerEmail?.trim() ||
+                  "—",
+              ],
+              ["Email", selectedBusiness.ownerEmail?.trim() || "—"],
+              ["Phone", selectedBusiness.ownerPhone?.trim() || "—"],
+              ["Plan", selectedBusiness.subscriptionTier],
+              ["Live", selectedLiveText],
+              ["Joined", formatTenantDateTime(selectedBusiness.createdAt)],
+            ] as const
+          ).map(([label, value]) => (
+            <div key={label} className="min-w-0">
+              <dt className="text-[11px] font-medium text-[#8a8a8a]">
+                {label}
+              </dt>
+              <dd className="mt-1 break-words text-[13px] font-medium text-foreground">
+                {label === "Plan" ? (
+                  <span className="capitalize">{value}</span>
+                ) : (
+                  value
+                )}
+              </dd>
+            </div>
+          ))}
+          <div className="col-span-2 min-w-0">
+            <dt className="text-[11px] font-medium text-[#8a8a8a]">ID</dt>
+            <dd className="mt-1 flex min-w-0 items-start gap-1.5">
+              <code className="min-w-0 break-all font-mono text-[11px] leading-relaxed text-[#5c5c5c]">
+                {selectedBusiness.id}
+              </code>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-7 shrink-0 rounded-[8px] px-1.5"
+                onClick={() => void copyId(selectedBusiness.id)}
+                aria-label="Copy tenant ID"
+              >
+                {copiedId === selectedBusiness.id ? (
+                  <Check className="size-3.5" />
+                ) : (
+                  <Copy className="size-3.5" />
+                )}
+              </Button>
+            </dd>
+          </div>
+        </dl>
+
+        <div className="space-y-3 border-t border-border/60 pt-5">
+          <div>
+            <p className="text-[13px] font-semibold tracking-[-0.01em] text-foreground">
+              Permanent actions
+            </p>
+            <p className="mt-0.5 text-[12px] leading-relaxed text-muted-foreground">
+              These cannot be undone from the console.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {!selectedBusiness.blockedAt ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="h-9 gap-1.5 rounded-[10px] border-[#A55237]/25 bg-white px-3 text-[12.5px] font-medium text-[#9a2e16] hover:border-[#A55237]/40 hover:bg-[#fdf7f4] hover:text-[#9a2e16]"
+                disabled={blockingId !== null || deletingId !== null}
+                onClick={() => onBlockTenant(selectedBusiness)}
+              >
+                {blockingId === selectedBusiness.id ? (
+                  <RefreshCw className="size-3.5 animate-spin" />
+                ) : (
+                  <Ban className="size-3.5" />
+                )}
+                {blockingId === selectedBusiness.id
+                  ? "Blocking…"
+                  : "Block permanently"}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9 gap-1.5 rounded-[10px] border-[#A55237]/25 bg-white px-3 text-[12.5px] font-medium text-[#9a2e16] hover:border-[#A55237]/40 hover:bg-[#fdf7f4] hover:text-[#9a2e16]"
+              disabled={deletingId !== null || blockingId !== null}
+              onClick={() => onDeleteTenant(selectedBusiness)}
+            >
+              {deletingId === selectedBusiness.id ? (
+                <RefreshCw className="size-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="size-3.5" />
+              )}
+              Remove tenant
+            </Button>
+          </div>
         </div>
       </div>
     ) : (
-      <p className={dashboardHintClass()}>
+      <p className="text-[13px] text-muted-foreground">
         Tenant not in this list. Refresh and try again.
       </p>
     );
@@ -875,137 +1007,18 @@ export default function SuperAdminBusinessesPage() {
       </Button>
     ) : undefined;
 
-  const selectionBar =
-    selectedIds.length > 0 ? (
-      <div className="flex flex-wrap items-center gap-2 rounded-[2px] border border-border bg-[rgba(29,75,59,0.06)] px-2.5 py-2 sm:px-3">
-        <p className="mr-auto text-[12px] font-semibold tabular-nums">
-          {selectedIds.length} selected
-        </p>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          className="h-7 gap-1.5 rounded-[2px]"
-          asChild
-        >
-          <Link
-            href={`${APP_ROUTES.superAdminCampaignNew}?segment=selected_tenants&businessIds=${encodeURIComponent(selectedIds.join(","))}`}
-          >
-            <Mail className="size-3.5" />
-            Email selected
-          </Link>
-        </Button>
-        {onlineIds.length > 0 ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-7 rounded-[2px]"
-            onClick={() => setSelectedIds(onlineIds)}
-          >
-            Select online
-          </Button>
-        ) : null}
-        {stuckIds.size > 0 ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-7 rounded-[2px]"
-            onClick={() => setSelectedIds([...stuckIds])}
-          >
-            Select stuck
-          </Button>
-        ) : null}
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          className="h-7 rounded-[2px]"
-          onClick={() => setSelectedIds([])}
-        >
-          Clear
-        </Button>
-      </div>
-    ) : null;
-
   return (
-    <div
-      className={cn(
-        DASHBOARD_MAX_WIDE,
-        "flex flex-col gap-1.5 pb-[calc(4.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8",
-      )}
-    >
-      <DashboardPageHero
-        icon={Building2}
-        title="Tenants"
-        description={
-          <span className="hidden sm:inline">
-            Who is online, who is stuck, who just joined.
-          </span>
-        }
-      >
-        <button
-          type="button"
-          disabled={refreshing || loading}
-          onClick={() => void reload()}
-          className={cn(
-            "inline-flex size-8 items-center justify-center rounded-[2px] border border-border bg-card text-muted-foreground",
-            "transition-colors hover:border-primary hover:text-primary",
-            "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30",
-            "disabled:cursor-not-allowed disabled:opacity-60",
-          )}
-          aria-label="Refresh tenants"
-        >
-          <RefreshCw
-            className={cn("size-3.5", refreshing && "animate-spin")}
-            aria-hidden
-          />
-        </button>
-        {stuckIds.size > 0 ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 gap-1.5 rounded-[2px]"
-            asChild
-          >
-            <Link
-              href={`${APP_ROUTES.superAdminCampaignNew}?segment=stuck_signup`}
-              aria-label={`Email ${stuckIds.size} stuck ${stuckIds.size === 1 ? "tenant" : "tenants"}`}
-            >
-              <Mail className="size-3.5" aria-hidden />
-              <span className="hidden sm:inline">Email stuck</span>
-              <span className="tabular-nums">({stuckIds.size})</span>
-            </Link>
-          </Button>
-        ) : null}
-        <Button
-          type="button"
-          size="sm"
-          className={PRIMARY_BTN}
-          onClick={() => {
-            setSelected({ kind: "create" });
-            history.replaceState(null, "", "#create");
-          }}
-        >
-          New tenant
-        </Button>
-      </DashboardPageHero>
-
-      {loadError ? <DashboardFeedback kind="error" text={loadError} /> : null}
-      {deleteError ? (
-        <DashboardFeedback kind="error" text={deleteError} />
-      ) : null}
-      <p className="sr-only" aria-live="polite">
-        {copiedId ? "Tenant ID copied to clipboard." : ""}
-      </p>
-
+    <>
       <BusinessesTheatre
-        rows={visibleRows}
+        rows={pagination.rows}
         totalCount={rows.length}
+        matchedCount={visibleRows.length}
+        page={pagination.page}
+        pageCount={pagination.pageCount}
+        onPageChange={setPage}
         counts={counts}
         stuckIds={stuckIds}
+        onlineIds={onlineIds}
         presence={presenceIndex}
         presenceAt={presenceAt}
         presenceFailed={presenceFailed}
@@ -1024,9 +1037,14 @@ export default function SuperAdminBusinessesPage() {
         onResetFilters={resetFilters}
         tiers={tiers}
         loading={loading}
+        refreshing={refreshing}
+        onRefresh={() => void reload()}
+        loadError={loadError}
+        deleteError={deleteError}
         selectedIds={selectedIds}
         onToggleSelected={toggleSelected}
-        onSelectVisible={selectVisible}
+        onSelectPage={selectPage}
+        onSelectedIdsChange={setSelectedIds}
         selected={selected}
         selectedBusiness={selectedBusiness}
         onSelect={setSelected}
@@ -1037,8 +1055,10 @@ export default function SuperAdminBusinessesPage() {
         }}
         modalBody={modalBody}
         modalFooter={modalFooter}
-        selectionBar={selectionBar}
       />
-    </div>
+      <p className="sr-only" aria-live="polite">
+        {copiedId ? "Tenant ID copied to clipboard." : ""}
+      </p>
+    </>
   );
 }

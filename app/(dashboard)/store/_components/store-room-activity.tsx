@@ -24,8 +24,8 @@ import {
   fetchStoreRoomActivity,
   type StoreRoomActivityRecord,
   type StoreRoomMovementRecord,
-  type StoreRoomReason,
 } from "@/lib/api";
+import { formatMoney } from "@/lib/money";
 import { DEFAULT_PROBLEM_TITLE } from "@/lib/problem";
 import { cn } from "@/lib/utils";
 
@@ -85,6 +85,8 @@ export function StoreRoomActivity({
   canDecide,
   requireSeparateApprover = false,
   currentUserId = null,
+  branchId,
+  currency,
   focusStoreItemId = null,
   focusLabel = null,
   variant = "panel",
@@ -105,6 +107,10 @@ export function StoreRoomActivity({
   requireSeparateApprover?: boolean;
   /** The signed-in user, so "mine" can be told from "somebody else's". */
   currentUserId?: string | null;
+  /** The store room branch whose movements are shown. */
+  branchId: string;
+  /** The shop currency, for values written beside quantities. */
+  currency: string;
   /** When set, only movements for this store-room row are shown. */
   focusStoreItemId?: string | null;
   focusLabel?: string | null;
@@ -132,6 +138,7 @@ export function StoreRoomActivity({
       reason: reason || undefined,
       createdBy: actor || undefined,
       status: pendingOnly ? "pending" : undefined,
+      branchId,
     })
       .then((next) => {
         setData(next);
@@ -139,7 +146,7 @@ export function StoreRoomActivity({
       })
       .catch(() => setFailed(true))
       .finally(() => setLoading(false));
-  }, [range, reason, actor, pendingOnly]);
+  }, [branchId, range, reason, actor, pendingOnly]);
 
   useEffect(() => {
     load();
@@ -185,6 +192,7 @@ export function StoreRoomActivity({
       value: facet.reason,
       label: known.get(facet.reason) ?? String(facet.reason).replace(/_/g, " "),
       count: facet.count,
+      lossValue: Number(facet.lossValue ?? 0),
     }));
   }, [facets]);
 
@@ -308,6 +316,9 @@ export function StoreRoomActivity({
             {formatQuantity(summary.stockLossQuantity)} item
             {Number(summary.stockLossQuantity) === 1 ? "" : "s"} left the shop
             (spoilage, expiry, theft, staff use and the like).
+            {Number(summary.stockLossValue ?? 0) > 0
+              ? ` · ${formatMoney(Number(summary.stockLossValue), currency)}`
+              : ""}
           </p>
         ) : null}
 
@@ -339,7 +350,11 @@ export function StoreRoomActivity({
             <option value="">Every reason</option>
             {reasonOptions.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label} ({option.count})
+                {option.label} ({option.count}
+                {option.lossValue > 0
+                  ? ` · ${formatMoney(option.lossValue, currency)}`
+                  : ""}
+                )
               </option>
             ))}
           </select>
@@ -356,7 +371,11 @@ export function StoreRoomActivity({
             <option value="">Anyone</option>
             {(facets?.actors ?? []).map((facet) => (
               <option key={facet.userId} value={facet.userId}>
-                {facet.name} ({facet.count})
+                {facet.name} ({facet.count}
+                {Number(facet.lossValue ?? 0) > 0
+                  ? ` · ${formatMoney(Number(facet.lossValue), currency)}`
+                  : ""}
+                )
               </option>
             ))}
           </select>
@@ -521,6 +540,9 @@ export function StoreRoomActivity({
                       {storeRoomReasonLabel(movement.reason)}
                       {movement.createdByName
                         ? ` · ${movement.createdByName}`
+                        : ""}
+                      {movement.value != null && Number(movement.value) > 0
+                        ? ` · ${formatMoney(Number(movement.value), currency)}`
                         : ""}
                       {loss && movement.movementCount > 1
                         ? ` · ${movement.movementCount} stock batches`

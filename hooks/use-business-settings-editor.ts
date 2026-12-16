@@ -443,6 +443,8 @@ export function useBusinessSettingsEditor() {
                 inventory.allowSupplierWriteForStockManager,
               allowSupplierWriteForCashier:
                 inventory.allowSupplierWriteForCashier,
+              allowSupplierOrderGenerationForCashier:
+                inventory.allowSupplierOrderGenerationForCashier,
               allowLinkProductsForStockManager:
                 inventory.allowLinkProductsForStockManager,
               allowLinkProductsForCashier:

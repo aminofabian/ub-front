@@ -3,6 +3,7 @@
 import {
   useEffect,
   useMemo,
+  useRef,
   useState,
   type Dispatch,
   type ReactNode,
@@ -18,8 +19,12 @@ import { FormDrawer } from "@/components/form-drawer";
 import { Button } from "@/components/ui/button";
 import {
   ApiRequestError,
+  fetchPathAPurchaseOrder,
   fetchPathAPurchaseOrders,
   fetchStoreRoomInheritPreview,
+  postPathAGoodsReceipt,
+  postPathAGrnSupplierInvoice,
+  postPathAPurchaseOrderMarkArrived,
   postStoreRoomInheritOrder,
   type PathAPurchaseOrderListRowRecord,
   type StoreRoomInheritOrderLineRecord,
@@ -52,6 +57,10 @@ function formatQty(value: number): string {
   return Number.isInteger(value)
     ? String(value)
     : String(Math.round(value * 10000) / 10000);
+}
+
+function todayIsoDate(): string {
+  return new Date().toISOString().slice(0, 10);
 }
 
 function catalogForLine(line: StoreRoomInheritOrderLineRecord): StorePackCatalog {
@@ -130,8 +139,9 @@ function seedDraft(preview: StoreRoomInheritOrderPreviewRecord): Record<string, 
 }
 
 /**
- * Receive a delivery into the store room as a packing slip: pick what arrived,
- * count it onto the shelf. Does not unpack stock — Confirm order still owns that.
+ * Receive a delivery into the store room: pick what arrived, count it into
+ * stock, and log it in the store room. The store room follows inventory, so a
+ * delivery it holds must raise on-hand too.
  */
 export function StoreRoomInheritOrderDrawer({
   open,
@@ -158,6 +168,14 @@ export function StoreRoomInheritOrderDrawer({
   const [confirmDuplicate, setConfirmDuplicate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** Same keys for a retry of the same ticks, so a lost answer is not received twice. */
+  const attemptRef = useRef<{
+    signature: string;
+    receiptKey: string;
+    invoiceKey: string;
+    receivedAt: string;
+    invoiceNumber: string;
+  } | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -167,6 +185,7 @@ export function StoreRoomInheritOrderDrawer({
     setPreview(null);
     setQuery("");
     setError(null);
+    attemptRef.current = null;
     void Promise.all([
       fetchPathAPurchaseOrders({ status: "sent", toast: false }),
       fetchPathAPurchaseOrders({ status: "received", toast: false }).catch(
@@ -230,6 +249,7 @@ export function StoreRoomInheritOrderDrawer({
   const pickOrder = async (poId: string) => {
     setPreviewBusy(true);
     setError(null);
+    attemptRef.current = null;
     try {
       const next = await fetchStoreRoomInheritPreview(poId);
       setPreview(next);
@@ -279,15 +299,93 @@ export function StoreRoomInheritOrderDrawer({
       setError("Tick what actually arrived, with a quantity.");
       return;
     }
+    const signature = [
+      preview.purchaseOrderId,
+      ...lines
+        .map((line) => `${line.purchaseOrderLineId}:${line.quantity}`)
+        .sort(),
+    ].join("|");
+    if (!attemptRef.current || attemptRef.current.signature !== signature) {
+      attemptRef.current = {
+        signature,
+        receiptKey: crypto.randomUUID(),
+        invoiceKey: crypto.randomUUID(),
+        receivedAt: new Date().toISOString(),
+        invoiceNumber: `${preview.poNumber}-R${Date.now().toString().slice(-4)}`,
+      };
+    }
+    const attempt = attemptRef.current;
     setBusy(true);
     setError(null);
     try {
-      await postStoreRoomInheritOrder({
-        purchaseOrderId: preview.purchaseOrderId,
-        confirmDuplicate: preview.alreadyInherited ? confirmDuplicate : undefined,
-        lines,
-        branchId: branchId || undefined,
-      });
+      const po = await fetchPathAPurchaseOrder(preview.purchaseOrderId);
+      const receiveBranch = (
+        po.branchId ||
+        preview.branchId ||
+        branchId ||
+        ""
+      ).trim();
+      if (!receiveBranch) {
+        setError("This order has no branch to receive into.");
+        return;
+      }
+      let arrived = ["delivered", "partially_delivered"].includes(
+        (po.deliveryStatus ?? "").toLowerCase(),
+      );
+      if (po.status === "sent" && !arrived) {
+        await postPathAPurchaseOrderMarkArrived(po.id);
+        arrived = true;
+      }
+      const grn = await postPathAGoodsReceipt(
+        {
+          purchaseOrderId: po.id,
+          branchId: receiveBranch,
+          receivedAt: attempt.receivedAt,
+          notes: `Store room · ${po.poNumber}`,
+          lines: lines.map((line) => ({
+            purchaseOrderLineId: line.purchaseOrderLineId,
+            qtyReceived: line.quantity,
+          })),
+          ...(arrived ? {} : { overrideArrival: true }),
+        },
+        attempt.receiptKey,
+      );
+      const poLineById = new Map(po.lines.map((line) => [line.id, line]));
+      const previewLineById = new Map(
+        preview.lines.map((line) => [line.purchaseOrderLineId, line]),
+      );
+      await postPathAGrnSupplierInvoice(
+        grn.goodsReceiptId,
+        {
+          invoiceNumber: attempt.invoiceNumber,
+          invoiceDate: todayIsoDate(),
+          lines: lines.map((line) => {
+            const poLine = poLineById.get(line.purchaseOrderLineId);
+            const source = previewLineById.get(line.purchaseOrderLineId);
+            const unitCost = Number(poLine?.unitEstimatedCost ?? 0);
+            return {
+              itemId: poLine?.itemId ?? source?.itemId ?? "",
+              qty: line.quantity,
+              unitCost,
+              lineTotal: Number((line.quantity * unitCost).toFixed(2)),
+            };
+          }),
+        },
+        attempt.invoiceKey,
+      );
+      if (!preview.alreadyInherited || confirmDuplicate) {
+        try {
+          await postStoreRoomInheritOrder({
+            purchaseOrderId: preview.purchaseOrderId,
+            confirmDuplicate: preview.alreadyInherited ? true : undefined,
+            lines,
+            branchId: receiveBranch || undefined,
+          });
+        } catch (err) {
+          if (!(err instanceof ApiRequestError && err.status === 409)) throw err;
+        }
+      }
+      attemptRef.current = null;
       onApplied();
       onOpenChange(false);
     } catch (err) {
@@ -307,10 +405,8 @@ export function StoreRoomInheritOrderDrawer({
       title={preview ? preview.poNumber : "A delivery at the door"}
       description={
         preview
-          ? connected
-            ? "Count what went onto the shelf. The till does not move."
-            : "Add these quantities to the back-room count."
-          : "Pick the order that arrived. Remaining lines become a put-in."
+          ? "Count what arrived. It is received into stock and logged in the store room."
+          : "Pick the order that arrived. Remaining lines can be counted into the store room."
       }
       icon={<Warehouse className="size-4" aria-hidden />}
       appearance="sharp"
@@ -332,11 +428,7 @@ export function StoreRoomInheritOrderDrawer({
             </Button>
             <Button
               type="button"
-              disabled={
-                busy ||
-                tally.lines === 0 ||
-                (preview.alreadyInherited && !confirmDuplicate)
-              }
+              disabled={busy || tally.lines === 0}
               className="rounded-none"
               onClick={() => void apply()}
             >
@@ -347,7 +439,7 @@ export function StoreRoomInheritOrderDrawer({
               )}
               {tally.lines === 0
                 ? "Tick what arrived"
-                : `Put ${tally.lines} on the shelf`}
+                : `Receive ${tally.lines} into stock`}
             </Button>
           </div>
         ) : undefined
@@ -570,7 +662,7 @@ function CountOntoShelf({
           style={{ background: ink(18) }}
           aria-hidden
         />
-        <p className="text-right text-[11px] font-semibold">On the shelf</p>
+        <p className="text-right text-[11px] font-semibold">In stock</p>
       </div>
 
       {preview.alreadyInherited ? (
@@ -589,8 +681,8 @@ function CountOntoShelf({
             onChange={(e) => setConfirmDuplicate(e.target.checked)}
           />
           <span>
-            <span className="font-semibold">Already on the shelf once.</span>{" "}
-            Tick only if this delivery came in again.
+            <span className="font-semibold">Already logged in the store room.</span>{" "}
+            Tick to log this delivery there again. Stock is still received now.
           </span>
         </label>
       ) : null}
@@ -606,19 +698,17 @@ function CountOntoShelf({
       >
         <p className="text-[13px] font-semibold tracking-tight">
           {connected
-            ? preview.unpacked
-              ? "Confirmed — till stock already moved."
-              : "Shelf note only. Till stock stays put."
-            : "These pieces add to the back-room count."}
+            ? "This delivery raises stock."
+            : "These pieces add to the back-room count and stock."}
         </p>
         <p className={cn(dashboardHintClass(), "mt-0.5 leading-snug")}>
-          {connected
-            ? preview.unpacked
-              ? "Putting them in the store room will not raise inventory again."
-              : "Confirm the order if these goods are not on hand yet."
-            : due
-              ? `Due ${due}. Type what you actually put away.`
-              : "Type what you actually put away."}
+          {preview.unpacked
+            ? "Only the quantity you tick now is received into stock."
+            : connected
+              ? "It also logs the goods in the store room."
+              : due
+                ? `Due ${due}. Type what you actually put away.`
+                : "Type what you actually put away."}
         </p>
       </div>
 

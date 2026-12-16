@@ -1,0 +1,162 @@
+/* The tenants "live register" shares the best-sellers book's palette,
+   paper weight and motion grammar. Colours are scoped to this board so the
+   rest of the super-admin console keeps its quiet ivory shell. */
+
+.themeDark {
+  color-scheme: dark;
+  --tb-bg: #060a08;
+  --tb-panel: #0b120e;
+  --tb-panel-2: #0a110d;
+  --tb-cell: #0d1711;
+  --tb-cell-2: #101a14;
+  --tb-hover: #0e1712;
+  --tb-line: #152118;
+  --tb-line-strong: #1b2a20;
+  --tb-line-2: #223026;
+  --tb-line-3: #2a3a30;
+  --tb-faint: #3a5242;
+  --tb-faint-2: #5d7768;
+  --tb-muted: #8ca596;
+  --tb-muted-2: #6f8a79;
+  --tb-muted-3: #7d9686;
+  --tb-muted-4: #9db4a4;
+  --tb-ink-soft: #cfe4d4;
+  --tb-ink: #e9f6ea;
+  --tb-ink-strong: #f2fff2;
+  --tb-accent: #c8ff3d;
+  --tb-accent-ink: #0a1206;
+  --tb-accent-soft: rgba(200, 255, 61, 0.1);
+  --tb-accent-line: rgba(200, 255, 61, 0.4);
+  --tb-accent-glow: rgba(200, 255, 61, 0.55);
+  --tb-flash: rgba(200, 255, 61, 0.26);
+  --tb-grid: rgba(200, 255, 61, 0.035);
+  --tb-good: #d8ff8a;
+  --tb-good-bg: rgba(200, 255, 61, 0.1);
+  --tb-good-line: rgba(200, 255, 61, 0.35);
+  --tb-warn: #ffc247;
+  --tb-warn-text: #ffd27a;
+  --tb-warn-bg: rgba(255, 194, 71, 0.1);
+  --tb-warn-line: rgba(255, 194, 71, 0.35);
+  --tb-bad: #ff5566;
+  --tb-bad-text: #ff9aa4;
+  --tb-bad-bg: rgba(255, 85, 102, 0.1);
+  --tb-bad-line: rgba(255, 85, 102, 0.35);
+  --tb-bad-ink: #1a0508;
+  --tb-chip-bg: #1c2a21;
+}
+
+.themeLight {
+  color-scheme: light;
+  --tb-bg: #f4f6f0;
+  --tb-panel: #ffffff;
+  --tb-panel-2: #fbfcf7;
+  --tb-cell: #f6f8f2;
+  --tb-cell-2: #eef2e8;
+  --tb-hover: #eef4e6;
+  --tb-line: #e3e9dd;
+  --tb-line-strong: #d8e0d2;
+  --tb-line-2: #d0dac9;
+  --tb-line-3: #c6d2bf;
+  --tb-faint: #a9b6ad;
+  --tb-faint-2: #6f8174;
+  --tb-muted: #536759;
+  --tb-muted-2: #607365;
+  --tb-muted-3: #5f7364;
+  --tb-muted-4: #4f6255;
+  --tb-ink-soft: #2b3d31;
+  --tb-ink: #16241b;
+  --tb-ink-strong: #0b140e;
+  --tb-accent: #3f7d00;
+  --tb-accent-ink: #ffffff;
+  --tb-accent-soft: rgba(63, 125, 0, 0.1);
+  --tb-accent-line: rgba(63, 125, 0, 0.35);
+  --tb-accent-glow: rgba(63, 125, 0, 0.3);
+  --tb-flash: rgba(63, 125, 0, 0.16);
+  --tb-grid: rgba(20, 32, 24, 0.04);
+  --tb-good: #267a2e;
+  --tb-good-bg: rgba(38, 122, 46, 0.08);
+  --tb-good-line: rgba(38, 122, 46, 0.25);
+  --tb-warn: #a66a00;
+  --tb-warn-text: #8a5a00;
+  --tb-warn-bg: rgba(255, 177, 0, 0.12);
+  --tb-warn-line: rgba(255, 177, 0, 0.3);
+  --tb-bad: #c62835;
+  --tb-bad-text: #a51f2b;
+  --tb-bad-bg: rgba(198, 40, 53, 0.08);
+  --tb-bad-line: rgba(198, 40, 53, 0.22);
+  --tb-bad-ink: #ffffff;
+  --tb-chip-bg: #e8efdf;
+}
+
+.gridGlow {
+  background-image:
+    linear-gradient(var(--tb-grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--tb-grid) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+}
+
+@keyframes tbGrow {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.barGrow {
+  transform-origin: left;
+  animation: tbGrow 700ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  transition: width 600ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes tbFlash {
+  0% {
+    background-color: var(--tb-flash);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+
+.rowFlash {
+  animation: tbFlash 1.8s ease-out;
+}
+
+@keyframes tbRise {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.rowIn {
+  animation: tbRise 0.35s ease-out both;
+}
+
+@keyframes tbLive {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 var(--tb-accent-glow);
+  }
+  50% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+
+.liveDot {
+  animation: tbLive 1.8s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rowFlash,
+  .rowIn,
+  .liveDot,
+  .barGrow {
+    animation: none;
+    transition: none;
+  }
+}

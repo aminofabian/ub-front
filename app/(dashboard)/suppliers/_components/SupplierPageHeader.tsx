@@ -10,18 +10,22 @@ export function SupplierPageHeader({
   canWrite,
   canOpenNewSupply,
   canOrder,
+  canGenerateOrder = false,
   listLoadingInitial: _listLoadingInitial,
   totalCount,
   supplierId,
+  onGenerateOrder,
   onNewSupplier,
   onNewSupply,
 }: {
   canWrite: boolean;
   canOpenNewSupply: boolean;
   canOrder: boolean;
+  canGenerateOrder?: boolean;
   listLoadingInitial: boolean;
   totalCount?: number;
   supplierId?: string | null;
+  onGenerateOrder?: () => void;
   onNewSupplier: () => void;
   onNewSupply: () => void;
 }) {
@@ -53,9 +57,11 @@ export function SupplierPageHeader({
       <SupplierDeskActions
         className="w-full overflow-hidden rounded-[2px] border lg:hidden"
         canOrder={canOrder}
+        canGenerateOrder={canGenerateOrder}
         canSupply={canOpenNewSupply}
         canCreate={canWrite}
         supplierId={supplierId}
+        onGenerateOrder={onGenerateOrder}
         onSupply={onNewSupply}
         onCreate={onNewSupplier}
       />

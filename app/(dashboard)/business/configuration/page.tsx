@@ -89,6 +89,7 @@ export default function BusinessConfigurationPage() {
         editor.inventory.allowCashierSearchCustomersByName,
         editor.inventory.allowSupplierWriteForStockManager,
         editor.inventory.allowSupplierWriteForCashier,
+        editor.inventory.allowSupplierOrderGenerationForCashier,
         editor.inventory.allowLinkProductsForStockManager,
         editor.inventory.allowLinkProductsForCashier,
       ].filter(Boolean).length;

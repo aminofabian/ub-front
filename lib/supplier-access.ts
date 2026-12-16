@@ -52,3 +52,22 @@ export function canLinkSupplierProducts(
   }
   return false;
 }
+
+/**
+ * Generate, review, download and share a supplier's replenishment order.
+ * Anyone with the purchase-order write permission can; a cashier only when
+ * the owner turned the supplier order-generation toggle on.
+ */
+export function canGenerateSupplierOrders(
+  me: MeResponse | null | undefined,
+  business: BusinessRecord | null | undefined,
+): boolean {
+  if (hasPermission(me?.permissions, Permission.PurchasingPathAWrite)) {
+    return true;
+  }
+  const settings = suppliersAccessSettings(business);
+  if (!isCashierRole(roleKey(me))) {
+    return false;
+  }
+  return Boolean(settings?.allowSupplierOrderGenerationForCashier);
+}

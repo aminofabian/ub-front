@@ -61,6 +61,7 @@ import {
 } from "@/lib/api";
 import { hasPermission, Permission } from "@/lib/permissions";
 import {
+  canGenerateSupplierOrders,
   canLinkSupplierProducts,
   canWriteSuppliers,
 } from "@/lib/supplier-access";
@@ -98,6 +99,7 @@ import {
   SupplierLinkedProducts,
 } from "./_components/supplier-linked-products";
 import { SupplierDeskActions } from "./_components/supplier-desk-actions";
+import { SupplierOrderDrawer } from "./_components/SupplierOrderDrawer";
 import { SupplierPageHeader } from "./_components/SupplierPageHeader";
 import { SupplierPayStrip } from "./_components/supplier-pay-strip";
 import { SupplierPageLayout } from "./_components/supplier-page-layout";
@@ -184,6 +186,7 @@ export default function SuppliersPage() {
     Permission.CatalogItemsWrite,
   );
   const canLinkProducts = canLinkSupplierProducts(me, business);
+  const canGenerateOrder = canGenerateSupplierOrders(me, business);
   const canConnectMarketplace = hasPermission(
     me?.permissions,
     Permission.MarketplaceSuppliersConnect,
@@ -246,6 +249,7 @@ export default function SuppliersPage() {
   const [createDrawerOpen, setCreateDrawerOpen] = useState(false);
   const [newSupplyOpen, setNewSupplyOpen] = useState(false);
   const [advanceOpen, setAdvanceOpen] = useState(false);
+  const [orderSupplier, setOrderSupplier] = useState<SupplierRecord | null>(null);
   const currency = business?.currency?.trim() || "KES";
   const [selectedInvoice, setSelectedInvoice] =
     useState<SupplierPurchaseHistoryOrderRecord | null>(null);
@@ -1332,6 +1336,10 @@ export default function SuppliersPage() {
           canWrite={canWrite}
           canOpenNewSupply={canOpenNewSupply}
           canOrder={canOrder}
+          canGenerateOrder={canGenerateOrder}
+          onGenerateOrder={
+            detail ? () => setOrderSupplier(detail) : undefined
+          }
           listLoadingInitial={listLoadingInitial}
           totalCount={statusCounts?.all ?? listTotalElements}
           supplierId={selectedId}
@@ -1572,12 +1580,14 @@ export default function SuppliersPage() {
                       "flex min-h-0 flex-col overflow-hidden border-l border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white",
                     )}
                   >
-                    <SupplierDeskActions
-                      canOrder={canOrder}
-                      canSupply={canOpenNewSupply}
-                      canCreate={canWrite}
-                      supplierId={detail.id}
-                      onSupply={() => setNewSupplyOpen(true)}
+                  <SupplierDeskActions
+                    canOrder={canOrder}
+                    canSupply={canOpenNewSupply}
+                    canCreate={canWrite}
+                    canGenerateOrder={canGenerateOrder}
+                    supplierId={detail.id}
+                    onGenerateOrder={() => setOrderSupplier(detail)}
+                    onSupply={() => setNewSupplyOpen(true)}
                       onCreate={() => {
                         skipCreateDrawerResetAfterCreate.current = false;
                         setCreateDrawerOpen(true);
@@ -1706,6 +1716,17 @@ export default function SuppliersPage() {
             sticky
             name={<SupplierDisplayName name={detail.name} code={detail.code} />}
           >
+            {canGenerateOrder ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-11 min-h-11 shrink-0 gap-1.5 rounded-xl"
+                onClick={() => setOrderSupplier(detail)}
+              >
+                <RefreshCw className="size-4" aria-hidden />
+                Generate order
+              </Button>
+            ) : null}
             {canOrder ? (
               <Button
                 asChild
@@ -2195,6 +2216,20 @@ export default function SuppliersPage() {
             }}
             currency={currency}
             initialSupplierId={detail?.id ?? selectedId}
+          />
+        ) : null}
+
+        {canGenerateOrder && orderSupplier ? (
+          <SupplierOrderDrawer
+            key={orderSupplier.id}
+            open
+            supplier={orderSupplier}
+            branchId={headerBranchId?.trim() || ""}
+            canSend={canOrder}
+            onClose={() => setOrderSupplier(null)}
+            onOrderChanged={() => {
+              setPurchaseHistoryKey((k) => k + 1);
+            }}
           />
         ) : null}
       </div>

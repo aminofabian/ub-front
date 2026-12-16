@@ -38,7 +38,7 @@ type ReceiveUnpackSheetProps = {
 
 const DESTINATIONS: { id: PutAwayDestination; title: string; detail: string }[] = [
   { id: PUT_AWAY_STOCK, title: "Sellable stock", detail: "Ready to sell. The till rises." },
-  { id: PUT_AWAY_STORE, title: "Store room", detail: "Back room. The till does not rise." },
+  { id: PUT_AWAY_STORE, title: "Store room", detail: "Back room. Also counted in stock and logged there." },
 ];
 
 function destLabel(dest: PutAwayDestination): string {

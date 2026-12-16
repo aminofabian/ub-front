@@ -889,6 +889,18 @@ export function BusinessConfigurationForm({
               description="Till Suppliers modal can create private supplier profiles."
             />
             <PolicySwitch
+              checked={inventory.allowSupplierOrderGenerationForCashier}
+              onChange={(checked) =>
+                setInventory((previous) => ({
+                  ...previous,
+                  allowSupplierOrderGenerationForCashier: checked,
+                }))
+              }
+              icon={<Truck className="size-4" aria-hidden />}
+              title="Cashiers can generate supplier orders"
+              description="Adds Generate order on each supplier: a draft from supplier history and stock, ready to review, download as PDF and share on WhatsApp. Sending the order stays with purchasing permissions."
+            />
+            <PolicySwitch
               checked={inventory.allowLinkProductsForCashier}
               onChange={(checked) =>
                 setInventory((previous) => ({

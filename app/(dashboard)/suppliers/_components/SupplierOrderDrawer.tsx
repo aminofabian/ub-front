@@ -1,0 +1,1134 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import {
+  Check,
+  Download,
+  ExternalLink,
+  History,
+  Loader2,
+  MessageCircle,
+  Plus,
+  Printer,
+  RefreshCw,
+  Send,
+  Trash2,
+} from "lucide-react";
+import { toast } from "sonner";
+
+import { useDashboard } from "@/components/dashboard-provider";
+import { FormDrawer } from "@/components/form-drawer";
+import { CashierPrintPicker } from "@/components/order/cashier-print-picker";
+import { Button } from "@/components/ui/button";
+import {
+  addSupplierReplenishmentLine,
+  deleteSupplierReplenishmentLine,
+  discardSupplierReplenishmentDraft,
+  fetchSupplierContacts,
+  fetchSupplierItemLinks,
+  fetchSupplierReplenishmentOrder,
+  fetchSupplierReplenishmentOrders,
+  patchSupplierReplenishmentLine,
+  postPathAPurchaseOrderSend,
+  postPathAPurchaseOrderSendToSupplier,
+  postSupplierReplenishmentOrder,
+  postSupplierReplenishmentPrint,
+  recordSupplierReplenishmentActivity,
+  type SupplierContactRecord,
+  type SupplierItemLinkRecord,
+  type SupplierRecord,
+  type SupplierReplenishmentGenerateRecord,
+  type SupplierReplenishmentHistoryRowRecord,
+  type SupplierReplenishmentOrderRecord,
+} from "@/lib/api";
+import { APP_ROUTES } from "@/lib/config";
+import { displaySupplierName } from "@/lib/supplier-display";
+import { buildSupplierOrderPdf, supplierOrderPdfFilename } from "@/lib/supplier-order-pdf";
+import { describeTillSend } from "@/lib/till-remote-print";
+import { cn, formatMoney } from "@/lib/utils";
+import {
+  buildMarketplaceOrderText,
+  downloadBlob,
+  buildWhatsAppOrderUrl,
+} from "@/app/marketplace/_lib/marketplace-order-pdf";
+
+type Action = "save" | "download" | "share" | "send" | "discard" | "add" | "print" | null;
+
+const ACTIVITY_LABELS: Record<string, string> = {
+  generated: "Generated",
+  edited: "Edited",
+  downloaded: "Downloaded",
+  shared: "Shared",
+  sent: "Sent",
+  discarded: "Discarded",
+  printed: "Printed",
+};
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : "Something went wrong";
+}
+
+function toNumber(value: number | string | null | undefined): number {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function statusLabel(status: string): string {
+  switch (status.toLowerCase()) {
+    case "draft":
+      return "Draft";
+    case "sent":
+      return "Sent";
+    case "cancelled":
+      return "Cancelled";
+    case "received":
+      return "Received";
+    default:
+      return status;
+  }
+}
+
+function statusTone(status: string): string {
+  switch (status.toLowerCase()) {
+    case "draft":
+      return "border-amber-500/40 bg-amber-50 text-amber-800";
+    case "sent":
+      return "border-sky-500/40 bg-sky-50 text-sky-800";
+    case "received":
+      return "border-emerald-500/40 bg-emerald-50 text-emerald-800";
+    default:
+      return "border-border bg-muted text-muted-foreground";
+  }
+}
+
+export function SupplierOrderDrawer({
+  open,
+  supplier,
+  branchId,
+  canSend,
+  onClose,
+  onOrderChanged,
+}: {
+  open: boolean;
+  supplier: SupplierRecord | null;
+  branchId: string;
+  /** purchasing.path_a.write — final send and the full order desk stay there. */
+  canSend: boolean;
+  onClose: () => void;
+  onOrderChanged?: () => void;
+}) {
+  const { business, branches } = useDashboard();
+  const currency = business?.currency?.trim() || "KES";
+  const branch = branches.find((b) => b.id === branchId) ?? null;
+
+  const [generateResult, setGenerateResult] =
+    useState<SupplierReplenishmentGenerateRecord | null>(null);
+  const [order, setOrder] = useState<SupplierReplenishmentOrderRecord | null>(null);
+  const [history, setHistory] = useState<SupplierReplenishmentHistoryRowRecord[]>([]);
+  const [contacts, setContacts] = useState<SupplierContactRecord[]>([]);
+  const [links, setLinks] = useState<SupplierItemLinkRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [action, setAction] = useState<Action>(null);
+  const [qtyDraft, setQtyDraft] = useState<Record<string, string>>({});
+  const [costDraft, setCostDraft] = useState<Record<string, string>>({});
+  const [addItemId, setAddItemId] = useState("");
+  const [addQty, setAddQty] = useState("1");
+  const [addCost, setAddCost] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
+  const [printCashierIds, setPrintCashierIds] = useState<string[]>([]);
+  const requestSeq = useRef(0);
+
+  const supplierId = supplier?.id ?? "";
+
+  const rememberOrder = useCallback((next: SupplierReplenishmentOrderRecord | null) => {
+    setOrder(next);
+    if (!next) {
+      setQtyDraft({});
+      setCostDraft({});
+      return;
+    }
+    setQtyDraft(
+      Object.fromEntries(
+        next.lines.map((line) => [line.id, String(toNumber(line.qtyOrdered))]),
+      ),
+    );
+    setCostDraft(
+      Object.fromEntries(
+        next.lines.map((line) => [line.id, String(toNumber(line.unitEstimatedCost))]),
+      ),
+    );
+  }, []);
+
+  const refreshHistory = useCallback(async (id: string) => {
+    try {
+      setHistory(await fetchSupplierReplenishmentOrders(id, { toast: false }));
+    } catch {
+      /* history is secondary; keep what we have */
+    }
+  }, []);
+
+  const loadOrder = useCallback(
+    async (id: string, poId: string) => {
+      setAction("save");
+      setError(null);
+      try {
+        const next = await fetchSupplierReplenishmentOrder(id, poId);
+        rememberOrder(next);
+        setGenerateResult(null);
+        setConfirmDiscard(false);
+      } catch (e) {
+        toast.error(errorText(e));
+      } finally {
+        setAction(null);
+      }
+    },
+    [rememberOrder],
+  );
+
+  const generate = useCallback(async () => {
+    if (!supplier) return;
+    if (!branchId.trim()) {
+      setError("Choose a branch before generating a supplier order.");
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    setConfirmDiscard(false);
+    try {
+      const result = await postSupplierReplenishmentOrder(supplier.id, { branchId });
+      setGenerateResult(result);
+      rememberOrder(result.order);
+      setAction(null);
+      void refreshHistory(supplier.id);
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setLoading(false);
+    }
+  }, [branchId, rememberOrder, refreshHistory, supplier]);
+
+  useEffect(() => {
+    if (!open || !supplier) return;
+    const seq = ++requestSeq.current;
+    setGenerateResult(null);
+    setOrder(null);
+    setError(null);
+    setHistory([]);
+    setContacts([]);
+    setLinks([]);
+    setConfirmDiscard(false);
+    setPrintOpen(false);
+    setPrintCashierIds([]);
+    setAddItemId("");
+    setAddQty("1");
+    setAddCost("");
+    setLoading(true);
+    setAction(null);
+
+    void (async () => {
+      if (!branchId.trim()) {
+        if (seq === requestSeq.current) {
+          setError("Choose a branch before generating a supplier order.");
+          setLoading(false);
+        }
+        return;
+      }
+      try {
+        const result = await postSupplierReplenishmentOrder(supplier.id, { branchId });
+        if (seq !== requestSeq.current) return;
+        setGenerateResult(result);
+        rememberOrder(result.order);
+        void refreshHistory(supplier.id);
+      } catch (e) {
+        if (seq === requestSeq.current) setError(errorText(e));
+      } finally {
+        if (seq === requestSeq.current) setLoading(false);
+      }
+    })();
+    void fetchSupplierReplenishmentOrders(supplier.id, { toast: false })
+      .then((rows) => {
+        if (seq === requestSeq.current) setHistory(rows);
+      })
+      .catch(() => {});
+    void fetchSupplierContacts(supplier.id)
+      .then((rows) => {
+        if (seq === requestSeq.current) setContacts(rows);
+      })
+      .catch(() => {});
+    void fetchSupplierItemLinks(supplier.id, { branchId: branchId || undefined })
+      .then((rows) => {
+        if (seq === requestSeq.current) setLinks(rows.filter((row) => row.active));
+      })
+      .catch(() => {});
+    // `supplier` is the row the page opened the drawer with; its id is the identity.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, supplierId, branchId, rememberOrder, refreshHistory]);
+
+  const supplierPhone = useMemo(() => {
+    const primary =
+      contacts.find((c) => c.primaryContact && c.phone?.trim())?.phone?.trim() ||
+      contacts.find((c) => c.phone?.trim())?.phone?.trim() ||
+      supplier?.payoutPhone?.trim() ||
+      "";
+    return primary;
+  }, [contacts, supplier?.payoutPhone]);
+
+  const supplierContactName = useMemo(() => {
+    return (
+      contacts.find((c) => c.primaryContact && c.name?.trim())?.name?.trim() ||
+      contacts.find((c) => c.name?.trim())?.name?.trim() ||
+      ""
+    );
+  }, [contacts]);
+
+  const dirtyLines = useMemo(() => {
+    if (!order) return [];
+    return order.lines.filter((line) => {
+      const nextQty = Number(qtyDraft[line.id] ?? toNumber(line.qtyOrdered));
+      const nextCost = Number(costDraft[line.id] ?? toNumber(line.unitEstimatedCost));
+      return (
+        !Number.isFinite(nextQty) ||
+        nextQty <= 0 ||
+        !Number.isFinite(nextCost) ||
+        nextCost < 0 ||
+        Math.abs(nextQty - toNumber(line.qtyOrdered)) > 1e-9 ||
+        Math.abs(nextCost - toNumber(line.unitEstimatedCost)) > 1e-9
+      );
+    });
+  }, [order, qtyDraft, costDraft]);
+
+  const hasDirty = dirtyLines.length > 0;
+  const editable = Boolean(order?.editable);
+
+  const liveLineTotal = useCallback(
+    (lineId: string): number => {
+      const qty = Number(qtyDraft[lineId]);
+      const cost = Number(costDraft[lineId] ?? 0);
+      return Number.isFinite(qty) && Number.isFinite(cost) ? qty * cost : 0;
+    },
+    [qtyDraft, costDraft],
+  );
+  const liveTotal = useMemo(() => {
+    if (!order) return 0;
+    return order.lines.reduce((sum, line) => sum + liveLineTotal(line.id), 0);
+  }, [order, liveLineTotal]);
+
+  const saveChanges = useCallback(async (): Promise<SupplierReplenishmentOrderRecord | null> => {
+    if (!supplier || !order || !hasDirty) return order;
+    let latest: SupplierReplenishmentOrderRecord | null = order;
+    for (const line of dirtyLines) {
+      const qty = Number(qtyDraft[line.id]);
+      const cost = Number(costDraft[line.id]);
+      if (!Number.isFinite(qty) || qty <= 0) {
+        setError(`${line.itemName}: quantity must be more than zero.`);
+        return null;
+      }
+      if (!Number.isFinite(cost) || cost < 0) {
+        setError(`${line.itemName}: unit price cannot be negative.`);
+        return null;
+      }
+      latest = await patchSupplierReplenishmentLine(supplier.id, order.id, line.id, {
+        qtyOrdered: qty,
+        unitEstimatedCost: cost,
+      });
+    }
+    setError(null);
+    rememberOrder(latest);
+    return latest;
+  }, [dirtyLines, costDraft, hasDirty, order, qtyDraft, rememberOrder, supplier]);
+
+  const handleSave = async () => {
+    if (!hasDirty) {
+      toast.message("No changes to save.");
+      return;
+    }
+    setAction("save");
+    try {
+      await saveChanges();
+      toast.success("Changes saved to the draft.");
+      if (supplier) void refreshHistory(supplier.id);
+      onOrderChanged?.();
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const pdfInput = (current: SupplierReplenishmentOrderRecord) => ({
+    businessName:
+      business?.branding?.displayName?.trim() || business?.name?.trim() || "Kiosk",
+    businessPhone: branch?.receipt?.phone ?? null,
+    businessEmail: branch?.receipt?.email ?? null,
+    businessAddress: branch?.address ?? null,
+    branchName: branch?.name ?? current.branchName,
+    supplierName: displaySupplierName({ name: supplier?.name ?? current.supplierName, code: supplier?.code }),
+    supplierPhone: supplierPhone || null,
+    supplierContactName: supplierContactName || null,
+    poNumber: current.poNumber,
+    orderDate: current.createdAt,
+    status: current.status,
+    currency,
+    notes: current.notes,
+    lines: current.lines.map((line) => ({
+      name: line.itemName,
+      sku: line.sku,
+      qty: toNumber(line.qtyOrdered),
+      unitPrice: toNumber(line.unitEstimatedCost),
+      lineTotal: toNumber(line.lineTotal),
+    })),
+    total: toNumber(current.total),
+  });
+
+  const recordActivity = async (
+    current: SupplierReplenishmentOrderRecord,
+    event: "downloaded" | "shared" | "sent",
+    detail?: string,
+  ) => {
+    if (!supplier) return;
+    try {
+      await recordSupplierReplenishmentActivity(supplier.id, current.id, { event, detail });
+      void refreshHistory(supplier.id);
+    } catch {
+      /* the trail is best effort; the download/share already happened */
+    }
+  };
+
+  const handleDownload = async () => {
+    if (!supplier || !order) return;
+    setAction("download");
+    setError(null);
+    try {
+      const current = hasDirty ? await saveChanges() : order;
+      if (!current) return;
+      const blob = await buildSupplierOrderPdf(pdfInput(current));
+      downloadBlob(blob, supplierOrderPdfFilename(current.poNumber, supplier?.name ?? current.supplierName));
+      toast.success("Purchase order PDF downloaded.");
+      await recordActivity(current, "downloaded", "PO PDF");
+    } catch (e) {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const handlePrint = async () => {
+    if (!supplier || !order) return;
+    const target = printCashierIds[0]?.trim();
+    if (!target) {
+      toast.error("Pick a cashier till to print to.");
+      return;
+    }
+    setAction("print");
+    setError(null);
+    try {
+      const current = hasDirty ? await saveChanges() : order;
+      if (!current) return;
+      const sent = await postSupplierReplenishmentPrint(supplier.id, current.id, {
+        targetUserIds: [target],
+      });
+      toast.success(describeTillSend("order", sent.tills ?? []));
+      setPrintOpen(false);
+      void refreshHistory(supplier.id);
+    } catch (e) {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const handleShare = async () => {
+    if (!supplier || !order) return;
+    setAction("share");
+    setError(null);
+    try {
+      const current = hasDirty ? await saveChanges() : order;
+      if (!current) return;
+      const filename = supplierOrderPdfFilename(current.poNumber, supplier.name);
+      const waLines = current.lines.map((line) => {
+        const price = toNumber(line.unitEstimatedCost);
+        return {
+          name: line.itemName,
+          sku: line.sku,
+          qty: toNumber(line.qtyOrdered),
+          unitPrice: price > 0 ? price : null,
+          currency,
+        };
+      });
+      const url = buildWhatsAppOrderUrl({
+        phone: supplierPhone,
+        supplierName: supplier.name,
+        lines: waLines,
+        filename,
+        orderRef: current.poNumber,
+        fromName: business?.name,
+      });
+      if (url) {
+        window.open(url, "_blank", "noopener,noreferrer");
+        toast.success("WhatsApp opened with the purchase order.");
+      } else {
+        const text = buildMarketplaceOrderText(waLines, {
+          supplierName: supplier.name,
+          filename,
+          orderRef: current.poNumber,
+          fromName: business?.name,
+        });
+        try {
+          await navigator.clipboard.writeText(text);
+          toast.message(
+            "No supplier WhatsApp number — the order message was copied. Paste it to the supplier.",
+          );
+        } catch {
+          toast.error("No supplier WhatsApp number and the clipboard is unavailable.");
+          return;
+        }
+      }
+      await recordActivity(current, "shared", "WhatsApp");
+    } catch (e) {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const handleSend = async () => {
+    if (!supplier || !order || !canSend) return;
+    setAction("send");
+    setError(null);
+    try {
+      const current = hasDirty ? await saveChanges() : order;
+      if (!current) return;
+      if (supplier.marketplaceSupplierId?.trim()) {
+        await postPathAPurchaseOrderSendToSupplier(current.id, { toast: false });
+      } else {
+        await postPathAPurchaseOrderSend(current.id);
+      }
+      const fresh = await fetchSupplierReplenishmentOrder(supplier.id, current.id);
+      rememberOrder(fresh);
+      await recordActivity(fresh, "sent", "Sent to supplier");
+      toast.success(`${current.poNumber} sent to ${supplier.name}.`);
+      onOrderChanged?.();
+    } catch (e) {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const handleDiscard = async () => {
+    if (!supplier || !order) return;
+    if (!confirmDiscard) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setAction("discard");
+    try {
+      await discardSupplierReplenishmentDraft(supplier.id, order.id);
+      toast.success(`${order.poNumber} was discarded.`);
+      if (supplier) void refreshHistory(supplier.id);
+      onOrderChanged?.();
+      onClose();
+    } catch (e) {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    } finally {
+      setAction(null);
+      setConfirmDiscard(false);
+    }
+  };
+
+  const addableLinks = useMemo(() => {
+    const present = new Set(order?.lines.map((line) => line.itemId) ?? []);
+    return links.filter((link) => !present.has(link.itemId));
+  }, [links, order?.lines]);
+
+  const pickAddItem = (itemId: string) => {
+    setAddItemId(itemId);
+    const link = links.find((row) => row.itemId === itemId);
+    if (link) {
+      const cost = toNumber(
+        link.lastCostPrice ?? link.defaultCostPrice ?? link.catalogBuyingPrice ?? 0,
+      );
+      setAddCost(cost > 0 ? String(cost) : "");
+      setAddQty("1");
+    }
+  };
+
+  const handleAdd = async () => {
+    if (!supplier || !order || !addItemId) return;
+    const qty = Number(addQty);
+    const cost = Number(addCost || 0);
+    if (!Number.isFinite(qty) || qty <= 0) {
+      setError("Quantity must be more than zero.");
+      return;
+    }
+    if (!Number.isFinite(cost) || cost < 0) {
+      setError("Unit price cannot be negative.");
+      return;
+    }
+    setAction("add");
+    setError(null);
+    try {
+      const next = await addSupplierReplenishmentLine(supplier.id, order.id, {
+        itemId: addItemId,
+        qtyOrdered: qty,
+        unitEstimatedCost: cost,
+      });
+      rememberOrder(next);
+      setAddItemId("");
+      setAddQty("1");
+      setAddCost("");
+      if (supplier) void refreshHistory(supplier.id);
+      toast.success("Product added to the draft.");
+    } catch (e) {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const handleRemove = async (lineId: string, itemName: string) => {
+    if (!supplier || !order) return;
+    setAction("save");
+    setError(null);
+    try {
+      const next = await deleteSupplierReplenishmentLine(supplier.id, order.id, lineId);
+      rememberOrder(next);
+      if (supplier) void refreshHistory(supplier.id);
+      toast.success(`${itemName} removed from the draft.`);
+    } catch (e) {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const busy = action !== null || loading;
+  const title = supplier
+    ? `Generate order · ${displaySupplierName({ name: supplier.name, code: supplier.code })}`
+    : "Generate order";
+
+  return (
+    <FormDrawer
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      title={title}
+      contextLabel="Supplier replenishment"
+      description={
+        supplier
+          ? `From ${displaySupplierName({ name: supplier.name, code: supplier.code })}'s purchase history and stock at ${
+              branch?.name ?? "this branch"
+            }. Draft only — nothing is sent until you send it.`
+          : undefined
+      }
+      width="large"
+      appearance="sharp"
+      footer={
+        order ? (
+          <div className="flex w-full flex-wrap items-center gap-2">
+            {editable ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-9 gap-1.5"
+                disabled={busy || !hasDirty}
+                onClick={() => void handleSave()}
+              >
+                {action === "save" ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : (
+                  <Check className="size-4" aria-hidden />
+                )}
+                Save changes
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-9 gap-1.5"
+              disabled={busy}
+              onClick={() => void handleDownload()}
+            >
+              {action === "download" ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Download className="size-4" aria-hidden />
+              )}
+              Download PDF
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-9 gap-1.5"
+              disabled={busy}
+              onClick={() => void handleShare()}
+            >
+              {action === "share" ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <MessageCircle className="size-4" aria-hidden />
+              )}
+              Send via WhatsApp
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-9 gap-1.5"
+              disabled={busy || order.lineCount === 0}
+              onClick={() => setPrintOpen((open) => !open)}
+            >
+              {action === "print" ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden />
+              ) : (
+                <Printer className="size-4" aria-hidden />
+              )}
+              Print order
+            </Button>
+            {canSend && editable ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-9 gap-1.5"
+                disabled={busy || order.lineCount === 0}
+                onClick={() => void handleSend()}
+              >
+                {action === "send" ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : (
+                  <Send className="size-4" aria-hidden />
+                )}
+                Send order
+              </Button>
+            ) : null}
+            {canSend && editable ? (
+              <Link
+                href={`${APP_ROUTES.orderNew}?edit=${encodeURIComponent(order.id)}`}
+                className="inline-flex h-9 items-center gap-1.5 px-2 text-[12px] font-semibold text-[var(--pos-primary,#1D4B3B)] underline-offset-2 hover:underline"
+              >
+                <ExternalLink className="size-3.5" aria-hidden />
+                Open in order desk
+              </Link>
+            ) : null}
+          </div>
+        ) : undefined
+      }
+    >
+      {error ? (
+        <div
+          role="alert"
+          className="mb-3 border border-destructive/35 bg-destructive/[0.06] px-3 py-2.5 text-[13px] text-destructive"
+        >
+          {error}
+        </div>
+      ) : null}
+
+      {loading ? (
+        <div className="flex items-center gap-2 px-1 py-10 text-[13px] text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden />
+          Checking supplier history and current stock…
+        </div>
+      ) : null}
+
+      {!loading && !order && generateResult ? (
+        <div className="border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3%,white)] px-4 py-5">
+          <p className="text-[13px] font-semibold text-foreground">{generateResult.message}</p>
+          <p className="mt-1 text-[12px] text-muted-foreground">
+            Checked {generateResult.consideredCount} supplier product
+            {generateResult.consideredCount === 1 ? "" : "s"}
+            {generateResult.lowStockCount > 0
+              ? ` · ${generateResult.lowStockCount} at or below the reorder level`
+              : ""}
+            . No purchase order was created.
+          </p>
+          {generateResult.skipped.length > 0 ? (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-[12px] font-semibold text-muted-foreground">
+                What was checked ({generateResult.skipped.length})
+              </summary>
+              <ul className="mt-2 space-y-1 text-[12px] text-muted-foreground">
+                {generateResult.skipped.slice(0, 40).map((row) => (
+                  <li key={row.itemId} className="flex justify-between gap-3">
+                    <span className="min-w-0 truncate">{row.itemName}</span>
+                    <span className="shrink-0 text-right">{row.reason}</span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-4 h-9 gap-1.5"
+            disabled={loading}
+            onClick={() => void generate()}
+          >
+            <RefreshCw className="size-3.5" aria-hidden />
+            Check again
+          </Button>
+        </div>
+      ) : null}
+
+      {order ? (
+        <div className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2.5">
+            <span
+              className={cn(
+                "inline-flex items-center border px-2 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em]",
+                statusTone(order.status),
+              )}
+            >
+              {statusLabel(order.status)}
+            </span>
+            <span className="text-[12px] font-semibold tabular-nums">{order.poNumber}</span>
+            {order.branchName ? (
+              <span className="text-[12px] text-muted-foreground">{order.branchName}</span>
+            ) : null}
+            <span className="ml-auto text-[12px] font-semibold tabular-nums">
+              {formatMoney(hasDirty ? liveTotal : toNumber(order.total), currency)}
+            </span>
+          </div>
+
+          {generateResult?.message && !generateResult.reusedExistingDraft ? (
+            <p className="text-[12px] text-muted-foreground">{generateResult.message}</p>
+          ) : null}
+          {generateResult?.reusedExistingDraft ? (
+            <p className="text-[12px] text-muted-foreground">
+              {generateResult.message} Review it below, or discard it to generate again.
+            </p>
+          ) : null}
+          {!generateResult ? (
+            <p className="text-[12px] text-muted-foreground">
+              Showing a generated order from this supplier&apos;s history.
+            </p>
+          ) : null}
+
+          {order.notes ? (
+            <p className="text-[12px] italic text-muted-foreground">{order.notes}</p>
+          ) : null}
+
+          {!editable ? (
+            <p className="border border-border bg-muted/30 px-3 py-2 text-[12px] text-muted-foreground">
+              {order.status === "draft"
+                ? "This order is read-only."
+                : `This order is ${statusLabel(order.status).toLowerCase()} and can no longer be edited. You can still download or share it.`}
+            </p>
+          ) : null}
+
+          {printOpen ? (
+            <div className="border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3%,white)] p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <p className="text-[12px] font-semibold">Print a receipt-style order slip</p>
+                  <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                    Supplier, PO number, every product with quantity × unit price and the total
+                    — printed on the till&apos;s receipt printer. Drafts are marked DRAFT.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className="shrink-0 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+                  onClick={() => setPrintOpen(false)}
+                >
+                  Close
+                </button>
+              </div>
+              <CashierPrintPicker
+                mode="single"
+                branchId={order.branchId}
+                storageKey={`palmart:supplier-order-print:${order.branchId || "none"}`}
+                onChange={setPrintCashierIds}
+                value={printCashierIds}
+                allowSkip={false}
+                plain
+                title="Print order to"
+                hint="One till only. The slip prints through the same receipt printer the till uses for Sell."
+              />
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-9 gap-1.5"
+                  disabled={busy || printCashierIds.length === 0 || order.lineCount === 0}
+                  onClick={() => void handlePrint()}
+                >
+                  {action === "print" ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden />
+                  ) : (
+                    <Printer className="size-4" aria-hidden />
+                  )}
+                  Print order
+                </Button>
+                {order.lineCount === 0 ? (
+                  <span className="text-[11px] text-muted-foreground">Add a product first.</span>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[46rem] border-collapse text-left text-[12px]">
+              <thead>
+                <tr className="border-b border-border text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+                  <th className="py-1.5 pr-2 font-semibold">Product</th>
+                  <th className="px-2 py-1.5 text-right font-semibold">Stock</th>
+                  <th className="px-2 py-1.5 text-right font-semibold">Reorder</th>
+                  <th className="px-2 py-1.5 text-right font-semibold">Qty</th>
+                  <th className="px-2 py-1.5 text-right font-semibold">Unit price</th>
+                  <th className="px-2 py-1.5 text-right font-semibold">Line total</th>
+                  <th className="py-1.5 pl-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {order.lines.map((line) => (
+                  <tr key={line.id} className="border-b border-border/70 align-top">
+                    <td className="py-2 pr-2">
+                      <p className="font-semibold text-foreground">{line.itemName}</p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        {line.sku ? `${line.sku} · ` : ""}
+                        {line.evidence}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        Usual purchase {toNumber(line.historicalAvgQty)} ·{" "}
+                        {line.purchaseCount} past purchase
+                        {line.purchaseCount === 1 ? "" : "s"} ·{" "}
+                        {toNumber(line.inboundQty)} on open orders
+                      </p>
+                    </td>
+                    <td className="px-2 py-2 text-right tabular-nums">
+                      {toNumber(line.stockOnHand)}
+                    </td>
+                    <td className="px-2 py-2 text-right tabular-nums">
+                      {line.reorderLevel == null ? "—" : toNumber(line.reorderLevel)}
+                    </td>
+                    <td className="px-2 py-2 text-right">
+                      <input
+                        aria-label={`Quantity for ${line.itemName}`}
+                        className="h-8 w-20 rounded-[2px] border border-border bg-white px-1.5 text-right text-[12px] tabular-nums outline-none focus-visible:border-[var(--pos-primary,#1D4B3B)] disabled:opacity-60"
+                        inputMode="decimal"
+                        disabled={!editable || busy}
+                        value={qtyDraft[line.id] ?? ""}
+                        onChange={(event) =>
+                          setQtyDraft((prev) => ({ ...prev, [line.id]: event.target.value }))
+                        }
+                      />
+                    </td>
+                    <td className="px-2 py-2 text-right">
+                      <input
+                        aria-label={`Unit price for ${line.itemName}`}
+                        className="h-8 w-24 rounded-[2px] border border-border bg-white px-1.5 text-right text-[12px] tabular-nums outline-none focus-visible:border-[var(--pos-primary,#1D4B3B)] disabled:opacity-60"
+                        inputMode="decimal"
+                        disabled={!editable || busy}
+                        value={costDraft[line.id] ?? ""}
+                        onChange={(event) =>
+                          setCostDraft((prev) => ({ ...prev, [line.id]: event.target.value }))
+                        }
+                      />
+                    </td>
+                    <td className="px-2 py-2 text-right font-semibold tabular-nums">
+                      {formatMoney(
+                        hasDirty ? liveLineTotal(line.id) : toNumber(line.lineTotal),
+                        currency,
+                      )}
+                    </td>
+                    <td className="py-2 pl-2 text-right">
+                      {editable ? (
+                        <button
+                          type="button"
+                          aria-label={`Remove ${line.itemName}`}
+                          title="Remove this product"
+                          disabled={busy}
+                          className="inline-flex size-8 items-center justify-center border border-border text-muted-foreground transition-colors hover:border-destructive/50 hover:text-destructive disabled:opacity-40"
+                          onClick={() => void handleRemove(line.id, line.itemName)}
+                        >
+                          <Trash2 className="size-3.5" aria-hidden />
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {order.lines.length === 0 ? (
+              <p className="py-5 text-center text-[12px] text-muted-foreground">
+                This draft has no products. Add one below or discard it.
+              </p>
+            ) : null}
+          </div>
+
+          {editable ? (
+            <div className="border border-border bg-muted/20 p-3">
+              <p className="mb-2 text-[12px] font-semibold">Add a product this supplier supplies</p>
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="min-w-[12rem] flex-1 text-[11px] text-muted-foreground">
+                  Product
+                  <select
+                    className="mt-1 block h-9 w-full rounded-[2px] border border-border bg-white px-2 text-[12px] text-foreground"
+                    value={addItemId}
+                    disabled={busy}
+                    onChange={(event) => pickAddItem(event.target.value)}
+                  >
+                    <option value="">Choose a product…</option>
+                    {addableLinks.map((link) => (
+                      <option key={link.id} value={link.itemId}>
+                        {link.itemName}
+                        {link.sku ? ` · ${link.sku}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="w-20 text-[11px] text-muted-foreground">
+                  Qty
+                  <input
+                    className="mt-1 block h-9 w-full rounded-[2px] border border-border bg-white px-2 text-right text-[12px] tabular-nums"
+                    inputMode="decimal"
+                    disabled={busy}
+                    value={addQty}
+                    onChange={(event) => setAddQty(event.target.value)}
+                  />
+                </label>
+                <label className="w-28 text-[11px] text-muted-foreground">
+                  Unit price
+                  <input
+                    className="mt-1 block h-9 w-full rounded-[2px] border border-border bg-white px-2 text-right text-[12px] tabular-nums"
+                    inputMode="decimal"
+                    placeholder="0"
+                    disabled={busy}
+                    value={addCost}
+                    onChange={(event) => setAddCost(event.target.value)}
+                  />
+                </label>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-9 gap-1.5"
+                  disabled={busy || !addItemId}
+                  onClick={() => void handleAdd()}
+                >
+                  {action === "add" ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden />
+                  ) : (
+                    <Plus className="size-4" aria-hidden />
+                  )}
+                  Add to order
+                </Button>
+              </div>
+              {addableLinks.length === 0 && links.length > 0 ? (
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  Every product linked to this supplier is already on the order.
+                </p>
+              ) : null}
+              {links.length === 0 ? (
+                <p className="mt-2 text-[11px] text-muted-foreground">
+                  This supplier has no linked products to add. Link products from the Products tab first.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap items-center gap-2">
+            {order.editable && !generateResult?.reusedExistingDraft ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void generate()}
+                className="inline-flex h-8 items-center gap-1.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40"
+              >
+                <RefreshCw className="size-3.5" aria-hidden />
+                Check again
+              </button>
+            ) : null}
+            {order.editable ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleDiscard()}
+                className={cn(
+                  "ml-auto inline-flex h-8 items-center gap-1.5 px-2 text-[11px] font-semibold disabled:opacity-40",
+                  confirmDiscard
+                    ? "border border-destructive/50 bg-destructive/5 text-destructive"
+                    : "text-muted-foreground hover:text-destructive",
+                )}
+              >
+                <Trash2 className="size-3.5" aria-hidden />
+                {confirmDiscard ? "Tap again to discard draft" : "Discard draft"}
+              </button>
+            ) : null}
+          </div>
+
+          {hasDirty ? (
+            <p className="text-[11px] text-amber-700">
+              You have unsaved changes. Save changes before downloading or sharing — the buttons
+              save them for you.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {history.length > 0 ? (
+        <div className="mt-5 border-t border-border pt-3">
+          <p className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold">
+            <History className="size-3.5" aria-hidden />
+            Generated order history
+          </p>
+          <ul className="space-y-1.5">
+            {history.slice(0, 12).map((row) => (
+              <li key={row.id}>
+                <button
+                  type="button"
+                  disabled={busy || row.id === order?.id}
+                  className={cn(
+                    "flex w-full flex-wrap items-center gap-x-2 gap-y-0.5 border px-2.5 py-2 text-left text-[12px] transition-colors",
+                    row.id === order?.id
+                      ? "border-[var(--pos-primary,#1D4B3B)] bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_5%,white)]"
+                      : "border-border hover:bg-muted/40",
+                  )}
+                  onClick={() => {
+                    if (row.id !== order?.id) void loadOrder(supplierId, row.id);
+                  }}
+                >
+                  <span className="font-semibold tabular-nums">{row.poNumber}</span>
+                  <span
+                    className={cn(
+                      "border px-1.5 py-0.5 text-[10px] font-semibold uppercase",
+                      statusTone(row.status),
+                    )}
+                  >
+                    {statusLabel(row.status)}
+                  </span>
+                  <span className="ml-auto tabular-nums">
+                    {formatMoney(toNumber(row.total), currency)}
+                  </span>
+                  <span className="w-full text-[11px] text-muted-foreground">
+                    {row.lineCount} product{row.lineCount === 1 ? "" : "s"} ·{" "}
+                    {row.activities.length > 0
+                      ? row.activities
+                          .map((activity) => ACTIVITY_LABELS[activity.event] ?? activity.event)
+                          .join(" · ")
+                      : "Generated"}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </FormDrawer>
+  );
+}

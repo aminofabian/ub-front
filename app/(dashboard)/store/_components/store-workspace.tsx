@@ -52,11 +52,9 @@ import {
   type StoreRoomMovementRecord,
   type StoreRoomSettingsRecord,
 } from "@/lib/api";
-import type { SupplyPackMode } from "@/lib/supply-pack-math";
 import { resolveCurrencyCode } from "@/lib/money";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { DEFAULT_PROBLEM_TITLE } from "@/lib/problem";
-import { setCatalogOnHandStock, resolveStockHolderForEdit } from "@/lib/set-on-hand-stock";
 import { cn } from "@/lib/utils";
 
 import {
@@ -66,12 +64,11 @@ import {
 } from "../_lib/store-item-count";
 import {
   catalogDisplayToPacks,
-  packsToCatalogDisplay,
-  packStockEach,
   storePackCatalogFromItem,
   type StorePackCatalog,
 } from "../_lib/store-item-pack";
 import { StoreRoomConnectionChooser } from "./store-room-connection-chooser";
+import { StoreRoomCountDrawer } from "./store-room-count-drawer";
 import { StoreRoomInheritOrderDrawer } from "./store-room-inherit-order-drawer";
 import { StoreRoomMovementDrawer } from "./store-room-movement-drawer";
 import { StoreRoomProductPicker } from "./store-room-product-picker";
@@ -145,9 +142,30 @@ function formatQuantity(value: number | string | null): string {
   return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
 }
 
+const LAST_DIRECTION_KEY = "kiosk.store-room.last-direction";
+
+/** The direction this browser used last, so a scan lands on the same side of the room. */
+function preferredMovementDirection(): StoreRoomDirection {
+  if (typeof window === "undefined") return "out";
+  try {
+    return window.localStorage.getItem(LAST_DIRECTION_KEY) === "in" ? "in" : "out";
+  } catch {
+    return "out";
+  }
+}
+
+function rememberMovementDirection(direction: StoreRoomDirection): void {
+  try {
+    window.localStorage.setItem(LAST_DIRECTION_KEY, direction);
+  } catch {
+    // Storage may be denied; adapting the default is a convenience, not a requirement.
+  }
+}
+
 export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
-  const { business, me, branchId } = useDashboard();
+  const { business, me, branchId, branches } = useDashboard();
   const currency = resolveCurrencyCode(business?.currency);
+  const branchName = branches.find((branch) => branch.id === branchId)?.name ?? null;
   // Approving a big take-out is where stock actually moves, so it needs the same key.
   const canDecide = hasPermission(me?.permissions, Permission.InventoryWrite);
 
@@ -173,10 +191,10 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
   const [editDraft, setEditDraft] = useState<Draft>(EMPTY_DRAFT);
   const [editBusy, setEditBusy] = useState(false);
   const [packCatalog, setPackCatalog] = useState<StorePackCatalog | null>(null);
-  const [packMode, setPackMode] = useState<SupplyPackMode | null>(null);
 
   const [movementOpen, setMovementOpen] = useState(false);
   const [inheritOpen, setInheritOpen] = useState(false);
+  const [countOpen, setCountOpen] = useState(false);
   // Bumped per open so the drawer remounts and re-seeds from `movementInitial`.
   const [movementKey, setMovementKey] = useState(0);
   const [movementInitial, setMovementInitial] = useState<{
@@ -188,7 +206,8 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
   const [scannerOpen, setScannerOpen] = useState(false);
   /** Barcode the picker should search for, when a scan found nothing tracked. */
   const [pickerQuery, setPickerQuery] = useState<string | undefined>(undefined);
-  const [scanAddThenTakeOut, setScanAddThenTakeOut] = useState(false);
+  const [scanAddThenDirection, setScanAddThenDirection] =
+    useState<StoreRoomDirection | null>(null);
 
   const [approvalOpen, setApprovalOpen] = useState(false);
   const [approvalDraft, setApprovalDraft] = useState("");
@@ -217,7 +236,7 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
 
   const fetchAll = useCallback(async () => {
     const [nextSettings, nextRows] = await Promise.all([
-      fetchStoreRoomSettings(),
+      fetchStoreRoomSettings({ branchId }),
       fetchStoreItems({ branchId }),
     ]);
     return { nextSettings, nextRows };
@@ -283,7 +302,6 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
   useEffect(() => {
     if (!linkedItemId) {
       setPackCatalog(null);
-      setPackMode(null);
       return;
     }
     let cancelled = false;
@@ -293,30 +311,16 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
     ])
       .then(([detail, options]) => {
         if (cancelled) return;
-        const next = storePackCatalogFromItem(linkedItemId, detail, options);
-        setPackCatalog(next);
-        setPackMode(null);
-        setEditDraft((prev) => {
-          const typed = parseStoreCount(prev.quantity, false) ?? 0;
-          return {
-            ...prev,
-            quantity: storeItemCountInput(packStockEach(typed, next)),
-          };
-        });
+        setPackCatalog(storePackCatalogFromItem(linkedItemId, detail, options));
       })
       .catch(() => {
         if (cancelled) return;
         setPackCatalog(null);
-        setPackMode(null);
       });
     return () => {
       cancelled = true;
     };
   }, [branchId, linkedItemId]);
-
-  const applyPackMode = (next: SupplyPackMode | null) => {
-    setPackMode(next);
-  };
 
   const maxCount = useMemo(() => {
     let max = 1;
@@ -341,48 +345,54 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
     return taken;
   }, [rows, linkRow]);
 
-  const chooseMode = async (next: StoreRoomMode) => {
-    setModeBusy(true);
-    setFeedback(null);
-    try {
-      const nextSettings = await updateStoreRoomSettings({ mode: next });
-      const nextRows = await fetchStoreItems({ branchId });
-      setSettings(nextSettings);
-      setRows(nextRows);
-      setOnlyUnlinked(false);
-      const focused = selectedId
-        ? nextRows.find((r) => r.id === selectedId)
-        : null;
-      if (focused) {
-        setEditRow(focused);
-        setEditDraft(draftFromRow(focused, next === "connected"));
-      }
-      if (next === "connected") {
+  const chooseMode = useCallback(
+    async (next: StoreRoomMode) => {
+      setModeBusy(true);
+      setFeedback(null);
+      try {
+        const nextSettings = await updateStoreRoomSettings(
+          { mode: next },
+          { branchId },
+        );
+        const nextRows = await fetchStoreItems({ branchId });
+        setSettings(nextSettings);
+        setRows(nextRows);
+        setOnlyUnlinked(false);
+        const focused = selectedId
+          ? nextRows.find((r) => r.id === selectedId)
+          : null;
+        if (focused) {
+          setEditRow(focused);
+          setEditDraft(draftFromRow(focused, next === "connected"));
+        }
+        if (next === "connected") {
+          setFeedback({
+            kind: "success",
+            text:
+              nextSettings.linkedNow > 0
+                ? `Following inventory. Matched ${nextSettings.linkedNow} item${
+                    nextSettings.linkedNow === 1 ? "" : "s"
+                  } to your products by barcode.`
+                : "Following inventory. Counts now move on their own as products sell.",
+          });
+        } else {
+          setFeedback({
+            kind: "success",
+            text: "Back-room only. Counts are yours to type again.",
+          });
+        }
+      } catch (err) {
+        autoFollowed.current = false;
         setFeedback({
-          kind: "success",
-          text:
-            nextSettings.linkedNow > 0
-              ? `Following inventory. Matched ${nextSettings.linkedNow} item${
-                  nextSettings.linkedNow === 1 ? "" : "s"
-                } to your products by barcode.`
-              : "Following inventory. Counts now move on their own as products sell.",
+          kind: "error",
+          text: mutationError(err, "Could not change how this store room works."),
         });
-      } else {
-        setFeedback({
-          kind: "success",
-          text: "Back-room only. Counts are yours to type again.",
-        });
+      } finally {
+        setModeBusy(false);
       }
-    } catch (err) {
-      autoFollowed.current = false;
-      setFeedback({
-        kind: "error",
-        text: mutationError(err, "Could not change how this store room works."),
-      });
-    } finally {
-      setModeBusy(false);
-    }
-  };
+    },
+    [branchId, selectedId],
+  );
 
   useEffect(() => {
     if (autoFollowed.current) return;
@@ -390,7 +400,7 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
     if (!canWrite) return;
     autoFollowed.current = true;
     void chooseMode("connected");
-  }, [loading, loadFailed, settings, canWrite]);
+  }, [loading, loadFailed, settings, canWrite, chooseMode]);
 
   const openCustomCreate = () => {
     setCreateDraft(EMPTY_DRAFT);
@@ -401,7 +411,7 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
   const openPickerForCreate = () => {
     setLinkRow(null);
     setPickerQuery(undefined);
-    setScanAddThenTakeOut(false);
+    setScanAddThenDirection(null);
     setPickOpen(true);
     setFeedback(null);
   };
@@ -452,16 +462,21 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
   };
 
   const handleRecorded = (movement: StoreRoomMovementRecord) => {
+    rememberMovementDirection(movement.direction);
     setActivityToken((prev) => prev + 1);
     const amount = formatQuantity(movement.quantity);
     const pending = movement.status === "pending";
+    const counted =
+      movement.reason === "count_correction" || movement.reason === "count_surplus";
     setFeedback({
       kind: pending ? "warning" : "success",
       text: pending
         ? `${amount} is waiting for approval — stock has not moved yet.`
-        : movement.direction === "out"
-          ? `Recorded ${amount} out of the store room.`
-          : `Recorded ${amount} back in.`,
+        : counted
+          ? `Count corrected — ${amount} ${movement.direction === "out" ? "written off" : "added"}.`
+          : movement.direction === "out"
+            ? `Recorded ${amount} out of the store room.`
+            : `Recorded ${amount} back in.`,
     });
     // A movement changes stock (linked) or the local count (standalone), so re-read.
     refreshQuietly();
@@ -475,26 +490,27 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
     setScannerOpen(false);
     const needle = barcode.trim().toLowerCase();
     if (!needle) return;
+    const direction = preferredMovementDirection();
 
     const row = rows.find(
       (candidate) => (candidate.barcode ?? "").trim().toLowerCase() === needle,
     );
     if (row) {
       setFeedback(null);
-      openMovement(row, "out");
+      openMovement(row, direction);
       return;
     }
 
     if (connected) {
-      // Not tracked yet — but the product may exist, and the intent was to take
-      // something out. Hand off to the picker, then straight into the drawer.
+      // Not tracked yet — but the product may exist. Hand off to the picker,
+      // then straight into a drawer in the same direction.
       setLinkRow(null);
       setPickerQuery(barcode.trim());
-      setScanAddThenTakeOut(true);
+      setScanAddThenDirection(direction);
       setPickOpen(true);
       setFeedback({
         kind: "warning",
-        text: `Nothing tracked has barcode ${barcode.trim()}. Add the product, then record the take-out.`,
+        text: `Nothing tracked has barcode ${barcode.trim()}. Add the product, then record the ${direction === "in" ? "put-in" : "take-out"}.`,
       });
       return;
     }
@@ -518,10 +534,13 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
     try {
       if (clear) {
         setSettings(
-          await updateStoreRoomSettings({
-            clearApprovalThreshold: true,
-            requireSeparateApprover: separateDraft,
-          }),
+          await updateStoreRoomSettings(
+            {
+              clearApprovalThreshold: true,
+              requireSeparateApprover: separateDraft,
+            },
+            { branchId },
+          ),
         );
         setFeedback({
           kind: "success",
@@ -535,10 +554,13 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
           return;
         }
         setSettings(
-          await updateStoreRoomSettings({
-            approvalThreshold: n,
-            requireSeparateApprover: separateDraft,
-          }),
+          await updateStoreRoomSettings(
+            {
+              approvalThreshold: n,
+              requireSeparateApprover: separateDraft,
+            },
+            { branchId },
+          ),
         );
         setFeedback({
           kind: "success",
@@ -623,12 +645,13 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
           text: "Could not add those products.",
         });
       }
-      if (scanAddThenTakeOut && created.length === 1) {
-        setScanAddThenTakeOut(false);
+      if (scanAddThenDirection && created.length === 1) {
+        const direction = scanAddThenDirection;
+        setScanAddThenDirection(null);
         setPickerQuery(undefined);
-        openMovement(created[0]!, "out");
+        openMovement(created[0]!, direction);
       } else {
-        setScanAddThenTakeOut(false);
+        setScanAddThenDirection(null);
         setPickerQuery(undefined);
       }
     } finally {
@@ -745,21 +768,8 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
     if (!editRow) return;
     const name = editDraft.name.trim();
     const buyingPrice = parseBuyingPrice(editDraft.buyingPrice);
-    const latest = rows.find((r) => r.id === editRow.id) ?? editRow;
-    const followsInventory = connected && latest.itemId != null;
-    const quantity = parseStoreCount(editDraft.quantity, !followsInventory);
     if (!name) {
       setFeedback({ kind: "error", text: "Name is required." });
-      return;
-    }
-    if (quantity == null) {
-      setFeedback({
-        kind: "error",
-        text:
-          followsInventory
-            ? "Quantity must be a number ≥ 0."
-            : "Quantity must be a whole number ≥ 0.",
-      });
       return;
     }
     if (buyingPrice === undefined) {
@@ -769,58 +779,14 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
       });
       return;
     }
-    const currentLive = storeItemCount(latest, connected);
-    const factor = packCatalog?.displayToHolderFactor ?? 1;
-    const targetDisplay = followsInventory
-      ? packsToCatalogDisplay(quantity, null, factor)
-      : quantity;
-    let qtyChanged = Math.abs(targetDisplay - currentLive) >= 0.0001;
-    if (followsInventory && qtyChanged) {
-      if (!canDecide) {
-        setFeedback({
-          kind: "error",
-          text: "You need inventory write access to change this count.",
-        });
-        return;
-      }
-      if (!branchId.trim()) {
-        setFeedback({
-          kind: "error",
-          text: "Select a branch to update on-hand.",
-        });
-        return;
-      }
-    }
     setEditBusy(true);
     setFeedback(null);
     try {
-      let stockWritten = false;
-      if (followsInventory && qtyChanged && latest.itemId) {
-        // Compare against branch stock (the source Save mutates), not a stale
-        // list snapshot, so we neither no-op nor write a zero delta by mistake.
-        const resolved = await resolveStockHolderForEdit({
-          itemId: latest.itemId,
-          branchId,
-        });
-        qtyChanged =
-          Math.abs(targetDisplay - resolved.displayCurrent) >= 0.0001;
-        if (qtyChanged) {
-          await setCatalogOnHandStock({
-            itemId: latest.itemId,
-            branchId,
-            targetDisplay,
-            unitCost: buyingPrice ?? 0,
-            notes: "Stock set from store room",
-          });
-          stockWritten = true;
-        }
-      }
       const updated = await updateStoreItem(
         editRow.id,
         {
           name,
           barcode: editDraft.barcode.trim(),
-          quantity: followsInventory ? undefined : quantity,
           expiryDate: editDraft.expiryDate.trim() || null,
           clearExpiryDate: !editDraft.expiryDate.trim(),
           buyingPrice: buyingPrice ?? undefined,
@@ -828,64 +794,21 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
         },
         { branchId },
       );
-      // Paint the count we just saved immediately. A follow-up list read can lag
-      // behind the stock write, which used to snap On hand / Number back to the
-      // old figure until a full page reload.
-      const fresh: StoreItemRecord = followsInventory
-        ? {
-            ...updated,
-            inventoryQuantity: targetDisplay,
-          }
-        : {
-            ...updated,
-            quantity,
-          };
       setRows((prev) =>
         prev
-          .map((r) => (r.id === fresh.id ? fresh : r))
+          .map((r) => (r.id === updated.id ? updated : r))
           .sort((a, b) => a.name.localeCompare(b.name)),
       );
-      setEditRow(fresh);
+      setEditRow(updated);
       setEditDraft(
         draftFromRow(
-          fresh,
+          updated,
           connected,
           packCatalog?.displayToHolderFactor ?? 1,
         ),
       );
-      setSelectedId(fresh.id);
-      setFeedback({ kind: "success", text: `Updated “${fresh.name}”.` });
-      if (stockWritten) {
-        const targetEach = Math.round(targetDisplay * factor * 10000) / 10000;
-        setPackCatalog((prev) =>
-          prev ? { ...prev, holderEach: targetEach } : prev,
-        );
-        // Background reconcile — keep the optimistic count if the read is stale.
-        void fetchStoreItems({ branchId })
-          .then((nextRows) => {
-            setRows((prev) => {
-              const byId = new Map(nextRows.map((r) => [r.id, r]));
-              return prev
-                .map((r) => {
-                  const remote = byId.get(r.id);
-                  if (!remote) return r;
-                  if (r.id !== fresh.id) return remote;
-                  const remoteCount = storeItemCount(remote, true);
-                  if (Math.abs(remoteCount - targetDisplay) < 0.0001) {
-                    return remote;
-                  }
-                  return {
-                    ...remote,
-                    inventoryQuantity: targetDisplay,
-                  };
-                })
-                .sort((a, b) => a.name.localeCompare(b.name));
-            });
-          })
-          .catch(() => {
-            // Optimistic row already shows the saved count.
-          });
-      }
+      setSelectedId(updated.id);
+      setFeedback({ kind: "success", text: `Saved details for “${updated.name}”.` });
     } catch (err) {
       setFeedback({
         kind: "error",
@@ -905,7 +828,7 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
       onConfirm: async () => {
         setFeedback(null);
         try {
-          await deleteStoreItem(row.id);
+          await deleteStoreItem(row.id, { branchId });
           setRows((prev) => prev.filter((item) => item.id !== row.id));
           if (selectedId === row.id) clearSelection();
           refreshQuietly();
@@ -941,7 +864,7 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
       <div className={cn(DASHBOARD_MAX_WIDE, "gap-3")}>
         <DashboardPageHero
           icon={Warehouse}
-          eyebrow="Stock"
+          eyebrow={branchName ? `Stock · ${branchName}` : "Stock"}
           title="Store room"
           description="A place to count what is in the back. First, decide whether it should follow the products you sell."
         />
@@ -963,25 +886,38 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
       <div className="hidden lg:contents">
       <DashboardPageHero
         icon={Warehouse}
+        eyebrow={branchName ? `Stock · ${branchName}` : "Stock"}
         title="Store room"
         description={
           connected
-            ? "Pick a product, check what moved, edit the count."
+            ? "Put stock in, take it out, or pick a product to count or edit."
             : "Back-room register — separate from till stock."
         }
       >
         {canWrite ? (
           <>
             {rows.length > 0 ? (
-              <Button
-                type="button"
-                size="sm"
-                className="h-8 gap-1.5 shadow-none"
-                onClick={() => openMovement(null, "out")}
-              >
-                <ArrowUpFromLine className="size-3.5" aria-hidden />
-                Take out
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-8 gap-1.5 shadow-none"
+                  onClick={() => openMovement(null, "in")}
+                >
+                  <ArrowDownToLine className="size-3.5" aria-hidden />
+                  Put in
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  className="h-8 gap-1.5 shadow-none"
+                  onClick={() => openMovement(null, "out")}
+                >
+                  <ArrowUpFromLine className="size-3.5" aria-hidden />
+                  Take out
+                </Button>
+              </>
             ) : null}
             <Button
               type="button"
@@ -1031,6 +967,7 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
         canDecide={canDecide}
         requireSeparateApprover={settings.requireSeparateApprover}
         currentUserId={me?.id ?? null}
+        branchId={branchId}
         currency={currency}
         settingsBanner={
           <StoreModeBanner
@@ -1068,14 +1005,13 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
         onInheritOrder={() => setInheritOpen(true)}
         onRecorded={refreshQuietly}
         onTakeOut={(row) => openMovement(row, "out")}
+        onCount={() => setCountOpen(true)}
         onLink={openPickerForLink}
         onUnlink={(row) => void unlinkRow(row)}
         rowBusyId={rowBusyId}
         draft={editDraft}
         onDraftChange={setEditDraft}
         packCatalog={packCatalog}
-        packMode={packMode}
-        onPackModeChange={applyPackMode}
         editBusy={editBusy}
         onSave={() => void handleEdit()}
         onDelete={askDelete}
@@ -1142,9 +1078,19 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
           refreshQuietly();
           setFeedback({
             kind: "success",
-            text: "Delivery is on the shelf.",
+            text: "Delivery is in stock and in the store room.",
           });
         }}
+      />
+
+      <StoreRoomCountDrawer
+        open={countOpen}
+        onOpenChange={setCountOpen}
+        row={selectedRow}
+        connected={connected}
+        branchId={branchId}
+        packCatalog={packCatalog}
+        onRecorded={handleRecorded}
       />
 
       <StoreRoomMovementDrawer
@@ -1166,7 +1112,7 @@ export function StoreWorkspace({ canWrite }: { canWrite: boolean }) {
           if (!open) {
             setLinkRow(null);
             setPickerQuery(undefined);
-            setScanAddThenTakeOut(false);
+            setScanAddThenDirection(null);
           }
         }}
         title={linkRow ? "Link this item to a product" : "Add products to follow"}

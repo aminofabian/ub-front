@@ -17,6 +17,7 @@ import {
   type StoreItemRecord,
   type StoreRoomActivityRecord,
 } from "@/lib/api";
+import { formatMoney } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
 import { storeItemCount } from "../_lib/store-item-count";
@@ -61,6 +62,8 @@ type AttentionRow = {
 export function StoreRoomPulse({
   rows,
   connected,
+  branchId,
+  currency,
   reloadToken,
   onPutIn,
   onInheritOrder,
@@ -70,6 +73,8 @@ export function StoreRoomPulse({
 }: {
   rows: StoreItemRecord[];
   connected: boolean;
+  branchId: string;
+  currency: string;
   reloadToken: number;
   onPutIn?: () => void;
   onInheritOrder?: () => void;
@@ -86,7 +91,7 @@ export function StoreRoomPulse({
     let cancelled = false;
     const { from, to } = todayWindow();
     setLoadingActivity(true);
-    fetchStoreRoomActivity({ from, to, limit: 80 })
+    fetchStoreRoomActivity({ from, to, limit: 80, branchId })
       .then((next) => {
         if (!cancelled) {
           setActivity(next);
@@ -101,7 +106,7 @@ export function StoreRoomPulse({
     return () => {
       cancelled = true;
     };
-  }, [reloadToken]);
+  }, [branchId, reloadToken]);
 
   const pulse = useMemo(() => {
     let units = 0;
@@ -112,26 +117,31 @@ export function StoreRoomPulse({
     let expired = 0;
     let heaviest: StoreItemRecord | null = null;
     let heaviestCount = -1;
+    let stockValue = 0;
+    let expiryRow: StoreItemRecord | null = null;
     const emptyRows: StoreItemRecord[] = [];
 
     for (const row of rows) {
       const count = storeItemCount(row, connected);
       units += count;
+      const rowValue = Number(row.stockValue ?? 0);
+      if (Number.isFinite(rowValue)) stockValue += rowValue;
       if (connected && !row.itemId) unlinked += 1;
       if (count <= 0) {
         empty += 1;
         emptyRows.push(row);
-      } else if (count <= 3) {
+      } else if (row.lowStock === true || ((row.itemId == null || row.lowStock === undefined) && count <= 3)) {
         low += 1;
       }
       if (count > heaviestCount) {
         heaviestCount = count;
         heaviest = row;
       }
-      const days = daysUntil(row.expiryDate);
+      const days = daysUntil(row.earliestExpiryDate ?? row.expiryDate);
       if (days != null) {
         if (days < 0) expired += 1;
         else if (days <= 7) expiring += 1;
+        if (days <= 7 && expiryRow == null) expiryRow = row;
       }
     }
 
@@ -139,6 +149,7 @@ export function StoreRoomPulse({
     const putIns = activity?.summary.putIns ?? 0;
     const pending = activity?.summary.pending ?? 0;
     const loss = Number(activity?.summary.stockLossQuantity ?? 0);
+    const lossValue = Number(activity?.summary.stockLossValue ?? 0);
 
     return {
       lines: rows.length,
@@ -151,10 +162,13 @@ export function StoreRoomPulse({
       heaviest,
       heaviestCount,
       emptyRows,
+      expiryRow,
+      stockValue,
       takeOuts,
       putIns,
       pending,
       loss: Number.isFinite(loss) ? loss : 0,
+      lossValue: Number.isFinite(lossValue) ? lossValue : 0,
       needsAttention: empty + low + pending + (expired > 0 ? expired : 0),
     };
   }, [rows, connected, activity]);
@@ -207,13 +221,17 @@ export function StoreRoomPulse({
           : `${pulse.expiring} within 7 days`,
       tone: pulse.expired > 0 ? "rose" : "amber",
       icon: TriangleAlert,
+      onClick: pulse.expiryRow ? () => onSelect(pulse.expiryRow!) : undefined,
     });
   }
   if (pulse.loss > 0) {
     attention.push({
       id: "loss",
       label: "Written off",
-      detail: `${formatQty(pulse.loss)} today`,
+      detail:
+        pulse.lossValue > 0
+          ? `${formatQty(pulse.loss)} · ${formatMoney(pulse.lossValue, currency)} today`
+          : `${formatQty(pulse.loss)} today`,
       tone: "rose",
       icon: TriangleAlert,
     });
@@ -317,6 +335,14 @@ export function StoreRoomPulse({
             </>
           ) : null}
         </p>
+        {pulse.stockValue > 0 ? (
+          <p className="mt-1.5 text-[11px] tabular-nums text-muted-foreground">
+            Stock value{" "}
+            <span className="font-semibold text-foreground">
+              {formatMoney(pulse.stockValue, currency)}
+            </span>
+          </p>
+        ) : null}
         <p className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[12px] tabular-nums text-muted-foreground">
           <span>
             <span className="font-semibold text-foreground">

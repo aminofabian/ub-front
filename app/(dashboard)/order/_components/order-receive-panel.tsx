@@ -1609,19 +1609,16 @@ export function OrderReceivePanel({
         if (stored === "failed") return;
         if (stored === "already") {
           toast.message(
-            "This order is already in the store room. Those lines were left as they are.",
+            "This order is already in the store room. Its lines are still being received into stock now.",
           );
         }
       }
-      if (plan.stockLineIds.length === 0) {
-        if (stored === "ok") {
-          toast.success("Counted into the store room. The till did not rise.");
-        }
-        setUnpackOpen(false);
-        await refreshOrders();
-        return;
-      }
-      const posted = await confirmStockLines(plan.stockLineIds);
+      // A delivery counted into the store room still raises stock: the store room
+      // follows inventory, so the rows only move when the goods receipt lands too.
+      const posted = await confirmStockLines([
+        ...plan.stockLineIds,
+        ...plan.storeLines.map((line) => line.id),
+      ]);
       if (posted) setUnpackOpen(false);
     } catch (error) {
       toast.error(
@@ -2614,9 +2611,8 @@ export function OrderReceivePanel({
                 </button>
               </div>
               <p className="hidden text-[10px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#15231f)_48%,transparent)] xl:block">
-                Mark each line as it lands, then put it away. Sellable stock raises
-                the till. The store room counts the back room and leaves the till
-                alone.
+                Mark each line as it lands, then put it away. Both choices raise
+                stock; Store room also logs the goods in the store room.
               </p>
             </div>
 

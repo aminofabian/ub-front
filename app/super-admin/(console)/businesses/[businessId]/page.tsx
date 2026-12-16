@@ -167,6 +167,7 @@ function BusinessDetailInner() {
   const [bizSlug, setBizSlug] = useState(slugFromQuery);
   const [bizTier, setBizTier] = useState(searchParams.get("tier") ?? "");
   const [bizActive, setBizActive] = useState(searchParams.get("active") !== "0");
+  const [bizBlockedAt, setBizBlockedAt] = useState<string | null>(null);
   const [globalCatalogCode, setGlobalCatalogCode] = useState("");
   const [bizCountry, setBizCountry] = useState("KE");
   const [bizCurrency, setBizCurrency] = useState("KES");
@@ -189,6 +190,7 @@ function BusinessDetailInner() {
       setBizSlug(row.slug);
       setBizTier(row.subscriptionTier ?? "");
       setBizActive(row.active);
+      setBizBlockedAt(row.blockedAt ?? null);
       setGlobalCatalogCode(row.globalCatalogCode ?? "");
       setBizCountry(row.countryCode || "KE");
       setBizCurrency(row.currency || "KES");
@@ -918,16 +920,18 @@ function BusinessDetailInner() {
             >
               <div className="min-w-0 space-y-0.5">
                 <Label htmlFor="sa-biz-active" className="cursor-pointer">
-                  Active
+                  {bizBlockedAt ? "Permanently blocked" : "Active"}
                 </Label>
                 <p className="text-xs text-[#5b6470]">
-                  Off locks the shop: staff are signed out and cannot log in until you turn this back on.
+                  {bizBlockedAt
+                    ? "This tenant was blocked and cannot be reactivated. Its shop name, owner emails and owner phone numbers cannot sign up again."
+                    : "Off locks the shop: staff are signed out and cannot log in until you turn this back on."}
                 </p>
               </div>
               <Switch
                 id="sa-biz-active"
                 checked={bizActive}
-                disabled={locked}
+                disabled={locked || Boolean(bizBlockedAt)}
                 onCheckedChange={setBizActive}
               />
             </div>

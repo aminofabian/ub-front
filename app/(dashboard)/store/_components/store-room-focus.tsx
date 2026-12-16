@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ArrowDownToLine, ArrowUpFromLine, Link2, Link2Off } from "lucide-react";
 
 import { dashboardHintClass } from "@/components/dashboard-page-ui";
@@ -12,13 +12,11 @@ import {
   type StoreRoomMovementRecord,
 } from "@/lib/api";
 import { formatMoney, resolveCurrencyCode } from "@/lib/money";
-import type { SupplyPackMode } from "@/lib/supply-pack-math";
 import { cn } from "@/lib/utils";
 
 import { storeItemCount } from "../_lib/store-item-count";
 import {
   catalogNativePack,
-  isPacked,
   packBreakdownLabel,
   packStockEach,
   type StorePackCatalog,
@@ -168,18 +166,18 @@ export function StoreRoomFocus({
   row,
   rows,
   connected,
+  branchId,
   currency,
   packCatalog,
-  packMode,
   reloadToken,
   className,
 }: {
   row: StoreItemRecord;
   rows: StoreItemRecord[];
   connected: boolean;
+  branchId: string;
   currency: string;
   packCatalog: StorePackCatalog | null;
-  packMode: SupplyPackMode | null;
   reloadToken: number;
   className?: string;
 }) {
@@ -188,19 +186,15 @@ export function StoreRoomFocus({
 
   const count = storeItemCount(row, connected);
   const code = resolveCurrencyCode(currency);
-  const breakdownPack = isPacked(packMode)
-    ? packMode
-    : catalogNativePack(packCatalog);
+  const breakdownPack = catalogNativePack(packCatalog);
   const onHandEach = packStockEach(count, packCatalog);
   const onHandBreakdown = packBreakdownLabel(onHandEach, breakdownPack);
 
-  const roomShare = useMemo(() => {
-    let units = 0;
-    for (const item of rows) units += storeItemCount(item, connected);
-    return units > 0 ? count / units : 0;
-  }, [rows, connected, count]);
+  let roomUnits = 0;
+  for (const item of rows) roomUnits += storeItemCount(item, connected);
+  const roomShare = roomUnits > 0 ? count / roomUnits : 0;
 
-  const days = daysUntil(row.expiryDate);
+  const days = daysUntil(row.earliestExpiryDate ?? row.expiryDate);
   const linked = connected && row.itemId != null;
   const buy =
     row.buyingPrice == null || row.buyingPrice === ""
@@ -214,7 +208,7 @@ export function StoreRoomFocus({
   useEffect(() => {
     let cancelled = false;
     const { from, to } = weekWindow();
-    fetchStoreRoomActivity({ from, to, limit: 80 })
+    fetchStoreRoomActivity({ from, to, limit: 80, branchId })
       .then((next) => {
         if (cancelled) return;
         setMoves(
@@ -227,7 +221,7 @@ export function StoreRoomFocus({
     return () => {
       cancelled = true;
     };
-  }, [row.id, reloadToken]);
+  }, [branchId, row.id, reloadToken]);
 
   useEffect(() => {
     const itemId = row.itemId?.trim();
@@ -326,6 +320,11 @@ export function StoreRoomFocus({
             </p>
           </div>
           <p className="max-w-[9rem] text-right text-[11px] leading-snug text-muted-foreground">
+            {row.lowStock ? (
+              <span className="mb-1 block font-semibold text-amber-800 dark:text-amber-300">
+                Low stock
+              </span>
+            ) : null}
             {sharePct > 0
               ? `${sharePct}% of the room`
               : "None of the room"}
@@ -413,6 +412,11 @@ export function StoreRoomFocus({
         </p>
         {row.expiryDate ? (
           <p className={cn(dashboardHintClass(), "mt-1")}>{row.expiryDate}</p>
+        ) : null}
+        {row.stockValue != null && Number(row.stockValue) > 0 ? (
+          <p className={cn(dashboardHintClass(), "mt-1 tabular-nums")}>
+            Stock value {formatMoney(Number(row.stockValue), code)}
+          </p>
         ) : null}
       </article>
 

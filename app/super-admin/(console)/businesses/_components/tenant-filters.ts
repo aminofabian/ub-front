@@ -33,6 +33,9 @@ export const DEFAULT_FILTERS: TenantFilters = {
 /** A tenant counts as "new" for this many days after it is created. */
 export const NEW_TENANT_DAYS = 7;
 
+/** How many tenants one leaf of the live register holds. */
+export const TENANT_PAGE_SIZE = 10;
+
 /** True when nothing narrows the list. Sorting does not count as a filter. */
 export function filtersAreDefault(filters: TenantFilters): boolean {
   return (
@@ -266,6 +269,84 @@ export function sortTenants(
     default:
       return list.sort((a, b) => createdMs(b) - createdMs(a));
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Paging                                                              */
+/* ------------------------------------------------------------------ */
+
+export type TenantPage = {
+  rows: SaBusinessRow[];
+  /** The requested page, clamped to the pages that actually exist. */
+  page: number;
+  pageCount: number;
+  /** 1-based positions of the first and last row on this page; 0 when empty. */
+  from: number;
+  to: number;
+};
+
+/** The page number in a shareable address, or 1 for anything unusable. */
+export function tenantPageFromSearch(search: string): number {
+  const raw = new URLSearchParams(search).get("page");
+  if (!raw) return 1;
+  const page = Number(raw);
+  return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+export function paginateTenants(
+  rows: readonly SaBusinessRow[],
+  page: number,
+  pageSize: number = TENANT_PAGE_SIZE,
+): TenantPage {
+  const size = Math.max(1, Math.trunc(pageSize) || TENANT_PAGE_SIZE);
+  const pageCount = Math.max(1, Math.ceil(rows.length / size));
+  const requested = Number.isFinite(page) ? Math.trunc(page) : 1;
+  const safePage = Math.min(Math.max(1, requested), pageCount);
+  const start = (safePage - 1) * size;
+  const slice = rows.slice(start, start + size);
+  return {
+    rows: slice,
+    page: safePage,
+    pageCount,
+    from: slice.length > 0 ? start + 1 : 0,
+    to: start + slice.length,
+  };
+}
+
+export type PageItem = number | "ellipsis";
+
+/**
+ * The numbered leaf tabs to print between the arrow controls: first, last,
+ * the current page and its neighbours, with a quiet gap where pages are skipped.
+ */
+export function paginationItems(
+  page: number,
+  pageCount: number,
+): PageItem[] {
+  const count = Math.max(1, Math.trunc(pageCount));
+  const current = Math.min(Math.max(1, Math.trunc(page)), count);
+  if (count <= 7) {
+    return Array.from({ length: count }, (_, index) => index + 1);
+  }
+
+  const pages = new Set<number>([1, count, current, current - 1, current + 1]);
+  if (current <= 3) pages.add(2).add(3).add(4);
+  if (current >= count - 2) {
+    pages.add(count - 1).add(count - 2).add(count - 3);
+  }
+
+  const sorted = [...pages]
+    .filter((value) => value >= 1 && value <= count)
+    .sort((a, b) => a - b);
+
+  const items: PageItem[] = [];
+  let previous = 0;
+  for (const value of sorted) {
+    if (previous && value - previous > 1) items.push("ellipsis");
+    items.push(value);
+    previous = value;
+  }
+  return items;
 }
 
 export type SegmentCounts = {

@@ -2,6 +2,7 @@ import { describe, expect, it } from "bun:test";
 
 import type { BusinessRecord, MeResponse } from "@/lib/api";
 import {
+  canGenerateSupplierOrders,
   canLinkSupplierProducts,
   canWriteSuppliers,
 } from "@/lib/supplier-access";
@@ -18,6 +19,7 @@ function business(suppliers: {
   allowSupplierWriteForCashier?: boolean;
   allowLinkProductsForStockManager?: boolean;
   allowLinkProductsForCashier?: boolean;
+  allowSupplierOrderGenerationForCashier?: boolean;
 }): BusinessRecord {
   return {
     name: "Shop",
@@ -52,6 +54,48 @@ describe("canWriteSuppliers", () => {
         business({ allowSupplierWriteForCashier: true }),
       ),
     ).toBe(true);
+  });
+});
+
+describe("canGenerateSupplierOrders", () => {
+  it("allows the purchase-order write permission without any toggle", () => {
+    expect(
+      canGenerateSupplierOrders(
+        me("manager", ["purchasing.path_a.write"]),
+        business({}),
+      ),
+    ).toBe(true);
+  });
+
+  it("denies a cashier when the toggle is off", () => {
+    expect(canGenerateSupplierOrders(me("cashier"), business({}))).toBe(false);
+  });
+
+  it("allows a cashier when the owner enabled the toggle", () => {
+    expect(
+      canGenerateSupplierOrders(
+        me("cashier"),
+        business({ allowSupplierOrderGenerationForCashier: true }),
+      ),
+    ).toBe(true);
+  });
+
+  it("also covers butcher cashiers", () => {
+    expect(
+      canGenerateSupplierOrders(
+        me("butcher_cashier"),
+        business({ allowSupplierOrderGenerationForCashier: true }),
+      ),
+    ).toBe(true);
+  });
+
+  it("does not hand the feature to other floor roles", () => {
+    expect(
+      canGenerateSupplierOrders(
+        me("stock_manager"),
+        business({ allowSupplierOrderGenerationForCashier: true }),
+      ),
+    ).toBe(false);
   });
 });
 

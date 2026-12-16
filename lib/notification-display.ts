@@ -42,6 +42,7 @@ const TYPE_LABELS: Record<string, string> = {
   "onboarding.web_order": "Someone ordered online!",
   "drawout.approval_requested": "Cash drawout needs approval",
   "drawout.recorded": "Cash drawout recorded",
+  "store_room.approval_requested": "Store room take-out needs approval",
   "sale.voided": "Sale voided",
   "till.access_requested": "Till waiting to be trusted",
   "staff.phone_requested": "Phone number to approve",
@@ -133,6 +134,8 @@ function defaultActionUrl(notificationType: string): string {
       return "/my-profile?tab=cv";
     case "profit_pocket.friday_reminder":
       return "/business?pocket=1";
+    case "store_room.approval_requested":
+      return "/store";
     case "onboarding.web_order":
       return "/storefront/web-orders";
     default:

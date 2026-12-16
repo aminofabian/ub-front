@@ -33,7 +33,6 @@ import {
   storePackCatalogFromItem,
   type StorePackCatalog,
 } from "../_lib/store-item-pack";
-import { parseStoreCount } from "../_lib/store-item-count";
 import { StorePackCountField } from "./store-pack-count-field";
 
 /**
@@ -127,6 +126,13 @@ export const STORE_ROOM_REASONS: readonly {
     hint: "Stock turned out to be less than the count said.",
   },
   {
+    value: "count_surplus",
+    label: "Count surplus",
+    direction: "in",
+    changesStock: true,
+    hint: "More was on the shelf than the count said.",
+  },
+  {
     value: "other",
     label: "Something else",
     direction: "out",
@@ -136,7 +142,7 @@ export const STORE_ROOM_REASONS: readonly {
   // Put in.
   {
     value: "received_into_room",
-    label: "Back into the store room",
+    label: "Received into the store room",
     direction: "in",
     changesStock: true,
     hint: "Adds to on-hand for this product.",
@@ -154,6 +160,29 @@ export function storeRoomReasonLabel(reason: string): string {
 
 export function storeRoomReasonHint(reason: string): string | null {
   return STORE_ROOM_REASONS.find((r) => r.value === reason)?.hint ?? null;
+}
+
+const LAST_REASON_PREFIX = "kiosk.store-room.last-reason";
+
+/** The reason this browser chose last for a direction, when it is still a valid one. */
+function lastReasonFor(direction: StoreRoomDirection): StoreRoomReason | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(`${LAST_REASON_PREFIX}.${direction}`);
+    return STORE_ROOM_REASONS.find(
+      (option) => option.value === raw && option.direction === direction,
+    )?.value ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function rememberReason(direction: StoreRoomDirection, reason: StoreRoomReason): void {
+  try {
+    window.localStorage.setItem(`${LAST_REASON_PREFIX}.${direction}`, reason);
+  } catch {
+    // Storage may be denied; remembering is a convenience, not a requirement.
+  }
 }
 
 /** A movement that took stock out of the shop for good. */
@@ -202,15 +231,17 @@ export function StoreRoomMovementDrawer({
   initial: { storeItemId?: string | null; direction: StoreRoomDirection } | null;
   onRecorded: (movement: StoreRoomMovementRecord) => void;
 }) {
-  const [storeItemId, setStoreItemId] = useState(
-    initial?.storeItemId ?? rows[0]?.id ?? "",
-  );
+  const [storeItemId, setStoreItemId] = useState(initial?.storeItemId ?? "");
   const [direction, setDirection] = useState<StoreRoomDirection>(
     initial?.direction ?? "out",
   );
-  const [reason, setReason] = useState<StoreRoomReason>(
-    initial?.direction === "in" ? "received_into_room" : "spoilage",
-  );
+  const [reason, setReason] = useState<StoreRoomReason>(() => {
+    const startDirection = initial?.direction ?? "out";
+    return (
+      lastReasonFor(startDirection) ??
+      (startDirection === "in" ? "received_into_room" : "spoilage")
+    );
+  });
   const [quantity, setQuantity] = useState("1");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -324,6 +355,7 @@ export function StoreRoomMovementDrawer({
         note: note.trim() || null,
         branchId: branchId?.trim() || null,
       });
+      rememberReason(direction, reason);
       onOpenChange(false);
       onRecorded(movement);
     } catch (err) {
@@ -344,11 +376,11 @@ export function StoreRoomMovementDrawer({
       open={open}
       onOpenChange={onOpenChange}
       contextLabel="Store room"
-      title={direction === "out" ? "Take out of the store room" : "Put back in the store room"}
+      title={direction === "out" ? "Take out" : "Put in"}
       description={
         direction === "out"
-          ? "Say what left and why. Only a loss changes stock — restocking the shelf does not."
-          : "Say what came back. This adds to on-hand for linked products."
+          ? "Choose what left and why. Losses reduce stock; moving it to the shelf does not."
+          : "Choose what was added and why. This adds to on-hand for linked products."
       }
       icon={
         direction === "out" ? (
@@ -362,7 +394,17 @@ export function StoreRoomMovementDrawer({
       footer={
         <div className="flex w-full items-center justify-between gap-2">
           <span className={cn(dashboardHintClass(), "truncate")}>
-            {row ? `On file: ${row.name}` : null}
+            {row
+              ? changesStock
+                ? linked
+                  ? direction === "in"
+                    ? "Adds stock"
+                    : "Reduces stock"
+                  : direction === "in"
+                    ? "Adds to this list"
+                    : "Reduces this list"
+                : "No stock change"
+              : null}
           </span>
           <div className="flex shrink-0 items-center gap-2">
             <Button
@@ -385,8 +427,8 @@ export function StoreRoomMovementDrawer({
               {direction === "out"
                 ? needsApproval
                   ? "Send for approval"
-                  : "Record take-out"
-                : "Record put-in"}
+                  : "Take out"
+                : "Put in"}
             </Button>
           </div>
         </div>
@@ -422,7 +464,9 @@ export function StoreRoomMovementDrawer({
                   const firstForDirection = STORE_ROOM_REASONS.find(
                     (candidate) => candidate.direction === option.value,
                   );
-                  if (firstForDirection) setReason(firstForDirection.value);
+                  const remembered = lastReasonFor(option.value);
+                  if (remembered) setReason(remembered);
+                  else if (firstForDirection) setReason(firstForDirection.value);
                 }}
                 className={cn(
                   "inline-flex h-9 items-center justify-center gap-2 border text-[13px] font-medium transition-colors",
@@ -450,7 +494,7 @@ export function StoreRoomMovementDrawer({
             placeholder={
               rows.length === 0
                 ? "Nothing in the store room"
-                : "Search name or barcode…"
+                : "Choose an item…"
             }
             required
             disabled={Boolean(initial?.storeItemId)}
@@ -471,7 +515,7 @@ export function StoreRoomMovementDrawer({
 
         <label className="block space-y-1.5">
           <span className="text-[11px] font-semibold tracking-[-0.02em] text-muted-foreground">
-            Why
+            Reason
           </span>
           <select
             className={dashboardInputClass()}
@@ -513,15 +557,6 @@ export function StoreRoomMovementDrawer({
             )}
           >
             {meta.hint}
-            {changesStock
-              ? linked
-                ? direction === "in"
-                  ? " This adds stock for the linked product."
-                  : " This reduces stock for the linked product."
-                : direction === "in"
-                  ? " This increases this list's count."
-                  : " This reduces this list's count."
-              : null}
           </p>
         ) : null}
 

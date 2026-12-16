@@ -12773,6 +12773,23 @@ export interface paths {
         patch: operations["updateBusiness"];
         trace?: never;
     };
+    "/api/v1/super-admin/businesses/{businessId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Permanently block a tenant. The shop is taken offline and active sessions are revoked. The shop name plus owner emails and phones are blacklisted from every public sign-up flow. Repeating the call is idempotent. A blocked tenant cannot be reactivated. */
+        post: operations["blockBusiness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/super-admin/businesses/{businessId}/users/{userId}/status": {
         parameters: {
             query?: never;
@@ -13924,6 +13941,122 @@ export interface paths {
         get: operations["purchaseHistory"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/replenishment-orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["supplierReplenishmentHistory"];
+        put?: never;
+        /** @description Generates (or re-opens) a DRAFT purchase order from the supplier's supply history and current branch stock. Nothing is sent. Creates a new order only when no draft generated order is waiting for this supplier and branch. */
+        post: operations["generateSupplierReplenishmentOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/replenishment-orders/{purchaseOrderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSupplierReplenishmentOrder"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/replenishment-orders/{purchaseOrderId}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addSupplierReplenishmentLine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/replenishment-orders/{purchaseOrderId}/lines/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["deleteSupplierReplenishmentLine"];
+        options?: never;
+        head?: never;
+        patch: operations["updateSupplierReplenishmentLine"];
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/replenishment-orders/{purchaseOrderId}/discard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Cancels a generated draft so a fresh one can be generated later. */
+        post: operations["discardSupplierReplenishmentDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/replenishment-orders/{purchaseOrderId}/print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Sends a receipt-style order slip to one cashier till. The slip is built from the saved order (supplier, PO number, every product with quantity and unit price, and the total) and records a printed event. */
+        post: operations["printSupplierReplenishmentOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/suppliers/{supplierId}/replenishment-orders/{purchaseOrderId}/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Records that the reviewed order was downloaded, shared on WhatsApp or sent to the supplier (the send itself uses the Path A send endpoint). */
+        post: operations["recordSupplierReplenishmentActivity"];
         delete?: never;
         options?: never;
         head?: never;
@@ -23129,6 +23262,8 @@ export interface components {
             isClearance?: boolean;
             unitType?: string;
             parentName?: string;
+            /** @description Shelf word for one pack (carton, crate, tray, bunch). Null when the row is not named as a pack. */
+            packagingUnitName?: string | null;
         };
         PutPosDraftLineRequest: {
             quantity: number;
@@ -23774,6 +23909,8 @@ export interface components {
             ownerEmail?: string;
             tenantStatus?: string;
             subscriptionBillingStatus?: string;
+            /** Format: date-time */
+            blockedAt?: string;
         };
         CashierDrawoutAccessResponse: {
             scope?: string;
@@ -23938,6 +24075,7 @@ export interface components {
         SuppliersAccessSettingsResponse: {
             allowSupplierWriteForStockManager?: boolean;
             allowSupplierWriteForCashier?: boolean;
+            allowSupplierOrderGenerationForCashier?: boolean;
             allowLinkProductsForStockManager?: boolean;
             allowLinkProductsForCashier?: boolean;
             allowLinkProductsForGroceryClerk?: boolean;
@@ -24369,6 +24507,8 @@ export interface components {
             /** Format: date-time */
             deletedAt?: string;
             defaultMarkupPct?: number;
+            /** @description Shop department. Null means every department. */
+            itemTypeId?: string;
         };
         CreateSupplierPortalInviteResponse: {
             inviteId?: string;
@@ -26063,6 +26203,7 @@ export interface components {
             stockEffect?: string;
             status?: string;
             quantity?: number;
+            value?: number;
             note?: string;
             movementId?: string;
             /** Format: int32 */
@@ -26116,12 +26257,30 @@ export interface components {
             /** Format: date */
             expiryDate?: string;
             buyingPrice?: number;
+            minStockLevel?: number;
+            reorderLevel?: number;
+            /** Format: date */
+            earliestExpiryDate?: string;
+            lowStock?: boolean;
+            stockValue?: number;
             inventoryQuantity?: number;
             inventoryItemName?: string;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
             updatedAt?: string;
+        };
+        StoreRoomActivitySummary: {
+            /** Format: int32 */
+            total?: number;
+            /** Format: int32 */
+            takeOuts?: number;
+            /** Format: int32 */
+            putIns?: number;
+            stockLossQuantity?: number;
+            stockLossValue?: number;
+            /** Format: int32 */
+            pending?: number;
         };
         CreateSalaryRequest: {
             amount: number;
@@ -31725,6 +31884,8 @@ export interface components {
             kopokopoExternalRecipientUrl?: string;
             defaultMarkupPct?: number;
             clearDefaultMarkup?: boolean;
+            /** @description Shop department. Blank clears it. */
+            itemTypeId?: string;
         };
         PatchSupplierContactRequest: {
             name?: string;
@@ -32105,6 +32266,7 @@ export interface components {
         SuppliersAccessPatchRequest: {
             allowSupplierWriteForStockManager?: boolean;
             allowSupplierWriteForCashier?: boolean;
+            allowSupplierOrderGenerationForCashier?: boolean;
             allowLinkProductsForStockManager?: boolean;
             allowLinkProductsForCashier?: boolean;
             allowLinkProductsForGroceryClerk?: boolean;
@@ -32978,8 +33140,12 @@ export interface components {
             parentItemName?: string;
             variantName?: string;
             packageVariant?: boolean;
+            /** @description Base units in one of this SKU (30 for a tray, 1 for a single). Null when the item has no pack size. */
+            packageUnitsPerSale?: number | null;
             /** @description Catalog department (item type) of the linked item */
             itemTypeId?: string | null;
+            /** @description Merchandising category of the linked item. Null when the product has none. */
+            categoryId?: string | null;
             /** Format: int64 */
             version?: number;
             /** Format: date-time */
@@ -34198,6 +34364,7 @@ export interface components {
             name?: string;
             /** Format: int32 */
             count?: number;
+            lossValue?: number;
         };
         Facets: {
             actors?: components["schemas"]["ActorFacet"][];
@@ -34207,13 +34374,14 @@ export interface components {
             reason?: string;
             /** Format: int32 */
             count?: number;
+            lossValue?: number;
         };
         StoreRoomActivityResponse: {
             /** Format: date-time */
             from?: string;
             /** Format: date-time */
             to?: string;
-            summary?: components["schemas"]["Summary"];
+            summary?: components["schemas"]["StoreRoomActivitySummary"];
             facets?: components["schemas"]["Facets"];
             movements?: components["schemas"]["StoreRoomMovementResponse"][];
         };
@@ -38662,6 +38830,96 @@ export interface components {
             resolvedAt?: string;
             resolvedBy?: string;
         };
+        SupplierReplenishmentGenerateRequest: {
+            branchId: string;
+        };
+        SupplierReplenishmentAddLineRequest: {
+            itemId: string;
+            qtyOrdered: number;
+            unitEstimatedCost: number;
+        };
+        SupplierReplenishmentUpdateLineRequest: {
+            qtyOrdered?: number;
+            unitEstimatedCost?: number;
+        };
+        PrintSupplierReplenishmentOrderRequest: {
+            targetUserIds: string[];
+        };
+        SupplierOrderActivityRequest: {
+            event: string;
+            detail?: string;
+        };
+        SupplierReplenishmentLineResponse: {
+            id?: string;
+            itemId?: string;
+            itemName?: string;
+            sku?: string;
+            unit?: string;
+            qtyOrdered?: number;
+            qtyReceived?: number;
+            unitEstimatedCost?: number;
+            lineTotal?: number;
+            stockOnHand?: number;
+            reorderLevel?: number;
+            inboundQty?: number;
+            historicalAvgQty?: number;
+            /** Format: int32 */
+            purchaseCount?: number;
+            evidence?: string;
+        };
+        SupplierReplenishmentOrderResponse: {
+            id?: string;
+            poNumber?: string;
+            supplierId?: string;
+            supplierName?: string;
+            branchId?: string;
+            branchName?: string;
+            status?: string;
+            source?: string;
+            notes?: string;
+            /** Format: date */
+            expectedDate?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            editable?: boolean;
+            total?: number;
+            /** Format: int32 */
+            lineCount?: number;
+            lines?: components["schemas"]["SupplierReplenishmentLineResponse"][];
+        };
+        SupplierReplenishmentSkipped: {
+            itemId?: string;
+            itemName?: string;
+            reason?: string;
+        };
+        SupplierReplenishmentGenerateResponse: {
+            order?: components["schemas"]["SupplierReplenishmentOrderResponse"];
+            reusedExistingDraft?: boolean;
+            message?: string;
+            /** Format: int32 */
+            consideredCount?: number;
+            /** Format: int32 */
+            lowStockCount?: number;
+            skipped?: components["schemas"]["SupplierReplenishmentSkipped"][];
+        };
+        SupplierOrderActivityResponse: {
+            event?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            actorUserId?: string;
+            detail?: string;
+        };
+        SupplierReplenishmentHistoryRow: {
+            id?: string;
+            poNumber?: string;
+            status?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            total?: number;
+            /** Format: int32 */
+            lineCount?: number;
+            activities?: components["schemas"]["SupplierOrderActivityResponse"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -39347,7 +39605,9 @@ export interface operations {
     };
     settings: {
         parameters: {
-            query?: never;
+            query?: {
+                branchId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -39367,7 +39627,9 @@ export interface operations {
     };
     updateSettings: {
         parameters: {
-            query?: never;
+            query?: {
+                branchId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -46687,6 +46949,7 @@ export interface operations {
                 createdBy?: string;
                 direction?: string;
                 status?: string;
+                branchId?: string;
             };
             header?: never;
             path?: never;
@@ -46708,7 +46971,9 @@ export interface operations {
     record: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -62116,6 +62381,28 @@ export interface operations {
             };
         };
     };
+    blockBusiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                businessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["BusinessResponse"];
+                };
+            };
+        };
+    };
     updateUserStatus: {
         parameters: {
             query?: never;
@@ -62285,7 +62572,9 @@ export interface operations {
     };
     delete_6: {
         parameters: {
-            query?: never;
+            query?: {
+                branchId?: string;
+            };
             header?: never;
             path: {
                 id: string;
@@ -64772,6 +65061,233 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SupplierPurchaseHistoryResponse"];
+                };
+            };
+        };
+    };
+    supplierReplenishmentHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierReplenishmentHistoryRow"][];
+                };
+            };
+        };
+    };
+    generateSupplierReplenishmentOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierReplenishmentGenerateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierReplenishmentGenerateResponse"];
+                };
+            };
+        };
+    };
+    getSupplierReplenishmentOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                purchaseOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierReplenishmentOrderResponse"];
+                };
+            };
+        };
+    };
+    addSupplierReplenishmentLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                purchaseOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierReplenishmentAddLineRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierReplenishmentOrderResponse"];
+                };
+            };
+        };
+    };
+    deleteSupplierReplenishmentLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                purchaseOrderId: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierReplenishmentOrderResponse"];
+                };
+            };
+        };
+    };
+    updateSupplierReplenishmentLine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                purchaseOrderId: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierReplenishmentUpdateLineRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierReplenishmentOrderResponse"];
+                };
+            };
+        };
+    };
+    discardSupplierReplenishmentDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                purchaseOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierReplenishmentOrderResponse"];
+                };
+            };
+        };
+    };
+    printSupplierReplenishmentOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                purchaseOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrintSupplierReplenishmentOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DispatchTillPrintResponse"];
+                };
+            };
+        };
+    };
+    recordSupplierReplenishmentActivity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                supplierId: string;
+                purchaseOrderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierOrderActivityRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplierOrderActivityResponse"];
                 };
             };
         };

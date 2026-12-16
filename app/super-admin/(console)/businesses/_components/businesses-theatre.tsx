@@ -1,31 +1,41 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Bell,
   BellRing,
+  Building2,
+  ChevronLeft,
   ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
   ExternalLink,
+  Headset,
   Info,
+  Mail,
   MessageCircle,
+  Moon,
+  Plus,
+  RefreshCw,
   Search,
+  Sparkles,
+  Sun,
+  TriangleAlert,
+  Wifi,
   X,
 } from "lucide-react";
 
 import {
-  dashboardInputClass,
-  dashboardSelectClass,
-} from "@/components/dashboard-page-ui";
-import { Button } from "@/components/ui/button";
-import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { slugDerivedShopUrl } from "@/lib/config";
+import { APP_ROUTES, slugDerivedShopUrl } from "@/lib/config";
 import {
   SA_DEVICE_KIND_LABEL,
   SA_DEVICE_KIND_ORDER,
@@ -50,11 +60,14 @@ import {
   isNewTenant,
   isSuspendedTenant,
   liveModeOf,
+  paginationItems,
   presenceOf,
+  TENANT_PAGE_SIZE,
   whatsappHref,
   type LiveMode,
 } from "./tenant-filters";
 import { printerStatusOf } from "./printer-status";
+import styles from "./businesses-theatre.module.css";
 
 export type BusinessesPanel =
   | { kind: "create" }
@@ -63,21 +76,31 @@ export type BusinessesPanel =
 /** A tenant that came online while this page was open. */
 export type TenantArrival = { id: string; name: string; at: number };
 
+type Theme = "dark" | "light";
+
+const THEME_KEY = "kiosk.tenants.theme.v1";
+
 /** Terracotta is the one attention colour: stuck signups and a stale feed. */
-const ATTENTION = "text-[#A55237]";
+const ATTENTION = "text-[var(--tb-warn-text)]";
 
 const ICON_BUTTON =
-  "inline-flex size-9 shrink-0 items-center justify-center rounded-[2px] text-muted-foreground transition-colors duration-200 hover:bg-foreground/[0.06] hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 @4xl:size-7";
+  "inline-flex size-9 shrink-0 items-center justify-center rounded-lg text-[var(--tb-muted)] transition-colors duration-200 hover:bg-[var(--tb-hover)] hover:text-[var(--tb-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)] @5xl:size-8";
 
 /**
  * Keeps the optional row icons (WhatsApp, shop, bell) in the same column on
  * every wide row, so a missing one leaves a gap instead of shifting the rest.
  */
-const ICON_SLOT = "hidden size-7 shrink-0 @4xl:block";
+const ICON_SLOT = "hidden size-8 shrink-0 @5xl:block";
 
-/** Checkbox | tenant | owner | plan | live | joined | devices | printer | actions */
+/** Checkbox | tenant | owner | live | account | activity | actions */
 const WIDE_COLUMNS =
-  "@4xl:grid-cols-[1.5rem_minmax(0,1.7fr)_minmax(0,1.35fr)_4.5rem_minmax(0,1.3fr)_4.5rem_minmax(0,1.2fr)_minmax(0,1.1fr)_auto]";
+  "@5xl:grid-cols-[1.25rem_minmax(0,1.75fr)_minmax(0,1.35fr)_minmax(0,1fr)_minmax(0,0.95fr)_minmax(0,1.25fr)_auto]";
+
+const FIELD_CONTROL =
+  "h-10 rounded-lg border border-[var(--tb-line-2)] bg-[var(--tb-panel)] px-3 text-[13px] text-[var(--tb-ink)] outline-none transition-colors placeholder:text-[var(--tb-muted-2)] focus:border-[var(--tb-accent)] focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-soft)] lg:h-9";
+
+const OUTLINE_BUTTON =
+  "inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-[var(--tb-line-3)] bg-[var(--tb-panel)] px-3 text-[11.5px] font-bold text-[var(--tb-ink-soft)] transition-colors hover:border-[var(--tb-accent)] hover:text-[var(--tb-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)] disabled:pointer-events-none disabled:opacity-50";
 
 /** Window the device summary covers; matches the API default. */
 export const DEVICE_SUMMARY_DAYS = 30;
@@ -99,7 +122,10 @@ function PrinterState({
 }) {
   if (!loaded) {
     return (
-      <span className="text-[11px] text-muted-foreground" aria-label="Printers not loaded">
+      <span
+        className="text-[11px] text-[var(--tb-muted-2)]"
+        aria-label="Printers not loaded"
+      >
         —
       </span>
     );
@@ -112,12 +138,12 @@ function PrinterState({
         status.tone === "attention"
           ? cn(ATTENTION, "font-semibold")
           : status.tone === "ok"
-            ? "text-foreground/80"
-            : "text-muted-foreground",
+            ? "text-[var(--tb-ink-soft)]"
+            : "text-[var(--tb-muted-2)]",
       )}
       title={status.title}
     >
-      <span className="@4xl:hidden">Printer: </span>
+      <span className="@5xl:hidden">Printer: </span>
       {status.label}
     </span>
   );
@@ -132,7 +158,10 @@ function DeviceMix({
 }) {
   if (!loaded) {
     return (
-      <span className="text-[11px] text-muted-foreground" aria-label="Devices not loaded">
+      <span
+        className="text-[11px] text-[var(--tb-muted-2)]"
+        aria-label="Devices not loaded"
+      >
         —
       </span>
     );
@@ -143,7 +172,7 @@ function DeviceMix({
   });
   if (parts.length === 0) {
     return (
-      <span className="text-[11px] text-muted-foreground">
+      <span className="text-[11px] text-[var(--tb-muted-2)]">
         No sign-ins in {DEVICE_SUMMARY_DAYS} days
       </span>
     );
@@ -151,7 +180,7 @@ function DeviceMix({
   const text = parts.join(" · ");
   return (
     <span
-      className="min-w-0 truncate text-[11.5px] text-foreground/80"
+      className="min-w-0 truncate text-[11.5px] text-[var(--tb-ink-soft)]"
       title={`Users signed in from, last ${DEVICE_SUMMARY_DAYS} days: ${text}`}
     >
       {text}
@@ -188,11 +217,11 @@ function FilterChip({
       title={title}
       onClick={onClick}
       className={cn(
-        "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border px-2 text-[11.5px] font-semibold tracking-[-0.01em] transition-colors duration-200",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40",
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[11px] font-bold tracking-[-0.01em] transition-colors duration-200",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)]",
         active
-          ? "border-primary bg-[rgba(29,75,59,0.09)] text-primary"
-          : "border-border bg-card text-muted-foreground hover:border-foreground/25 hover:text-foreground",
+          ? "border-[var(--tb-accent)] bg-[var(--tb-accent)] text-[var(--tb-accent-ink)]"
+          : "border-[var(--tb-line-2)] bg-[var(--tb-panel)] text-[var(--tb-muted-3)] hover:border-[var(--tb-accent)] hover:text-[var(--tb-ink)]",
       )}
     >
       {children}
@@ -203,7 +232,7 @@ function FilterChip({
 /** A count, or a dash while it is not known yet. */
 function ChipCount({ value }: { value: number | null }) {
   return (
-    <span className="font-mono text-[10.5px] font-medium tabular-nums opacity-70">
+    <span className="font-heading text-[11px] font-semibold tabular-nums opacity-60">
       {value ?? "–"}
     </span>
   );
@@ -219,10 +248,10 @@ function StateTag({
   return (
     <span
       className={cn(
-        "shrink-0 whitespace-nowrap rounded-[2px] border px-1 py-px text-[10px] font-semibold leading-none",
+        "shrink-0 whitespace-nowrap rounded-full border px-2 py-0.5 text-[9.5px] font-bold uppercase leading-none tracking-[0.06em]",
         attention
-          ? "border-[rgba(165,82,55,0.4)] text-[#A55237]"
-          : "border-border text-muted-foreground",
+          ? "border-[var(--tb-warn-line)] bg-[var(--tb-warn-bg)] text-[var(--tb-warn-text)]"
+          : "border-[var(--tb-line-2)] bg-[var(--tb-cell)] text-[var(--tb-muted-3)]",
       )}
     >
       {children}
@@ -254,7 +283,7 @@ function Sparkline({ values }: { values: number[] }) {
       width={width}
       height={height}
       viewBox={`0 0 ${width} ${height}`}
-      className="shrink-0 text-primary"
+      className="shrink-0 text-[var(--tb-good)]"
       role="img"
       aria-label={`Online tenants since you opened this page: ${values[0]} to ${values[values.length - 1]}`}
     >
@@ -262,7 +291,7 @@ function Sparkline({ values }: { values: number[] }) {
         points={points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")}
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.25"
+        strokeWidth="1.5"
         strokeLinecap="round"
         strokeLinejoin="round"
         opacity="0.7"
@@ -273,35 +302,42 @@ function Sparkline({ values }: { values: number[] }) {
 }
 
 function PulseTile({
-  position,
+  icon,
   label,
   value,
   sub,
   active,
-  attention = false,
-  dot = false,
+  accent = "neutral",
+  progress,
   title,
   onClick,
   children,
 }: {
-  position: 0 | 1 | 2 | 3;
+  icon: ReactNode;
   label: string;
   value: string;
   sub: string;
   active: boolean;
-  attention?: boolean;
-  dot?: boolean;
+  accent?: "accent" | "neutral" | "warn" | "bad";
+  progress?: number;
   title: string;
   onClick: () => void;
   children?: ReactNode;
 }) {
-  // Two columns on narrow containers, four once the strip has room.
-  const borders = [
-    "border-r border-b @2xl:border-b-0",
-    "border-b @2xl:border-r @2xl:border-b-0",
-    "border-r",
-    "",
-  ][position];
+  const tone =
+    accent === "accent"
+      ? "text-[var(--tb-good)]"
+      : accent === "warn"
+        ? "text-[var(--tb-warn-text)]"
+        : accent === "bad"
+          ? "text-[var(--tb-bad-text)]"
+          : "text-[var(--tb-ink-strong)]";
+  const line =
+    accent === "warn"
+      ? "linear-gradient(90deg, transparent, var(--tb-warn), transparent)"
+      : accent === "bad"
+        ? "linear-gradient(90deg, transparent, var(--tb-bad), transparent)"
+        : "linear-gradient(90deg, transparent, var(--tb-accent), transparent)";
 
   return (
     <button
@@ -310,44 +346,68 @@ function PulseTile({
       title={title}
       onClick={onClick}
       className={cn(
-        "relative flex min-w-0 flex-col items-start px-3.5 py-3 text-left transition-colors duration-200 @2xl:px-4",
-        "border-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary/40",
-        borders,
-        active ? "bg-[rgba(29,75,59,0.07)]" : "hover:bg-foreground/[0.025]",
+        "relative flex min-w-0 flex-col overflow-hidden rounded-xl border px-3.5 py-3 text-left transition-[background-color,border-color,transform] duration-200",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)]",
+        active
+          ? "border-[var(--tb-accent-line)] bg-[var(--tb-accent-soft)]"
+          : "border-[var(--tb-line-strong)] bg-[var(--tb-panel)] hover:border-[var(--tb-line-3)] hover:bg-[var(--tb-hover)]",
       )}
     >
       <span
         aria-hidden
-        className={cn(
-          "absolute inset-x-0 top-0 h-0.5 bg-primary transition-opacity duration-200",
-          active ? "opacity-100" : "opacity-0",
-        )}
+        className="absolute inset-x-0 top-0 h-px"
+        style={{ background: line }}
       />
-      <span className="flex w-full items-end justify-between gap-2">
+      <span className="flex w-full items-start justify-between gap-3">
         <span
           className={cn(
-            "font-mono text-[26px] font-medium leading-none tracking-[-0.04em] tabular-nums",
-            attention && value !== "0" && value !== "—"
-              ? ATTENTION
-              : "text-foreground",
+            "flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.16em]",
+            "text-[var(--tb-muted-2)]",
           )}
         >
-          {value}
+          <span
+            className={cn(
+              accent === "neutral"
+                ? "text-[var(--tb-muted)]"
+                : tone,
+            )}
+          >
+            {icon}
+          </span>
+          {label}
         </span>
         {children}
       </span>
-      <span className="mt-2 flex items-center gap-1.5 text-[12.5px] font-semibold tracking-[-0.01em] text-foreground">
-        {dot ? (
-          <span
-            aria-hidden
-            className="size-1.5 shrink-0 rounded-full bg-primary"
-          />
-        ) : null}
-        {label}
+      <span
+        className={cn(
+          "mt-1.5 truncate text-[22px] font-black leading-none tracking-[-0.03em] tabular-nums sm:text-[25px]",
+          tone,
+        )}
+      >
+        {value}
       </span>
-      <span className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+      <span className="mt-1 truncate text-[10.5px] text-[var(--tb-muted-2)]">
         {sub}
       </span>
+      {progress != null ? (
+        <span
+          className="mt-2 block h-1 overflow-hidden rounded-full bg-[var(--tb-line)]"
+          aria-hidden
+        >
+          <span
+            className={cn("block h-full rounded-full", styles.barGrow)}
+            style={{
+              width: `${Math.min(100, Math.max(0, progress))}%`,
+              backgroundColor:
+                accent === "warn"
+                  ? "var(--tb-warn)"
+                  : accent === "bad"
+                    ? "var(--tb-bad)"
+                    : "var(--tb-accent)",
+            }}
+          />
+        </span>
+      ) : null}
     </button>
   );
 }
@@ -398,19 +458,23 @@ function LivePulse({
     onFiltersChange({ presence: filters.presence === value ? "all" : value });
   const toggleStatus = (value: StatusFilter) =>
     onFiltersChange({ status: filters.status === value ? "all" : value });
+  const share = (value: number) =>
+    loading || mode === "unknown" || counts.all <= 0
+      ? undefined
+      : (value / counts.all) * 100;
 
   return (
-    <section
-      aria-label="Live tenants"
-      className="overflow-hidden rounded-[2px] border border-border bg-card"
-    >
-      <div className="grid grid-cols-2 @2xl:grid-cols-4">
+    <section aria-label="Live tenants" className="flex flex-col gap-2">
+      <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
         <PulseTile
-          position={0}
+          icon={<Wifi className="size-4" aria-hidden />}
           label="Online now"
           value={showLive(online)}
           sub={onlineSub}
-          dot={mode !== "unknown" && online > 0}
+          accent={
+            mode === "unknown" || online === 0 ? "neutral" : "accent"
+          }
+          progress={mode === "support" ? undefined : share(counts.online)}
           active={filters.presence === "online"}
           title="Tenants with the app, till or dashboard open right now"
           onClick={() => togglePresence("online")}
@@ -418,29 +482,34 @@ function LivePulse({
           <Sparkline values={series} />
         </PulseTile>
         <PulseTile
-          position={1}
+          icon={<Headset className="size-4" aria-hidden />}
           label="On support"
           value={showLive(counts.support)}
           sub="in the support chat"
+          accent="neutral"
+          progress={share(counts.support)}
           active={filters.presence === "support"}
           title="Online tenants who have the support chat open"
           onClick={() => togglePresence("support")}
         />
         <PulseTile
-          position={2}
+          icon={<TriangleAlert className="size-4" aria-hidden />}
           label="Stuck signups"
           value={show(counts.stuck)}
           sub="not set up yet"
-          attention
+          accent={counts.stuck > 0 ? "warn" : "neutral"}
+          progress={share(counts.stuck)}
           active={filters.status === "stuck"}
           title="Tenants who signed up but have not finished setting up"
           onClick={() => toggleStatus("stuck")}
         />
         <PulseTile
-          position={3}
+          icon={<Sparkles className="size-4" aria-hidden />}
           label="New this week"
           value={show(counts.fresh)}
           sub={`joined in ${NEW_TENANT_DAYS} days`}
+          accent={counts.fresh > 0 ? "accent" : "neutral"}
+          progress={share(counts.fresh)}
           active={filters.status === "new"}
           title={`Tenants created in the last ${NEW_TENANT_DAYS} days`}
           onClick={() => toggleStatus("new")}
@@ -450,7 +519,7 @@ function LivePulse({
       {mode === "support" && !loading ? (
         <p
           role="note"
-          className="flex items-start gap-1.5 border-t border-border px-3.5 py-2 text-[11.5px] leading-snug text-muted-foreground"
+          className="flex items-start gap-1.5 rounded-lg border border-[var(--tb-line-2)] bg-[var(--tb-panel)] px-3 py-2 text-[11px] leading-snug text-[var(--tb-muted-2)]"
         >
           <Info className="mt-px size-3.5 shrink-0" aria-hidden />
           <span>
@@ -462,11 +531,14 @@ function LivePulse({
       ) : null}
 
       {arrivals.length > 0 ? (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border px-3.5 py-2 text-[11.5px]">
-          <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-[var(--tb-accent-line)] bg-[var(--tb-accent-soft)] px-3 py-2 text-[11px]">
+          <span className="inline-flex items-center gap-1.5 font-bold uppercase tracking-[0.14em] text-[var(--tb-good)]">
             <span
               aria-hidden
-              className="size-1.5 rounded-full bg-primary"
+              className={cn(
+                "size-1.5 rounded-full bg-[var(--tb-accent)]",
+                styles.liveDot,
+              )}
             />
             Just in
           </span>
@@ -475,15 +547,15 @@ function LivePulse({
               key={arrival.id}
               type="button"
               onClick={() => onOpenTenant(arrival.id)}
-              className="inline-flex items-baseline gap-1.5 rounded-[2px] text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="inline-flex items-baseline gap-1.5 rounded-sm text-[var(--tb-ink)] underline-offset-2 hover:text-[var(--tb-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)]"
             >
-              {arrival.name}
-              <span className="text-[10.5px] text-muted-foreground">
+              <span className="font-semibold">{arrival.name}</span>
+              <span className="text-[10px] tabular-nums text-[var(--tb-muted-2)]">
                 {formatAgo(arrival.at, now)}
               </span>
             </button>
           ))}
-        </p>
+        </div>
       ) : null}
     </section>
   );
@@ -499,7 +571,19 @@ function LiveClock({ at, failed }: { at: number | null; failed: boolean }) {
 
   if (at === null) {
     return (
-      <span className={failed ? ATTENTION : undefined}>
+      <span
+        className={cn(
+          "inline-flex items-center gap-1.5 whitespace-nowrap text-[11px]",
+          failed ? ATTENTION : "text-[var(--tb-muted-2)]",
+        )}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            "size-1.5 rounded-full",
+            failed ? "bg-[var(--tb-warn)]" : "bg-[var(--tb-faint)]",
+          )}
+        />
         {failed ? "Live status unavailable" : "Checking live status…"}
       </span>
     );
@@ -507,7 +591,21 @@ function LiveClock({ at, failed }: { at: number | null; failed: boolean }) {
   const seconds = Math.max(0, Math.round((tick - at) / 1000));
   const stale = failed || seconds > 35;
   return (
-    <span className={stale ? ATTENTION : undefined}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 whitespace-nowrap text-[11px]",
+        stale ? ATTENTION : "text-[var(--tb-muted-2)]",
+      )}
+    >
+      <span
+        aria-hidden
+        className={cn(
+          "size-1.5 rounded-full",
+          stale
+            ? "bg-[var(--tb-warn)]"
+            : cn("bg-[var(--tb-accent)]", styles.liveDot),
+        )}
+      />
       {stale ? "Live feed paused" : "Live"} · updated{" "}
       {seconds < 5 ? "just now" : `${seconds}s ago`}
     </span>
@@ -525,15 +623,15 @@ function LiveStatus({
 }) {
   if (live.online) {
     return (
-      <span className="inline-flex min-w-0 items-center gap-1.5 text-[12px]">
+      <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px]">
         <span
           aria-hidden
-          className="size-2 shrink-0 rounded-full bg-primary shadow-[0_0_0_3px_rgba(29,75,59,0.16)]"
+          className="size-1.5 shrink-0 rounded-full bg-[var(--tb-accent)]"
         />
-        <span className="font-semibold text-primary">Online</span>
+        <span className="font-bold text-[var(--tb-good)]">Online</span>
         {live.sessions > 0 ? (
           <span
-            className="font-mono text-[10.5px] tabular-nums text-muted-foreground"
+            className="font-mono text-[10px] tabular-nums text-[var(--tb-muted-2)]"
             title={`${live.sessions} open ${live.sessions === 1 ? "connection" : "connections"} (tabs, tills, apps)`}
           >
             {live.sessions} live
@@ -546,7 +644,7 @@ function LiveStatus({
   if (mode === "unknown") {
     return (
       <span
-        className="text-[12px] text-muted-foreground"
+        className="text-[12px] text-[var(--tb-muted-2)]"
         title="Live status is unavailable right now"
       >
         —
@@ -555,7 +653,7 @@ function LiveStatus({
   }
   return (
     <span
-      className="inline-flex items-center gap-1.5 text-[12px] text-muted-foreground"
+      className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-[var(--tb-muted-2)]"
       title={
         live.lastSeenAt
           ? new Date(live.lastSeenAt).toLocaleString("en-KE")
@@ -564,7 +662,7 @@ function LiveStatus({
     >
       <span
         aria-hidden
-        className="size-2 shrink-0 rounded-full border border-foreground/30"
+        className="size-1.5 shrink-0 rounded-full border border-[var(--tb-faint-2)]"
       />
       {live.lastSeenAt
         ? `Seen ${formatAgo(live.lastSeenAt, now)}`
@@ -577,12 +675,12 @@ function LiveStatus({
 
 function TenantMark({ name, online }: { name: string; online: boolean }) {
   return (
-    <span className="relative inline-grid size-8 shrink-0 place-items-center rounded-[2px] border border-border bg-muted text-[11px] font-semibold tracking-[-0.02em] text-foreground/70">
+    <span className="relative inline-grid size-9 shrink-0 place-items-center rounded-lg border border-[var(--tb-line-2)] bg-[var(--tb-cell-2)] text-[11.5px] font-bold tracking-[-0.02em] text-[var(--tb-ink-soft)]">
       {initialsOf(name)}
       {online ? (
         <span
           aria-hidden
-          className="absolute -bottom-[3px] -right-[3px] size-[9px] rounded-full border-2 border-card bg-primary"
+          className="absolute -bottom-[3px] -right-[3px] size-[9px] rounded-full border-2 border-[var(--tb-panel)] bg-[var(--tb-accent)]"
         />
       ) : null}
     </span>
@@ -591,13 +689,13 @@ function TenantMark({ name, online }: { name: string; online: boolean }) {
 
 function SkeletonRows() {
   return (
-    <ul aria-hidden className="divide-y divide-border">
+    <ul aria-hidden className="divide-y divide-[var(--tb-line)]">
       {Array.from({ length: 6 }, (_, index) => (
-        <li key={index} className="flex items-center gap-3 px-3 py-3">
-          <span className="size-8 shrink-0 rounded-[2px] bg-foreground/[0.06] motion-safe:animate-pulse" />
-          <span className="flex-1 space-y-1.5">
-            <span className="block h-3 w-1/3 rounded-[2px] bg-foreground/[0.06] motion-safe:animate-pulse" />
-            <span className="block h-2.5 w-1/2 rounded-[2px] bg-foreground/[0.04] motion-safe:animate-pulse" />
+        <li key={index} className="flex items-center gap-3 px-4 py-3.5">
+          <span className="size-9 shrink-0 rounded-lg bg-[var(--tb-line)] motion-safe:animate-pulse" />
+          <span className="flex-1 space-y-2">
+            <span className="block h-3 w-1/3 rounded-full bg-[var(--tb-line)] motion-safe:animate-pulse" />
+            <span className="block h-2.5 w-1/2 rounded-full bg-[var(--tb-line)] motion-safe:animate-pulse" />
           </span>
         </li>
       ))}
@@ -645,22 +743,27 @@ function EmptyState({
             : "Try another search, or clear the filters.";
 
   return (
-    <div className="flex flex-col items-center gap-2 px-4 py-14 text-center">
-      <p className="font-serif text-[24px] font-normal leading-tight tracking-[-0.01em] text-foreground">
+    <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+      <span
+        aria-hidden
+        className="grid size-11 place-items-center rounded-full border border-[var(--tb-line-2)] bg-[var(--tb-cell)] text-[var(--tb-muted-2)]"
+      >
+        <Building2 className="size-5" />
+      </span>
+      <p className="font-heading text-[19px] font-semibold leading-tight tracking-[-0.02em] text-[var(--tb-ink-strong)]">
         {title}
       </p>
-      <p className="max-w-[46ch] text-[12px] leading-relaxed text-muted-foreground">
+      <p className="max-w-[46ch] text-[12px] leading-relaxed text-[var(--tb-muted-2)]">
         {hint}
       </p>
       {totalCount > 0 && !filtersAreDefault(filters) ? (
-        <Button
+        <button
           type="button"
-          variant="outline"
-          className="mt-1 h-8 rounded-[2px]"
+          className={cn(OUTLINE_BUTTON, "mt-1")}
           onClick={onReset}
         >
           Clear filters
-        </Button>
+        </button>
       ) : null}
     </div>
   );
@@ -726,18 +829,17 @@ function TenantRow({
       <div
         className={cn(
           // Phone: one column. Tablet: tenant and owner on the left, live and
-          // actions on the right. Desktop: a seven-column table row.
-          "group relative grid grid-cols-[1.5rem_minmax(0,1fr)] items-start gap-x-2.5 gap-y-1.5 px-3 py-3 transition-colors duration-200",
-          "@2xl:grid-cols-[1.5rem_minmax(0,1.25fr)_minmax(0,1fr)] @2xl:gap-x-3 @2xl:gap-y-1 @2xl:py-2.5",
+          // actions on the right. Desktop: a compact roster row.
+          "group relative grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-3 gap-y-2 px-4 py-3.5 transition-colors duration-200",
+          "@2xl:grid-cols-[1.25rem_minmax(0,1.35fr)_minmax(0,0.85fr)] @2xl:gap-y-1.5 @2xl:py-3",
           WIDE_COLUMNS,
-          "@4xl:items-center @4xl:gap-y-0",
+          "@5xl:items-center @5xl:gap-y-0 @5xl:py-3",
+          arrived && styles.rowFlash,
           active
-            ? "bg-[rgba(29,75,59,0.075)]"
-            : arrived
-              ? "bg-[rgba(29,75,59,0.055)]"
-              : checked
-                ? "bg-[rgba(29,75,59,0.035)]"
-                : "hover:bg-foreground/[0.02]",
+            ? "bg-[var(--tb-accent-soft)]"
+            : checked
+              ? "bg-[var(--tb-cell)]"
+              : "hover:bg-[var(--tb-hover)]",
         )}
         onClick={(event) => {
           // Anywhere on the row opens the tenant, except its own controls.
@@ -747,61 +849,61 @@ function TenantRow({
           onOpen();
         }}
       >
-        {arrived ? (
-          <span
-            aria-hidden
-            className="absolute inset-y-0 left-0 w-0.5 bg-primary"
-          />
-        ) : null}
 
-        <label className="flex h-8 items-center justify-center @2xl:col-start-1 @2xl:row-span-2 @2xl:row-start-1 @4xl:col-auto @4xl:row-auto @4xl:row-span-1">
+        <label className="flex h-9 items-center justify-center @2xl:col-start-1 @2xl:row-span-2 @2xl:row-start-1 @5xl:col-auto @5xl:row-auto @5xl:row-span-1">
           <input
             type="checkbox"
-            className="size-3.5 accent-primary"
+            className="size-4 [accent-color:var(--tb-accent)]"
             checked={checked}
             onChange={(event) => onToggleChecked(event.target.checked)}
             aria-label={`Select ${row.name}`}
           />
         </label>
 
-        <div className="col-start-2 flex min-w-0 items-center gap-2.5 @2xl:row-start-1 @4xl:col-auto @4xl:row-auto">
+        <div className="col-start-2 flex min-w-0 items-center gap-3 @2xl:row-start-1 @5xl:col-auto @5xl:row-auto">
           <TenantMark name={row.name} online={live.online} />
           <div className="min-w-0">
             <button
               type="button"
               onClick={onOpen}
               title={row.name}
-              className="block max-w-full truncate rounded-[2px] text-left text-[13.5px] font-semibold tracking-[-0.015em] text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="block max-w-full truncate rounded-lg text-left text-[13.5px] font-bold tracking-[-0.02em] text-[var(--tb-ink)] transition-colors hover:text-[var(--tb-accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)] sm:text-[14px]"
             >
               {row.name}
             </button>
-            <p className="mt-0.5 flex min-w-0 flex-nowrap items-center gap-x-1.5">
+            <p className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
               <span
-                className="min-w-0 truncate font-mono text-[10.5px] text-muted-foreground"
+                className="min-w-0 truncate font-mono text-[10.5px] text-[var(--tb-muted-2)]"
                 title={row.slug}
               >
                 {row.slug}
               </span>
-              {!row.active ? <StateTag>Inactive</StateTag> : null}
-              {suspended ? <StateTag attention>Suspended</StateTag> : null}
+              {row.blockedAt ? (
+                <StateTag attention>Blocked</StateTag>
+              ) : !row.active ? (
+                <StateTag>Inactive</StateTag>
+              ) : null}
+              {!row.blockedAt && suspended ? (
+                <StateTag attention>Suspended</StateTag>
+              ) : null}
               {stuck ? <StateTag attention>Stuck</StateTag> : null}
               {fresh ? <StateTag>New</StateTag> : null}
             </p>
           </div>
         </div>
 
-        <div className="col-start-2 min-w-0 @2xl:row-start-2 @4xl:col-auto @4xl:row-auto">
+        <div className="col-start-2 min-w-0 @2xl:row-start-2 @5xl:col-auto @5xl:row-auto">
           {ownerPrimary ? (
             <>
               <p
-                className="truncate text-[12.5px] text-foreground"
+                className="truncate text-[12.5px] font-semibold text-[var(--tb-ink)]"
                 title={ownerPrimary}
               >
                 {ownerPrimary}
               </p>
               {ownerSubEmail || ownerPhone ? (
                 // The email gives way first; a phone number is never cut short.
-                <p className="flex min-w-0 items-baseline gap-1.5 text-[11px] text-muted-foreground">
+                <p className="mt-0.5 flex min-w-0 items-baseline gap-1.5 text-[11px] text-[var(--tb-muted-2)]">
                   {ownerSubEmail ? (
                     <span className="min-w-0 truncate" title={ownerSubEmail}>
                       {ownerSubEmail}
@@ -819,50 +921,73 @@ function TenantRow({
               ) : null}
             </>
           ) : ownerPhone ? (
-            <p className="truncate text-[12.5px] text-foreground">
+            <p className="truncate text-[12.5px] font-semibold text-[var(--tb-ink)]">
               {ownerPhone}
             </p>
           ) : (
-            <p className="text-[12px] text-muted-foreground">
+            <p className="text-[12px] text-[var(--tb-muted-2)]">
               No owner linked
             </p>
           )}
         </div>
 
-        <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 @2xl:col-start-3 @2xl:row-start-1 @2xl:self-center @4xl:contents">
-          <span className="text-[12px] capitalize text-foreground/80">
-            {row.subscriptionTier}
-          </span>
-          {/* Live leads on narrow rows; on the table it sits after the plan. */}
-          <span className="order-first min-w-0 @4xl:order-none">
+        <div className="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 @2xl:col-start-3 @2xl:row-start-1 @2xl:flex-col @2xl:items-start @2xl:gap-y-1 @5xl:contents">
+          <span className="flex min-w-0 items-center">
             <LiveStatus live={live} now={now} mode={mode} />
           </span>
-          <span
-            className="font-mono text-[11px] tabular-nums text-muted-foreground"
-            title={
-              Number.isNaN(created)
-                ? undefined
-                : new Date(created).toLocaleString("en-KE")
-            }
-          >
-            <span className="@4xl:hidden">Joined </span>
-            {formatAgo(created, now)}
+          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--tb-muted-2)] @5xl:hidden">
+            <span className="capitalize">{row.subscriptionTier}</span>
+            <span aria-hidden>·</span>
+            <span
+              title={
+                Number.isNaN(created)
+                  ? undefined
+                  : new Date(created).toLocaleString("en-KE")
+              }
+            >
+              Joined {formatAgo(created, now)}
+            </span>
+            <span aria-hidden>·</span>
+            <span className="inline-flex min-w-0">
+              <DeviceMix summary={devices} loaded={devicesLoaded} />
+            </span>
+            <span aria-hidden>·</span>
+            <span className="inline-flex min-w-0">
+              <PrinterState
+                summary={printer}
+                loaded={printersLoaded}
+                now={now}
+              />
+            </span>
           </span>
-          <span className="flex min-w-0">
+          <div className="hidden min-w-0 flex-col gap-1 @5xl:flex">
+            <span className="text-[11.5px] font-semibold capitalize text-[var(--tb-ink-soft)]">
+              {row.subscriptionTier}
+            </span>
+            <span
+              className="font-mono text-[10.5px] tabular-nums text-[var(--tb-muted-2)]"
+              title={
+                Number.isNaN(created)
+                  ? undefined
+                  : new Date(created).toLocaleString("en-KE")
+              }
+            >
+              Joined {formatAgo(created, now)}
+            </span>
+          </div>
+          <div className="hidden min-w-0 flex-col gap-1 @5xl:flex">
             <DeviceMix summary={devices} loaded={devicesLoaded} />
-          </span>
-          <span className="flex min-w-0">
             <PrinterState summary={printer} loaded={printersLoaded} now={now} />
-          </span>
+          </div>
         </div>
 
-        <div className="col-start-2 flex items-center gap-0.5 @2xl:col-start-3 @2xl:row-start-2 @2xl:justify-end @2xl:self-center @4xl:col-auto @4xl:row-auto">
+        <div className="col-start-2 flex items-center gap-0.5 @2xl:col-start-3 @2xl:row-start-2 @2xl:justify-end @2xl:self-center @5xl:col-auto @5xl:row-auto">
           {suspended ? (
             <button
               type="button"
               disabled={activating}
               onClick={onActivate}
-              className="mr-1 inline-flex h-9 shrink-0 items-center rounded-[2px] bg-primary px-2.5 text-[12px] font-semibold text-primary-foreground transition-colors hover:bg-[#163B2E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-60 @4xl:h-7 @4xl:px-2 @4xl:text-[11px]"
+              className="mr-1 inline-flex h-8 shrink-0 items-center rounded-lg bg-[var(--tb-accent)] px-2.5 text-[11px] font-black uppercase tracking-[0.06em] text-[var(--tb-accent-ink)] transition-[filter] hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)] disabled:cursor-not-allowed disabled:opacity-60 @5xl:h-7 @5xl:px-2"
             >
               {activating ? "Activating…" : "Activate"}
             </button>
@@ -910,7 +1035,10 @@ function TenantRow({
                   : "Tell me when they come online"
               }
               onClick={onToggleWatch}
-              className={cn(ICON_BUTTON, watched && "text-primary")}
+              className={cn(
+                ICON_BUTTON,
+                watched && "text-[var(--tb-accent)]",
+              )}
             >
               {watched ? (
                 <BellRing className="size-3.5" aria-hidden />
@@ -940,11 +1068,18 @@ function TenantRow({
 /* ------------------------------------------------------------------ */
 
 export type BusinessesTheatreProps = {
-  /** Rows after search, filters and sorting. */
+  /** Rows on the current leaf after search, filters, sorting and paging. */
   rows: SaBusinessRow[];
+  /** Every tenant currently loaded, before filtering. */
   totalCount: number;
+  /** Rows after search, filters and sorting, before paging. */
+  matchedCount: number;
+  page: number;
+  pageCount: number;
+  onPageChange: (nextPage: number) => void;
   counts: SegmentCounts;
   stuckIds: ReadonlySet<string>;
+  onlineIds: string[];
   presence: PresenceIndex;
   /** When the live status was last refreshed (ms epoch), null before the first answer. */
   presenceAt: number | null;
@@ -970,16 +1105,20 @@ export type BusinessesTheatreProps = {
   onResetFilters: () => void;
   tiers: string[];
   loading: boolean;
+  refreshing: boolean;
+  onRefresh: () => void;
+  loadError: string;
+  deleteError: string;
   selectedIds: string[];
   onToggleSelected: (id: string, checked: boolean) => void;
-  onSelectVisible: (checked: boolean) => void;
+  onSelectPage: (checked: boolean) => void;
+  onSelectedIdsChange: (ids: string[]) => void;
   selected: BusinessesPanel | null;
   selectedBusiness: SaBusinessRow | null;
   onSelect: (panel: BusinessesPanel) => void;
   onClearSelection: () => void;
   modalBody: ReactNode;
   modalFooter?: ReactNode;
-  selectionBar?: ReactNode;
 };
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
@@ -989,11 +1128,132 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "name", label: "Name A–Z" },
 ];
 
+function PagerButton({
+  label,
+  onClick,
+  disabled = false,
+  active = false,
+  className,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  active?: boolean;
+  className?: string;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-current={active ? "page" : undefined}
+      title={label}
+      onClick={onClick}
+      disabled={disabled}
+      className={cn(
+        "inline-flex h-8 min-w-8 items-center justify-center rounded-md border px-1.5 text-[11.5px] font-bold tabular-nums transition-colors",
+        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)] disabled:cursor-not-allowed disabled:opacity-35",
+        active
+          ? "border-[var(--tb-accent)] bg-[var(--tb-accent)] text-[var(--tb-accent-ink)]"
+          : "border-[var(--tb-line-2)] bg-[var(--tb-cell)] text-[var(--tb-ink-soft)] hover:border-[var(--tb-accent)] hover:text-[var(--tb-accent)]",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function Pagination({
+  page,
+  pageCount,
+  onPageChange,
+}: {
+  page: number;
+  pageCount: number;
+  onPageChange: (nextPage: number) => void;
+}) {
+  if (pageCount <= 1) return null;
+  const items = paginationItems(page, pageCount);
+
+  return (
+    <nav
+      aria-label="Tenant pages"
+      className="flex flex-col gap-2.5 border-t border-[var(--tb-line-strong)] bg-[var(--tb-panel)] px-4 py-3 @2xl:flex-row @2xl:items-center @2xl:justify-between"
+    >
+      <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-[var(--tb-muted-2)] tabular-nums">
+        Page <span className="text-[var(--tb-ink-strong)]">{page}</span> of{" "}
+        {pageCount}
+      </p>
+      <div className="flex flex-wrap items-center gap-1">
+        <PagerButton
+          label="First page"
+          onClick={() => onPageChange(1)}
+          disabled={page <= 1}
+          className="hidden sm:inline-flex"
+        >
+          <ChevronsLeft className="size-3.5" aria-hidden />
+        </PagerButton>
+        <PagerButton
+          label="Previous page"
+          onClick={() => onPageChange(page - 1)}
+          disabled={page <= 1}
+        >
+          <ChevronLeft className="size-3.5" aria-hidden />
+        </PagerButton>
+
+        {items.map((item, index) =>
+          item === "ellipsis" ? (
+            <span
+              key={`gap-${index}`}
+              aria-hidden
+              className="grid h-8 w-5 place-items-center text-[11px] text-[var(--tb-muted-2)]"
+            >
+              …
+            </span>
+          ) : (
+            <PagerButton
+              key={item}
+              label={`Page ${item}`}
+              active={item === page}
+              onClick={() => onPageChange(item)}
+            >
+              {item}
+            </PagerButton>
+          ),
+        )}
+
+        <PagerButton
+          label="Next page"
+          onClick={() => onPageChange(page + 1)}
+          disabled={page >= pageCount}
+        >
+          <ChevronRight className="size-3.5" aria-hidden />
+        </PagerButton>
+        <PagerButton
+          label="Last page"
+          onClick={() => onPageChange(pageCount)}
+          disabled={page >= pageCount}
+          className="hidden sm:inline-flex"
+        >
+          <ChevronsRight className="size-3.5" aria-hidden />
+        </PagerButton>
+      </div>
+    </nav>
+  );
+}
+
 export function BusinessesTheatre({
   rows,
   totalCount,
+  matchedCount,
+  page,
+  pageCount,
+  onPageChange,
   counts,
   stuckIds,
+  onlineIds,
   presence,
   presenceAt,
   presenceFailed,
@@ -1012,17 +1272,50 @@ export function BusinessesTheatre({
   onResetFilters,
   tiers,
   loading,
+  refreshing,
+  onRefresh,
+  loadError,
+  deleteError,
   selectedIds,
   onToggleSelected,
-  onSelectVisible,
+  onSelectPage,
+  onSelectedIdsChange,
   selected,
   selectedBusiness,
   onSelect,
   onClearSelection,
   modalBody,
   modalFooter,
-  selectionBar,
 }: BusinessesTheatreProps) {
+  const [theme, setTheme] = useState<Theme>("light");
+  const listRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const stored = window.localStorage.getItem(THEME_KEY);
+    if (stored === "light" || stored === "dark") setTheme(stored);
+  }, []);
+
+  const toggleTheme = () => {
+    setTheme((current) => {
+      const next: Theme = current === "dark" ? "light" : "dark";
+      window.localStorage.setItem(THEME_KEY, next);
+      return next;
+    });
+  };
+
+  const changePage = (nextPage: number) => {
+    if (nextPage === page) return;
+    onPageChange(nextPage);
+    window.requestAnimationFrame(() => {
+      listRef.current?.scrollIntoView({
+        block: "start",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          ? "auto"
+          : "smooth",
+      });
+    });
+  };
+
   const filtersActive = !filtersAreDefault(filters);
   const mode = liveModeOf(presence);
   // A count is only printed when it is known; otherwise a dash.
@@ -1032,6 +1325,9 @@ export function BusinessesTheatre({
   const allVisibleSelected =
     rows.length > 0 && rows.every((row) => selectedIds.includes(row.id));
   const someVisibleSelected = rows.some((row) => selectedIds.includes(row.id));
+  const firstOnPage =
+    rows.length === 0 ? 0 : (page - 1) * TENANT_PAGE_SIZE + 1;
+  const lastOnPage = rows.length === 0 ? 0 : firstOnPage + rows.length - 1;
 
   const togglePresence = (value: PresenceFilter) =>
     onFiltersChange({ presence: filters.presence === value ? "all" : value });
@@ -1059,13 +1355,13 @@ export function BusinessesTheatre({
   const selectAllControl = (
     <input
       type="checkbox"
-      className="size-3.5 accent-primary"
+      className="size-4 [accent-color:var(--tb-accent)]"
       checked={allVisibleSelected}
       ref={(el) => {
         if (el) el.indeterminate = someVisibleSelected && !allVisibleSelected;
       }}
-      onChange={(event) => onSelectVisible(event.target.checked)}
-      aria-label="Select all visible tenants"
+      onChange={(event) => onSelectPage(event.target.checked)}
+      aria-label="Select all tenants on this page"
     />
   );
 
@@ -1078,271 +1374,438 @@ export function BusinessesTheatre({
       ? "Name and slug are required. Defaults use Nairobi / KES."
       : selectedBusiness
         ? `${selectedBusiness.slug} · ${
-            isSuspendedTenant(selectedBusiness)
-              ? "suspended"
-              : selectedBusiness.active
-                ? "active"
-                : "inactive"
+            selectedBusiness.blockedAt
+              ? "blocked"
+              : isSuspendedTenant(selectedBusiness)
+                ? "suspended"
+                : selectedBusiness.active
+                  ? "active"
+                  : "inactive"
           }`
         : "Tenant details";
 
   return (
-    <div className="@container flex min-h-0 flex-col gap-1.5">
-      <LivePulse
-        counts={counts}
-        presence={presence}
-        series={onlineSeries}
-        loading={loading}
-        filters={filters}
-        onFiltersChange={onFiltersChange}
-        arrivals={arrivals}
-        now={now}
-        onOpenTenant={(id) => selectPanel({ kind: "business", id })}
-      />
+    <div
+      className={cn(
+        "@container relative -mx-4 -mt-1 min-h-[calc(100dvh-7rem)] bg-[var(--tb-bg)] px-4 pb-10 pt-4 text-[var(--tb-ink)] antialiased sm:-mx-6 sm:px-6 sm:pt-6 lg:-mx-7 lg:px-8 lg:pt-7 xl:px-10",
+        theme === "dark" ? styles.themeDark : styles.themeLight,
+        styles.gridGlow,
+      )}
+    >
+      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-3">
+        {/* ── Register header ──────────────────────────────────────── */}
+        <header className="flex flex-col gap-3 py-1 xl:flex-row xl:items-center xl:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-[var(--tb-accent)] text-[var(--tb-accent-ink)] shadow-[0_0_34px_var(--tb-accent-glow)]">
+              <Building2 className="size-6" strokeWidth={2.5} aria-hidden />
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-[20px] font-black uppercase leading-none tracking-[-0.02em] text-[var(--tb-ink-strong)] sm:text-[24px]">
+                  Tenants
+                </h1>
+                <span className="rounded-full bg-[var(--tb-accent)] px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.16em] text-[var(--tb-accent-ink)]">
+                  Live register
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] leading-snug text-[var(--tb-muted)]">
+                Who is online, who is stuck, who just joined.{" "}
+                <span className="text-[var(--tb-muted-2)]">
+                  {totalCount} {totalCount === 1 ? "shop" : "shops"} on Kiosk.
+                </span>
+              </p>
+            </div>
+          </div>
 
-      {selectionBar}
-
-      <section
-        aria-label="Tenants"
-        className="overflow-hidden rounded-[2px] border border-border bg-card"
-      >
-        {/* Search, plan, sort and the filter chips */}
-        <div className="space-y-2 border-b border-border px-3 py-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <label className="relative block min-w-[13rem] flex-1">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+            <span className="inline-flex h-9 items-center rounded-full border border-[var(--tb-line-3)] bg-[var(--tb-panel)] px-3">
+              <LiveClock at={presenceAt} failed={presenceFailed} />
+            </span>
+            <button
+              type="button"
+              onClick={onRefresh}
+              disabled={refreshing || loading}
+              className={OUTLINE_BUTTON}
+              aria-label="Refresh tenants"
+            >
+              <RefreshCw
+                className={cn("size-3.5", refreshing && "animate-spin")}
                 aria-hidden
               />
-              <input
-                type="search"
-                className={cn(
-                  dashboardInputClass(),
-                  "h-10 pl-8 pr-8 text-[13px] sm:h-9 [&::-webkit-search-cancel-button]:hidden",
-                )}
-                value={filters.query}
-                onChange={(event) =>
-                  onFiltersChange({ query: event.target.value })
-                }
-                placeholder="Search name, owner, slug, phone, ID…"
-                aria-label="Search tenants"
-              />
-              {filters.query ? (
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={
+                theme === "dark"
+                  ? "Switch to light theme"
+                  : "Switch to dark theme"
+              }
+              title={
+                theme === "dark"
+                  ? "Switch to light theme"
+                  : "Switch to dark theme"
+              }
+              className={cn(OUTLINE_BUTTON, "size-9 px-0")}
+            >
+              {theme === "dark" ? (
+                <Sun className="size-4" aria-hidden />
+              ) : (
+                <Moon className="size-4" aria-hidden />
+              )}
+            </button>
+            {stuckIds.size > 0 ? (
+              <Link
+                href={`${APP_ROUTES.superAdminCampaignNew}?segment=stuck_signup`}
+                aria-label={`Email ${stuckIds.size} stuck ${stuckIds.size === 1 ? "tenant" : "tenants"}`}
+                className={OUTLINE_BUTTON}
+              >
+                <Mail className="size-3.5" aria-hidden />
+                <span className="hidden sm:inline">Email stuck</span>
+                <span className="tabular-nums">({stuckIds.size})</span>
+              </Link>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => selectPanel({ kind: "create" })}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[var(--tb-accent)] px-3.5 text-[12.5px] font-bold text-[var(--tb-accent-ink)] transition-[filter] hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)]"
+            >
+              <Plus className="size-4" aria-hidden />
+              New tenant
+            </button>
+          </div>
+        </header>
+
+        {loadError || deleteError ? (
+          <div className="flex flex-col gap-2">
+            {loadError ? (
+              <div
+                role="alert"
+                className="flex items-center gap-3 rounded-xl border border-[var(--tb-bad-line)] bg-[var(--tb-bad-bg)] px-4 py-3 text-[12px] text-[var(--tb-bad-text)]"
+              >
+                <TriangleAlert className="size-4 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">{loadError}</span>
                 <button
                   type="button"
-                  onClick={() => onFiltersChange({ query: "" })}
-                  className="absolute right-1 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-[2px] text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-                  aria-label="Clear search"
+                  onClick={onRefresh}
+                  className="shrink-0 rounded-md bg-[var(--tb-bad)] px-3 py-1.5 text-[11px] font-bold text-[var(--tb-bad-ink)]"
                 >
-                  <X className="size-3.5" aria-hidden />
+                  Try again
                 </button>
-              ) : null}
-            </label>
+              </div>
+            ) : null}
+            {deleteError ? (
+              <div
+                role="alert"
+                className="flex items-center gap-3 rounded-xl border border-[var(--tb-bad-line)] bg-[var(--tb-bad-bg)] px-4 py-3 text-[12px] text-[var(--tb-bad-text)]"
+              >
+                <TriangleAlert className="size-4 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">{deleteError}</span>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
 
-            {tiers.length > 0 ? (
+        {/* ── Live pulse ───────────────────────────────────────────── */}
+        <LivePulse
+          counts={counts}
+          presence={presence}
+          series={onlineSeries}
+          loading={loading}
+          filters={filters}
+          onFiltersChange={onFiltersChange}
+          arrivals={arrivals}
+          now={now}
+          onOpenTenant={(id) => selectPanel({ kind: "business", id })}
+        />
+
+        {/* ── Search, sort and filter controls ─────────────────────── */}
+        <div className="sticky top-0 z-20 -mx-4 border-y border-[var(--tb-line-strong)] bg-[var(--tb-bg)] px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 xl:-mx-10 xl:px-10">
+          <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="relative block min-w-[13rem] flex-1 @3xl:max-w-md">
+                <Search
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--tb-muted-2)]"
+                  aria-hidden
+                />
+                <input
+                  type="search"
+                  className={cn(
+                    FIELD_CONTROL,
+                    "w-full pl-9 pr-9 [&::-webkit-search-cancel-button]:hidden",
+                  )}
+                  value={filters.query}
+                  onChange={(event) =>
+                    onFiltersChange({ query: event.target.value })
+                  }
+                  placeholder="Search name, owner, slug, phone, ID…"
+                  aria-label="Search tenants"
+                />
+                {filters.query ? (
+                  <button
+                    type="button"
+                    onClick={() => onFiltersChange({ query: "" })}
+                    className="absolute right-1.5 top-1/2 inline-flex size-7 -translate-y-1/2 items-center justify-center rounded-full text-[var(--tb-muted-2)] hover:bg-[var(--tb-hover)] hover:text-[var(--tb-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)]"
+                    aria-label="Clear search"
+                  >
+                    <X className="size-3.5" aria-hidden />
+                  </button>
+                ) : null}
+              </label>
+
+              {tiers.length > 0 ? (
+                <select
+                  className={cn(
+                    FIELD_CONTROL,
+                    "w-auto min-w-[8.5rem] flex-1 cursor-pointer sm:flex-none",
+                  )}
+                  value={filters.tier}
+                  onChange={(event) =>
+                    onFiltersChange({ tier: event.target.value })
+                  }
+                  aria-label="Filter by plan"
+                >
+                  <option value="">All plans</option>
+                  {tiers.map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
+
               <select
                 className={cn(
-                  dashboardSelectClass(),
-                  "h-10 w-auto min-w-[8.5rem] flex-1 text-[12.5px] sm:h-9 sm:flex-none",
+                  FIELD_CONTROL,
+                  "w-auto min-w-[8.5rem] flex-1 cursor-pointer sm:flex-none",
                 )}
-                value={filters.tier}
+                value={filters.sort}
                 onChange={(event) =>
-                  onFiltersChange({ tier: event.target.value })
+                  onFiltersChange({ sort: event.target.value as SortKey })
                 }
-                aria-label="Filter by plan"
+                aria-label="Sort tenants"
               >
-                <option value="">All plans</option>
-                {tiers.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
+                {SORT_OPTIONS.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>
-            ) : null}
 
-            <select
-              className={cn(
-                dashboardSelectClass(),
-                "h-10 w-auto min-w-[8.5rem] flex-1 text-[12.5px] sm:h-9 sm:flex-none",
-              )}
-              value={filters.sort}
-              onChange={(event) =>
-                onFiltersChange({ sort: event.target.value as SortKey })
-              }
-              aria-label="Sort tenants"
-            >
-              {SORT_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
+              {filtersActive ? (
+                <button
+                  type="button"
+                  onClick={onResetFilters}
+                  className="ml-auto h-9 shrink-0 rounded-lg px-2 text-[11px] font-bold text-[var(--tb-muted-3)] transition-colors hover:text-[var(--tb-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)]"
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-            <FilterChip
-              active={filters.presence === "online"}
-              onClick={() => togglePresence("online")}
-              title="Tenants with the app, till or dashboard open right now"
-            >
+            <div className="flex flex-wrap items-center gap-1.5">
+              {/* An API that only names support tenants cannot tell who is offline. */}
+              {mode !== "support" || filters.presence === "offline" ? (
+                <FilterChip
+                  active={filters.presence === "offline"}
+                  onClick={() => togglePresence("offline")}
+                  title="Tenants with nothing open right now"
+                >
+                  Offline
+                  <ChipCount value={liveCount(counts.offline)} />
+                </FilterChip>
+              ) : null}
+
               <span
                 aria-hidden
-                className="size-1.5 rounded-full bg-primary"
+                className="mx-1 h-4 w-px shrink-0 bg-[var(--tb-line-2)]"
               />
-              Online
-              <ChipCount value={liveCount(counts.online)} />
-            </FilterChip>
-            <FilterChip
-              active={filters.presence === "support"}
-              onClick={() => togglePresence("support")}
-              title="Online tenants who have the support chat open"
-            >
-              On support
-              <ChipCount value={liveCount(counts.support)} />
-            </FilterChip>
-            {/* An API that only names support tenants cannot tell who is offline. */}
-            {mode !== "support" || filters.presence === "offline" ? (
+
               <FilterChip
-                active={filters.presence === "offline"}
-                onClick={() => togglePresence("offline")}
-                title="Tenants with nothing open right now"
+                active={filters.status === "active"}
+                onClick={() => toggleStatus("active")}
               >
-                Offline
-                <ChipCount value={liveCount(counts.offline)} />
+                Active
+                <ChipCount value={count(counts.active)} />
               </FilterChip>
-            ) : null}
+              <FilterChip
+                active={filters.status === "inactive"}
+                onClick={() => toggleStatus("inactive")}
+                title="Tenants that are switched off"
+              >
+                Inactive
+                <ChipCount value={count(counts.inactive)} />
+              </FilterChip>
+              <FilterChip
+                active={filters.status === "suspended"}
+                onClick={() => toggleStatus("suspended")}
+                title="Shops whose sign-in and storefront are paused for unpaid billing"
+              >
+                Suspended
+                <ChipCount value={count(counts.suspended)} />
+              </FilterChip>
+            </div>
+          </div>
+        </div>
 
-            <span aria-hidden className="mx-1 h-4 w-px shrink-0 bg-border" />
-
-            <FilterChip
-              active={filters.status === "active"}
-              onClick={() => toggleStatus("active")}
+        {/* ── The register ─────────────────────────────────────────── */}
+        <section
+          aria-label="Tenants"
+          ref={listRef}
+          className="scroll-mt-28 overflow-hidden rounded-xl border border-[var(--tb-line-strong)] bg-[var(--tb-panel-2)]"
+        >
+          {selectedIds.length > 0 ? (
+            <div
+              role="region"
+              aria-label="Selected tenants"
+              className="flex flex-wrap items-center gap-2 border-b border-[var(--tb-line)] bg-[var(--tb-accent-soft)] px-4 py-2"
             >
-              Active
-              <ChipCount value={count(counts.active)} />
-            </FilterChip>
-            <FilterChip
-              active={filters.status === "inactive"}
-              onClick={() => toggleStatus("inactive")}
-              title="Tenants that are switched off"
-            >
-              Inactive
-              <ChipCount value={count(counts.inactive)} />
-            </FilterChip>
-            <FilterChip
-              active={filters.status === "suspended"}
-              onClick={() => toggleStatus("suspended")}
-              title="Shops whose sign-in and storefront are paused for unpaid billing"
-            >
-              Suspended
-              <ChipCount value={count(counts.suspended)} />
-            </FilterChip>
-            <FilterChip
-              active={filters.status === "stuck"}
-              onClick={() => toggleStatus("stuck")}
-              title="Signed up but not set up yet"
-            >
-              Stuck
-              <ChipCount value={count(counts.stuck)} />
-            </FilterChip>
-            <FilterChip
-              active={filters.status === "new"}
-              onClick={() => toggleStatus("new")}
-              title={`Created in the last ${NEW_TENANT_DAYS} days`}
-            >
-              New
-              <ChipCount value={count(counts.fresh)} />
-            </FilterChip>
-
-            {filtersActive ? (
+              <p className="mr-auto text-[10px] font-black uppercase tracking-[0.14em] text-[var(--tb-good)] tabular-nums">
+                {selectedIds.length} selected
+              </p>
+              <Link
+                href={`${APP_ROUTES.superAdminCampaignNew}?segment=selected_tenants&businessIds=${encodeURIComponent(selectedIds.join(","))}`}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--tb-accent)] px-2.5 text-[11px] font-bold text-[var(--tb-accent-ink)] transition-[filter] hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)]"
+              >
+                <Mail className="size-3.5" aria-hidden />
+                Email selected
+              </Link>
+              {onlineIds.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectedIdsChange(onlineIds)}
+                  className="inline-flex h-8 items-center rounded-md px-2.5 text-[11px] font-bold text-[var(--tb-ink-soft)] transition-colors hover:bg-[var(--tb-hover)] hover:text-[var(--tb-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)]"
+                >
+                  Select online
+                </button>
+              ) : null}
+              {stuckIds.size > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => onSelectedIdsChange([...stuckIds])}
+                  className="inline-flex h-8 items-center rounded-md px-2.5 text-[11px] font-bold text-[var(--tb-ink-soft)] transition-colors hover:bg-[var(--tb-hover)] hover:text-[var(--tb-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)]"
+                >
+                  Select stuck
+                </button>
+              ) : null}
               <button
                 type="button"
-                onClick={onResetFilters}
-                className="ml-auto shrink-0 rounded-[2px] px-1.5 text-[11.5px] font-semibold text-muted-foreground underline-offset-2 hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+                onClick={() => onSelectedIdsChange([])}
+                className="inline-flex h-8 items-center rounded-md px-2.5 text-[11px] font-bold text-[var(--tb-muted-3)] transition-colors hover:text-[var(--tb-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tb-accent-line)]"
               >
                 Clear
               </button>
-            ) : null}
+            </div>
+          ) : null}
+
+          {/* Result count and page position */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-[var(--tb-line)] bg-[var(--tb-panel)] px-4 py-2 text-[10.5px] text-[var(--tb-muted-3)]">
+            <label className="inline-flex items-center gap-1.5 @5xl:hidden">
+              {selectAllControl}
+              Select page
+            </label>
+            <p className="tabular-nums" aria-live="polite">
+              {loading && totalCount === 0
+                ? "Loading tenants…"
+                : rows.length === 0
+                  ? matchedCount === 0 && totalCount > 0
+                    ? `No matches out of ${totalCount} ${totalCount === 1 ? "tenant" : "tenants"}`
+                    : totalCount === 0
+                      ? "No tenants yet"
+                      : `0 of ${matchedCount}`
+                  : `Showing ${firstOnPage}–${lastOnPage} of ${matchedCount}${
+                      matchedCount !== totalCount ? ` · ${totalCount} total` : ""
+                    }`}
+            </p>
+            <p className="hidden items-center gap-2 tabular-nums @2xl:inline-flex">
+              {pageCount > 1 ? (
+                <span>
+                  Page {page} of {pageCount}
+                </span>
+              ) : null}
+            </p>
           </div>
-        </div>
 
-        {/* Result count, select-all (narrow) and the live clock */}
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border bg-muted/40 px-3 py-1.5 text-[11px] text-muted-foreground">
-          <label className="inline-flex items-center gap-1.5 @4xl:hidden">
-            {selectAllControl}
-            Select visible
-          </label>
-          <p className="tabular-nums">
-            {loading && totalCount === 0
-              ? "Loading tenants…"
-              : `${rows.length} of ${totalCount} ${totalCount === 1 ? "tenant" : "tenants"}`}
-          </p>
-          <p className="tabular-nums">
-            <LiveClock at={presenceAt} failed={presenceFailed} />
-          </p>
-        </div>
+          {/* Column headings, wide containers only */}
+          <div
+            className={cn(
+              "hidden items-center gap-x-3 border-b border-[var(--tb-line)] bg-[var(--tb-panel)] px-4 py-2 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--tb-muted-2)]",
+              rows.length > 0 && "@5xl:grid",
+              WIDE_COLUMNS,
+            )}
+          >
+            <span className="flex items-center justify-center">
+              {selectAllControl}
+            </span>
+            <span>Tenant</span>
+            <span>Owner</span>
+            <span>Live</span>
+            <span>Account</span>
+            <span>Activity</span>
+            <span className="sr-only">Actions</span>
+          </div>
 
-        {/* Column headings, wide containers only */}
-        <div
-          className={cn(
-            "hidden items-center gap-x-3 border-b border-border px-3 py-1.5 text-[11px] font-semibold text-muted-foreground",
-            rows.length > 0 && "@4xl:grid",
-            WIDE_COLUMNS,
+          {loading && rows.length === 0 && totalCount === 0 ? (
+            <SkeletonRows />
+          ) : rows.length === 0 ? (
+            <EmptyState
+              filters={filters}
+              mode={mode}
+              totalCount={totalCount}
+              onReset={onResetFilters}
+            />
+          ) : (
+            <ul
+              key={page}
+              className={cn(
+                "divide-y divide-[var(--tb-line)]",
+                styles.rowIn,
+              )}
+            >
+              {rows.map((row) => (
+                <TenantRow
+                  key={row.id}
+                  row={row}
+                  live={presenceOf(presence, row.id)}
+                  mode={mode}
+                  stuck={stuckIds.has(row.id)}
+                  now={now}
+                  active={panelEquals(selected, {
+                    kind: "business",
+                    id: row.id,
+                  })}
+                  checked={selectedIds.includes(row.id)}
+                  arrived={arrivedIds.has(row.id)}
+                  watched={watchedIds.has(row.id)}
+                  activating={activatingId === row.id}
+                  devices={deviceSummary?.get(row.id)}
+                  devicesLoaded={deviceSummary !== null}
+                  printer={printerSummary?.get(row.id)}
+                  printersLoaded={printerSummary !== null}
+                  onOpen={() => selectPanel({ kind: "business", id: row.id })}
+                  onToggleChecked={(checked) =>
+                    onToggleSelected(row.id, checked)
+                  }
+                  onToggleWatch={() => onToggleWatch(row)}
+                  onActivate={() => onActivate(row)}
+                />
+              ))}
+            </ul>
           )}
-        >
-          <span className="flex items-center justify-center">
-            {selectAllControl}
-          </span>
-          <span>Tenant</span>
-          <span>Owner</span>
-          <span>Plan</span>
-          <span>Live</span>
-          <span>Joined</span>
-          <span>Devices</span>
-          <span>Printer</span>
-          <span className="sr-only">Actions</span>
-        </div>
 
-        {loading && rows.length === 0 && totalCount === 0 ? (
-          <SkeletonRows />
-        ) : rows.length === 0 ? (
-          <EmptyState
-            filters={filters}
-            mode={mode}
-            totalCount={totalCount}
-            onReset={onResetFilters}
+          <Pagination
+            page={page}
+            pageCount={pageCount}
+            onPageChange={changePage}
           />
-        ) : (
-          <ul className="divide-y divide-border">
-            {rows.map((row) => (
-              <TenantRow
-                key={row.id}
-                row={row}
-                live={presenceOf(presence, row.id)}
-                mode={mode}
-                stuck={stuckIds.has(row.id)}
-                now={now}
-                active={panelEquals(selected, { kind: "business", id: row.id })}
-                checked={selectedIds.includes(row.id)}
-                arrived={arrivedIds.has(row.id)}
-                watched={watchedIds.has(row.id)}
-                activating={activatingId === row.id}
-                devices={deviceSummary?.get(row.id)}
-                devicesLoaded={deviceSummary !== null}
-                printer={printerSummary?.get(row.id)}
-                printersLoaded={printerSummary !== null}
-                onOpen={() => selectPanel({ kind: "business", id: row.id })}
-                onToggleChecked={(checked) =>
-                  onToggleSelected(row.id, checked)
-                }
-                onToggleWatch={() => onToggleWatch(row)}
-                onActivate={() => onActivate(row)}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
+        </section>
 
+        <p className="px-1 text-[10px] leading-relaxed text-[var(--tb-muted-2)]">
+          Presence refreshes every 10 seconds. {TENANT_PAGE_SIZE} tenants per
+          page. Search, filters and the page number stay in the address bar.
+        </p>
+      </div>
       <Dialog
         open={!!selected}
         onOpenChange={(open) => {
@@ -1350,32 +1813,44 @@ export function BusinessesTheatre({
         }}
       >
         <DialogContent
-          className="max-h-[min(90dvh,40rem)] gap-0 overflow-hidden rounded-[2px] border p-0 sm:max-w-lg"
-          showCloseButton
+          side="right"
+          className="w-[min(100%,31rem)] gap-0 p-0 sm:rounded-l-[24px]"
+          showCloseButton={false}
         >
-          <DialogHeader className="shrink-0 border-b border-border px-4 py-3 pr-12">
-            <DialogTitle className="font-serif text-[21px] font-normal leading-tight tracking-[-0.015em]">
-              {modalTitle}
-            </DialogTitle>
-            <DialogDescription className="text-[12px]">
-              {modalDescription}
-            </DialogDescription>
+          <DialogHeader className="shrink-0 border-b border-border/60 px-5 pb-4 pt-5 pr-0">
+            <div className="flex items-start gap-3">
+              <div className="min-w-0 flex-1">
+                <DialogTitle
+                  className="text-[22px] font-semibold leading-tight tracking-[-0.03em] text-[#1a1a1a]"
+                  style={{
+                    fontFamily:
+                      "var(--font-plus-jakarta), system-ui, sans-serif",
+                  }}
+                >
+                  {modalTitle}
+                </DialogTitle>
+                <DialogDescription className="mt-0.5 text-[12px] text-[#6b6b6b]">
+                  {modalDescription}
+                </DialogDescription>
+              </div>
+              <DialogClose asChild>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-[#7a7a7a] transition-colors hover:bg-[#f4f4f4] hover:text-[#1a1a1a] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1a3328]/30"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              </DialogClose>
+            </div>
           </DialogHeader>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5">
             {selected ? modalBody : null}
           </div>
 
           {modalFooter ? (
-            <DialogFooter className="shrink-0 border-t border-border px-4 py-2.5 sm:justify-between">
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-8 rounded-[2px]"
-                onClick={clearSelection}
-              >
-                Close
-              </Button>
+            <DialogFooter className="shrink-0 border-t border-border/60 px-5 py-4 sm:justify-end">
               <div className="flex flex-wrap justify-end gap-2">
                 {modalFooter}
               </div>

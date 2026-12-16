@@ -66,6 +66,8 @@ export type SaBusinessRow = {
   tenantStatus?: "ACTIVE" | "SUSPENDED" | "INACTIVE" | null;
   /** Billing lifecycle that drives a SUSPENDED tenant. */
   subscriptionBillingStatus?: "ACTIVE" | "GRACE" | "SUSPENDED" | null;
+  /** Set when a super-admin permanently blocked this tenant. */
+  blockedAt?: string | null;
   /** Storefront branding when the API includes it on GET business. */
   branding?: {
     displayName?: string | null;
@@ -436,6 +438,17 @@ export async function deleteSaBusiness(businessId: string): Promise<void> {
   await saRequest<unknown>(`${API_ROUTES.superAdminBusinesses}/${businessId}`, {
     method: "DELETE",
   });
+}
+
+/**
+ * Permanently block a tenant and blacklist its shop name plus owner contact
+ * identities from sign-up. Repeating the call is safe.
+ */
+export async function blockSaBusiness(businessId: string): Promise<SaBusinessRow> {
+  return saRequest<SaBusinessRow>(
+    `${API_ROUTES.superAdminBusinesses}/${encodeURIComponent(businessId)}/block`,
+    { method: "POST" },
+  );
 }
 
 /** Push welcome + teaching tips into support chat, in-app, and email. */

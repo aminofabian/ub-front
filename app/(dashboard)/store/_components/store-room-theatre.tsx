@@ -10,6 +10,7 @@ import {
   Loader2,
   Package,
   PackageSearch,
+  Scale,
   ScanLine,
   Search,
   ShieldCheck,
@@ -26,18 +27,15 @@ import { useMediaLg } from "@/hooks/use-media-lg";
 import { APP_ROUTES } from "@/lib/config";
 import { formatMoney, resolveCurrencyCode } from "@/lib/money";
 import type { StoreItemRecord } from "@/lib/api";
-import type { SupplyPackMode } from "@/lib/supply-pack-math";
 import { cn } from "@/lib/utils";
 
 import { storeItemCount } from "../_lib/store-item-count";
 import {
   catalogNativePack,
-  isPacked,
   packBreakdownLabel,
   packStockEach,
   type StorePackCatalog,
 } from "../_lib/store-item-pack";
-import { StorePackCountField } from "./store-pack-count-field";
 import { StoreRoomActivity } from "./store-room-activity";
 import { StoreRoomFocus } from "./store-room-focus";
 import { StoreRoomPulse } from "./store-room-pulse";
@@ -72,6 +70,7 @@ export function StoreRoomTheatre({
   canDecide,
   requireSeparateApprover,
   currentUserId,
+  branchId,
   currency,
   settingsBanner,
   query,
@@ -95,14 +94,13 @@ export function StoreRoomTheatre({
   onInheritOrder,
   onRecorded,
   onTakeOut,
+  onCount,
   onLink,
   onUnlink,
   rowBusyId,
   draft,
   onDraftChange,
   packCatalog,
-  packMode,
-  onPackModeChange,
   editBusy,
   onSave,
   onDelete,
@@ -117,6 +115,8 @@ export function StoreRoomTheatre({
   requireSeparateApprover: boolean;
   /** The signed-in user, so the history can tell "mine" from someone else's. */
   currentUserId: string | null;
+  /** The store room being shown — its rows and activity are branch-scoped. */
+  branchId: string;
   currency: string;
   settingsBanner: ReactNode;
   query: string;
@@ -141,14 +141,13 @@ export function StoreRoomTheatre({
   onInheritOrder?: () => void;
   onRecorded: () => void;
   onTakeOut: (row: StoreItemRecord) => void;
+  onCount: () => void;
   onLink: (row: StoreItemRecord) => void;
   onUnlink: (row: StoreItemRecord) => void;
   rowBusyId: string | null;
   draft: StoreInspectDraft;
   onDraftChange: (draft: StoreInspectDraft) => void;
   packCatalog: StorePackCatalog | null;
-  packMode: SupplyPackMode | null;
-  onPackModeChange: (next: SupplyPackMode | null) => void;
   editBusy: boolean;
   onSave: () => void;
   onDelete: (row: StoreItemRecord) => void;
@@ -485,9 +484,9 @@ export function StoreRoomTheatre({
       row={selectedRow}
       rows={rows}
       connected={connected}
+      branchId={branchId}
       currency={currency}
       packCatalog={packCatalog}
-      packMode={packMode}
       reloadToken={activityToken}
       className="h-full min-h-0"
     />
@@ -495,6 +494,8 @@ export function StoreRoomTheatre({
     <StoreRoomPulse
       rows={rows}
       connected={connected}
+      branchId={branchId}
+      currency={currency}
       reloadToken={activityToken}
       onPutIn={canWrite ? () => onPutIn() : undefined}
       onInheritOrder={canWrite ? onInheritOrder : undefined}
@@ -517,6 +518,8 @@ export function StoreRoomTheatre({
       canDecide={canDecide}
       requireSeparateApprover={requireSeparateApprover}
       currentUserId={currentUserId}
+      branchId={branchId}
+      currency={currency}
       onPutIn={undefined}
       onRecorded={onRecorded}
       focusStoreItemId={selectedRow.id}
@@ -536,13 +539,12 @@ export function StoreRoomTheatre({
         draft={draft}
         onDraftChange={onDraftChange}
         packCatalog={packCatalog}
-        packMode={packMode}
-        onPackModeChange={onPackModeChange}
         busy={editBusy}
         rowBusyId={rowBusyId}
         onSave={onSave}
         onTakeOut={() => onTakeOut(selectedRow)}
         onPutIn={() => onPutIn(selectedRow)}
+        onCount={onCount}
         onLink={() => onLink(selectedRow)}
         onUnlink={() => onUnlink(selectedRow)}
         onDelete={() => onDelete(selectedRow)}
@@ -689,13 +691,12 @@ function InspectPanel({
   draft,
   onDraftChange,
   packCatalog,
-  packMode,
-  onPackModeChange,
   busy,
   rowBusyId,
   onSave,
   onTakeOut,
   onPutIn,
+  onCount,
   onLink,
   onUnlink,
   onDelete,
@@ -707,27 +708,29 @@ function InspectPanel({
   draft: StoreInspectDraft;
   onDraftChange: (draft: StoreInspectDraft) => void;
   packCatalog: StorePackCatalog | null;
-  packMode: SupplyPackMode | null;
-  onPackModeChange: (next: SupplyPackMode | null) => void;
   busy: boolean;
   rowBusyId: string | null;
   onSave: () => void;
   onTakeOut: () => void;
   onPutIn: () => void;
+  onCount: () => void;
   onLink: () => void;
   onUnlink: () => void;
   onDelete: () => void;
 }) {
   const count = storeItemCount(row, connected);
   const fill = Math.min(100, Math.round((count / maxCount) * 100));
-  const followsInventory = connected && row.itemId != null;
   const set = (key: keyof StoreInspectDraft) => (value: string) =>
     onDraftChange({ ...draft, [key]: value });
-  const breakdownPack = isPacked(packMode)
-    ? packMode
-    : catalogNativePack(packCatalog);
+  const breakdownPack = catalogNativePack(packCatalog);
   const onHandEach = packStockEach(count, packCatalog);
   const onHandBreakdown = packBreakdownLabel(onHandEach, breakdownPack);
+  const detailsChanged =
+    draft.name !== row.name ||
+    draft.barcode !== (row.barcode ?? "") ||
+    draft.expiryDate !== (row.expiryDate ?? "") ||
+    draft.buyingPrice !==
+      (row.buyingPrice == null ? "" : String(row.buyingPrice));
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-white">
@@ -777,11 +780,21 @@ function InspectPanel({
             {onHandBreakdown}
           </p>
         ) : null}
-        <div className="mt-2 h-1 w-full bg-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]">
-          <div
-            className="h-full bg-[var(--pos-primary,#0f766e)] transition-[width] duration-200"
-            style={{ width: `${fill}%` }}
-          />
+        <div className="mt-2 flex items-center gap-2">
+          <div className="h-1 min-w-0 flex-1 bg-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]">
+            <div
+              className="h-full bg-[var(--pos-primary,#0f766e)] transition-[width] duration-200"
+              style={{ width: `${fill}%` }}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={onCount}
+            className="inline-flex h-7 shrink-0 items-center gap-1 text-[11px] font-semibold text-[var(--pos-primary,#0f766e)] underline-offset-2 hover:underline"
+          >
+            <Scale className="size-3.5" aria-hidden />
+            Count what is here
+          </button>
         </div>
       </div>
 
@@ -792,6 +805,14 @@ function InspectPanel({
           onSave();
         }}
       >
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+            Item details
+          </p>
+          <p className={cn(dashboardHintClass(), "text-right")}>
+            Changes here do not change stock
+          </p>
+        </div>
         <label className="block space-y-0.5">
           <span className="text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
             Name
@@ -814,15 +835,6 @@ function InspectPanel({
             placeholder="Optional"
           />
         </label>
-        <StorePackCountField
-          value={draft.quantity}
-          onChange={set("quantity")}
-          packMode={packMode}
-          onPackModeChange={onPackModeChange}
-          catalog={packCatalog}
-          followsInventory={followsInventory}
-          disabled={busy}
-        />
         <div className="grid grid-cols-2 gap-1.5">
           <label className="block space-y-0.5">
             <span className="text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
@@ -851,44 +863,46 @@ function InspectPanel({
             />
           </label>
         </div>
+        <Button
+          type="submit"
+          size="sm"
+          variant="secondary"
+          className="h-9 w-full rounded-none shadow-none"
+          disabled={busy || !detailsChanged}
+        >
+          {busy ? (
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+          ) : null}
+          Save details
+        </Button>
       </form>
 
-      <div className="shrink-0 space-y-1 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] p-2.5 sm:p-3">
-        <div className="grid grid-cols-2 gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 gap-1.5 rounded-none shadow-none"
-            onClick={onTakeOut}
-          >
-            <ArrowUpFromLine className="size-3.5" aria-hidden />
-            Take out
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 gap-1.5 rounded-none shadow-none"
-            onClick={onPutIn}
-          >
-            <ArrowDownToLine className="size-3.5" aria-hidden />
-            Put in
-          </Button>
-        </div>
-        <div className="grid grid-cols-1 gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            className="h-8 rounded-none shadow-none"
-            disabled={busy}
-            onClick={onSave}
-          >
-            {busy ? (
-              <Loader2 className="size-3.5 animate-spin" aria-hidden />
-            ) : null}
-            Save
-          </Button>
+      <div className="shrink-0 space-y-2 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] p-2.5 sm:p-3">
+        <div className="space-y-1.5">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.05em] text-muted-foreground">
+            Move stock
+          </p>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-9 gap-1.5 rounded-none shadow-none"
+              onClick={onPutIn}
+            >
+              <ArrowDownToLine className="size-3.5" aria-hidden />
+              Put in
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              className="h-9 gap-1.5 rounded-none shadow-none"
+              onClick={onTakeOut}
+            >
+              <ArrowUpFromLine className="size-3.5" aria-hidden />
+              Take out
+            </Button>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-0.5">
           {connected ? (

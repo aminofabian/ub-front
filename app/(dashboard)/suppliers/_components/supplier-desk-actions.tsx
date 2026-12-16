@@ -16,23 +16,37 @@ const cell = cn(
 
 export function SupplierDeskActions({
   canOrder,
+  canGenerateOrder = false,
   canSupply,
   canCreate,
   supplierId,
+  onGenerateOrder,
   onSupply,
   onCreate,
   className,
 }: {
   canOrder: boolean;
+  /** Supplier replenishment order generation (purchasing write, or a cashier when the owner enabled it). */
+  canGenerateOrder?: boolean;
   canSupply: boolean;
   canCreate: boolean;
   /** When set, Order goods opens a purchase order for this supplier. */
   supplierId?: string | null;
+  onGenerateOrder?: () => void;
   onSupply: () => void;
   onCreate: () => void;
   className?: string;
 }) {
+  const canGenerate = canGenerateOrder && Boolean(supplierId) && Boolean(onGenerateOrder);
   const actions = [
+    canGenerate
+      ? {
+          key: "generate",
+          label: "Generate order",
+          onClick: () => onGenerateOrder?.(),
+          filled: true,
+        }
+      : null,
     canOrder
       ? {
           key: "order",
@@ -40,7 +54,7 @@ export function SupplierDeskActions({
           href: supplierId
             ? `${APP_ROUTES.orderNew}?sid=${encodeURIComponent(supplierId)}`
             : APP_ROUTES.order,
-          filled: Boolean(supplierId),
+          filled: Boolean(supplierId) && !canGenerate,
         }
       : null,
     canSupply

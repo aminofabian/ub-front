@@ -20,9 +20,13 @@ import {
   isSuspendedTenant,
   liveModeOf,
   matchesQuery,
+  paginateTenants,
+  paginationItems,
   presenceOf,
   segmentCounts,
   sortTenants,
+  tenantPageFromSearch,
+  TENANT_PAGE_SIZE,
   whatsappHref,
 } from "./tenant-filters";
 
@@ -324,6 +328,74 @@ describe("address bar state", () => {
     expect(filtersAreDefault({ ...DEFAULT_FILTERS, presence: "online" })).toBe(
       false,
     );
+  });
+});
+
+describe("paging the register", () => {
+  const tenants = Array.from({ length: 23 }, (_, index) =>
+    row(String(index + 1)),
+  );
+
+  it("slices a page without losing the edges", () => {
+    const first = paginateTenants(tenants, 1);
+    expect(first.page).toBe(1);
+    expect(first.pageCount).toBe(3);
+    expect(first.from).toBe(1);
+    expect(first.to).toBe(TENANT_PAGE_SIZE);
+    expect(first.rows.map((tenant) => tenant.id)).toEqual(
+      tenants.slice(0, TENANT_PAGE_SIZE).map((tenant) => tenant.id),
+    );
+
+    const last = paginateTenants(tenants, 3);
+    expect(last.from).toBe(21);
+    expect(last.to).toBe(23);
+    expect(last.rows).toHaveLength(3);
+  });
+
+  it("clamps a stale or impossible page into the book", () => {
+    expect(paginateTenants(tenants, 99).page).toBe(3);
+    expect(paginateTenants(tenants, 0).page).toBe(1);
+    expect(paginateTenants([], 4)).toEqual({
+      rows: [],
+      page: 1,
+      pageCount: 1,
+      from: 0,
+      to: 0,
+    });
+  });
+
+  it("reads a page from the address bar and ignores junk", () => {
+    expect(tenantPageFromSearch("?state=active&page=4")).toBe(4);
+    expect(tenantPageFromSearch("?page=2.5")).toBe(1);
+    expect(tenantPageFromSearch("?page=-1")).toBe(1);
+    expect(tenantPageFromSearch("?page=one")).toBe(1);
+    expect(tenantPageFromSearch("")).toBe(1);
+  });
+
+  it("prints every page while the book is short", () => {
+    expect(paginationItems(1, 1)).toEqual([1]);
+    expect(paginationItems(3, 6)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it("windows long books around the current page", () => {
+    expect(paginationItems(1, 12)).toEqual([1, 2, 3, 4, "ellipsis", 12]);
+    expect(paginationItems(6, 12)).toEqual([
+      1,
+      "ellipsis",
+      5,
+      6,
+      7,
+      "ellipsis",
+      12,
+    ]);
+    expect(paginationItems(12, 12)).toEqual([
+      1,
+      "ellipsis",
+      9,
+      10,
+      11,
+      12,
+    ]);
   });
 });
 
