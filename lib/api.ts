@@ -13775,6 +13775,8 @@ export type SupplierReplenishmentLineRecord = {
   lineTotal: number | string;
   stockOnHand: number | string;
   reorderLevel: number | string | null;
+  /** True when reorderLevel was estimated from the usual purchase (no configured level). */
+  estimatedReorderLevel?: boolean;
   inboundQty: number | string;
   historicalAvgQty: number | string;
   purchaseCount: number;

@@ -13956,7 +13956,7 @@ export interface paths {
         };
         get: operations["supplierReplenishmentHistory"];
         put?: never;
-        /** @description Generates (or re-opens) a DRAFT purchase order from the supplier's supply history and current branch stock. Nothing is sent. Creates a new order only when no draft generated order is waiting for this supplier and branch. */
+        /** @description Generates (or refreshes) a DRAFT purchase order from the supplier's supply history and current branch stock. Nothing is sent. A waiting draft is refreshed in place with the full latest suggestion list unless it has reviewer edits; only one waiting draft is ever created for a supplier and branch. */
         post: operations["generateSupplierReplenishmentOrder"];
         delete?: never;
         options?: never;
@@ -38861,6 +38861,8 @@ export interface components {
             lineTotal?: number;
             stockOnHand?: number;
             reorderLevel?: number;
+            /** @description True when reorderLevel was estimated from the usual purchase because no reorder / minimum level is configured. */
+            estimatedReorderLevel?: boolean;
             inboundQty?: number;
             historicalAvgQty?: number;
             /** Format: int32 */

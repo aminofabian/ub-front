@@ -63,6 +63,7 @@ const ACTIVITY_LABELS: Record<string, string> = {
   sent: "Sent",
   discarded: "Discarded",
   printed: "Printed",
+  refreshed: "Refreshed",
 };
 
 function errorText(error: unknown): string {
@@ -808,9 +809,7 @@ export function SupplierOrderDrawer({
             <p className="text-[12px] text-muted-foreground">{generateResult.message}</p>
           ) : null}
           {generateResult?.reusedExistingDraft ? (
-            <p className="text-[12px] text-muted-foreground">
-              {generateResult.message} Review it below, or discard it to generate again.
-            </p>
+            <p className="text-[12px] text-muted-foreground">{generateResult.message}</p>
           ) : null}
           {!generateResult ? (
             <p className="text-[12px] text-muted-foreground">
@@ -913,8 +912,19 @@ export function SupplierOrderDrawer({
                     <td className="px-2 py-2 text-right tabular-nums">
                       {toNumber(line.stockOnHand)}
                     </td>
-                    <td className="px-2 py-2 text-right tabular-nums">
-                      {line.reorderLevel == null ? "—" : toNumber(line.reorderLevel)}
+                    <td
+                      className="px-2 py-2 text-right tabular-nums"
+                      title={
+                        line.estimatedReorderLevel
+                          ? "Estimated from the average of this supplier's recent purchases"
+                          : undefined
+                      }
+                    >
+                      {line.reorderLevel == null
+                        ? "—"
+                        : line.estimatedReorderLevel
+                          ? `≈ ${toNumber(line.reorderLevel)}`
+                          : toNumber(line.reorderLevel)}
                     </td>
                     <td className="px-2 py-2 text-right">
                       <input
@@ -1043,7 +1053,7 @@ export function SupplierOrderDrawer({
           ) : null}
 
           <div className="flex flex-wrap items-center gap-2">
-            {order.editable && !generateResult?.reusedExistingDraft ? (
+            {order.editable ? (
               <button
                 type="button"
                 disabled={busy}
