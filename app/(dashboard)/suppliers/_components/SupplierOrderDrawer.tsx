@@ -9,6 +9,7 @@ import {
   History,
   Loader2,
   MessageCircle,
+  Package,
   Plus,
   Printer,
   RefreshCw,
@@ -22,6 +23,7 @@ import { FormDrawer } from "@/components/form-drawer";
 import { CashierPrintPicker } from "@/components/order/cashier-print-picker";
 import { Button } from "@/components/ui/button";
 import {
+  addItemSupplierLink,
   addSupplierReplenishmentLine,
   deleteSupplierReplenishmentLine,
   discardSupplierReplenishmentDraft,
@@ -29,6 +31,7 @@ import {
   fetchSupplierItemLinks,
   fetchSupplierReplenishmentOrder,
   fetchSupplierReplenishmentOrders,
+  patchItemSupplierLink,
   patchSupplierReplenishmentLine,
   postPathAPurchaseOrderSend,
   postPathAPurchaseOrderSendToSupplier,
@@ -44,6 +47,8 @@ import {
   type SupplierReplenishmentOrderRecord,
 } from "@/lib/api";
 import { APP_ROUTES } from "@/lib/config";
+import { hasPermission, Permission } from "@/lib/permissions";
+import { canLinkSupplierProducts } from "@/lib/supplier-access";
 import { displaySupplierName } from "@/lib/supplier-display";
 import { buildSupplierOrderPdf, supplierOrderPdfFilename } from "@/lib/supplier-order-pdf";
 import { describeTillSend } from "@/lib/till-remote-print";
@@ -54,7 +59,23 @@ import {
   buildWhatsAppOrderUrl,
 } from "@/app/marketplace/_lib/marketplace-order-pdf";
 
-type Action = "save" | "download" | "share" | "send" | "discard" | "add" | "print" | null;
+type Action = "save" | "download" | "share" | "send" | "discard" | "add" | "pack" | "print" | null;
+
+/** Common supplier pack words offered as suggestions, not a closed list. */
+const PACK_UNIT_SUGGESTIONS = [
+  "pack",
+  "carton",
+  "tray",
+  "crate",
+  "dozen",
+  "bale",
+  "box",
+  "bag",
+  "sack",
+  "roll",
+  "tin",
+  "bottle",
+];
 
 const ACTIVITY_LABELS: Record<string, string> = {
   generated: "Generated",
@@ -146,7 +167,7 @@ export function SupplierOrderDrawer({
   onClose: () => void;
   onOrderChanged?: () => void;
 }) {
-  const { business, branches } = useDashboard();
+  const { me, business, branches } = useDashboard();
   const currency = business?.currency?.trim() || "KES";
   const branch = branches.find((b) => b.id === branchId) ?? null;
 
@@ -167,6 +188,10 @@ export function SupplierOrderDrawer({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [printOpen, setPrintOpen] = useState(false);
   const [printCashierIds, setPrintCashierIds] = useState<string[]>([]);
+  const [packEditItemId, setPackEditItemId] = useState<string | null>(null);
+  const [packSizeDraft, setPackSizeDraft] = useState("");
+  const [packUnitDraft, setPackUnitDraft] = useState("");
+  const [packError, setPackError] = useState<string | null>(null);
   const requestSeq = useRef(0);
 
   const supplierId = supplier?.id ?? "";
@@ -250,6 +275,10 @@ export function SupplierOrderDrawer({
     setConfirmDiscard(false);
     setPrintOpen(false);
     setPrintCashierIds([]);
+    setPackEditItemId(null);
+    setPackSizeDraft("");
+    setPackUnitDraft("");
+    setPackError(null);
     setAddItemId("");
     setAddQty("1");
     setAddCost("");
@@ -330,6 +359,106 @@ export function SupplierOrderDrawer({
 
   const hasDirty = dirtyLines.length > 0;
   const editable = Boolean(order?.editable);
+
+  const linkByItem = useMemo(() => {
+    const map = new Map<string, SupplierItemLinkRecord>();
+    for (const link of links) map.set(link.itemId, link);
+    return map;
+  }, [links]);
+  const canSetPack =
+    canLinkSupplierProducts(me, business) ||
+    hasPermission(me?.permissions, Permission.CatalogItemsWrite);
+
+  const openPackEditor = (line: SupplierReplenishmentLineRecord) => {
+    const link = linkByItem.get(line.itemId);
+    const size = link?.packSize != null ? toNumber(link.packSize) : 0;
+    setPackEditItemId(line.itemId);
+    setPackSizeDraft(size > 1 ? String(size) : "");
+    setPackUnitDraft(link?.packUnit?.trim() || "");
+    setPackError(null);
+    setError(null);
+  };
+
+  const handleSavePack = async (line: SupplierReplenishmentLineRecord) => {
+    if (!supplier) return;
+    const unit = packUnitDraft.trim();
+    if (!unit) {
+      setPackError("Type the unit this supplier uses — e.g. carton, tray or pack.");
+      return;
+    }
+    const size = Number(packSizeDraft);
+    if (!Number.isFinite(size) || size < 2) {
+      setPackError("How many singles are in one " + unit + "? Enter 2 or more.");
+      return;
+    }
+    setPackError(null);
+    setAction("pack");
+    setError(null);
+    try {
+      const link = linkByItem.get(line.itemId);
+      if (link) {
+        await patchItemSupplierLink(line.itemId, link.id, {
+          packSize: size,
+          packUnit: unit,
+        });
+      } else {
+        await addItemSupplierLink(line.itemId, {
+          supplierId: supplier.id,
+          packSize: size,
+          packUnit: unit,
+        });
+      }
+      const freshLinks = await fetchSupplierItemLinks(supplier.id, {
+        branchId: branchId || undefined,
+      });
+      setLinks(freshLinks.filter((row) => row.active));
+      if (editable) {
+        setQtyDraft((prev) => {
+          const current = Number(prev[line.id] ?? toNumber(line.qtyOrdered));
+          const base = Number.isFinite(current) && current > 0 ? current : 1;
+          return { ...prev, [line.id]: String(Math.ceil(base / size) * size) };
+        });
+      }
+      setPackEditItemId(null);
+      setPackError(null);
+      toast.success(
+        editable
+          ? `Saved: 1 ${unit} = ${size} singles for ${line.itemName}. Quantity rounded up — save the draft to keep it.`
+          : `Saved: 1 ${unit} = ${size} singles for ${line.itemName}.`,
+      );
+    } catch (e) {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const handleClearPack = async (line: SupplierReplenishmentLineRecord) => {
+    if (!supplier) return;
+    const link = linkByItem.get(line.itemId);
+    if (!link) {
+      setPackEditItemId(null);
+      return;
+    }
+    setPackError(null);
+    setAction("pack");
+    setError(null);
+    try {
+      await patchItemSupplierLink(line.itemId, link.id, { packUnit: "" });
+      const freshLinks = await fetchSupplierItemLinks(supplier.id, {
+        branchId: branchId || undefined,
+      });
+      setLinks(freshLinks.filter((row) => row.active));
+      setPackEditItemId(null);
+      toast.success(`${line.itemName} will be ordered as singles.`);
+    } catch (e) {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    } finally {
+      setAction(null);
+    }
+  };
 
   const liveLineTotal = useCallback(
     (lineId: string): number => {
@@ -921,7 +1050,12 @@ export function SupplierOrderDrawer({
                 </tr>
               </thead>
               <tbody>
-                {order.lines.map((line) => (
+                {order.lines.map((line) => {
+                  const link = linkByItem.get(line.itemId);
+                  const packSize = link ? toNumber(link.packSize) : 0;
+                  const packUnit = link?.packUnit?.trim() || "";
+                  const hasPack = packSize > 1;
+                  return (
                   <tr key={line.id} className="border-b border-border/70 align-top">
                     <td className="py-2 pr-2">
                       <p className="font-semibold text-foreground">{line.itemName}</p>
@@ -931,6 +1065,111 @@ export function SupplierOrderDrawer({
                       >
                         {lineMeta(line)}
                       </p>
+                      {packEditItemId === line.itemId ? (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+                          <span className="text-muted-foreground">1</span>
+                          <input
+                            aria-label={`Pack unit for ${line.itemName}`}
+                            list={`pack-unit-options-${line.id}`}
+                            className="h-7 w-24 rounded-[2px] border border-border bg-white px-1 text-[11px] outline-none focus-visible:border-[var(--pos-primary,#1D4B3B)]"
+                            placeholder="carton, tray…"
+                            autoFocus
+                            value={packUnitDraft}
+                            onChange={(event) => {
+                              setPackUnitDraft(event.target.value);
+                              setPackError(null);
+                            }}
+                          />
+                          <span className="text-muted-foreground">=</span>
+                          <input
+                            aria-label={`Singles per ${packUnitDraft.trim() || "pack"} for ${line.itemName}`}
+                            className="h-7 w-14 rounded-[2px] border border-border bg-white px-1 text-right text-[11px] tabular-nums outline-none focus-visible:border-[var(--pos-primary,#1D4B3B)]"
+                            inputMode="decimal"
+                            placeholder="6"
+                            value={packSizeDraft}
+                            onChange={(event) => {
+                              setPackSizeDraft(event.target.value);
+                              setPackError(null);
+                            }}
+                          />
+                          <span className="text-muted-foreground">singles</span>
+                          <datalist id={`pack-unit-options-${line.id}`}>
+                            {PACK_UNIT_SUGGESTIONS.map((option) => (
+                              <option key={option} value={option} />
+                            ))}
+                          </datalist>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            className="h-7 border border-[var(--pos-primary,#1D4B3B)] bg-[var(--pos-primary,#1D4B3B)] px-2 text-[11px] font-semibold text-white disabled:opacity-40"
+                            onClick={() => void handleSavePack(line)}
+                          >
+                            Save
+                          </button>
+                          {hasPack ? (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              className="h-7 px-1 text-[11px] font-semibold text-muted-foreground hover:text-foreground disabled:opacity-40"
+                              onClick={() => void handleClearPack(line)}
+                            >
+                              Singles
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="h-7 px-1 text-[11px] text-muted-foreground hover:text-foreground"
+                            onClick={() => {
+                              setPackEditItemId(null);
+                              setPackError(null);
+                            }}
+                          >
+                            Cancel
+                          </button>
+                          <span className="flex w-full flex-wrap items-center gap-1 text-[10px] text-muted-foreground">
+                            <span>Common units:</span>
+                            {PACK_UNIT_SUGGESTIONS.slice(0, 6).map((option) => (
+                              <button
+                                key={option}
+                                type="button"
+                                className={cn(
+                                  "border px-1.5 py-0.5",
+                                  packUnitDraft.trim().toLowerCase() === option
+                                    ? "border-[var(--pos-primary,#1D4B3B)] bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_10%,white)] font-semibold text-[var(--pos-primary,#1D4B3B)]"
+                                    : "border-border hover:bg-muted",
+                                )}
+                                onClick={() => {
+                                  setPackUnitDraft(option);
+                                  setPackError(null);
+                                }}
+                              >
+                                {option}
+                              </button>
+                            ))}
+                          </span>
+                          {packError ? (
+                            <p role="alert" className="w-full text-[11px] text-destructive">
+                              {packError}
+                            </p>
+                          ) : null}
+                        </div>
+                      ) : canSetPack ? (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--pos-primary,#1D4B3B)] underline-offset-2 hover:underline disabled:opacity-40"
+                          onClick={() => openPackEditor(line)}
+                        >
+                          <Package className="size-3" aria-hidden />
+                          {hasPack
+                            ? `1 ${packUnit || "pack"} = ${packSize} · change`
+                            : "Order as pack…"}
+                        </button>
+                      ) : hasPack ? (
+                        <p className="mt-1 text-[11px] text-muted-foreground">
+                          1 {packUnit || "pack"} = {packSize}
+                        </p>
+                      ) : null}
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums">
                       {toNumber(line.stockOnHand)}
@@ -994,7 +1233,8 @@ export function SupplierOrderDrawer({
                       ) : null}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
             {order.lines.length === 0 ? (

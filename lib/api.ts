@@ -1889,6 +1889,9 @@ export type AddItemSupplierLinkPayload = {
   supplierId: string;
   supplierSku?: string;
   defaultCostPrice?: number;
+  /** Stock units per one packUnit from this supplier (e.g. 6 per pack). */
+  packSize?: number;
+  packUnit?: string;
   setPrimary?: boolean;
 };
 
