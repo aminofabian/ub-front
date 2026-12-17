@@ -3016,14 +3016,25 @@ export type CsvImportJobRecord = {
  * Enqueue an async CSV import job (processed by the background worker).
  * Returns the job id to poll with {@link fetchCsvImportJob}.
  */
+export type CsvExistingItemAction =
+  | "fail"
+  | "replace"
+  | "skip"
+  | "new_sku";
+
 export async function enqueueCsvImportJob(
   kind: "items" | "suppliers" | "opening-stock",
   file: File,
   dryRun: boolean,
+  options?: { onExisting?: CsvExistingItemAction; groupByName?: boolean },
 ): Promise<string> {
   const form = new FormData();
   form.append("file", file);
   form.append("dryRun", String(dryRun));
+  if (kind === "items") {
+    form.append("onExisting", options?.onExisting ?? "fail");
+    if (options?.groupByName) form.append("groupByName", "true");
+  }
   const created = await requestMultipartJson<{ jobId?: string }>(
     `/api/v1/integrations/imports/jobs/${kind}`,
     form,

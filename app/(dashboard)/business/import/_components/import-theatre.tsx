@@ -30,7 +30,11 @@ import {
 import { FormDrawer } from "@/components/form-drawer";
 import { Button } from "@/components/ui/button";
 import { useMediaLg } from "@/hooks/use-media-lg";
-import type { BranchRecord, JsonImportResponse } from "@/lib/api";
+import type {
+  BranchRecord,
+  CsvExistingItemAction,
+  JsonImportResponse,
+} from "@/lib/api";
 import { APP_ROUTES } from "@/lib/config";
 import { cn } from "@/lib/utils";
 
@@ -908,6 +912,8 @@ export type ImportTheatreProps = {
   csvProgress: { rowsTotal: number | null; rowsProcessed: number } | null;
   csvResult: JsonImportResponse | null;
   csvFailure: string | null;
+  csvOnExisting: CsvExistingItemAction;
+  onCsvOnExistingChange: (value: CsvExistingItemAction) => void;
   result: JsonImportResponse | null;
   onRunCsv: (dryRun: boolean) => void;
   onRunLegacy: (dryRun: boolean) => void;
@@ -938,6 +944,8 @@ export function ImportTheatre({
   csvProgress,
   csvResult,
   csvFailure,
+  csvOnExisting,
+  onCsvOnExistingChange,
   result,
   onRunCsv,
   onRunLegacy,
@@ -1187,6 +1195,40 @@ export function ImportTheatre({
           icon={FileUp}
         />
         <CsvColumnNote csvKind={csvKind} />
+        {csvKind === "items" ? (
+          <div className="space-y-1.5">
+            <label
+              htmlFor="csv-on-existing"
+              className="text-xs font-semibold text-foreground"
+            >
+              When the SKU already exists
+            </label>
+            <select
+              id="csv-on-existing"
+              value={csvOnExisting}
+              onChange={(e) =>
+                onCsvOnExistingChange(e.target.value as CsvExistingItemAction)
+              }
+              disabled={csvBusy != null}
+              className={cn(
+                dashboardSelectClass(),
+                "w-full text-[13px] lg:text-[12px]",
+              )}
+            >
+              <option value="fail">Reject the row (default)</option>
+              <option value="replace">Update the existing item</option>
+              <option value="skip">Skip the row</option>
+              <option value="new_sku">
+                Import as a new item (adjust SKU)
+              </option>
+            </select>
+            <p className={cn(dashboardHintClass(), "text-[11px]")}>
+              Update fills the existing item from non-blank cells and only posts
+              on-hand while its stock is zero. New item suffixes a colliding
+              SKU with -2, -3 … and drops a conflicting barcode.
+            </p>
+          </div>
+        ) : null}
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
@@ -1359,10 +1401,11 @@ export function ImportTheatre({
           onDownload={onDownloadExport}
         />
         <p className="text-[11px] leading-relaxed text-muted-foreground">
-          Items and suppliers import creates new rows — existing SKUs / supplier
-          names will fail validation. Opening stock posts additional quantity
-          (it does not replace on-hand). Prefer export for backup and for adding
-          only new rows.
+          Items import creates new rows by default. On the items import, choose
+          Update the existing item or Import as a new item (adjust SKU) to
+          re-upload rows whose SKU is already in the catalog. Supplier names
+          still have to be unique. Opening stock posts additional quantity (it
+          does not replace on-hand).
         </p>
       </div>
     );

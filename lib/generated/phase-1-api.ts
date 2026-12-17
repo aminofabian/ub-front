@@ -56473,6 +56473,10 @@ export interface operations {
         parameters: {
             query?: {
                 dryRun?: boolean;
+                /** @description Items only. Fold rows sharing category + name into one parent with variant children when they carry two or more distinct variant labels. */
+                groupByName?: boolean;
+                /** @description Items only. What to do when a row's non-blank SKU already belongs to an item. fail rejects the row; replace updates non-blank fields on the existing item; skip ignores the row; new_sku creates another item with a suffixed unique SKU. */
+                onExisting?: "fail" | "replace" | "skip" | "new_sku";
             };
             header?: never;
             path?: never;
@@ -56502,6 +56506,10 @@ export interface operations {
         parameters: {
             query?: {
                 dryRun?: boolean;
+                /** @description Fold rows sharing category + name into one parent with variant children when they carry two or more distinct variant labels. */
+                groupByName?: boolean;
+                /** @description What to do when a row's non-blank SKU already belongs to an item. fail rejects the row; replace updates non-blank fields on the existing item; skip ignores the row; new_sku creates another item with a suffixed unique SKU. */
+                onExisting?: "fail" | "replace" | "skip" | "new_sku";
             };
             header?: never;
             path?: never;

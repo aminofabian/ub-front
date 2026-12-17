@@ -20,6 +20,7 @@ import {
   postLegacyProductJsonImport,
   postLegacySellingPriceJsonImport,
   postLegacySupplierJsonImport,
+  type CsvExistingItemAction,
   type CsvImportJobRecord,
   type JsonImportResponse,
 } from "@/lib/api";
@@ -62,6 +63,8 @@ export default function BusinessImportPage() {
     rowsProcessed: number;
   } | null>(null);
   const [csvFailure, setCsvFailure] = useState<string | null>(null);
+  const [csvOnExisting, setCsvOnExisting] =
+    useState<CsvExistingItemAction>("fail");
   const csvPollRef = useRef<{ cancelled: boolean } | null>(null);
 
   useEffect(
@@ -93,7 +96,9 @@ export default function BusinessImportPage() {
       setCsvFailure(null);
       setCsvProgress(null);
       try {
-        const jobId = await enqueueCsvImportJob(csvKind, csvFile, dryRun);
+        const jobId = await enqueueCsvImportJob(csvKind, csvFile, dryRun, {
+          onExisting: csvOnExisting,
+        });
         for (let attempt = 0; attempt < CSV_JOB_MAX_POLLS; attempt++) {
           if (poll.cancelled) return;
           await new Promise((r) => setTimeout(r, CSV_JOB_POLL_MS));
@@ -156,7 +161,7 @@ export default function BusinessImportPage() {
         }
       }
     },
-    [csvFile, csvKind],
+    [csvFile, csvKind, csvOnExisting],
   );
 
   const effectiveBranch = branchForStock.trim() || branchId;
@@ -305,6 +310,12 @@ export default function BusinessImportPage() {
         csvFile={csvFile}
         onCsvFileChange={(f) => {
           setCsvFile(f);
+          setCsvResult(null);
+          setCsvFailure(null);
+        }}
+        csvOnExisting={csvOnExisting}
+        onCsvOnExistingChange={(value) => {
+          setCsvOnExisting(value);
           setCsvResult(null);
           setCsvFailure(null);
         }}
