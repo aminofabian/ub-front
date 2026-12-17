@@ -184,6 +184,8 @@ export function SupplierOrderDrawer({
   const [action, setAction] = useState<Action>(null);
   const [qtyDraft, setQtyDraft] = useState<Record<string, string>>({});
   const [costDraft, setCostDraft] = useState<Record<string, string>>({});
+  const [totalDraft, setTotalDraft] = useState<Record<string, string>>({});
+  const [packCountDraft, setPackCountDraft] = useState<Record<string, string>>({});
   const [addItemId, setAddItemId] = useState("");
   const [addQty, setAddQty] = useState("1");
   const [addCost, setAddCost] = useState("");
@@ -203,6 +205,8 @@ export function SupplierOrderDrawer({
     if (!next) {
       setQtyDraft({});
       setCostDraft({});
+      setTotalDraft({});
+      setPackCountDraft({});
       return;
     }
     setQtyDraft(
@@ -215,6 +219,12 @@ export function SupplierOrderDrawer({
         next.lines.map((line) => [line.id, String(toNumber(line.unitEstimatedCost))]),
       ),
     );
+    setTotalDraft(
+      Object.fromEntries(
+        next.lines.map((line) => [line.id, String(toNumber(line.lineTotal))]),
+      ),
+    );
+    setPackCountDraft({});
   }, []);
 
   const refreshHistory = useCallback(async (id: string) => {
@@ -414,6 +424,7 @@ export function SupplierOrderDrawer({
         branchId: branchId || undefined,
       });
       setLinks(freshLinks.filter((row) => row.active));
+      setPackCountDraft({});
       if (editable) {
         setQtyDraft((prev) => {
           const current = Number(prev[line.id] ?? toNumber(line.qtyOrdered));
@@ -452,6 +463,7 @@ export function SupplierOrderDrawer({
         branchId: branchId || undefined,
       });
       setLinks(freshLinks.filter((row) => row.active));
+      setPackCountDraft({});
       setPackEditItemId(null);
       toast.success(`${line.itemName} will be ordered as singles.`);
     } catch (e) {
@@ -464,28 +476,95 @@ export function SupplierOrderDrawer({
 
   const liveLineTotal = useCallback(
     (lineId: string): number => {
+      const typed = totalDraft[lineId];
+      if (typed !== undefined && typed.trim() !== "" && Number.isFinite(Number(typed))) {
+        return Number(typed);
+      }
       const qty = Number(qtyDraft[lineId]);
       const cost = Number(costDraft[lineId] ?? 0);
       return Number.isFinite(qty) && Number.isFinite(cost) ? qty * cost : 0;
     },
-    [qtyDraft, costDraft],
+    [totalDraft, qtyDraft, costDraft],
   );
   const liveTotal = useMemo(() => {
     if (!order) return 0;
     return order.lines.reduce((sum, line) => sum + liveLineTotal(line.id), 0);
   }, [order, liveLineTotal]);
 
+  const setLineTotalDraft = useCallback((lineId: string, amount: number | null) => {
+    setTotalDraft((prev) => ({
+      ...prev,
+      [lineId]:
+        amount != null && Number.isFinite(amount)
+          ? String(Math.round(amount * 100) / 100)
+          : "",
+    }));
+  }, []);
+
+  /**
+   * Quantity is typed in packs when this supplier link has a pack size, and in
+   * singles otherwise; the stored draft remains base units.
+   */
+  const handleQtyInput = (
+    line: SupplierReplenishmentLineRecord,
+    raw: string,
+    packSize: number,
+  ) => {
+    if (packSize > 1) {
+      setPackCountDraft((prev) => ({ ...prev, [line.id]: raw }));
+    }
+    let nextQty = raw;
+    if (packSize > 1) {
+      const packs = Number(raw);
+      nextQty = raw.trim() === "" ? "" : Number.isFinite(packs) ? String(packs * packSize) : "";
+    }
+    setQtyDraft((prev) => ({ ...prev, [line.id]: nextQty }));
+    const qty = Number(nextQty);
+    const cost = Number(costDraft[line.id] ?? line.unitEstimatedCost);
+    setLineTotalDraft(
+      line.id,
+      nextQty.trim() !== "" && Number.isFinite(qty) && Number.isFinite(cost)
+        ? qty * cost
+        : null,
+    );
+  };
+
+  const handleCostInput = (line: SupplierReplenishmentLineRecord, raw: string) => {
+    setCostDraft((prev) => ({ ...prev, [line.id]: raw }));
+    const qtyRaw = (qtyDraft[line.id] ?? "").trim();
+    const qty = Number(qtyRaw);
+    const cost = Number(raw);
+    setLineTotalDraft(
+      line.id,
+      qtyRaw !== "" && raw.trim() !== "" && Number.isFinite(qty) && Number.isFinite(cost)
+        ? qty * cost
+        : null,
+    );
+  };
+
+  const handleTotalInput = (line: SupplierReplenishmentLineRecord, raw: string) => {
+    setTotalDraft((prev) => ({ ...prev, [line.id]: raw }));
+    const qty = Number(qtyDraft[line.id]);
+    const total = Number(raw);
+    if (raw.trim() !== "" && Number.isFinite(total) && Number.isFinite(qty) && qty > 0) {
+      const nextCost = Math.round((total / qty) * 10000) / 10000;
+      setCostDraft((prev) => ({ ...prev, [line.id]: String(nextCost) }));
+    }
+  };
+
   const saveChanges = useCallback(async (): Promise<SupplierReplenishmentOrderRecord | null> => {
     if (!supplier || !order || !hasDirty) return order;
     let latest: SupplierReplenishmentOrderRecord | null = order;
     for (const line of dirtyLines) {
-      const qty = Number(qtyDraft[line.id]);
-      const cost = Number(costDraft[line.id]);
-      if (!Number.isFinite(qty) || qty <= 0) {
+      const qtyRaw = (qtyDraft[line.id] ?? "").trim();
+      const qty = Number(qtyRaw);
+      const costRaw = (costDraft[line.id] ?? "").trim();
+      const cost = Number(costRaw);
+      if (qtyRaw === "" || !Number.isFinite(qty) || qty <= 0) {
         setError(`${line.itemName}: quantity must be more than zero.`);
         return null;
       }
-      if (!Number.isFinite(cost) || cost < 0) {
+      if (costRaw === "" || !Number.isFinite(cost) || cost < 0) {
         setError(`${line.itemName}: unit price cannot be negative.`);
         return null;
       }
@@ -1271,33 +1350,75 @@ export function SupplierOrderDrawer({
                           : toNumber(line.reorderLevel)}
                     </td>
                     <td className="px-2 py-2 text-right">
-                      <input
-                        aria-label={`Quantity for ${line.itemName}`}
-                        className="h-8 w-20 rounded-[2px] border border-border bg-white px-1.5 text-right text-[12px] tabular-nums outline-none focus-visible:border-[var(--pos-primary,#1D4B3B)] disabled:opacity-60"
-                        inputMode="decimal"
-                        disabled={!editable || busy}
-                        value={qtyDraft[line.id] ?? ""}
-                        onChange={(event) =>
-                          setQtyDraft((prev) => ({ ...prev, [line.id]: event.target.value }))
-                        }
-                      />
+                      <div className="flex items-center justify-end gap-1">
+                        <input
+                          aria-label={
+                            hasPack
+                              ? `Number of ${packUnit || "packs"} for ${line.itemName}`
+                              : `Quantity for ${line.itemName}`
+                          }
+                          title={
+                            hasPack
+                              ? `1 ${packUnit || "pack"} = ${packSize} singles`
+                              : undefined
+                          }
+                          className="h-8 w-20 rounded-[2px] border border-border bg-white px-1.5 text-right text-[12px] tabular-nums outline-none focus-visible:border-[var(--pos-primary,#1D4B3B)] disabled:opacity-60"
+                          inputMode="decimal"
+                          disabled={!editable || busy}
+                          value={
+                            packCountDraft[line.id] ??
+                            (hasPack &&
+                            qtyDraft[line.id] !== "" &&
+                            Number.isFinite(Number(qtyDraft[line.id]))
+                              ? String(
+                                  Math.round(
+                                    (Number(qtyDraft[line.id]) / packSize) * 10000,
+                                  ) / 10000,
+                                )
+                              : (qtyDraft[line.id] ?? ""))
+                          }
+                          onChange={(event) =>
+                            handleQtyInput(
+                              line,
+                              event.target.value,
+                              hasPack ? packSize : 1,
+                            )
+                          }
+                        />
+                        {hasPack ? (
+                          <span className="max-w-16 truncate text-left text-[10px] text-muted-foreground">
+                            {packUnit || "packs"}
+                          </span>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-2 py-2 text-right">
                       <input
                         aria-label={`Unit price for ${line.itemName}`}
+                        title={
+                          hasPack
+                            ? `Price per single — 1 ${packUnit || "pack"} = ${packSize} singles`
+                            : "Price per single unit"
+                        }
                         className="h-8 w-24 rounded-[2px] border border-border bg-white px-1.5 text-right text-[12px] tabular-nums outline-none focus-visible:border-[var(--pos-primary,#1D4B3B)] disabled:opacity-60"
                         inputMode="decimal"
                         disabled={!editable || busy}
                         value={costDraft[line.id] ?? ""}
-                        onChange={(event) =>
-                          setCostDraft((prev) => ({ ...prev, [line.id]: event.target.value }))
-                        }
+                        onChange={(event) => handleCostInput(line, event.target.value)}
                       />
                     </td>
                     <td className="px-2 py-2 text-right font-semibold tabular-nums">
-                      {formatMoney(
-                        hasDirty ? liveLineTotal(line.id) : toNumber(line.lineTotal),
-                        currency,
+                      {editable ? (
+                        <input
+                          aria-label={`Line total for ${line.itemName}`}
+                          className="h-8 w-24 rounded-[2px] border border-border bg-white px-1.5 text-right text-[12px] tabular-nums outline-none focus-visible:border-[var(--pos-primary,#1D4B3B)] disabled:opacity-60"
+                          inputMode="decimal"
+                          disabled={busy}
+                          value={totalDraft[line.id] ?? ""}
+                          onChange={(event) => handleTotalInput(line, event.target.value)}
+                        />
+                      ) : (
+                        formatMoney(toNumber(line.lineTotal), currency)
                       )}
                     </td>
                     <td className="py-2 pl-2 text-right">
