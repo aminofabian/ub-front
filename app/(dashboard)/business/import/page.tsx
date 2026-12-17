@@ -299,7 +299,7 @@ export default function BusinessImportPage() {
         icon={FileSpreadsheet}
         eyebrow="Integrations"
         title="Data import"
-        description="Excel or CSV, plus legacy JSON. Validate first, then import with live progress."
+        description="From spreadsheet to shelf. Validate every row, then watch it land."
       />
 
       <ImportTheatre

@@ -6889,6 +6889,105 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
   }
 }
 
+/* Import milestones — one rubber stamp per fifty rows, with a one-shot
+   burst of ledger-paper confetti. The stamp lands like a stockroom docket;
+   the confetti is decorative and never delays the job. */
+.import-milestone-stamp {
+  border: 2px solid var(--pos-primary, #0f766e);
+  color: var(--pos-primary, #0f766e);
+  outline: 1px solid color-mix(in srgb, var(--pos-primary, #0f766e) 38%, transparent);
+  outline-offset: 2px;
+  transform: rotate(-5deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .import-milestone-stamp {
+    animation: import-milestone-stamp 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes import-milestone-stamp {
+  from {
+    opacity: 0;
+    transform: rotate(-14deg) scale(1.55);
+  }
+  to {
+    opacity: 1;
+    transform: rotate(-5deg) scale(1);
+  }
+}
+
+.import-confetti-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  border-radius: 1px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .import-confetti-piece {
+    animation: import-confetti-piece 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--import-confetti-delay, 0ms);
+  }
+}
+
+@keyframes import-confetti-piece {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(0, 0) rotate(0deg) scale(0.65);
+  }
+  12% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) translate(
+        var(--import-confetti-x, 0px),
+        var(--import-confetti-y, -24px)
+      )
+      rotate(var(--import-confetti-rotate, 70deg)) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-confetti-piece {
+    display: none;
+  }
+}
+
+.import-progress-fill {
+  transform-origin: left center;
+  transition: transform 520ms var(--ease-out, cubic-bezier(0.23, 1, 0.32, 1));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-progress-fill {
+    transition-duration: 1ms;
+  }
+}
+
+.import-step-in {
+  animation: import-step-in 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes import-step-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .import-step-in {
+    animation: none;
+  }
+}
+
 /* ── Action buttons: tactile press + travelling light ─────────────
    One authored motion for the checkout's primary actions. On pointer
    enter a soft glint crosses the button once; on press the button sinks

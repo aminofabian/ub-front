@@ -1,11 +1,16 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import {
   AlertCircle,
   AlertTriangle,
   Building2,
-  Check,
   CheckCircle2,
   ChevronRight,
   Download,
@@ -63,6 +68,69 @@ function LiveDot() {
   );
 }
 
+const IMPORT_MILESTONE_STEP = 50;
+
+/** A small stockroom cheer every fifty rows, written for the shop floor. */
+const IMPORT_MILESTONE_CHEERS: Record<number, string> = {
+  50: "First lap done.",
+  100: "A hundred, steady and sorted.",
+  150: "One-fifty, sailing.",
+  200: "Two hundred. What a run.",
+  250: "Two-fifty. Tidy work.",
+  300: "Three hundred. Looking like a shop.",
+  350: "Three-fifty. Nearly the whole list.",
+  400: "Four hundred. A proper stock-take.",
+  450: "Four-fifty. The finish is close.",
+  500: "Five hundred. The shelves are humming.",
+};
+
+const IMPORT_CONFETTI = Array.from({ length: 18 }, (_, i) => {
+  const angle = (Math.PI * 2 * i) / 18 + ((i % 3) - 1) * 0.12;
+  const reach = 24 + (i % 5) * 6;
+  return {
+    x: Math.round(Math.cos(angle) * reach),
+    y: Math.round(Math.sin(angle) * reach - 4),
+    rotate: (i % 2 === 0 ? 1 : -1) * (55 + ((i * 29) % 110)),
+    delay: (i % 5) * 18,
+    width: i % 3 === 0 ? 2 : i % 3 === 1 ? 4 : 3,
+    height: i % 3 === 0 ? 5 : i % 3 === 1 ? 2 : 3,
+  };
+});
+
+const IMPORT_CONFETTI_COLORS = [
+  "var(--pos-primary, #0f766e)",
+  "#a55237",
+  "color-mix(in srgb, var(--pos-primary, #0f766e) 55%, white)",
+];
+
+function ImportConfettiBurst() {
+  return (
+    <span
+      className="pointer-events-none absolute left-1/2 top-1/2 h-0 w-0"
+      aria-hidden
+    >
+      {IMPORT_CONFETTI.map((piece, i) => (
+        <span
+          key={i}
+          className="import-confetti-piece"
+          style={
+            {
+              width: piece.width,
+              height: piece.height,
+              backgroundColor:
+                IMPORT_CONFETTI_COLORS[i % IMPORT_CONFETTI_COLORS.length],
+              "--import-confetti-x": `${piece.x}px`,
+              "--import-confetti-y": `${piece.y}px`,
+              "--import-confetti-rotate": `${piece.rotate}deg`,
+              "--import-confetti-delay": `${piece.delay}ms`,
+            } as CSSProperties
+          }
+        />
+      ))}
+    </span>
+  );
+}
+
 function ImportResultCard({
   result,
   successMessage,
@@ -85,22 +153,25 @@ function ImportResultCard({
       )}
     >
       <div className="flex items-start gap-3">
-        {failed ? (
-          <AlertCircle
-            className="mt-0.5 size-4 shrink-0 text-destructive"
-            aria-hidden
-          />
-        ) : warnings.length > 0 ? (
-          <AlertTriangle
-            className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
-            aria-hidden
-          />
-        ) : (
-          <CheckCircle2
-            className="mt-0.5 size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-            aria-hidden
-          />
-        )}
+        <span className="relative mt-0.5 inline-flex size-4 shrink-0 items-center justify-center">
+          {!failed && !result.dryRun ? <ImportConfettiBurst /> : null}
+          {failed ? (
+            <AlertCircle
+              className="size-4 shrink-0 text-destructive"
+              aria-hidden
+            />
+          ) : warnings.length > 0 ? (
+            <AlertTriangle
+              className="size-4 shrink-0 text-amber-600 dark:text-amber-400"
+              aria-hidden
+            />
+          ) : (
+            <CheckCircle2
+              className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
+              aria-hidden
+            />
+          )}
+        </span>
         <div className="min-w-0 flex-1">
           <p className="font-medium text-foreground">
             {result.dryRun ? "Validation" : "Import"} · {result.rowsParsed}{" "}
@@ -227,14 +298,37 @@ function ImportProgress({
       ? Math.min(100, Math.round((done / total) * 100))
       : null;
   const validating = busy === "dry";
-  const stages = [
-    { label: "Upload", state: "done" as const },
-    {
-      label: validating ? "Validating" : "Processing",
-      state: "active" as const,
-    },
-    { label: "Done", state: "todo" as const },
-  ];
+  const stamp =
+    total != null && total > 0
+      ? Math.floor(Math.min(done, total) / IMPORT_MILESTONE_STEP) *
+        IMPORT_MILESTONE_STEP
+      : 0;
+  const marks: number[] = [];
+  if (total != null) {
+    for (
+      let mark = IMPORT_MILESTONE_STEP;
+      mark < total;
+      mark += IMPORT_MILESTONE_STEP
+    ) {
+      marks.push(mark);
+    }
+  }
+  const markStride = Math.max(1, Math.ceil(marks.length / 9));
+  const visibleMarks = marks.filter(
+    (_, i) => i % markStride === 0 || i === marks.length - 1,
+  );
+  const nextStamp =
+    total != null && done < total
+      ? Math.ceil((done + 1) / IMPORT_MILESTONE_STEP) * IMPORT_MILESTONE_STEP
+      : null;
+  const nextHint =
+    pct == null
+      ? "Queued"
+      : nextStamp == null
+        ? "Last row"
+        : nextStamp <= (total ?? 0)
+          ? `Next stamp: ${nextStamp.toLocaleString()}`
+          : "Final stretch";
 
   return (
     <div
@@ -246,77 +340,97 @@ function ImportProgress({
       aria-valuemax={100}
       aria-valuenow={pct ?? undefined}
       aria-valuetext={pct != null ? `${pct}% complete` : "queued"}
-      className="rounded-none border border-[var(--pos-primary,#0f766e)]/15 bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_4%,white)] p-4 sm:p-5"
+      className="rounded-none border border-[var(--pos-primary,#0f766e)]/15 bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_4%,white)] px-4 py-4 sm:px-5 sm:py-5"
     >
-      <div className="flex items-center">
-        {stages.map((stage, i) => (
-          <Fragment key={stage.label}>
-            {i > 0 ? (
-              <div
-                className={cn(
-                  "mx-2 h-px flex-1 sm:mx-3",
-                  stages[i - 1].state === "todo"
-                    ? "bg-border"
-                    : "bg-[var(--pos-primary,#0f766e)]/40",
-                )}
-                aria-hidden
-              />
-            ) : null}
-            <div className="flex flex-col items-center gap-1.5">
-              <span
-                className={cn(
-                  "flex size-6 items-center justify-center rounded-none text-[11px] font-bold",
-                  stage.state === "done" &&
-                    "bg-[var(--pos-primary,#0f766e)] text-white",
-                  stage.state === "active" &&
-                    "border-2 border-[var(--pos-primary,#0f766e)] bg-background text-[var(--pos-primary,#0f766e)]",
-                  stage.state === "todo" &&
-                    "border border-border bg-muted text-muted-foreground",
-                )}
-              >
-                {stage.state === "done" ? (
-                  <Check className="size-3.5" aria-hidden />
-                ) : stage.state === "active" ? (
-                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
-                ) : (
-                  i + 1
-                )}
-              </span>
-              <span
-                className={cn(
-                  "text-[11px] font-medium tracking-tight",
-                  stage.state === "todo"
-                    ? "text-muted-foreground"
-                    : "text-foreground",
-                )}
-              >
-                {stage.label}
-              </span>
-            </div>
-          </Fragment>
-        ))}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0 flex-1">
+          <h3 className="font-heading text-[1.45rem] font-semibold leading-[1.05] tracking-[-0.02em] text-foreground">
+            {validating ? "Checking every row" : "Filling your shelves"}
+          </h3>
+          <p className={cn(dashboardHintClass(), "mt-1 text-[12px]")}>
+            {pct == null
+              ? "The till is warming up — this starts in a moment."
+              : pct >= 100
+                ? validating
+                  ? "All rows read. One last look over the list."
+                  : "All rows in. Closing the ledger."
+                : validating
+                  ? "A dry run — nothing is saved until you choose Import."
+                  : "Every row is finding its place in the catalog."}
+          </p>
+        </div>
+        <p className="flex shrink-0 items-baseline gap-0.5 leading-none text-[var(--pos-primary,#0f766e)]">
+          <span className="font-heading text-[2.35rem] font-semibold tabular-nums tracking-[-0.03em]">
+            {pct != null ? pct : "—"}
+          </span>
+          {pct != null ? (
+            <span className="font-mono text-[12px]">%</span>
+          ) : null}
+        </p>
       </div>
 
-      <div className="mt-4 flex items-baseline justify-between gap-3">
-        <span className="text-xs text-muted-foreground">
-          {pct != null
-            ? `${done.toLocaleString()} of ${total?.toLocaleString()} rows`
-            : "Queued — processing shortly…"}
-        </span>
-        <span className="text-lg font-bold tabular-nums tracking-tight text-[var(--pos-primary,#0f766e)]">
-          {pct != null ? `${pct}%` : "—"}
-        </span>
-      </div>
-      <div className="mt-2 h-2.5 w-full overflow-hidden rounded-none bg-muted">
+      <div className="mt-4 h-2.5 w-full overflow-hidden rounded-none bg-muted">
         <div
           className={cn(
-            "import-fill relative h-full overflow-hidden rounded-none bg-[var(--pos-primary,#0f766e)]",
-            pct != null ? "transition-[width] duration-300 ease-out" : "w-full",
+            "import-progress-fill h-full w-full rounded-none bg-[var(--pos-primary,#0f766e)]",
+            pct == null && "opacity-0",
           )}
-          style={pct != null ? { width: `${pct}%` } : undefined}
-        >
-          <span className="import-fill-shimmer" aria-hidden />
+          style={{ transform: `scaleX(${(pct ?? 0) / 100})` }}
+          aria-hidden
+        />
+      </div>
+      {visibleMarks.length > 0 && total != null ? (
+        <div className="relative mt-1.5 h-3.5" aria-hidden>
+          {visibleMarks.map((mark) => (
+            <span
+              key={mark}
+              className={cn(
+                "absolute top-0 -translate-x-1/2 font-mono text-[9px] leading-none tabular-nums transition-colors duration-300",
+                mark <= done
+                  ? "text-[var(--pos-primary,#0f766e)]"
+                  : "text-muted-foreground/60",
+              )}
+              style={{ left: `${(mark / total) * 100}%` }}
+            >
+              {mark.toLocaleString()}
+            </span>
+          ))}
         </div>
+      ) : null}
+
+      <div className="mt-2 flex items-baseline justify-between gap-3 text-[11px] text-muted-foreground">
+        <span className="font-mono tabular-nums">
+          {pct != null
+            ? `${done.toLocaleString()} of ${total?.toLocaleString()} rows`
+            : "Queued — counting soon"}
+        </span>
+        <span>{nextHint}</span>
+      </div>
+
+      <div className="mt-3 flex min-h-[2.75rem] items-center" aria-live="polite">
+        {stamp >= IMPORT_MILESTONE_STEP ? (
+          <div key={stamp} className="flex min-w-0 items-center gap-2.5">
+            <span className="relative inline-flex shrink-0 items-center justify-center">
+              <ImportConfettiBurst />
+              <span className="import-milestone-stamp inline-flex h-9 min-w-9 items-center justify-center px-1.5 font-heading text-[1.05rem] font-semibold leading-none tabular-nums">
+                {stamp.toLocaleString()}
+              </span>
+            </span>
+            <p className="min-w-0 text-[11px] leading-snug text-muted-foreground">
+              <span className="font-semibold text-foreground">
+                {stamp.toLocaleString()} rows {validating ? "checked" : "in"}.
+              </span>{" "}
+              {IMPORT_MILESTONE_CHEERS[stamp] ??
+                "Still counting — every row gets its place."}
+            </p>
+          </div>
+        ) : (
+          <p className={cn(dashboardHintClass(), "text-[11px]")}>
+            {total != null && total < IMPORT_MILESTONE_STEP
+              ? "A short list — straight through."
+              : "First stamp lands at 50 rows."}
+          </p>
+        )}
       </div>
     </div>
   );
@@ -391,121 +505,114 @@ function ImportContextBanner({
 function ImportPulse({
   csvFile,
   file,
-  csvResult,
-  result,
   onSelectSection,
   className,
 }: {
   csvFile: File | null;
   file: File | null;
-  csvResult: JsonImportResponse | null;
-  result: JsonImportResponse | null;
   onSelectSection: (id: ImportSectionId) => void;
   className?: string;
 }) {
-  const card =
-    "absolute z-[1] w-[min(17.5rem,calc(100%-1.5rem))] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_16%,transparent)] bg-white p-3 shadow-[0_12px_32px_color-mix(in_srgb,var(--order-ink,#15231f)_9%,transparent)]";
+  const steps = [
+    {
+      icon: FileSpreadsheet,
+      title: "Pick a file",
+      caption: "Excel or CSV, with its header row.",
+    },
+    {
+      icon: CheckCircle2,
+      title: "Validate every row",
+      caption: "See what needs a second look.",
+    },
+    {
+      icon: Package,
+      title: "Watch the shelves fill",
+      caption: "Every 50 rows earns a stamp.",
+    },
+  ];
 
   return (
-    <div className={cn("relative h-full min-h-0 overflow-hidden", className)}>
-      <svg
-        className="pointer-events-none absolute inset-0 h-full w-full text-[color-mix(in_srgb,var(--order-ink,#15231f)_16%,transparent)]"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        <path
-          d="M20 36 C 36 22, 60 18, 78 26"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.35"
-          strokeDasharray="1.4 1.6"
-          vectorEffect="non-scaling-stroke"
-        />
-        <path
-          d="M24 54 C 44 64, 62 58, 76 68"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.35"
-          strokeDasharray="1.4 1.6"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-
-      <div className={cn(card, "left-3 top-[10%]")}>
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
-          <FileSpreadsheet
-            className="size-3.5 text-[var(--pos-primary,#0f766e)]"
-            aria-hidden
-          />
-          Spreadsheet import
+    <div
+      className={cn(
+        "flex h-full min-h-0 flex-col justify-between overflow-hidden bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2%,#faf8f4)]",
+        className,
+      )}
+    >
+      <div className="max-w-xl px-5 pt-6 sm:px-7 sm:pt-8">
+        <h2 className="font-heading text-[2.2rem] font-semibold leading-[0.98] tracking-[-0.02em] text-foreground sm:text-[2.6rem]">
+          Give the list a place to land.
+        </h2>
+        <p
+          className={cn(
+            dashboardHintClass(),
+            "mt-3 max-w-md text-[13px] leading-relaxed",
+          )}
+        >
+          Bring your stock list. We will check every row, then put it on the
+          shelf. Nothing is saved until you press Import.
         </p>
-        <ol className="mt-2 space-y-1.5 text-[11px] leading-snug text-muted-foreground">
-          <li>1. Export or template</li>
-          <li>2. Upload the Excel or CSV file</li>
-          <li>3. Validate, then import</li>
-        </ol>
       </div>
 
-      <div className={cn(card, "right-3 top-[28%] space-y-2")}>
-        <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-          Ready files
-        </p>
-        <p className="text-[12px] text-foreground">
-          Spreadsheet:{" "}
-          <span className="font-semibold">
-            {csvFile?.name ?? "none selected"}
-          </span>
-        </p>
-        <p className="text-[12px] text-foreground">
-          JSON:{" "}
-          <span className="font-semibold">{file?.name ?? "none selected"}</span>
-        </p>
-        <div className="flex flex-wrap gap-1 pt-1">
-          {resultChip(csvResult, "CSV")}
-          {resultChip(result, "JSON")}
-        </div>
-      </div>
+      <ol className="my-4 grid gap-2 px-5 sm:grid-cols-3 sm:px-7">
+        {steps.map((step, i) => {
+          const Icon = step.icon;
+          return (
+            <li
+              key={step.title}
+              className="import-step-in border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white p-3"
+              style={{ animationDelay: `${90 * i}ms` }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex size-7 items-center justify-center border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_7%,white)] text-[var(--pos-primary,#0f766e)]">
+                  <Icon className="size-3.5" aria-hidden />
+                </span>
+                <span
+                  className="font-mono text-[10px] tabular-nums text-muted-foreground"
+                  aria-hidden
+                >
+                  0{i + 1}
+                </span>
+              </div>
+              <p className="mt-2 text-[12px] font-semibold tracking-tight text-foreground">
+                {step.title}
+              </p>
+              <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                {step.caption}
+              </p>
+            </li>
+          );
+        })}
+      </ol>
 
-      <button
-        type="button"
-        className={cn(
-          card,
-          "bottom-[10%] left-3 text-left transition-colors hover:border-[var(--pos-primary,#0f766e)]",
-        )}
-        onClick={() => onSelectSection("csv-items")}
-      >
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
-          <Package
-            className="size-3.5 text-[var(--pos-primary,#0f766e)]"
-            aria-hidden
-          />
+      <div className="flex flex-wrap items-center gap-2 px-5 pb-5 sm:px-7 sm:pb-6">
+        <Button
+          type="button"
+          size="lg"
+          className="shadow-none"
+          onClick={() => onSelectSection("csv-items")}
+        >
+          <Package className="size-4" aria-hidden />
           Start with products
-        </p>
-        <p className={cn(dashboardHintClass(), "mt-1 line-clamp-2")}>
-          Or pick a section from the roster
-        </p>
-      </button>
-
-      <button
-        type="button"
-        className={cn(
-          card,
-          "bottom-[10%] right-3 text-left transition-colors hover:border-[var(--pos-primary,#0f766e)]",
-        )}
-        onClick={() => onSelectSection("templates")}
-      >
-        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
-          <Download
-            className="size-3.5 text-[var(--pos-primary,#0f766e)]"
-            aria-hidden
-          />
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="lg"
+          className="shadow-none"
+          onClick={() => onSelectSection("templates")}
+        >
+          <Download className="size-4" aria-hidden />
           Need a blank template?
-        </p>
-        <p className={cn(dashboardHintClass(), "mt-1 line-clamp-2")}>
-          Download pre-mapped columns
-        </p>
-      </button>
+        </Button>
+        {csvFile || file ? (
+          <span className="ml-auto max-w-full truncate text-[11px] text-muted-foreground">
+            On the counter:{" "}
+            <span className="font-medium text-foreground">
+              {csvFile?.name ?? file?.name}
+            </span>
+          </span>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -1132,8 +1239,6 @@ export function ImportTheatre({
     <ImportPulse
       csvFile={csvFile}
       file={file}
-      csvResult={csvResult}
-      result={result}
       onSelectSection={selectSection}
       className="h-full min-h-0"
     />
@@ -1277,14 +1382,18 @@ export function ImportTheatre({
           ) : null}
         </div>
         {csvBusy != null && !csvResult ? (
-          <ImportProgress busy={csvBusy} progress={csvProgress} />
+          <div className="lg:hidden">
+            <ImportProgress busy={csvBusy} progress={csvProgress} />
+          </div>
         ) : null}
         {csvResult ? (
-          <ImportResultCard
-            result={csvResult}
-            successMessage={csvSuccessMessage(csvKind)}
-            failureMessage={csvFailure}
-          />
+          <div className="lg:hidden">
+            <ImportResultCard
+              result={csvResult}
+              successMessage={csvSuccessMessage(csvKind)}
+              failureMessage={csvFailure}
+            />
+          </div>
         ) : null}
       </div>
     );
@@ -1364,10 +1473,12 @@ export function ImportTheatre({
           </Button>
         </div>
         {result ? (
-          <ImportResultCard
-            result={result}
-            successMessage={jsonSuccessMessage(importKind)}
-          />
+          <div className="lg:hidden">
+            <ImportResultCard
+              result={result}
+              successMessage={jsonSuccessMessage(importKind)}
+            />
+          </div>
         ) : null}
       </div>
     );
