@@ -123,6 +123,7 @@ function DemoBoard({
             refreshing={refreshing}
             refreshElapsedMs={refreshElapsedMs}
             refreshProgress={refreshProgress}
+            canSetSellingPrice
           />
         </div>
       </main>

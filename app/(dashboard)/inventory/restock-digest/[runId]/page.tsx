@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
@@ -37,10 +43,12 @@ import { cn } from "@/lib/utils";
 
 import { DigestBoard } from "../_components/digest-board";
 import {
+  deptKey,
   downloadBlob,
   formatDate,
   formatMoney,
   formatQty,
+  lineValue,
   matchesAisleFilter,
   slug,
   UNASSIGNED_AISLE_KEY,
@@ -53,6 +61,13 @@ import {
 } from "../_lib/group-suppliers";
 
 type Feedback = { kind: "error" | "success"; text: string };
+
+const HAIRLINE =
+  "border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)]";
+const PAPER_BG =
+  "bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_70%,transparent)]";
+const MUTED_TEXT =
+  "text-[color-mix(in_srgb,var(--pos-ink,#1c1915)_58%,transparent)]";
 
 export default function RestockDigestReviewPage() {
   const params = useParams<{ runId: string }>();
@@ -123,10 +138,6 @@ export default function RestockDigestReviewPage() {
     );
   }, [headerAisleId]);
 
-  const shelfZones = useMemo(
-    () => buildShelfZoneFilters(run?.suggestions ?? []),
-    [run],
-  );
   const aisleFilteredSuggestions = useMemo(
     () =>
       (run?.suggestions ?? []).filter((s) =>
@@ -147,6 +158,12 @@ export default function RestockDigestReviewPage() {
     () => buildSupplierRail(visibleDepartments),
     [visibleDepartments],
   );
+  const shelfZones = useMemo(() => {
+    const source = deptFilter
+      ? (run?.suggestions ?? []).filter((s) => deptKey(s) === deptFilter)
+      : (run?.suggestions ?? []);
+    return buildShelfZoneFilters(source);
+  }, [run, deptFilter]);
 
   useEffect(() => {
     const next = firstPendingRailKey(rail);
@@ -159,6 +176,19 @@ export default function RestockDigestReviewPage() {
     }
   }, [rail, supplierKey]);
 
+  // A department filter can hide the zone that is currently picked (and the
+  // other way round). Drop a selection instead of showing an empty list.
+  useEffect(() => {
+    if (deptFilter && !departments.some((d) => d.id === deptFilter)) {
+      setDeptFilter(null);
+    }
+  }, [departments, deptFilter]);
+  useEffect(() => {
+    if (aisleFilter && !shelfZones.some((z) => z.id === aisleFilter)) {
+      setAisleFilter(null);
+    }
+  }, [shelfZones, aisleFilter]);
+
   const pending = useMemo(
     () =>
       visibleDepartments
@@ -166,6 +196,19 @@ export default function RestockDigestReviewPage() {
         .filter((s) => s.status === "pending"),
     [visibleDepartments],
   );
+  const pendingValue = useMemo(
+    () => pending.reduce((sum, s) => sum + lineValue(s, qty), 0),
+    [pending, qty],
+  );
+  const visibleLineCount = useMemo(
+    () => visibleDepartments.reduce((n, d) => n + d.lines.length, 0),
+    [visibleDepartments],
+  );
+  const pendingSupplierCount = rail.filter(
+    (item) =>
+      item.kind === "po" &&
+      item.lines.some((l) => l.status === "pending"),
+  ).length;
   const runActive =
     run != null &&
     (run.status === "generated" ||
@@ -206,10 +249,20 @@ export default function RestockDigestReviewPage() {
     }) => {
       setRun(resp.run);
       setCreatedPos(resp.purchaseOrders);
+      // Keep the live estimates on the accepted amounts, not a stale draft.
+      setQty((prev) => {
+        const next = { ...prev };
+        for (const s of resp.run.suggestions) {
+          if (s.status !== "pending" && s.acceptedQty != null) {
+            next[s.id] = formatQty(s.acceptedQty);
+          }
+        }
+        return next;
+      });
       const parts: string[] = [];
       for (const po of resp.purchaseOrders) {
         parts.push(
-          `PO ${po.poNumber} drafted for ${po.supplierName || "supplier"}`,
+          `${po.poNumber} drafted for ${po.supplierName || "supplier"}`,
         );
       }
       if (resp.padLinesCreated > 0) {
@@ -340,43 +393,88 @@ export default function RestockDigestReviewPage() {
       ? slug(activeAisle.name)
       : "all";
   const pdfAisleId = aisleFilter ?? undefined;
+  const isFiltered = Boolean(deptFilter || aisleFilter);
+  const estimateValue = pending.length > 0 ? pendingValue : Number(run?.estTotal ?? 0);
+  const canAcceptPending =
+    pending.length > 0 &&
+    runActive &&
+    Boolean(run) &&
+    (canWritePo || canWritePad);
 
   return (
-    <div className="flex h-full min-h-0 flex-1 flex-col overflow-hidden bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_85%,transparent)] dark:bg-background">
-      <header className="z-20 shrink-0 border-b border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_70%,transparent)] dark:bg-background">
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 px-3 py-2.5 sm:px-4">
+    <div className="flex min-w-0 flex-col bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_85%,transparent)] dark:bg-background xl:h-full xl:min-h-0 xl:flex-1 xl:overflow-hidden">
+      <header
+        className={cn(
+          "z-20 shrink-0 border-b bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_70%,transparent)] dark:bg-background",
+          HAIRLINE,
+        )}
+      >
+        <div className="flex flex-wrap items-start gap-x-3 gap-y-2 px-3 pb-2.5 pt-2 sm:px-4">
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 w-8 shrink-0 rounded-none px-0"
+            className="mt-0.5 h-8 w-8 shrink-0 rounded-none px-0"
             onClick={() => router.back()}
             aria-label="Back"
           >
             <ArrowLeft className="size-4" aria-hidden />
           </Button>
-          <div className="min-w-0">
-            <h1 className="truncate font-[family-name:var(--font-heading)] text-[1.15rem] font-semibold tracking-[-0.03em] text-[var(--pos-ink,#1c1915)]">
-              Tonight&apos;s list
-            </h1>
-            <p className="truncate text-[12px] tabular-nums text-[color-mix(in_srgb,var(--pos-ink,#1c1915)_58%,transparent)]">
-              {run
-                ? `${run.branchName} · ${dateLabel} · ${
-                    aisleFilter
-                      ? aisleFilteredSuggestions.length
-                      : run.lineCount
-                  } items · ${formatMoney(run.estTotal, currency)}`
-                : "Loading…"}
+
+          <div className="min-w-0 flex-1 basis-64">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+              <h1 className="font-[family-name:var(--font-cormorant)] text-[1.95rem] font-medium leading-none tracking-[-0.02em] text-[var(--pos-ink,#1c1915)]">
+                Tonight&apos;s list
+              </h1>
+              {run ? <StatusBadge status={run.status} /> : null}
+            </div>
+            <p
+              className={cn(
+                "mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[11.5px] leading-snug tabular-nums",
+                MUTED_TEXT,
+              )}
+            >
+              {run ? (
+                <>
+                  <span>{run.branchName}</span>
+                  <span aria-hidden>·</span>
+                  <span>{dateLabel}</span>
+                  <span aria-hidden>·</span>
+                  <span>
+                    {isFiltered
+                      ? `${visibleLineCount} of ${run.lineCount} lines`
+                      : `${run.lineCount} lines`}
+                  </span>
+                  {pendingSupplierCount > 0 ? (
+                    <>
+                      <span aria-hidden>·</span>
+                      <span>
+                        {pendingSupplierCount} supplier
+                        {pendingSupplierCount === 1 ? "" : "s"}
+                      </span>
+                    </>
+                  ) : null}
+                  <span aria-hidden>·</span>
+                  <span
+                    title="Estimate for the lines still pending"
+                    className="font-semibold text-[var(--pos-ink,#1c1915)]"
+                  >
+                    est. {formatMoney(estimateValue, currency)}
+                  </span>
+                </>
+              ) : (
+                "Loading…"
+              )}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
-            {run ? <StatusBadge status={run.status} /> : null}
+
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
             {run && run.lineCount > 0 ? (
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-8 rounded-none px-2 text-[11px]"
+                className="h-8 gap-1 rounded-none px-2 text-[11px]"
                 disabled={busyAction !== null || pdfBusy === "filter"}
                 onClick={() =>
                   void downloadGroupPdf({
@@ -388,37 +486,31 @@ export default function RestockDigestReviewPage() {
                 }
               >
                 {pdfBusy === "filter" ? (
-                  <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden />
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
                 ) : (
-                  <Download className="mr-1 size-3.5" aria-hidden />
+                  <Download className="size-3.5" aria-hidden />
                 )}
                 {activeDept ? "PDF" : "All PDF"}
               </Button>
             ) : null}
-            {run &&
-            pending.length > 0 &&
-            runActive &&
-            (canWritePo || canWritePad) ? (
+
+            {canAcceptPending ? (
               <Button
                 type="button"
                 size="sm"
-                className="hidden h-8 rounded-none px-2.5 text-[11px] sm:inline-flex"
+                className="h-8 gap-1 rounded-none px-2.5 text-[11px]"
                 disabled={busyAction !== null}
-                onClick={() =>
-                  void acceptLines(
-                    pending.map((l) => l.id),
-                    "all",
-                  )
-                }
+                onClick={() => void acceptLines(pending.map((l) => l.id), "all")}
               >
                 {busyAction?.startsWith("accept:all") ? (
-                  <Loader2 className="mr-1 size-3 animate-spin" aria-hidden />
+                  <Loader2 className="size-3 animate-spin" aria-hidden />
                 ) : (
-                  <CheckCircle2 className="mr-1 size-3" aria-hidden />
+                  <CheckCircle2 className="size-3" aria-hidden />
                 )}
-                {activeDept ? "Accept aisle" : "Accept all"}
+                Accept {pending.length} pending
               </Button>
             ) : null}
+
             <Button
               type="button"
               variant="outline"
@@ -436,101 +528,122 @@ export default function RestockDigestReviewPage() {
           </div>
         </div>
 
-        {departments.length > 0 ? (
-          <nav
-            className="flex gap-0 overflow-x-auto border-t border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)]"
-            aria-label="Departments"
+        {run && run.lineCount > 0 ? (
+          <div
+            className={cn(
+              "flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t px-3 py-1.5 sm:px-4",
+              HAIRLINE,
+            )}
           >
-            <button
-              type="button"
-              aria-pressed={deptFilter == null}
-              className={cn(
-                "shrink-0 border-r border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] px-3.5 py-2 text-[12px] font-semibold",
-                deptFilter == null
-                  ? "bg-[var(--pos-primary,#0f766e)] text-[var(--pos-primary-ink,#fff)]"
-                  : "bg-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground",
-              )}
-              onClick={() => {
-                setDeptFilter(null);
-                setSupplierKey(null);
-              }}
-            >
-              All
-              <span className="ml-1.5 tabular-nums opacity-70">
-                {run?.lineCount ?? 0}
-              </span>
-            </button>
-            {departments.map((d) => (
-              <button
-                key={d.id}
-                type="button"
-                aria-pressed={deptFilter === d.id}
-                className={cn(
-                  "shrink-0 border-r border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] px-3.5 py-2 text-[12px] font-medium",
-                  deptFilter === d.id
-                    ? "bg-[var(--pos-primary,#0f766e)] text-[var(--pos-primary-ink,#fff)]"
-                    : "bg-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground",
-                )}
-                onClick={() => {
-                  setDeptFilter(d.id === deptFilter ? null : d.id);
-                  setSupplierKey(null);
-                }}
-              >
-                {d.name}
-                <span className="ml-1.5 tabular-nums opacity-70">
-                  {d.lines.length}
+            {departments.length > 0 ? (
+              <>
+                <div className="hidden min-w-0 max-w-full flex-1 items-center gap-2 overflow-x-auto sm:flex">
+                  <span
+                    className={cn(
+                      "shrink-0 text-[10px] font-bold uppercase tracking-[0.14em]",
+                      MUTED_TEXT,
+                    )}
+                  >
+                    Department
+                  </span>
+                  <div
+                    role="group"
+                    aria-label="Filter by department"
+                    className="flex shrink-0 items-center gap-0.5"
+                  >
+                    <FilterTab
+                      active={deptFilter == null}
+                      onClick={() => {
+                        setDeptFilter(null);
+                        setSupplierKey(null);
+                      }}
+                    >
+                      All
+                      <span className="ml-1 tabular-nums opacity-60">
+                        {aisleFilteredSuggestions.length}
+                      </span>
+                    </FilterTab>
+                    {departments.map((d) => (
+                      <FilterTab
+                        key={d.id}
+                        active={deptFilter === d.id}
+                        onClick={() => {
+                          setDeptFilter(d.id === deptFilter ? null : d.id);
+                          setSupplierKey(null);
+                        }}
+                      >
+                        {d.name}
+                        <span className="ml-1 tabular-nums opacity-60">
+                          {d.lines.length}
+                        </span>
+                      </FilterTab>
+                    ))}
+                  </div>
+                </div>
+                <label className="flex min-w-0 flex-1 flex-col gap-0.5 sm:hidden">
+                  <span
+                    className={cn(
+                      "shrink-0 text-[10px] font-bold uppercase tracking-[0.14em]",
+                      MUTED_TEXT,
+                    )}
+                  >
+                    Department
+                  </span>
+                  <select
+                    aria-label="Department"
+                    className="h-7 w-full min-w-0 border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_16%,transparent)] bg-transparent px-1.5 text-[11px] text-[var(--pos-ink,#1c1915)] outline-none focus-visible:border-[var(--pos-primary,#1D4B3B)]"
+                    value={deptFilter ?? ""}
+                    onChange={(e) => {
+                      setDeptFilter(e.target.value || null);
+                      setSupplierKey(null);
+                    }}
+                  >
+                    <option value="">
+                      All departments ({aisleFilteredSuggestions.length})
+                    </option>
+                    {departments.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({d.lines.length})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            ) : (
+              <div className="flex-1" />
+            )}
+
+            {shelfZones.length > 0 ? (
+              <label className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-none sm:flex-row sm:items-center sm:gap-1.5">
+                <span
+                  className={cn(
+                    "shrink-0 text-[10px] font-bold uppercase tracking-[0.14em]",
+                    MUTED_TEXT,
+                  )}
+                >
+                  Shelf zone
                 </span>
-              </button>
-            ))}
-          </nav>
-        ) : null}
-        {shelfZones.length > 1 ? (
-          <nav
-            className="flex gap-0 overflow-x-auto border-t border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)]"
-            aria-label="Shelf zones"
-          >
-            <button
-              type="button"
-              aria-pressed={aisleFilter == null}
-              className={cn(
-                "shrink-0 border-r border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] px-3.5 py-2 text-[12px] font-semibold",
-                aisleFilter == null
-                  ? "bg-[var(--pos-primary,#0f766e)] text-[var(--pos-primary-ink,#fff)]"
-                  : "bg-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground",
-              )}
-              onClick={() => {
-                setAisleFilter(null);
-                setSupplierKey(null);
-              }}
-            >
-              All zones
-              <span className="ml-1.5 tabular-nums opacity-70">
-                {run?.lineCount ?? 0}
-              </span>
-            </button>
-            {shelfZones.map((z) => (
-              <button
-                key={z.id}
-                type="button"
-                aria-pressed={aisleFilter === z.id}
-                className={cn(
-                  "shrink-0 border-r border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] px-3.5 py-2 text-[12px] font-medium",
-                  aisleFilter === z.id
-                    ? "bg-[var(--pos-primary,#0f766e)] text-[var(--pos-primary-ink,#fff)]"
-                    : "bg-transparent text-muted-foreground hover:bg-background/70 hover:text-foreground",
-                )}
-                onClick={() => {
-                  setAisleFilter(z.id === aisleFilter ? null : z.id);
-                  setSupplierKey(null);
-                }}
-              >
-                {z.name}
-                <span className="ml-1.5 tabular-nums opacity-70">
-                  {z.count}
-                </span>
-              </button>
-            ))}
-          </nav>
+                <select
+                  aria-label="Shelf zone"
+                  className="h-7 w-full max-w-[11rem] border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_16%,transparent)] bg-transparent px-1.5 text-[11px] text-[var(--pos-ink,#1c1915)] outline-none focus-visible:border-[var(--pos-primary,#1D4B3B)] sm:w-auto"
+                  value={aisleFilter ?? ""}
+                  onChange={(e) => {
+                    setAisleFilter(e.target.value || null);
+                    setSupplierKey(null);
+                  }}
+                >
+                  <option value="">
+                    All zones ({shelfZones.reduce((n, z) => n + z.count, 0)})
+                  </option>
+                  {shelfZones.map((z) => (
+                    <option key={z.id} value={z.id}>
+                      {z.name} ({z.count})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+          </div>
         ) : null}
       </header>
 
@@ -541,61 +654,74 @@ export default function RestockDigestReviewPage() {
       ) : null}
 
       {createdPos.length > 0 ? (
-        <div className="border-b border-border bg-emerald-500/[0.07] px-3 py-2 sm:px-4">
-          <p className="text-xs font-semibold text-emerald-950 dark:text-emerald-100">
+        <div className="border-b border-emerald-700/20 bg-emerald-600/[0.06] px-3 py-2.5 sm:px-4">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-emerald-900 dark:text-emerald-100">
             Draft purchase orders created
           </p>
-          <div className="mt-1 space-y-0.5">
+          <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
             {createdPos.map((po) => (
-              <Link
-                key={po.purchaseOrderId}
-                href={`${APP_ROUTES.order}?po=${encodeURIComponent(po.purchaseOrderId)}`}
-                className="flex items-center gap-1 text-xs text-emerald-800 underline underline-offset-2 dark:text-emerald-200"
-              >
-                <ShoppingCart className="size-3 shrink-0" aria-hidden />
-                {po.poNumber} · {po.supplierName} · {po.lineCount} line
-                {po.lineCount === 1 ? "" : "s"}
-              </Link>
+              <li key={po.purchaseOrderId}>
+                <Link
+                  href={`${APP_ROUTES.order}?po=${encodeURIComponent(po.purchaseOrderId)}`}
+                  className="flex items-center gap-1 text-[12px] text-emerald-800 underline underline-offset-2 dark:text-emerald-200"
+                >
+                  <ShoppingCart className="size-3 shrink-0" aria-hidden />
+                  {po.poNumber} · {po.supplierName} · {po.lineCount} line
+                  {po.lineCount === 1 ? "" : "s"}
+                </Link>
+              </li>
             ))}
-          </div>
+          </ul>
         </div>
       ) : null}
 
       {run?.status === "accepted" ? (
-        <p className="border-b border-border bg-emerald-500/[0.07] px-3 py-2 text-xs text-emerald-950 dark:text-emerald-100 sm:px-4">
+        <p className="border-b border-emerald-700/20 bg-emerald-600/[0.06] px-3 py-2 text-[11.5px] text-emerald-950 dark:text-emerald-100 sm:px-4">
           This list is fully handled. Draft POs and order pad lines were created
           from the accepted suggestions.
         </p>
       ) : null}
       {run?.status === "expired" ? (
-        <p className="border-b border-border bg-amber-500/[0.07] px-3 py-2 text-xs text-amber-950 dark:text-amber-100 sm:px-4">
+        <p className="border-b border-amber-700/20 bg-amber-500/[0.07] px-3 py-2 text-[11.5px] text-amber-950 dark:text-amber-100 sm:px-4">
           This list expired because a newer one was generated. Pending lines can
           no longer be accepted.
         </p>
       ) : null}
 
       {loading && !run ? (
-        <div className="flex min-h-[70vh] flex-col lg:grid lg:grid-cols-[13rem_minmax(0,1fr)_17rem]">
-          <div className="border-b border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_70%,transparent)] md:border-b-0 md:border-r dark:bg-muted/40">
-            <div className="h-11" />
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div
-                key={i}
-                className="h-14 animate-pulse border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-muted/30"
-              />
-            ))}
-          </div>
-          <div className="bg-white">
-            <div className="h-16 animate-pulse bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_70%,transparent)] dark:bg-muted/40" />
-            <div className="space-y-px">
-              {Array.from({ length: 8 }).map((_, j) => (
-                <div key={j} className="h-16 animate-pulse bg-muted/25" />
+        <div
+          className="min-h-0 flex-1 p-3 sm:p-4"
+          aria-busy="true"
+          aria-live="polite"
+        >
+          <span className="sr-only">Loading tonight&apos;s list.</span>
+          <div className="grid gap-3 xl:grid-cols-[12.5rem_minmax(0,1fr)_17rem]">
+            <div className={cn("border", HAIRLINE)}>
+              <div className="h-10 border-b border-border bg-muted/25" />
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-12 border-b border-border/60 bg-muted/15 last:border-b-0"
+                />
               ))}
+            </div>
+            <div className={cn("border", HAIRLINE)}>
+              <div className="h-16 border-b border-border bg-muted/25" />
+              {Array.from({ length: 4 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="h-24 border-b border-border/60 bg-muted/10 last:border-b-0"
+                />
+              ))}
+            </div>
+            <div className={cn("hidden border xl:block", HAIRLINE)}>
+              <div className="h-10 bg-muted/25" />
+              <div className="h-40 bg-muted/10" />
             </div>
           </div>
         </div>
       ) : run?.lineCount === 0 ? (
-        <div className="m-6 flex flex-col items-center justify-center gap-2 border border-dashed border-border bg-background px-4 py-16 text-center">
+        <div className="m-4 flex flex-col items-center justify-center gap-2 border border-dashed border-border bg-background px-4 py-16 text-center sm:m-6">
           <CheckCircle2 className="size-5 text-emerald-600" aria-hidden />
           <p className="text-sm font-medium text-foreground">
             Nothing to order
@@ -612,6 +738,7 @@ export default function RestockDigestReviewPage() {
           departmentId={activeDept?.id}
           departmentName={activeDept?.name}
           aisleId={pdfAisleId}
+          branchId={run.branchId}
           currency={currency}
           pdfDate={pdfDate}
           branchName={run.branchName}
@@ -629,28 +756,63 @@ export default function RestockDigestReviewPage() {
         />
       ) : null}
 
-      {pending.length > 0 && runActive && (canWritePo || canWritePad) ? (
-        <div className="sticky bottom-[var(--shell-bottom-inset)] z-20 flex items-center justify-between gap-2 border-t border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_70%,transparent)] px-3 py-2.5 dark:bg-background sm:hidden">
+      {canAcceptPending ? (
+        <div
+          className={cn(
+            "sticky bottom-[var(--shell-bottom-inset)] z-20 flex items-center justify-between gap-2 border-t px-3 py-2.5 dark:bg-background xl:hidden",
+            HAIRLINE,
+            PAPER_BG,
+          )}
+        >
           <span className="text-[12px] tabular-nums text-muted-foreground">
-            {pending.length} pending
+            {pending.length} pending ·{" "}
+            <span className="font-semibold text-[var(--pos-ink,#1c1915)]">
+              {formatMoney(pendingValue, currency)}
+            </span>
           </span>
           <Button
             type="button"
             size="sm"
-            className="h-11 min-w-[9rem] rounded-2xl px-4 text-[13px] font-semibold"
+            className="h-11 min-w-[9rem] rounded-none px-4 text-[13px] font-semibold"
             disabled={busyAction !== null}
-            onClick={() =>
-              void acceptLines(
-                pending.map((l) => l.id),
-                "all",
-              )
-            }
+            onClick={() => void acceptLines(pending.map((l) => l.id), "all")}
           >
-            {activeDept ? "Accept aisle" : "Accept all"}
+            {busyAction?.startsWith("accept:all") ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <CheckCircle2 className="size-4" aria-hidden />
+            )}
+            Accept {pending.length} pending
           </Button>
         </div>
       ) : null}
     </div>
+  );
+}
+
+function FilterTab({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "shrink-0 border-b-2 px-2 py-1 text-[11.5px] font-semibold leading-tight transition-colors",
+        active
+          ? "border-[var(--pos-primary,#1D4B3B)] text-[var(--pos-ink,#1c1915)]"
+          : "border-transparent text-[color-mix(in_srgb,var(--pos-ink,#1c1915)_55%,transparent)] hover:text-[var(--pos-ink,#1c1915)]",
+      )}
+    >
+      {children}
+    </button>
   );
 }
 

@@ -382,10 +382,10 @@ describe("supplier pulse preview", () => {
       buildSupplierPulseDemoData(Date.UTC(2026, 11, 17)),
     );
     const ranked = sortSupplierPulseRows(pulse.rows, "profit");
-    expect(ranked[0]?.supplierName).toBe("Jabali Wholesale");
-    expect(ranked[ranked.length - 1]?.supplierName).toBe("Tana Fresh Produce");
+    expect(ranked[0]?.supplierName).toBe("Rift Valley Millers");
+    expect(ranked[ranked.length - 1]?.supplierName).toBe("Amani Dairy Co-op");
     expect(pulse.summary.profitableSuppliers).toBe(5);
     expect(pulse.summary.lossMakingSuppliers).toBe(2);
-    expect(pulse.summary.profit.netProfit).toBe(354008);
+    expect(pulse.summary.profit.netProfit).toBe(252463);
   });
 });

@@ -41,6 +41,10 @@ export function SupplierBatchPulsePage() {
   const { me, headerScopeReady } = useDashboard();
   const { branchId, branchName } = useSessionBranch();
   const allowed = hasPermission(me?.permissions, Permission.InventoryRead);
+  const canSetSellingPrice = hasPermission(
+    me?.permissions,
+    Permission.PricingSellPriceSet,
+  );
 
   const [rows, setRows] = useState<SupplyBatchSummaryRecord[] | null>(null);
   const [phase, setPhase] = useState<LoadPhase>("idle");
@@ -242,6 +246,7 @@ export function SupplierBatchPulsePage() {
         refreshProgress={refreshProgress}
         refreshError={refreshError}
         onDismissRefreshError={() => setRefreshError(null)}
+        canSetSellingPrice={canSetSellingPrice}
       />
     </div>
   );

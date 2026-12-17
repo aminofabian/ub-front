@@ -745,6 +745,24 @@ real tenant's data.
   block, units and stock. Losses use terracotta, gains use forest or the
   yellow-green accent on the forest band. Phone/keyboard users get the same
   numbers in the sheet and in the cell's accessible label.
+- Every batch sheet opens with an **Item ledger** below its totals. Fast
+  movers come first; each line says sold of delivered, left and wasted, draws
+  that split as a shelf bar, then shows its **sale rhythm** as one small
+  column per selling day (Nairobi time) and a receipt roll with the latest
+  three sales — date, quantity, amount and receipt number. Older receipts sit
+  behind a disclosure. The live ledger comes from
+  `/supply-batches/{id}/item-sales`; voided receipts are left out, and the
+  preview's per-item lines add back to the batch totals. Loading keeps the
+  heading and a quiet skeleton; a failed read leaves the totals in place and
+  offers **Try again**.
+- Each item pairs two margins: **Sold margin** is gross profit on its recorded
+  receipts, and **Shelf price** shows the live branch price with the margin it
+  earns against landed unit cost. With `pricing.sell_price.set`, **Edit price**
+  opens an inline form in that line: branch price, effective today, live
+  margin and per-unit profit preview, validation, save and retry. The sample
+  prices come from price × sold units, so the receipt arithmetic agrees with
+  the sample margins. Extras still sit in the batch net profit, not in either
+  item margin.
 - A slow request is a scene, not a spinner. Sign-in gives way to a forest
   theatre with a live tenth-second clock, an approaching meter, three steps
   and the colour run filling left to right as batch positions. Refresh uses a
@@ -790,3 +808,39 @@ seen inside the dashboard with a real tenant's data.
   A forest tear-off date tab anchors the hero. Cards rise once with a 45ms
   stagger; the dispatch sheet uses the shared Radix dialog and inherits the
   tokens through its portal. All motion drops under reduced motion.
+
+## Restock digest (tonight's list)
+
+Seen in the `/dev/restock-digest` preview harness at 1440, 1280, 1024, 768
+and 390: the supplier desk, quantity in packs and singles, the filtered
+departments, and the order slip after an edit. The live
+`/inventory/restock-digest/[runId]` route was rendered at 1440 with a mocked
+session and run.
+
+- **Three things, one desk.** The supplier index sits on the left (pending
+  count and live estimate), the chosen supplier's lines in the middle, and the
+  order slip on the right. Below xl they stack — supplier tabs, lines, slip —
+  and only the desktop desk scrolls inside its pane. The old "Aisle" title
+  over the supplier list is gone: suppliers are called suppliers.
+- **The line says why it is here.** Name, reason chip, evidence, on hand, par,
+  the pack conversion and the shelf zone are all visible; nothing important is
+  left in a `title` attribute. The department tabs count the aisle-filtered
+  list, and the shelf-zone select counts the department-filtered list, so the
+  counts always add up to what is on screen.
+- **Packs are a way to type, not a new unit.** When the run's supplier pack is
+  2+ singles, the stepper starts in the shop's own pack word (`crate`, `bale`,
+  tray) and shows `1 crate = 12 singles`; a dotted link switches the same line
+  to singles and back. The stored value, the accept override and the draft PO
+  line stay in base singles. The slip total reads the typed pack form, e.g.
+  `4 crates · 48 singles`, never the old `84 packs` where 84 was singles.
+- **One destination for the quantity.** The order slip is the summary: it lists
+  only lines with a quantity, shows the pack reading, and a remove control,
+  but quantities are edited on the line. Its footer holds the single forest
+  action — **Create draft PO** (or **Add to order pad**) — with WhatsApp,
+  PDF and Copy list as quieter paths. The slip footer keeps clear of the
+  support headset on xl.
+- **Calm paper.** The masthead is Cormorant "Tonight's list" with a plain
+  summary line and compact actions; department tabs are an underline, not
+  filled blocks. Lines use hairlines, 40px product thumbnails and tabular
+  numbers; handled lines fade and say their status. The page keeps the ivory
+  paper, ink and forest of the restock surfaces and adds no motion.

@@ -23,6 +23,55 @@ export function toNum(v: number | string | null | undefined): number {
   return Number.isFinite(n) ? n : 0;
 }
 
+/** A supplier pack only changes how quantity is typed when it holds 2+ singles. */
+export function packSizeOf(s: {
+  packSize?: number | string | null;
+}): number {
+  const n = toNum(s.packSize);
+  return n > 1 ? n : 0;
+}
+
+/** The shop's own name for a pack (`crate`, `bale`, …), or a plain "pack". */
+export function packUnitName(unit?: string | null): string {
+  return (unit ?? "").trim() || "pack";
+}
+
+export function pluralUnitName(unit: string): string {
+  const name = unit.trim() || "pack";
+  if (/(s|x|z|ch|sh)$/i.test(name)) return `${name}es`;
+  if (/[^aeiou]y$/i.test(name)) return `${name.slice(0, -1)}ies`;
+  return `${name}s`;
+}
+
+/** Base singles → whole (or fractional) packs, without floating-point fuzz. */
+export function packsIn(qty: number, packSize: number): number {
+  if (!(packSize > 1)) return qty;
+  return Math.round((qty / packSize) * 10000) / 10000;
+}
+
+/** Packs typed by a person → base singles, the unit the accept API stores. */
+export function qtyFromPacks(packs: number, packSize: number): number {
+  if (!(packSize > 1)) return packs;
+  return Math.round(packs * packSize * 10000) / 10000;
+}
+
+/**
+ * Quantity as an order sheet reads it: "2 crates" when a pack size is known,
+ * otherwise "48 singles". `unitName` is the shop's name for the pack.
+ */
+export function formatOrderQty(
+  qty: number,
+  packSize: number,
+  unitName?: string | null,
+): string {
+  if (packSize > 1) {
+    const packs = packsIn(qty, packSize);
+    const unit = packUnitName(unitName);
+    return `${formatQty(packs)} ${packs === 1 ? unit : pluralUnitName(unit)}`;
+  }
+  return `${formatQty(qty)} ${qty === 1 ? "single" : "singles"}`;
+}
+
 export function formatMoney(
   value: number | string | null | undefined,
   currency = "KES",

@@ -3,9 +3,11 @@
 import Link from "next/link";
 import {
   useEffect,
+  useId,
   useMemo,
   useState,
   type CSSProperties,
+  type FormEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -13,7 +15,9 @@ import {
   ArrowLeft,
   ArrowUpRight,
   Check,
+  ChevronDown,
   Coins,
+  Pencil,
   RefreshCw,
   Search,
   TrendingDown,
@@ -27,7 +31,22 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  fetchSupplyBatchItemSales,
+  postSellingPrice,
+  type SupplyBatchItemSalesRecord,
+} from "@/lib/api";
 import { APP_ROUTES } from "@/lib/config";
+import {
+  groupItemSaleDays,
+  itemSalesPercent,
+  marginPercent,
+  nairobiDateKey,
+  priceMarginPercent,
+  rankItemSalesBySold,
+  recentItemSaleDays,
+  summariseItemSales,
+} from "@/lib/supplier-batch-item-sales";
 import {
   SUPPLIER_PULSE_TONES,
   filterSupplierPulseRows,
@@ -42,6 +61,7 @@ import {
   type SupplierPulseSort,
   type SupplierPulseTone,
 } from "@/lib/supplier-batch-pulse";
+import { buildSupplierPulseDemoItemSales } from "@/lib/supplier-batch-pulse-demo";
 import { cn } from "@/lib/utils";
 
 import styles from "./supplier-batch-pulse.module.css";
@@ -104,10 +124,21 @@ function timeLabel(value: Date): string {
   }).format(value);
 }
 
+function saleStamp(value: string): string {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return `${shortDate(value)} · ${timeLabel(date)}`;
+}
+
 function quantity(value: number | string | null | undefined): string {
   const numeric = typeof value === "number" ? value : Number(value);
   if (!Number.isFinite(numeric)) return "—";
   return numeric.toLocaleString("en-KE", { maximumFractionDigits: 2 });
+}
+
+function numericValue(value: number | string | null | undefined): number {
+  const numeric = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(numeric) ? numeric : 0;
 }
 
 function shillings(value: number | string | null | undefined): string {
@@ -137,6 +168,17 @@ function moneyToneClass(value: number): string {
     : value < 0
       ? styles.moneyNegative
       : styles.moneyNeutral;
+}
+
+function signedPercent(value: number | null): string {
+  if (value === null) return "—";
+  if (value > 0) return `+${value}%`;
+  if (value < 0) return `−${Math.abs(value)}%`;
+  return "0%";
+}
+
+function marginToneClass(value: number | null): string {
+  return value === null ? styles.moneyNeutral : moneyToneClass(value);
 }
 
 function cellAriaLabel(row: SupplierPulseRow, cell: SupplierPulseCell): string {
@@ -504,6 +546,7 @@ function BatchDetail({
   onOpenChange,
   preview,
   detailHref,
+  canSetSellingPrice,
 }: {
   row: SupplierPulseRow;
   cell: SupplierPulseCell;
@@ -511,6 +554,7 @@ function BatchDetail({
   onOpenChange: (open: boolean) => void;
   preview: boolean;
   detailHref: string;
+  canSetSellingPrice: boolean;
 }) {
   const initial = Number(cell.batch.totalInitialQuantity);
   const remaining = Number(cell.batch.totalRemainingQuantity);
@@ -519,6 +563,51 @@ function BatchDetail({
       ? Math.max(0, initial - remaining)
       : null;
   const profit = pulseBatchProfit(cell.batch);
+  const demoItemSales = useMemo(
+    () => (preview ? buildSupplierPulseDemoItemSales(cell.batch).items : null),
+    [preview, cell.batch],
+  );
+  const [itemSales, setItemSales] = useState<
+    SupplyBatchItemSalesRecord[] | null
+  >(preview ? (demoItemSales ?? []) : null);
+  const [itemSalesLoading, setItemSalesLoading] = useState(!preview);
+  const [itemSalesError, setItemSalesError] = useState(false);
+  const [itemSalesAttempt, setItemSalesAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!open) return;
+    if (preview) {
+      setItemSales(demoItemSales ?? []);
+      setItemSalesError(false);
+      setItemSalesLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+    setItemSalesLoading(true);
+    setItemSalesError(false);
+    fetchSupplyBatchItemSales(cell.batch.id)
+      .then((result) => {
+        if (cancelled) return;
+        setItemSales(result.items);
+        setItemSalesLoading(false);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setItemSalesError(true);
+        setItemSalesLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    cell.batch.id,
+    demoItemSales,
+    itemSalesAttempt,
+    open,
+    preview,
+  ]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -528,7 +617,7 @@ function BatchDetail({
         overlayClassName="z-40"
         data-pulse-detail=""
       >
-        <div className={styles.detailInner}>
+        <div className={styles.detailInner} tabIndex={0}>
           <DialogHeader>
             <span className={styles.detailKicker}>{row.supplierName}</span>
             <DialogTitle className={styles.detailTitle}>
@@ -654,20 +743,26 @@ function BatchDetail({
             </div>
           </dl>
 
-          {cell.batch.itemNames && cell.batch.itemNames.length > 0 ? (
-            <div className={styles.detailItems} aria-label="Items in this batch">
-              {cell.batch.itemNames.slice(0, 6).map((name, index) => (
-                <span key={`${name}-${index}`} className={styles.detailItem}>
-                  {name}
-                </span>
-              ))}
-              {cell.batch.itemCount > 6 ? (
-                <span className={styles.detailItem}>
-                  +{cell.batch.itemCount - 6} more
-                </span>
-              ) : null}
-            </div>
-          ) : null}
+          <ItemSalesLedger
+            items={itemSales}
+            loading={itemSalesLoading}
+            error={itemSalesError}
+            onRetry={() => setItemSalesAttempt((attempt) => attempt + 1)}
+            preview={preview}
+            branchId={cell.batch.branchId}
+            canSetSellingPrice={canSetSellingPrice}
+            onPriceChange={(inventoryBatchId, price) =>
+              setItemSales((current) =>
+                current
+                  ? current.map((item) =>
+                      item.inventoryBatchId === inventoryBatchId
+                        ? { ...item, currentSellingPrice: price }
+                        : item,
+                    )
+                  : current,
+              )
+            }
+          />
 
           <div className={styles.detailFooter}>
             {preview ? (
@@ -692,6 +787,532 @@ function BatchDetail({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ItemSalesLoading() {
+  return (
+    <div className={styles.itemLedgerLoading} role="status">
+      <span className={styles.srOnly}>Reading item sale history</span>
+      {Array.from({ length: 3 }, (_, index) => (
+        <span key={index} className={styles.itemLedgerGhost} aria-hidden="true">
+          <span className={styles.itemLedgerGhostTitle} />
+          <span className={styles.itemLedgerGhostLine} />
+          <span className={styles.itemLedgerGhostBar} />
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function ItemSalesError({ onRetry }: { onRetry: () => void }) {
+  return (
+    <div className={styles.itemLedgerError} role="alert">
+      <strong>The item history didn&apos;t load.</strong>
+      <p>
+        The totals above are still here. Check the connection and read the
+        receipts again.
+      </p>
+      <button
+        type="button"
+        className={styles.itemLedgerRetry}
+        onClick={onRetry}
+      >
+        Try again
+      </button>
+    </div>
+  );
+}
+
+function ItemSalesReceipts({
+  sales,
+}: {
+  sales: SupplyBatchItemSalesRecord["sales"];
+}) {
+  return (
+    <ol className={styles.itemReceiptList}>
+      {sales.map((sale) => {
+        const receipt =
+          sale.receiptNo === null ||
+          sale.receiptNo === undefined ||
+          String(sale.receiptNo).trim() === ""
+            ? "Receipt —"
+            : `Receipt #${sale.receiptNo}`;
+        return (
+          <li key={sale.saleItemId} className={styles.itemReceipt}>
+            <span className={styles.itemReceiptWhen}>
+              {saleStamp(sale.soldAt)}
+            </span>
+            <span className={styles.itemReceiptQty}>
+              {quantity(sale.quantity)} sold
+            </span>
+            <span className={styles.itemReceiptAmount}>
+              {shillings(sale.lineTotal)}
+            </span>
+            <span className={styles.itemReceiptRef}>{receipt}</span>
+            {sale.saleStatus !== "completed" ? (
+              <span className={styles.itemReceiptStatus}>
+                {sale.saleStatus}
+              </span>
+            ) : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function ItemSalesRow({
+  item,
+  preview,
+  branchId,
+  canSetSellingPrice,
+  onPriceChange,
+}: {
+  item: SupplyBatchItemSalesRecord;
+  preview: boolean;
+  branchId: string;
+  canSetSellingPrice: boolean;
+  onPriceChange: (inventoryBatchId: string, price: number) => void;
+}) {
+  const priceInputId = useId();
+  const [editingPrice, setEditingPrice] = useState(false);
+  const [priceDraft, setPriceDraft] = useState("");
+  const [savingPrice, setSavingPrice] = useState(false);
+  const [priceError, setPriceError] = useState<string | null>(null);
+  const [priceMessage, setPriceMessage] = useState<string | null>(null);
+  const initial = numericValue(item.initialQuantity);
+  const sold = numericValue(item.quantitySold);
+  const remaining = numericValue(item.quantityRemaining);
+  const wasted = numericValue(item.quantityWasted);
+  const unitCost = numericValue(item.unitCost);
+  const soldPercent = itemSalesPercent(item);
+  const soldMargin = marginPercent(item.revenue, item.grossProfit);
+  const priceValue = numericValue(item.currentSellingPrice);
+  const currentPrice = priceValue > 0 ? priceValue : null;
+  const shelfMargin = priceMarginPercent(currentPrice, unitCost);
+  const mayEditPrice = canSetSellingPrice && branchId.trim().length > 0;
+  const draftPrice = Number(priceDraft);
+  const draftPriceValid = Number.isFinite(draftPrice) && draftPrice >= 0.01;
+  const draftMargin = draftPriceValid
+    ? priceMarginPercent(draftPrice, unitCost)
+    : null;
+  const draftUnitProfit = draftPriceValid ? draftPrice - unitCost : null;
+  const soldWidth = initial > 0 ? Math.min(100, (sold / initial) * 100) : 0;
+  const wastedWidth =
+    initial > 0
+      ? Math.min(100 - soldWidth, (wasted / initial) * 100)
+      : 0;
+  const days = useMemo(() => groupItemSaleDays(item.sales), [item.sales]);
+  const chart = recentItemSaleDays(days, 12);
+  const maxDay = Math.max(1, ...chart.days.map((day) => day.quantity));
+  const orderedSales = useMemo(
+    () =>
+      [...item.sales].sort(
+        (a, b) =>
+          (Date.parse(b.soldAt) || 0) - (Date.parse(a.soldAt) || 0),
+      ),
+    [item.sales],
+  );
+  const latestReceipts = orderedSales.slice(0, 3);
+  const olderReceipts = orderedSales.slice(3);
+  const chartLabel =
+    chart.days.length > 0
+      ? `Units sold by day: ${chart.days
+          .map((day) => `${day.label} ${quantity(day.quantity)}`)
+          .join(", ")}${
+          chart.hiddenDays > 0
+            ? `, plus ${chart.hiddenDays} earlier selling days`
+            : ""
+        }.`
+      : undefined;
+
+  const beginPriceEdit = () => {
+    setPriceDraft(currentPrice !== null ? currentPrice.toFixed(2) : "");
+    setPriceError(null);
+    setPriceMessage(null);
+    setEditingPrice(true);
+  };
+
+  const cancelPriceEdit = () => {
+    if (savingPrice) return;
+    setEditingPrice(false);
+    setPriceError(null);
+  };
+
+  const submitPrice = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!draftPriceValid || savingPrice) {
+      setPriceError("Enter a price of at least KES 0.01.");
+      return;
+    }
+    setSavingPrice(true);
+    setPriceError(null);
+    setPriceMessage(null);
+    try {
+      let savedPrice = draftPrice;
+      if (!preview) {
+        const saved = await postSellingPrice({
+          itemId: item.itemId,
+          branchId,
+          price: draftPrice,
+          effectiveFrom: nairobiDateKey(),
+          notes: "Updated from batch pulse",
+        });
+        const responsePrice = numericValue(saved.price);
+        if (responsePrice > 0) savedPrice = responsePrice;
+      }
+      onPriceChange(item.inventoryBatchId, savedPrice);
+      setPriceDraft(savedPrice.toFixed(2));
+      setEditingPrice(false);
+      setPriceMessage(
+        preview
+          ? `Preview price set to ${shillings(savedPrice)} — not saved.`
+          : `Shelf price updated to ${shillings(savedPrice)}.`,
+      );
+    } catch (cause) {
+      setPriceError(
+        cause instanceof Error && cause.message
+          ? cause.message
+          : "Could not update the selling price. Try again.",
+      );
+    } finally {
+      setSavingPrice(false);
+    }
+  };
+
+  return (
+    <li className={styles.itemLedgerRow}>
+      <div className={styles.itemLedgerTop}>
+        <div className={styles.itemLedgerIdentity}>
+          <h3 className={styles.itemLedgerName}>
+            {item.itemName ?? "Unnamed item"}
+          </h3>
+          {item.itemSku ? (
+            <span className={styles.itemLedgerSku}>{item.itemSku}</span>
+          ) : null}
+        </div>
+        <span className={styles.itemLedgerPercent}>{soldPercent}% sold</span>
+      </div>
+
+      <p className={styles.itemLedgerCounts}>
+        <span>
+          <strong>{quantity(sold)}</strong> sold
+        </span>
+        <span>of {quantity(initial)} delivered</span>
+        <span>{quantity(remaining)} left</span>
+        {wasted > 0 ? <span>{quantity(wasted)} wasted</span> : null}
+      </p>
+
+      <div className={styles.itemLedgerStock} aria-hidden="true">
+        <span
+          className={styles.itemLedgerStockSold}
+          style={{ width: `${soldWidth}%` }}
+        />
+        {wastedWidth > 0 ? (
+          <span
+            className={styles.itemLedgerStockWasted}
+            style={{ width: `${wastedWidth}%` }}
+          />
+        ) : null}
+      </div>
+
+      <div className={styles.itemMarginStrip}>
+        <div className={styles.itemMarginBlock}>
+          <span className={styles.itemMarginLabel}>Sold margin</span>
+          <strong
+            className={cn(
+              styles.itemMarginValue,
+              marginToneClass(soldMargin),
+            )}
+          >
+            {signedPercent(soldMargin)}
+          </strong>
+          <span className={styles.itemMarginNote}>
+            {soldMargin === null
+              ? "No sold receipts yet"
+              : `${signedShillings(numericValue(item.grossProfit))} gross`}
+          </span>
+        </div>
+
+        <div className={styles.itemMarginBlock}>
+          <div className={styles.itemPriceTop}>
+            <span className={styles.itemMarginLabel}>Shelf price</span>
+            {mayEditPrice && !editingPrice ? (
+              <button
+                type="button"
+                className={styles.itemPriceEdit}
+                onClick={beginPriceEdit}
+                aria-expanded={editingPrice}
+              >
+                <Pencil size={11} aria-hidden="true" />
+                Edit price
+              </button>
+            ) : null}
+          </div>
+          <strong className={styles.itemMarginValue}>
+            {currentPrice === null ? "Not set" : shillings(currentPrice)}
+          </strong>
+          <span className={styles.itemMarginNote}>
+            {currentPrice === null
+              ? "Set a price to sell this line"
+              : shelfMargin === null
+                ? "Margin needs a unit cost"
+                : `${signedPercent(shelfMargin)} margin at this price`}
+          </span>
+        </div>
+      </div>
+
+      {priceMessage ? (
+        <p className={styles.itemPriceMessage} role="status">
+          {priceMessage}
+        </p>
+      ) : null}
+
+      {editingPrice ? (
+        <form
+          className={styles.itemPriceForm}
+          id={`${priceInputId}-form`}
+          onSubmit={submitPrice}
+        >
+          <div className={styles.itemPriceFormHead}>
+            <label className={styles.itemPriceLabel} htmlFor={priceInputId}>
+              New shelf price (KES)
+            </label>
+            <span className={styles.itemPriceScope}>
+              This branch · from today
+            </span>
+          </div>
+          <div className={styles.itemPriceEntry}>
+            <span className={styles.itemPriceCurrency} aria-hidden="true">
+              KES
+            </span>
+            <input
+              id={priceInputId}
+              className={styles.itemPriceInput}
+              type="number"
+              inputMode="decimal"
+              min="0.01"
+              step="0.01"
+              value={priceDraft}
+              onChange={(event) => {
+                setPriceDraft(event.target.value);
+                if (priceError) setPriceError(null);
+              }}
+              aria-describedby={`${priceInputId}-preview`}
+              autoFocus
+            />
+          </div>
+          <p
+            className={styles.itemPricePreview}
+            id={`${priceInputId}-preview`}
+            aria-live="polite"
+          >
+            {draftPriceValid && draftMargin !== null ? (
+              <>
+                <span>
+                  Margin{" "}
+                  <strong className={marginToneClass(draftMargin)}>
+                    {signedPercent(draftMargin)}
+                  </strong>
+                </span>
+                {draftUnitProfit !== null ? (
+                  <span>{signedShillings(draftUnitProfit)} per unit</span>
+                ) : null}
+              </>
+            ) : (
+              <span>Enter a price to see the margin.</span>
+            )}
+          </p>
+          {priceError ? (
+            <p className={styles.itemPriceError} role="alert">
+              {priceError}
+            </p>
+          ) : null}
+          <div className={styles.itemPriceActions}>
+            <button
+              type="submit"
+              className={styles.itemPriceSave}
+              disabled={!draftPriceValid || savingPrice}
+            >
+              {savingPrice ? "Saving…" : "Save price"}
+            </button>
+            <button
+              type="button"
+              className={styles.itemPriceCancel}
+              onClick={cancelPriceEdit}
+              disabled={savingPrice}
+            >
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : null}
+
+      {chart.days.length > 0 ? (
+        <figure className={styles.itemLedgerChart}>
+          <figcaption className={styles.itemLedgerChartHead}>
+            <span>Sale rhythm</span>
+            <span>
+              {chart.hiddenDays > 0
+                ? `Last ${chart.days.length} selling days`
+                : "By selling day"}
+            </span>
+          </figcaption>
+          <div
+            className={styles.itemSaleBars}
+            role="img"
+            aria-label={chartLabel}
+          >
+            {chart.days.map((day) => (
+              <span
+                key={day.key}
+                className={styles.itemSaleBar}
+                title={`${day.label}: ${quantity(day.quantity)} sold`}
+              >
+                <span className={styles.itemSaleBarValue}>
+                  {quantity(day.quantity)}
+                </span>
+                <span className={styles.itemSaleBarTrack}>
+                  <span
+                    className={styles.itemSaleBarFill}
+                    style={{
+                      height: `${Math.max(
+                        8,
+                        Math.round((day.quantity / maxDay) * 100),
+                      )}%`,
+                    }}
+                  />
+                </span>
+                <span className={styles.itemSaleBarDay}>{day.label}</span>
+              </span>
+            ))}
+          </div>
+          {chart.hiddenDays > 0 ? (
+            <p className={styles.itemSaleNote}>
+              Plus {chart.hiddenDays} earlier selling{" "}
+              {chart.hiddenDays === 1 ? "day" : "days"} — still in the receipt
+              roll below.
+            </p>
+          ) : null}
+        </figure>
+      ) : (
+        <p className={styles.itemLedgerNoSales}>
+          No receipts yet for this line.
+        </p>
+      )}
+
+      {item.sales.length > 0 ? (
+        <div className={styles.itemLedgerReceipts}>
+          <div className={styles.itemLedgerReceiptsHead}>
+            <span>Latest receipts</span>
+            <span>{item.sales.length} total</span>
+          </div>
+          <ItemSalesReceipts sales={latestReceipts} />
+          {olderReceipts.length > 0 ? (
+            <details className={styles.itemReceiptMore}>
+              <summary className={styles.itemReceiptMoreSummary}>
+                <span>Show all {item.sales.length} receipts</span>
+                <ChevronDown size={13} aria-hidden="true" />
+              </summary>
+              <ItemSalesReceipts sales={olderReceipts} />
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  );
+}
+
+function ItemSalesLedger({
+  items,
+  loading,
+  error,
+  onRetry,
+  preview,
+  branchId,
+  canSetSellingPrice,
+  onPriceChange,
+}: {
+  items: SupplyBatchItemSalesRecord[] | null;
+  loading: boolean;
+  error: boolean;
+  onRetry: () => void;
+  preview: boolean;
+  branchId: string;
+  canSetSellingPrice: boolean;
+  onPriceChange: (inventoryBatchId: string, price: number) => void;
+}) {
+  const ranked = useMemo(
+    () => (items ? rankItemSalesBySold(items) : []),
+    [items],
+  );
+  const totals = useMemo(() => summariseItemSales(items ?? []), [items]);
+
+  return (
+    <section
+      className={styles.itemLedger}
+      aria-labelledby="batch-item-ledger-title"
+      aria-busy={loading}
+    >
+      <div className={styles.itemLedgerHead}>
+        <div>
+          <h2 className={styles.itemLedgerTitle} id="batch-item-ledger-title">
+            Item ledger
+          </h2>
+          <p className={styles.itemLedgerDeck}>
+            Delivered, sold, left — margins, price and the receipts behind
+            each line.
+          </p>
+        </div>
+        {!loading && !error && items && items.length > 0 ? (
+          <div
+            className={styles.itemLedgerTotals}
+            aria-label={`${items.length} items, ${totals.receiptCount} receipts`}
+          >
+            <span>
+              <strong>{items.length}</strong>{" "}
+              {items.length === 1 ? "line" : "lines"}
+            </span>
+            <span>
+              <strong>{totals.receiptCount}</strong>{" "}
+              {totals.receiptCount === 1 ? "receipt" : "receipts"}
+            </span>
+          </div>
+        ) : null}
+      </div>
+
+      {loading ? (
+        <ItemSalesLoading />
+      ) : error ? (
+        <ItemSalesError onRetry={onRetry} />
+      ) : !items || items.length === 0 ? (
+        <p className={styles.itemLedgerEmpty}>
+          No item lines recorded for this batch yet. The totals above still
+          stand.
+        </p>
+      ) : (
+        <ol className={styles.itemLedgerList}>
+          {ranked.map((item) => (
+            <ItemSalesRow
+              key={item.inventoryBatchId}
+              item={item}
+              preview={preview}
+              branchId={branchId}
+              canSetSellingPrice={canSetSellingPrice}
+              onPriceChange={onPriceChange}
+            />
+          ))}
+        </ol>
+      )}
+      {!loading && !error && items && items.length > 0 ? (
+        <p className={styles.itemLedgerNote}>
+          Sold margin is gross profit on recorded receipts. Shelf margin is the
+          current price against this line&apos;s landed unit cost; extras stay
+          in the batch net profit above.
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -752,6 +1373,8 @@ export type SupplierPulseBoardProps = {
   refreshError?: string | null;
   onDismissRefreshError?: () => void;
   detailBaseHref?: string;
+  /** Only pricing.sell_price.set holders may change a shelf price. */
+  canSetSellingPrice?: boolean;
 };
 
 /**
@@ -772,6 +1395,7 @@ export function SupplierPulseBoard({
   refreshError,
   onDismissRefreshError,
   detailBaseHref = APP_ROUTES.inventorySupplyBatches,
+  canSetSellingPrice = false,
 }: SupplierPulseBoardProps) {
   const [filter, setFilter] = useState<SupplierPulseFilter>("all");
   const [sort, setSort] = useState<SupplierPulseSort>("attention");
@@ -1275,6 +1899,7 @@ export function SupplierPulseBoard({
           }}
           preview={preview}
           detailHref={detailBaseHref}
+          canSetSellingPrice={canSetSellingPrice}
         />
       ) : null}
 

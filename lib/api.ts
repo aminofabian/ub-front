@@ -6236,7 +6236,7 @@ export async function setPosItemWeighed(
 
 export async function fetchSupplierItemLinks(
   supplierId: string,
-  opts?: { branchId?: string | null },
+  opts?: { branchId?: string | null; toast?: boolean },
 ): Promise<SupplierItemLinkRecord[]> {
   const branchId = opts?.branchId?.trim();
   const q =
@@ -6245,6 +6245,7 @@ export async function fetchSupplierItemLinks(
       : "";
   return request<SupplierItemLinkRecord[]>(
     `/api/v1/suppliers/${encodeURIComponent(supplierId.trim())}/item-links${q}`,
+    opts?.toast === undefined ? undefined : { toast: opts.toast },
   );
 }
 
@@ -10284,6 +10285,43 @@ export type SupplyBatchDetailRecord = SupplyBatchSummaryRecord & {
   expenses: SupplyBatchExpenseRecord[];
 };
 
+export type SupplyBatchSaleLineRecord = {
+  saleItemId: string;
+  saleId: string;
+  receiptNo: number | string | null;
+  soldAt: string;
+  quantity: number | string;
+  unitPrice: number | string;
+  lineTotal: number | string;
+  saleStatus: string;
+};
+
+export type SupplyBatchItemSalesRecord = {
+  inventoryBatchId: string;
+  itemId: string;
+  itemName: string | null;
+  itemSku: string | null;
+  batchNumber: string;
+  initialQuantity: number | string;
+  quantitySold: number | string;
+  quantityRemaining: number | string;
+  quantityWasted: number | string;
+  unitCost: number | string;
+  expiryDate: string | null;
+  status: string;
+  currentSellingPrice: number | string | null;
+  revenue: number | string;
+  costOfGoods: number | string;
+  grossProfit: number | string;
+  sales: SupplyBatchSaleLineRecord[];
+};
+
+export type SupplyBatchItemSalesHistoryRecord = {
+  supplyBatchId: string;
+  batchNumber: string;
+  items: SupplyBatchItemSalesRecord[];
+};
+
 export type SupplyBatchExpenseRecord = {
   id: string;
   supplyBatchId: string;
@@ -10315,6 +10353,15 @@ export async function fetchSupplyBatchDetail(
 ): Promise<SupplyBatchDetailRecord> {
   return request<SupplyBatchDetailRecord>(
     `/api/v1/inventory/supply-batches/${id}`,
+  );
+}
+
+export async function fetchSupplyBatchItemSales(
+  id: string,
+): Promise<SupplyBatchItemSalesHistoryRecord> {
+  return request<SupplyBatchItemSalesHistoryRecord>(
+    `/api/v1/inventory/supply-batches/${encodeURIComponent(id)}/item-sales`,
+    { toast: false },
   );
 }
 
@@ -15136,9 +15183,11 @@ export async function updateSupplierPortalVisibility(
 
 export async function fetchSupplierContacts(
   supplierId: string,
+  opts?: { toast?: boolean },
 ): Promise<SupplierContactRecord[]> {
   return request<SupplierContactRecord[]>(
     `/api/v1/suppliers/${supplierId}/contacts`,
+    opts?.toast === undefined ? undefined : { toast: opts.toast },
   );
 }
 

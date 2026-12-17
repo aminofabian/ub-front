@@ -13499,6 +13499,22 @@ export interface paths {
         patch: operations["patch_11"];
         trace?: never;
     };
+    "/api/v1/inventory/supply-batches/{id}/item-sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["itemSales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/stock-take/sessions/{sessionId}/lines/{lineId}": {
         parameters: {
             query?: never;
@@ -37069,6 +37085,42 @@ export interface components {
             unitCost?: number;
             expiryDate?: string;
             status?: string;
+        };
+        SupplyBatchSalesHistoryResponse: {
+            supplyBatchId?: string;
+            batchNumber?: string;
+            items?: components["schemas"]["SupplyBatchItemSalesHistory"][];
+        };
+        SupplyBatchItemSalesHistory: {
+            inventoryBatchId?: string;
+            itemId?: string;
+            itemName?: string;
+            itemSku?: string;
+            batchNumber?: string;
+            initialQuantity?: number;
+            quantitySold?: number;
+            quantityRemaining?: number;
+            quantityWasted?: number;
+            unitCost?: number;
+            expiryDate?: string;
+            status?: string;
+            currentSellingPrice?: number;
+            revenue?: number;
+            costOfGoods?: number;
+            grossProfit?: number;
+            sales?: components["schemas"]["SupplyBatchSaleLineResponse"][];
+        };
+        SupplyBatchSaleLineResponse: {
+            saleItemId?: string;
+            saleId?: string;
+            /** Format: int64 */
+            receiptNo?: number;
+            /** Format: date-time */
+            soldAt?: string;
+            quantity?: number;
+            unitPrice?: number;
+            lineTotal?: number;
+            saleStatus?: string;
         };
         BatchTableResponse: {
             rows?: components["schemas"]["BatchTableRow"][];
@@ -64207,6 +64259,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    itemSales: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplyBatchSalesHistoryResponse"];
+                };
             };
         };
     };
