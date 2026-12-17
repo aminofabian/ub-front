@@ -10269,6 +10269,8 @@ export type SupplyBatchItemRecord = {
   itemId: string;
   itemName: string | null;
   itemSku: string | null;
+  parentName?: string | null;
+  variantName?: string | null;
   batchNumber: string;
   initialQuantity: number | string;
   quantityRemaining: number | string;
@@ -10301,6 +10303,8 @@ export type SupplyBatchItemSalesRecord = {
   itemId: string;
   itemName: string | null;
   itemSku: string | null;
+  parentName: string | null;
+  variantName: string | null;
   batchNumber: string;
   initialQuantity: number | string;
   quantitySold: number | string;
@@ -10332,20 +10336,76 @@ export type SupplyBatchExpenseRecord = {
   createdBy: string | null;
 };
 
-export async function fetchSupplyBatches(params?: {
+export type SupplyBatchStatusCountsRecord = {
+  total: number;
+  active: number;
+  soldout: number;
+  closed: number;
+};
+
+export type SupplyBatchPageRecord = {
+  content: SupplyBatchSummaryRecord[];
+  totalElements: number;
+  page: number;
+  size: number;
+  totalPages: number;
+  hasMore: boolean;
+  statusCounts: SupplyBatchStatusCountsRecord;
+};
+
+export type SupplyBatchListParams = {
   branchId?: string;
   supplierId?: string;
   status?: string;
-}): Promise<SupplyBatchSummaryRecord[]> {
+  search?: string;
+  sortBy?: string;
+  sortDir?: "asc" | "desc";
+};
+
+function supplyBatchQuery(params?: SupplyBatchListParams): URLSearchParams {
   const query = new URLSearchParams();
   if (params?.branchId?.trim()) query.set("branchId", params.branchId.trim());
   if (params?.supplierId?.trim())
     query.set("supplierId", params.supplierId.trim());
   if (params?.status?.trim()) query.set("status", params.status.trim());
-  const q = query.toString();
-  return request<SupplyBatchSummaryRecord[]>(
-    `/api/v1/inventory/supply-batches${q ? `?${q}` : ""}`,
+  if (params?.search?.trim()) query.set("search", params.search.trim());
+  if (params?.sortBy?.trim()) query.set("sortBy", params.sortBy.trim());
+  if (params?.sortDir) query.set("sortDir", params.sortDir);
+  return query;
+}
+
+/** One server-side page of supply batches, with whole-filter status counts. */
+export async function fetchSupplyBatchesPage(
+  params?: SupplyBatchListParams & { page?: number; size?: number },
+): Promise<SupplyBatchPageRecord> {
+  const query = supplyBatchQuery(params);
+  query.set("page", String(Math.max(0, params?.page ?? 0)));
+  query.set("size", String(params?.size ?? 25));
+  return request<SupplyBatchPageRecord>(
+    `/api/v1/inventory/supply-batches/page?${query.toString()}`,
   );
+}
+
+/**
+ * Every supply batch matching the filters, gathered one page at a time.
+ * Views that need the whole set (pulse, dashboard) use this; list views page.
+ */
+export async function fetchSupplyBatches(
+  params?: SupplyBatchListParams,
+): Promise<SupplyBatchSummaryRecord[]> {
+  const all: SupplyBatchSummaryRecord[] = [];
+  let page = 0;
+  for (;;) {
+    const result = await fetchSupplyBatchesPage({
+      ...params,
+      page,
+      size: 100,
+    });
+    all.push(...result.content);
+    if (!result.hasMore || result.content.length === 0) break;
+    page += 1;
+  }
+  return all;
 }
 
 export async function fetchSupplyBatchDetail(

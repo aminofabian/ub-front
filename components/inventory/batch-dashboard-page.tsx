@@ -226,7 +226,8 @@ export function BatchDashboardPage() {
   const loadSupplyBatches = useCallback(async () => {
     setLoadingSupplyBatches(true);
     try {
-      // We fetch all and paginate client-side since the existing API doesn't support server-side pagination
+      // This table still loads the whole matching set and paginates locally;
+      // the dedicated Stock batches page is the one that pages on the server.
       const rows = await fetchSupplyBatches({
         branchId: branchFilter || undefined,
         status: statusFilter || undefined,

@@ -39,6 +39,7 @@ import {
 import { APP_ROUTES } from "@/lib/config";
 import {
   groupItemSaleDays,
+  itemLedgerTitle,
   itemSalesPercent,
   marginPercent,
   nairobiDateKey,
@@ -986,11 +987,21 @@ function ItemSalesRow({
       <div className={styles.itemLedgerTop}>
         <div className={styles.itemLedgerIdentity}>
           <h3 className={styles.itemLedgerName}>
-            {item.itemName ?? "Unnamed item"}
+            {itemLedgerTitle(item)}
           </h3>
-          {item.itemSku ? (
-            <span className={styles.itemLedgerSku}>{item.itemSku}</span>
-          ) : null}
+          <p className={styles.itemLedgerSubline}>
+            {item.parentName ? (
+              <span className={styles.itemVariantOf}>
+                Variant of {item.parentName}
+              </span>
+            ) : null}
+            {item.itemSku ? (
+              <span className={styles.itemLedgerSku}>
+                <span className={styles.itemLedgerSkuKey}>SKU</span>{" "}
+                {item.itemSku}
+              </span>
+            ) : null}
+          </p>
         </div>
         <span className={styles.itemLedgerPercent}>{soldPercent}% sold</span>
       </div>

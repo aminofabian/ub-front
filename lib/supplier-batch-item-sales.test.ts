@@ -6,6 +6,7 @@ import type {
 } from "@/lib/api";
 import {
   groupItemSaleDays,
+  itemLedgerTitle,
   itemSalesPercent,
   marginPercent,
   nairobiDateKey,
@@ -41,6 +42,8 @@ function item(
     itemId: "item-1",
     itemName: "Milk",
     itemSku: "MILK-1",
+    parentName: null,
+    variantName: null,
     batchNumber: "IB-1",
     initialQuantity: 100,
     quantitySold: 50,
@@ -136,6 +139,26 @@ describe("sale history helpers", () => {
       item({ quantitySold: 8, revenue: 80, sales: [sale({}), sale({})] }),
     ]);
     expect(totals).toEqual({ receiptCount: 3, quantity: 20, revenue: 200 });
+  });
+
+  test("prefers the composed name, then rebuilds family + variant, then SKU", () => {
+    expect(
+      itemLedgerTitle(
+        item({
+          itemName: "Fresh Milk 500ml",
+          parentName: "Fresh Milk",
+          variantName: "500ml",
+        }),
+      ),
+    ).toBe("Fresh Milk 500ml");
+    expect(
+      itemLedgerTitle(
+        item({ itemName: null, parentName: "Fresh Milk", variantName: "1L" }),
+      ),
+    ).toBe("Fresh Milk 1L");
+    expect(
+      itemLedgerTitle(item({ itemName: null, parentName: null, variantName: null })),
+    ).toBe("MILK-1");
   });
 
   test("computes sold and shelf-price margins without inventing a margin at zero", () => {

@@ -755,6 +755,13 @@ real tenant's data.
   preview's per-item lines add back to the batch totals. Loading keeps the
   heading and a quiet skeleton; a failed read leaves the totals in place and
   offers **Try again**.
+- Item identity leads with the shelf name, not the code. The title comes from
+  the same `ProductDisplayName` composition receipts use — parent family + the
+  variant option (size, pack or option name) — so "Fresh Milk" and "500ml"
+  read as **Fresh Milk 500ml**. A small **Variant of Fresh Milk** pill keeps the
+  family obvious, and the SKU is now labelled as the secondary code. The
+  preview sample has dairy variants so this path is visible; non-variant lines
+  simply show their shelf name.
 - Each item pairs two margins: **Sold margin** is gross profit on its recorded
   receipts, and **Shelf price** shows the live branch price with the margin it
   earns against landed unit cost. With `pricing.sell_price.set`, **Edit price**

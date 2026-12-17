@@ -61,7 +61,7 @@ const DEMO_SUPPLIERS: DemoSeller[] = [
   {
     key: "amani",
     name: "Amani Dairy Co-op",
-    itemNames: ["Fresh milk", "Yoghurt", "Butter", "Cream"],
+    itemNames: ["Fresh Milk 500ml", "Fresh Milk 1L", "Yoghurt 500ml", "Butter 250g"],
     percentages: [18, 24, 29, 34, 39, 43, 49, 54, 57, 62],
     latestDaysAgo: 0,
     cadenceDays: 4,
@@ -102,6 +102,17 @@ const DEMO_SUPPLIERS: DemoSeller[] = [
 ];
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Preview family/option metadata so the drawer can show parent + variant labels. */
+export const DEMO_ITEM_VARIANTS: Record<
+  string,
+  { parentName: string; variantName: string }
+> = {
+  "Fresh Milk 500ml": { parentName: "Fresh Milk", variantName: "500ml" },
+  "Fresh Milk 1L": { parentName: "Fresh Milk", variantName: "1L" },
+  "Yoghurt 500ml": { parentName: "Yoghurt", variantName: "500ml" },
+  "Butter 250g": { parentName: "Butter", variantName: "250g" },
+};
 
 export function buildSupplierPulseDemoData(
   nowMs: number = Date.now(),
@@ -278,6 +289,8 @@ export function buildSupplierPulseDemoItemSales(
       itemSku: `DM-${batch.batchNumber.replace(/\D/g, "")}-${String(
         itemIndex + 1,
       ).padStart(2, "0")}`,
+      parentName: DEMO_ITEM_VARIANTS[name]?.parentName ?? null,
+      variantName: DEMO_ITEM_VARIANTS[name]?.variantName ?? null,
       batchNumber: `${batch.batchNumber}-${String(itemIndex + 1).padStart(
         2,
         "0",

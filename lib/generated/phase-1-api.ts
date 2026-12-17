@@ -18680,6 +18680,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/supply-batches/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["page_64"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/supply-batches/analytics/table": {
         parameters: {
             query?: never;
@@ -37046,6 +37062,29 @@ export interface components {
             /** Format: int32 */
             soldPercentage?: number;
         };
+        SupplyBatchPageResponse: {
+            content?: components["schemas"]["SupplyBatchSummaryResponse"][];
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int32 */
+            totalPages?: number;
+            hasMore?: boolean;
+            statusCounts?: components["schemas"]["SupplyBatchStatusCounts"];
+        };
+        SupplyBatchStatusCounts: {
+            /** Format: int64 */
+            total?: number;
+            /** Format: int64 */
+            active?: number;
+            /** Format: int64 */
+            soldout?: number;
+            /** Format: int64 */
+            closed?: number;
+        };
         SupplyBatchDetailResponse: {
             id?: string;
             batchNumber?: string;
@@ -37077,6 +37116,8 @@ export interface components {
             itemId?: string;
             itemName?: string;
             itemSku?: string;
+            parentName?: string;
+            variantName?: string;
             batchNumber?: string;
             initialQuantity?: number;
             quantityRemaining?: number;
@@ -37096,6 +37137,8 @@ export interface components {
             itemId?: string;
             itemName?: string;
             itemSku?: string;
+            parentName?: string;
+            variantName?: string;
             batchNumber?: string;
             initialQuantity?: number;
             quantitySold?: number;
@@ -71988,6 +72031,35 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SupplyBatchSummaryResponse"][];
+                };
+            };
+        };
+    };
+    page_64: {
+        parameters: {
+            query?: {
+                branchId?: string;
+                supplierId?: string;
+                status?: string;
+                search?: string;
+                page?: number;
+                size?: number;
+                sortBy?: string;
+                sortDir?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SupplyBatchPageResponse"];
                 };
             };
         };

@@ -1472,14 +1472,43 @@
   overflow-wrap: anywhere;
 }
 
+.itemLedgerSubline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin: 0.22rem 0 0;
+  line-height: 1.3;
+}
+
+.itemVariantOf {
+  display: inline-flex;
+  max-width: 100%;
+  align-items: center;
+  padding: 0.08rem 0.35rem;
+  border: 1px solid var(--pulse-line-strong);
+  border-radius: 999px;
+  color: var(--pulse-muted);
+  font-family: var(--font-geist-mono), ui-monospace, Menlo, monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.02em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .itemLedgerSku {
-  display: block;
-  margin-top: 0.15rem;
   color: var(--pulse-faint);
   font-family: var(--font-geist-mono), ui-monospace, Menlo, monospace;
   font-size: 8.5px;
   letter-spacing: 0.06em;
   line-height: 1.3;
+}
+
+.itemLedgerSkuKey {
+  color: var(--pulse-muted);
+  font-size: 7.5px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
 }
 
 .itemLedgerPercent {

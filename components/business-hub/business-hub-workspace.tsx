@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  Activity,
   BarChart3,
   BookOpenText,
   ChevronRight,
@@ -1398,6 +1399,7 @@ export function BusinessHubWorkspace() {
       }
       if (!serviceOnly && canViewSupplyBatches) {
         links.push({ href: APP_ROUTES.inventoryRestock, label: "Restock", hint: "What is running out", icon: Package, group: "Stock" });
+        links.push({ href: APP_ROUTES.inventorySupplyBatchPulse, label: "Batch pulse", hint: "Sell-through by supplier", icon: Activity, group: "Stock" });
       }
       if (showButcherCounter) {
         links.push({ href: APP_ROUTES.butcher, label: "Butcher", hint: "Weigh, cut, and sell", icon: ScanLine, group: "Sell" });

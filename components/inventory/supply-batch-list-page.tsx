@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -34,11 +34,13 @@ import { APP_ROUTES } from "@/lib/config";
 import {
   fetchBranches,
   fetchSupplyBatches,
+  fetchSupplyBatchesPage,
   fetchSuppliers,
   patchSupplyBatch,
   recalculateSupplyBatch,
   clearSupplyBatch,
   type BranchRecord,
+  type SupplyBatchStatusCountsRecord,
   type SupplierRecord,
   type SupplyBatchSummaryRecord,
 } from "@/lib/api";
@@ -61,6 +63,8 @@ import {
   supTableHead,
   supTableRow,
 } from "@/app/(dashboard)/suppliers/_components/supplier-ui-tokens";
+
+const SUPPLY_BATCH_PAGE_SIZE = 25;
 
 // ── Formatters ──────────────────────────────────────────────────────────
 
@@ -216,8 +220,29 @@ export function SupplyBatchListPage() {
   const [supplierFilter, setSupplierFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadMoreError, setLoadMoreError] = useState(false);
+  const [totalElements, setTotalElements] = useState(0);
+  const [statusCounts, setStatusCounts] =
+    useState<SupplyBatchStatusCountsRecord>({
+      total: 0,
+      active: 0,
+      soldout: 0,
+      closed: 0,
+    });
+  const [exporting, setExporting] = useState(false);
   const [message, setMessage] = useState("");
+
+  // Paging guards. Refs are read from the scroll observer and event handlers;
+  // state mirrors them for the render.
+  const requestSeq = useRef(0);
+  const loadedPageRef = useRef(-1);
+  const hasMoreRef = useRef(false);
+  const loadingMoreRef = useRef(false);
+  const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const branchIds = useMemo(() => branches.map((b) => b.id), [branches]);
   // Report page: follow the header branch, allowing an empty "All branches" view.
@@ -228,7 +253,7 @@ export function SupplyBatchListPage() {
     allowAll: true,
   });
 
-  // Client-side sort
+  // Server-side sort: changing either restarts the list at page 0.
   const [sortBy, setSortBy] = useState<SortCol>("receivedAt");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
 
@@ -253,26 +278,162 @@ export function SupplyBatchListPage() {
 
   // ── Data loading ────────────────────────────────────────────────────
 
-  const load = useCallback(async () => {
-    setMessage("");
-    setLoading(true);
-    try {
-      const rows = await fetchSupplyBatches({
-        branchId: branchFilter || undefined,
-        supplierId: supplierFilter || undefined,
-        status: statusFilter || undefined,
-      });
-      setBatches(rows);
-    } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "Failed to load supply batches.",
-      );
-    } finally {
-      setLoading(false);
+  // Debounce the search so paging is not restarted on every keystroke.
+  useEffect(() => {
+    const trimmed = searchQuery.trim();
+    if (trimmed === debouncedSearch) return;
+    const timer = window.setTimeout(() => setDebouncedSearch(trimmed), 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery, debouncedSearch]);
+
+  const queryParams = useMemo(
+    () => ({
+      branchId: branchFilter || undefined,
+      supplierId: supplierFilter || undefined,
+      status: statusFilter || undefined,
+      search: debouncedSearch || undefined,
+      sortBy,
+      sortDir,
+    }),
+    [
+      branchFilter,
+      supplierFilter,
+      statusFilter,
+      debouncedSearch,
+      sortBy,
+      sortDir,
+    ],
+  );
+
+  const loadPage = useCallback(
+    async (opts: { reset: boolean }) => {
+      if (!allowed) return;
+      if (opts.reset) {
+        requestSeq.current += 1;
+        loadingMoreRef.current = false;
+        setLoadingMore(false);
+        setLoading(true);
+        setMessage("");
+        setBatches([]);
+        setHasMore(false);
+        setLoadMoreError(false);
+        hasMoreRef.current = false;
+        loadedPageRef.current = -1;
+      } else {
+        if (loadingMoreRef.current || !hasMoreRef.current) return;
+        loadingMoreRef.current = true;
+        setLoadingMore(true);
+        setLoadMoreError(false);
+      }
+
+      const seq = requestSeq.current;
+      const page = opts.reset ? 0 : loadedPageRef.current + 1;
+      try {
+        const result = await fetchSupplyBatchesPage({
+          ...queryParams,
+          page,
+          size: SUPPLY_BATCH_PAGE_SIZE,
+        });
+        if (seq !== requestSeq.current) return;
+
+        setBatches((prev) => {
+          if (opts.reset) return result.content;
+          const seen = new Set(prev.map((row) => row.id));
+          return [
+            ...prev,
+            ...result.content.filter((row) => !seen.has(row.id)),
+          ];
+        });
+        loadedPageRef.current = page;
+        setTotalElements(result.totalElements);
+        setStatusCounts(result.statusCounts);
+        const more = result.hasMore && result.content.length > 0;
+        hasMoreRef.current = more;
+        setHasMore(more);
+        setLoadMoreError(false);
+      } catch (error) {
+        if (seq !== requestSeq.current) return;
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : opts.reset
+              ? "Failed to load supply batches."
+              : "Failed to load the next page of supply batches.",
+        );
+        if (opts.reset) {
+          hasMoreRef.current = false;
+          setHasMore(false);
+        } else {
+          setLoadMoreError(true);
+        }
+      } finally {
+        if (opts.reset) {
+          if (seq === requestSeq.current) setLoading(false);
+        } else {
+          loadingMoreRef.current = false;
+          setLoadingMore(false);
+        }
+      }
+    },
+    [allowed, queryParams],
+  );
+
+  /** Re-fetch the pages already on screen, keeping the loaded rows in place. */
+  const reloadLoaded = useCallback(async () => {
+    if (!allowed) return;
+    const pageCount = loadedPageRef.current + 1;
+    if (pageCount <= 0) {
+      await loadPage({ reset: true });
+      return;
     }
-  }, [branchFilter, supplierFilter, statusFilter]);
+
+    requestSeq.current += 1;
+    const seq = requestSeq.current;
+    loadingMoreRef.current = false;
+    setLoadingMore(false);
+    setLoading(true);
+    setMessage("");
+    try {
+      const results = await Promise.all(
+        Array.from({ length: pageCount }, (_, page) =>
+          fetchSupplyBatchesPage({
+            ...queryParams,
+            page,
+            size: SUPPLY_BATCH_PAGE_SIZE,
+          }),
+        ),
+      );
+      if (seq !== requestSeq.current) return;
+      const seen = new Set<string>();
+      const next: SupplyBatchSummaryRecord[] = [];
+      for (const result of results) {
+        for (const row of result.content) {
+          if (seen.has(row.id)) continue;
+          seen.add(row.id);
+          next.push(row);
+        }
+      }
+      const last = results[results.length - 1];
+      setBatches(next);
+      loadedPageRef.current = last.page;
+      setTotalElements(last.totalElements);
+      setStatusCounts(last.statusCounts);
+      const more = last.hasMore && last.content.length > 0;
+      hasMoreRef.current = more;
+      setHasMore(more);
+      setLoadMoreError(false);
+    } catch (error) {
+      if (seq === requestSeq.current) {
+        setMessage(
+          error instanceof Error
+            ? error.message
+            : "Failed to load supply batches.",
+        );
+      }
+    } finally {
+      if (seq === requestSeq.current) setLoading(false);
+    }
+  }, [allowed, queryParams, loadPage]);
 
   useEffect(() => {
     if (!allowed) return;
@@ -294,34 +455,34 @@ export function SupplyBatchListPage() {
 
   useEffect(() => {
     if (!allowed) return;
-    load();
-  }, [allowed, load]);
+    void loadPage({ reset: true });
+  }, [allowed, loadPage]);
 
-  // ── Client-side search / sort ───────────────────────────────────────
-
-  const filtered = useMemo(() => {
-    let list = [...batches];
-    if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
-      list = list.filter(
-        (b) =>
-          b.batchNumber?.toLowerCase().includes(q) ||
-          b.batchName?.toLowerCase().includes(q) ||
-          b.supplierName?.toLowerCase().includes(q),
-      );
-    }
-    const dir = sortDir === "asc" ? 1 : -1;
-    list.sort((a, b) => {
-      const aVal = a[sortBy];
-      const bVal = b[sortBy];
-      if (typeof aVal === "number" && typeof bVal === "number")
-        return (aVal - bVal) * dir;
-      const aStr = String(aVal ?? "");
-      const bStr = String(bVal ?? "");
-      return aStr.localeCompare(bStr) * dir;
-    });
-    return list;
-  }, [batches, searchQuery, sortBy, sortDir]);
+  // Load the next page when the list bottom nears the dashboard scroll area.
+  useEffect(() => {
+    if (!allowed || loading || loadingMore || !hasMore || loadMoreError) return;
+    const sentinel = sentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === "undefined") return;
+    const scroller = sentinel.closest("main");
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadPage({ reset: false });
+        }
+      },
+      { root: scroller, rootMargin: "640px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [
+    allowed,
+    loading,
+    loadingMore,
+    hasMore,
+    loadMoreError,
+    batches.length,
+    loadPage,
+  ]);
 
   // ── Handlers ─────────────────────────────────────────────────────────
 
@@ -353,7 +514,7 @@ export function SupplyBatchListPage() {
     setRecalcId(id);
     try {
       await recalculateSupplyBatch(id);
-      await load();
+      await reloadLoaded();
     } finally {
       setRecalcId(null);
     }
@@ -371,7 +532,7 @@ export function SupplyBatchListPage() {
         `Batch ${clearDialog.batchNumber} ${clearDialog.hasRemaining ? "cleared" : "closed"} successfully.`,
       );
       setClearDialog(null);
-      await load();
+      await reloadLoaded();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Clear failed.");
     } finally {
@@ -379,64 +540,77 @@ export function SupplyBatchListPage() {
     }
   };
 
-  const exportCSV = useCallback(() => {
-    const headers = [
-      "Batch #",
-      "Name",
-      "Supplier",
-      "Items",
-      "Initial Qty",
-      "Remaining",
-      "Sold %",
-      "Cost (KES)",
-      "Revenue (KES)",
-      "Extras (KES)",
-      "Status",
-      "Received",
-    ];
-    const lines = filtered.map((b) => [
-      b.batchNumber,
-      b.batchName ?? "",
-      b.supplierName ?? "",
-      b.itemCount,
-      b.totalInitialQuantity,
-      b.totalRemainingQuantity,
-      b.soldPercentage + "%",
-      b.totalCost,
-      b.totalRevenue,
-      b.totalAssociatedCosts,
-      b.status,
-      b.receivedAt,
-    ]);
-    const csv = [headers, ...lines]
-      .map((l) => l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `supply-batches-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [filtered]);
+  const exportCSV = useCallback(async () => {
+    setExporting(true);
+    setMessage("");
+    try {
+      // Export every batch that matches, not only the pages already scrolled.
+      const rows = await fetchSupplyBatches({
+        branchId: branchFilter || undefined,
+        supplierId: supplierFilter || undefined,
+        status: statusFilter || undefined,
+        search: debouncedSearch || undefined,
+        sortBy,
+        sortDir,
+      });
+      const headers = [
+        "Batch #",
+        "Name",
+        "Supplier",
+        "Items",
+        "Initial Qty",
+        "Remaining",
+        "Sold %",
+        "Cost (KES)",
+        "Revenue (KES)",
+        "Extras (KES)",
+        "Status",
+        "Received",
+      ];
+      const lines = rows.map((b) => [
+        b.batchNumber,
+        b.batchName ?? "",
+        b.supplierName ?? "",
+        b.itemCount,
+        b.totalInitialQuantity,
+        b.totalRemainingQuantity,
+        b.soldPercentage + "%",
+        b.totalCost,
+        b.totalRevenue,
+        b.totalAssociatedCosts,
+        b.status,
+        b.receivedAt,
+      ]);
+      const csv = [headers, ...lines]
+        .map((l) =>
+          l.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","),
+        )
+        .join("\n");
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `supply-batches-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (error) {
+      setMessage(
+        error instanceof Error ? error.message : "Failed to export supply batches.",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }, [
+    branchFilter,
+    supplierFilter,
+    statusFilter,
+    debouncedSearch,
+    sortBy,
+    sortDir,
+  ]);
 
   const hasFilters =
     branchFilter || supplierFilter || statusFilter || searchQuery;
-
-  const batchCounts = useMemo(() => {
-    const norm = (s: string) => s?.toLowerCase() ?? "";
-    return {
-      total: batches.length,
-      active: batches.filter((b) => norm(b.status) === "active").length,
-      soldout: batches.filter(
-        (b) =>
-          norm(b.status) === "soldout" ||
-          norm(b.status) === "sold_out" ||
-          norm(b.status) === "sold out",
-      ).length,
-      closed: batches.filter((b) => norm(b.status) === "closed").length,
-    };
-  }, [batches]);
 
   type StatusFilter = "" | "active" | "soldout" | "closed";
 
@@ -582,7 +756,7 @@ export function SupplyBatchListPage() {
               size="sm"
               className="h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-[12px]"
               disabled={loading}
-              onClick={load}
+              onClick={() => void reloadLoaded()}
             >
               <RefreshCw
                 className={cn("size-3.5", loading && "animate-spin")}
@@ -593,11 +767,11 @@ export function SupplyBatchListPage() {
               variant="outline"
               size="sm"
               className="h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-[12px]"
-              onClick={exportCSV}
-              disabled={filtered.length === 0}
+              onClick={() => void exportCSV()}
+              disabled={exporting || totalElements === 0}
             >
               <Download className="size-3.5" />
-              CSV
+              {exporting ? "Exporting…" : "CSV"}
             </Button>
           </div>
         </header>
@@ -610,7 +784,7 @@ export function SupplyBatchListPage() {
           )}
         >
         <div className={cn(supFilterRail, "flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end")}>
-          {(batches.length > 0 || loading) && (
+          {(statusCounts.total > 0 || loading) && (
             <div
               className={cn("inline-flex flex-wrap border bg-white p-0.5", HAIRLINE)}
               role="group"
@@ -618,27 +792,27 @@ export function SupplyBatchListPage() {
             >
               <StatusFilterBtn
                 label="All"
-                value={batchCounts.total}
+                value={statusCounts.total}
                 active={!statusFilter}
                 onClick={() => setStatusFilter("")}
               />
               <StatusFilterBtn
                 label="Active"
-                value={batchCounts.active}
+                value={statusCounts.active}
                 active={statusFilter === "active"}
                 tone="success"
                 onClick={() => setStatusFilterQuick("active")}
               />
               <StatusFilterBtn
                 label="Sold out"
-                value={batchCounts.soldout}
+                value={statusCounts.soldout}
                 active={statusFilter === "soldout"}
                 tone="info"
                 onClick={() => setStatusFilterQuick("soldout")}
               />
               <StatusFilterBtn
                 label="Closed"
-                value={batchCounts.closed}
+                value={statusCounts.closed}
                 active={statusFilter === "closed"}
                 tone="muted"
                 onClick={() => setStatusFilterQuick("closed")}
@@ -710,6 +884,7 @@ export function SupplyBatchListPage() {
                   setSupplierFilter("");
                   setStatusFilter("");
                   setSearchQuery("");
+                  setDebouncedSearch("");
                 }}
               >
                 <X className="size-3.5" />
@@ -756,11 +931,9 @@ export function SupplyBatchListPage() {
                 </span>
               ) : (
                 <>
-                  {filtered.length.toLocaleString("en-KE")} batch
-                  {filtered.length === 1 ? "" : "es"}
-                  {searchQuery.trim() && filtered.length !== batches.length
-                    ? ` · ${filtered.length} of ${batches.length} match search`
-                    : null}
+                  {totalElements.toLocaleString("en-KE")} batch
+                  {totalElements === 1 ? "" : "es"}
+                  {debouncedSearch ? " match your search" : ""}
                 </>
               )}
             </h2>
@@ -868,7 +1041,7 @@ export function SupplyBatchListPage() {
                   </div>
                 </td>
               </tr>
-            ) : filtered.length === 0 ? (
+            ) : batches.length === 0 ? (
               <tr className={supTableRow}>
                 <td
                   colSpan={13}
@@ -880,7 +1053,7 @@ export function SupplyBatchListPage() {
                 </td>
               </tr>
             ) : (
-              filtered.map((b) => {
+              batches.map((b) => {
                 const isClosed = b.status?.toLowerCase() === "closed";
                 const isSoldout =
                   b.status?.toLowerCase() === "soldout" ||
@@ -1073,14 +1246,14 @@ export function SupplyBatchListPage() {
               <Loader2 className="h-4 w-4 animate-spin" />
               Loading supply batches…
             </div>
-          ) : filtered.length === 0 ? (
+          ) : batches.length === 0 ? (
             <div className="py-8 text-center text-sm text-muted-foreground">
               {hasFilters
                 ? "No supply batches match your filters."
                 : "No stock batches yet. A batch is created each time you receive a delivery under Buying → Receive delivery."}
             </div>
           ) : (
-            filtered.map((b) => {
+            batches.map((b) => {
               const isClosed = b.status?.toLowerCase() === "closed";
               const isSoldout =
                 b.status?.toLowerCase() === "soldout" ||
@@ -1181,7 +1354,43 @@ export function SupplyBatchListPage() {
           )}
         </div>
 
-        {!loading && filtered.length > 0 ? (
+        <div ref={sentinelRef} className="h-px w-full" aria-hidden />
+        {!loading && loadMoreError ? (
+          <div className="flex items-center justify-center gap-2 py-3 text-xs text-muted-foreground">
+            Could not load more batches.
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 rounded-lg px-2 text-xs"
+              onClick={() => {
+                setLoadMoreError(false);
+                void loadPage({ reset: false });
+              }}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : loadingMore ? (
+          <div className="flex items-center justify-center gap-2 py-3 text-xs text-muted-foreground">
+            <Loader2 className="size-3.5 animate-spin" />
+            Loading more batches…
+          </div>
+        ) : hasMore && !loading ? (
+          <div className="flex items-center justify-center py-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 rounded-lg px-2 text-xs"
+              onClick={() => void loadPage({ reset: false })}
+            >
+              Load more
+            </Button>
+          </div>
+        ) : null}
+
+        {!loading && batches.length > 0 ? (
           <div
             className={cn(
               "border-t bg-white px-2.5 py-1.5 text-[10px] text-muted-foreground",
@@ -1190,7 +1399,9 @@ export function SupplyBatchListPage() {
           >
             <span className={supKicker}>Tip</span>
             <span className="ml-2">
-              Click column headers to sort. Export CSV for spreadsheet analysis.
+              Showing {batches.length.toLocaleString("en-KE")} of{" "}
+              {totalElements.toLocaleString("en-KE")} · Click column headers to
+              sort. Export CSV for spreadsheet analysis.
             </span>
           </div>
         ) : null}

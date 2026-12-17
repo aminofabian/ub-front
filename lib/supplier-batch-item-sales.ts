@@ -104,6 +104,26 @@ export function itemSalesPercent(item: SupplyBatchItemSalesRecord): number {
   return Math.min(100, Math.round((sold / initial) * 100));
 }
 
+/**
+ * Shelf title for the ledger. The API sends the same `ProductDisplayName`
+ * composition used by receipts (family + option); if a legacy row lacks it,
+ * rebuild the label from its parts instead of falling back to a SKU.
+ */
+export function itemLedgerTitle(
+  item: Pick<
+    SupplyBatchItemSalesRecord,
+    "itemName" | "itemSku" | "parentName" | "variantName"
+  >,
+): string {
+  const name = item.itemName?.trim();
+  if (name) return name;
+  const parts = [item.parentName?.trim(), item.variantName?.trim()].filter(
+    (part): part is string => Boolean(part),
+  );
+  if (parts.length > 0) return parts.join(" ");
+  return item.itemSku?.trim() || "Unnamed item";
+}
+
 export function summariseItemSales(items: SupplyBatchItemSalesRecord[]): {
   receiptCount: number;
   quantity: number;
