@@ -1146,7 +1146,7 @@ export function useProductMutations(d: Dependencies) {
         return;
       try {
         await patchItem(selectedId, body as never);
-        // Commerce Cost prefers supplier default/last over catalog buyingPrice.
+        // The backend mirrors the catalog cost onto the supplier link; keep the link cache in step.
         if (body.buyingPrice != null) {
           const links = await fetchItemSupplierLinks(selectedId);
           const target =

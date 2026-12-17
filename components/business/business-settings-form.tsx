@@ -1190,7 +1190,7 @@ export function BusinessSettingsForm({
                 }
                 icon={<Warehouse className="size-4 text-muted-foreground" />}
                 title="Show Stock page to stock managers"
-                description="Stock, Out of stock, and Missing barcodes. Turn off to keep managers on counts and receive only."
+                description="Stock, Restock brief, and Missing barcodes. Turn off to keep managers on counts and receive only."
               />
               <ToggleRow
                 checked={inventory.allowActivityForStockManager}

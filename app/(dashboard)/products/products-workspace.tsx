@@ -42,6 +42,7 @@ import { ChangeAisleModal } from "./_components/ChangeAisleModal";
 import { BulkStockAdjustModal } from "./_components/BulkStockAdjustModal";
 import { PackStockModal } from "./_components/PackStockModal";
 import { BulkPriceEditor } from "./_components/BulkPriceEditor";
+import { SyncStockCostsDialog } from "./_components/SyncStockCostsDialog";
 import { RegroupProductsModal } from "./_components/RegroupProductsModal";
 import {
   buildVariantIdsByParentId,
@@ -94,6 +95,10 @@ export function ProductsWorkspace() {
   const canSetSellPrice = hasPermission(
     me?.permissions,
     Permission.PricingSellPriceSet,
+  );
+  const canSetCostPrice = hasPermission(
+    me?.permissions,
+    Permission.PricingCostPriceSet,
   );
   const canInventoryWrite = hasPermission(
     me?.permissions,
@@ -150,6 +155,9 @@ export function ProductsWorkspace() {
   const [variantParentPickBusy, setVariantParentPickBusy] = useState(false);
   const [bulkStockOpen, setBulkStockOpen] = useState(false);
   const [priceEditorOpen, setPriceEditorOpen] = useState(false);
+  const [syncStockCostOpen, setSyncStockCostOpen] = useState(false);
+  const [syncStockCostIds, setSyncStockCostIds] = useState<string[]>([]);
+  const [syncStockCostPreparing, setSyncStockCostPreparing] = useState(false);
   const [priceEditorTarget, setPriceEditorTarget] = useState<Omit<
     BulkPriceRequest,
     "buying" | "selling" | "rounding" | "acknowledgeLosses"
@@ -836,6 +844,7 @@ export function ProductsWorkspace() {
                     bulkChangeDepartmentBusy={m.changeItemTypeBusy}
                     bulkChangeAisleBusy={m.changeAisleBusy}
                     bulkActivateBusy={m.bulkActivateBusy}
+                    bulkSyncStockCostBusy={syncStockCostPreparing}
                     onBulkDelete={m.onBulkDeleteSelected}
                     onBulkActivate={
                       canCatalogWrite
@@ -897,6 +906,42 @@ export function ProductsWorkspace() {
                         ? () => {
                             setPriceEditorTarget(catalog.bulkPriceTarget());
                             setPriceEditorOpen(true);
+                          }
+                        : undefined
+                    }
+                    onBulkSyncStockCosts={
+                      canCatalogWrite && canSetCostPrice
+                        ? () => {
+                            if (!catalog.matchAll) {
+                              setSyncStockCostIds([...catalog.rowSelection]);
+                              setSyncStockCostOpen(true);
+                              return;
+                            }
+                            setSyncStockCostPreparing(true);
+                            void catalog
+                              .collectMatchingItemIds(true)
+                              .then((ids) => {
+                                if (ids.length === 0) {
+                                  catalog.setMessage(
+                                    "No products match the current filters.",
+                                  );
+                                  return;
+                                }
+                                if (ids.length > 500) {
+                                  catalog.setMessage(
+                                    "Select at most 500 products at a time to sync stock costs.",
+                                  );
+                                  return;
+                                }
+                                setSyncStockCostIds(ids);
+                                setSyncStockCostOpen(true);
+                              })
+                              .catch(() => {
+                                catalog.setMessage(
+                                  "Could not load the products matching this selection.",
+                                );
+                              })
+                              .finally(() => setSyncStockCostPreparing(false));
                           }
                         : undefined
                     }
@@ -1187,6 +1232,29 @@ export function ProductsWorkspace() {
                 : `Updated prices on ${updated.toLocaleString()} ${updated === 1 ? "item" : "items"}.`,
             );
           });
+        }}
+      />
+
+      <SyncStockCostsDialog
+        open={syncStockCostOpen}
+        onOpenChange={(next) => {
+          setSyncStockCostOpen(next);
+          if (!next) setSyncStockCostIds([]);
+        }}
+        itemIds={syncStockCostIds}
+        branches={branches}
+        defaultBranchId={branchId}
+        currencyCode={business?.currency?.trim() || ""}
+        onSynced={(result) => {
+          catalog.clearRowSelection();
+          void catalog.refreshFullCatalog();
+          catalog.setMessage(
+            result.itemsRecosted > 0
+              ? `Synced stock costs for ${result.itemsRecosted.toLocaleString()} ${
+                  result.itemsRecosted === 1 ? "product" : "products"
+                }.`
+              : "No stock costs needed syncing.",
+          );
         }}
       />
 

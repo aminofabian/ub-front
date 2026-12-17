@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   ArrowRightLeft,
   BarChart3,
   Calculator,
@@ -564,6 +565,17 @@ export function SupplyBatchListPage() {
             ) : null}
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-1">
+            <Button
+              asChild
+              variant="outline"
+              size="sm"
+              className="h-8 shrink-0 gap-1.5 rounded-lg px-2.5 text-[12px]"
+            >
+              <Link href={APP_ROUTES.inventorySupplyBatchPulse}>
+                <Activity className="size-3.5" aria-hidden />
+                Batch pulse
+              </Link>
+            </Button>
             <Button
               type="button"
               variant="outline"

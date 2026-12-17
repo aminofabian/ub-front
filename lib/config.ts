@@ -232,7 +232,11 @@ export const APP_ROUTES = {
   purchasingRecordPayment: "/purchasing/record-payment",
   inventoryStock: "/inventory/stock",
   inventoryRestock: "/inventory/restock",
+  /** The old out-of-stock entry sheet: correct a count directly, not a purchase list. */
+  inventoryRestockCorrections: "/inventory/restock/stock-corrections",
   inventoryValuation: "/inventory/valuation",
+  /** Supplier-shaped daily restock run: who to order from and draft their POs. */
+  inventoryOrderRun: "/inventory/order-run",
   inventoryTransfers: "/inventory/transfers",
   inventoryStockTake: "/inventory/stock-take",
   inventoryStockTakeMyStats: "/inventory/stock-take/my-stats",
@@ -246,6 +250,8 @@ export const APP_ROUTES = {
   inventoryStockTakeRestockOrders: "/inventory/stock-take/restock/orders",
   inventoryOrderPad: "/inventory/order-pad",
   inventorySupplyBatches: "/inventory/supply-batches",
+  /** Supplier × last-ten-batches heatmap. */
+  inventorySupplyBatchPulse: "/inventory/supply-batches/pulse",
   inventoryCostIssues: "/inventory/cost-issues",
   inventoryMissingBarcodes: "/inventory/missing-barcodes",
   inventoryMissingImages: "/inventory/missing-images",

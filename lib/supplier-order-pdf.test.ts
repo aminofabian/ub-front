@@ -36,4 +36,62 @@ describe("buildSupplierOrderPdf", () => {
     expect(text).toContain("Sugar 1kg");
     expect(text).toContain("DRAFT");
   });
+
+  it("names who generated the order and makes a sent order read as sent", async () => {
+    const blob = await buildSupplierOrderPdf({
+      businessName: "Kiosk Test Shop",
+      supplierName: "Main Supplier",
+      placedByName: "Amina Wanjiku",
+      poNumber: "PO-SENT1234",
+      status: "sent",
+      currency: "KES",
+      lines: [{ name: "Sugar 1kg", qty: 2, unitPrice: 100, lineTotal: 200 }],
+      total: 200,
+    });
+    const text = await blob.text();
+    expect(text).toContain("Amina Wanjiku");
+    expect(text).toContain("SENT");
+    expect(text).not.toContain("DRAFT");
+  });
+
+  it("explains a line without a recorded price", async () => {
+    const blob = await buildSupplierOrderPdf({
+      businessName: "Kiosk Test Shop",
+      supplierName: "Main Supplier",
+      poNumber: "PO-NOPRICE",
+      status: "draft",
+      currency: "KES",
+      lines: [{ name: "Unpriced flour", qty: 2, unitPrice: null, lineTotal: 0 }],
+      total: 0,
+    });
+    const text = await blob.text();
+    expect(text).toContain("Unpriced flour");
+    expect(text).toContain("no unit price is recorded");
+  });
+
+  it("paginates a long order and repeats the purchase-order identity", async () => {
+    const lines = Array.from({ length: 36 }, (_, index) => ({
+      name: `Baking supply ${index + 1}`,
+      sku: `BAKE-${String(index + 1).padStart(3, "0")}`,
+      qty: 2,
+      unitPrice: 100,
+      lineTotal: 200,
+    }));
+    const blob = await buildSupplierOrderPdf({
+      businessName: "Kiosk Test Shop",
+      supplierName: "Main Supplier",
+      placedByName: "Amina Wanjiku",
+      poNumber: "PO-LONG1234",
+      status: "sent",
+      currency: "KES",
+      lines,
+      total: lines.length * 200,
+    });
+    const text = await blob.text();
+    const pages = (text.match(/\/Type \/Page\b/g) ?? []).length;
+    expect(pages).toBeGreaterThan(1);
+    expect(text).toContain("Page 2 of");
+    expect(text).toContain("Baking supply 36");
+    expect(text).toContain("PURCHASE ORDER");
+  });
 });

@@ -41,8 +41,8 @@ export type StockHubAction = {
 export const STOCK_PAGE_QUICK_LINKS: readonly InventoryQuickLink[] = [
   {
     href: APP_ROUTES.inventoryRestock,
-    label: "Out of stock",
-    desc: "Restock zeros",
+    label: "Restock brief",
+    desc: "Today's list, costed by supplier",
     icon: PackageX,
   },
   {
@@ -139,8 +139,8 @@ export const STOCK_HUB_ACTIONS: readonly StockHubAction[] = [
   {
     id: "out-of-stock",
     href: APP_ROUTES.inventoryRestock,
-    label: "Out of stock",
-    hint: "Zeros that need a fill",
+    label: "Restock brief",
+    hint: "Today's list, costed by supplier",
     icon: PackageX,
     rank: "list",
   },

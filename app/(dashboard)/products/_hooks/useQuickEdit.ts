@@ -193,9 +193,8 @@ export function useQuickEdit({
   const [qeaError, setQeaError] = useState("");
 
   /**
-   * Commerce Cost prefers supplier defaultCostPrice, then lastCostPrice, then
-   * catalog buyingPrice. Editing Cost must update the supplier default or the
-   * number on screen will not change after a purchase cost is recorded.
+   * The backend records a catalog buying-price edit against the primary supplier and mirrors
+   * it onto the supplier link. This keeps the same link in step for the local optimistic view.
    */
   const syncPrimarySupplierCost = useCallback(
     async (itemId: string, unitCost: number) => {

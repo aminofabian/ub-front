@@ -306,7 +306,7 @@ export const NAV_SECTIONS: readonly NavSection[] = [
       { href: APP_ROUTES.inventoryStockTakeInvestigations, label: "Odd counts", group: "Counting and restocking", tabs: "counts" },
       { href: APP_ROUTES.inventoryStockTakeReconciliation, label: "Fix the count", group: "Counting and restocking", tabs: "counts" },
       { href: APP_ROUTES.inventoryStockTake, label: "Full count", group: "Counting and restocking", tabs: "counts" },
-      { href: APP_ROUTES.inventoryRestock, label: "Out of stock", group: "Counting and restocking", tabs: "restock" },
+      { href: APP_ROUTES.inventoryRestock, label: "Restock brief", group: "Counting and restocking", tabs: "restock" },
       { href: APP_ROUTES.inventoryStockTakeRestock, label: "What to buy", group: "Counting and restocking", tabs: "restock" },
       { href: APP_ROUTES.inventoryOrderPad, label: "Shopping list", group: "Counting and restocking", tabs: "restock" },
       { href: APP_ROUTES.inventoryValuation, label: "Stock value", group: "Worth" },
@@ -432,4 +432,3 @@ export const NAV_SECTIONS: readonly NavSection[] = [
     ],
   },
 ];
-

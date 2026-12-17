@@ -9546,6 +9546,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/inventory/cost-issues/sync-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["syncCosts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/cost-issues/sync-costs/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["previewSyncCosts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inventory/batch-decrease": {
         parameters: {
             query?: never;
@@ -18992,6 +19024,26 @@ export interface paths {
             cookie?: never;
         };
         get: operations["groupPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/restock/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Open the restock list PDF from a daily WhatsApp link
+         * @description Sessionless, HMAC-signed capability for one restock run. The token expires after 48 hours.
+         */
+        get: operations["publicRestockPdf"];
         put?: never;
         post?: never;
         delete?: never;
@@ -30012,6 +30064,28 @@ export interface components {
             sellsAtLoss?: boolean;
             thinMargin?: boolean;
             highMargin?: boolean;
+        };
+        StockCostSyncRequest: {
+            itemIds: string[];
+            branchId?: string;
+        };
+        StockCostSyncResponse: {
+            /** Format: int32 */
+            matchedItems?: number;
+            /** Format: int32 */
+            missingItems?: number;
+            /** Format: int32 */
+            itemsRecosted?: number;
+            /** Format: int32 */
+            itemsAlreadyInSync?: number;
+            /** Format: int32 */
+            itemsWithoutBuyingPrice?: number;
+            /** Format: int32 */
+            itemsWithoutStock?: number;
+            /** Format: int32 */
+            batchesRecosted?: number;
+            valueBefore?: number;
+            valueAfter?: number;
         };
         PostBatchDecreaseRequest: {
             batchId: string;
@@ -56084,6 +56158,54 @@ export interface operations {
             };
         };
     };
+    syncCosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockCostSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockCostSyncResponse"];
+                };
+            };
+        };
+    };
+    previewSyncCosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockCostSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["StockCostSyncResponse"];
+                };
+            };
+        };
+    };
     batchDecrease: {
         parameters: {
             query?: never;
@@ -72356,6 +72478,40 @@ export interface operations {
                 content: {
                     "*/*": string;
                 };
+            };
+        };
+    };
+    publicRestockPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Signed, expiring capability for one restock run. */
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Supplier-organised restock PDF */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    "Content-Disposition"?: string;
+                    "Referrer-Policy"?: string;
+                    "X-Robots-Tag"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description The restock link is invalid or has expired */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

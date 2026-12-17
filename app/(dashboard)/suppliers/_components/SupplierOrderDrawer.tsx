@@ -609,6 +609,7 @@ export function SupplierOrderDrawer({
     poNumber: current.poNumber,
     orderDate: current.createdAt,
     status: current.status,
+    placedByName: me?.name ?? null,
     currency,
     notes: current.notes,
     lines: current.lines.map((line) => ({

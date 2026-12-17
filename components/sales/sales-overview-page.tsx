@@ -6,7 +6,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -14,14 +13,13 @@ import {
   Ban,
   BadgeCheck,
   ChevronDown,
-  Clock,
   Download,
-  Flame,
-  List,
   Pencil,
   Plus,
+  RefreshCw,
   Receipt,
   Search,
+  SlidersHorizontal,
 } from "lucide-react";
 
 import { ReceiptLookupBanner } from "@/components/sales/receipt-lookup-banner";
@@ -60,6 +58,7 @@ import {
   type SaleTransaction,
 } from "@/lib/sale-transactions";
 import { formatDateRangeLabel, presetRange } from "@/lib/analytics-date-range";
+import { buildRevenueTrend } from "@/lib/sales-trend";
 import {
   fetchBranches,
   type BranchRecord,
@@ -89,26 +88,20 @@ import {
 } from "@/lib/sales-activity-pdf";
 
 const POLL_MS = 8_000;
-const LEDGER = "#0D3B2E";
-const LEDGER_INK = "#F4F2EC";
-const LEDGER_MUTED = "rgba(244,242,236,0.72)";
-const PEAK = "#86E8B8";
-const INK = "#121A16";
-const MUTED = "#5C675F";
-const HOUR_BAR_MAX_PX = 120;
-const HOUR_CHART_PX = 152;
+const HOUR_BAR_MAX_PX = 92;
+const HOUR_CHART_PX = 114;
 const NEAR_PEAK_SHARE = 0.85;
-const PAPER_CARD =
-  "rounded-[20px] bg-[#FFFEFB] shadow-[0_1px_2px_rgba(18,26,22,0.05)]";
+const SUMMARY_SURFACE =
+  "min-w-0 overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)]";
 
 const PAYMENT_TINTS: Record<string, string> = {
-  mpesa: "#2C8A5E",
-  cash: "#9FE0C0",
-  split: "#3E6D8C",
-  credit: "#E9A15A",
-  wallet: "#7A6AAB",
-  loyalty: "#C46B8A",
-  other: "#8A938C",
+  mpesa: "#1D4B3B",
+  cash: "#638373",
+  split: "#8CA495",
+  credit: "#A55237",
+  wallet: "#AAB9AF",
+  loyalty: "#C7D1C8",
+  other: "#D7D3C7",
 };
 
 /** The single payment bucket a sale is attributed to in the payment-mix card. */
@@ -160,7 +153,7 @@ function takenCaption(preset: SalesDatePreset): string {
 
 function axisTick(label: string, hourly: boolean): string {
   if (hourly) return label.slice(0, 2);
-  return label.slice(-2);
+  return String(Number(label.slice(-2)));
 }
 
 function peakWhenLabel(label: string, hourly: boolean): string {
@@ -181,9 +174,11 @@ function barHeightPx(value: number, max: number): number {
 }
 
 function barColor(value: number, max: number, peak: boolean): string {
-  if (peak) return PEAK;
-  if (max > 0 && value / max >= NEAR_PEAK_SHARE) return "rgba(255,255,255,0.5)";
-  return "rgba(255,255,255,0.28)";
+  if (peak) return "var(--op-highlight)";
+  if (max > 0 && value / max >= NEAR_PEAK_SHARE) {
+    return "rgba(29,75,59,0.58)";
+  }
+  return "rgba(29,75,59,0.3)";
 }
 
 function clockLabel(nowMs: number): string {
@@ -194,16 +189,7 @@ function clockLabel(nowMs: number): string {
   });
 }
 
-function todayHeading(nowMs: number): string {
-  return new Date(nowMs).toLocaleDateString("en-KE", {
-    weekday: "long",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
-function SalesScopeLine({ nowMs }: { nowMs: number }) {
+function SalesScopeLine({ periodLabel }: { periodLabel: string }) {
   const { branchName } = useSessionBranch();
   const { itemTypeLabel } = useSessionItemType();
   const { aisleLabel } = useSessionAisle();
@@ -211,12 +197,11 @@ function SalesScopeLine({ nowMs }: { nowMs: number }) {
   if (branchName) parts.push(branchName);
   if (itemTypeLabel) parts.push(itemTypeLabel);
   if (aisleLabel && aisleLabel !== ALL_SHELF_ZONES_LABEL) parts.push(aisleLabel);
-  const iso = new Date(nowMs).toISOString().slice(0, 10);
+  if (periodLabel) parts.push(periodLabel);
 
   return (
-    <p className="mt-1.5 text-[13.5px]" style={{ color: MUTED }}>
-      {parts.length > 0 ? <span>{parts.join(" · ")} · </span> : null}
-      <time dateTime={iso}>{todayHeading(nowMs)}</time>
+    <p className="mt-1.5 text-[12.5px] leading-snug text-[var(--op-muted)]">
+      {parts.join(" · ") || "Today"}
     </p>
   );
 }
@@ -292,7 +277,7 @@ function LedgerBar({
       className="flex h-full min-w-0 flex-1 flex-col justify-end gap-2"
     >
       <div
-        className="rounded-t-[6px] rounded-b-[2px] motion-reduce:transition-none"
+        className="min-h-px rounded-t-[2px] motion-reduce:transition-none"
         style={{
           height: barHeightPx(value, max),
           background: barColor(value, max, peak),
@@ -301,11 +286,12 @@ function LedgerBar({
       />
       <span
         className={cn(
-          "text-center text-[12px] tabular-nums leading-none",
-          peak ? "font-bold" : "font-medium",
+          "text-center text-[10.5px] tabular-nums leading-none sm:text-[11px]",
+          peak
+            ? "font-semibold text-[var(--op-highlight)]"
+            : "font-medium text-[var(--op-muted)]",
           !showTick && "invisible",
         )}
-        style={{ color: peak ? PEAK : LEDGER_MUTED }}
       >
         {tick}
       </span>
@@ -335,12 +321,24 @@ function LedgerBars({
     : peakWhenLabel(labels[labels.length - 1] ?? "", false);
   const when = peakWhenLabel(labels[peakIdx] ?? "", hourly);
   const dense = labels.length > 16;
+  const edgeTicksCollideWithPeak = Math.max(2, Math.ceil(values.length / 18));
+  const activeIndices = values.reduce<number[]>((out, value, index) => {
+    if (value > 0) out.push(index);
+    return out;
+  }, []);
+  const labelActiveDays =
+    activeIndices.length > 0 &&
+    activeIndices.length <= 4 &&
+    activeIndices.every(
+      (index, position) =>
+        position === 0 || index - (activeIndices[position - 1] ?? 0) > 2,
+    );
 
   return (
     <div
       role="img"
       aria-label={`Sales ${hourly ? "by hour" : "by day"} from ${from} to ${to}. Peak at ${when} with ${fmtKes(peakValue)}.`}
-      className="flex items-end gap-2"
+      className="flex w-full min-w-0 items-end gap-1 sm:gap-2"
       style={{ height: HOUR_CHART_PX }}
     >
       {values.map((value, i) => {
@@ -354,7 +352,15 @@ function LedgerBars({
             tick={axisTick(label, hourly)}
             title={`${hourly ? label : peakWhenLabel(label, false)} · ${fmtKes(value)}${peak ? " (peak)" : ""}`}
             peak={peak}
-            showTick={!dense || peak || i === 0 || i === values.length - 1}
+            showTick={
+              !dense ||
+              (labelActiveDays
+                ? value > 0
+                : peak ||
+                  (i === 0 && peakIdx > edgeTicksCollideWithPeak) ||
+                  (i === values.length - 1 &&
+                    values.length - 1 - peakIdx > edgeTicksCollideWithPeak))
+            }
           />
         );
       })}
@@ -362,72 +368,7 @@ function LedgerBars({
   );
 }
 
-function LedgerHero({
-  caption,
-  amount,
-  peak,
-  chart,
-  note,
-}: {
-  caption: string;
-  amount: number;
-  peak: { caption: string; when: string; amount: number } | null;
-  chart: ReactNode;
-  note?: string | null;
-}) {
-  return (
-    <section
-      className="flex flex-col gap-7 rounded-[24px] p-5 sm:p-7"
-      style={{ background: LEDGER, color: LEDGER_INK }}
-    >
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="text-[14px] font-medium" style={{ color: LEDGER_MUTED }}>
-            {caption}
-          </div>
-          <div className="mt-2.5 flex items-baseline gap-2.5 tabular-nums">
-            <span className="text-[28px] font-medium" style={{ color: LEDGER_MUTED }}>
-              Ksh
-            </span>
-            <span className="text-[3.25rem] font-semibold leading-none tracking-[-0.03em] sm:text-[4.5rem]">
-              {fmtAmount(amount)}
-            </span>
-          </div>
-        </div>
-        {peak ? (
-          <div
-            className="flex items-center gap-3.5 rounded-[16px] px-[18px] py-3"
-            style={{ background: "rgba(255,255,255,0.08)" }}
-          >
-            <span className="text-[13px]" style={{ color: LEDGER_MUTED }}>
-              {peak.caption}
-            </span>
-            <span
-              className="text-[20px] font-semibold tabular-nums"
-              style={{ color: PEAK }}
-            >
-              {peak.when}
-            </span>
-            <span
-              className="text-[14px] tabular-nums"
-              style={{ color: "rgba(244,242,236,0.9)" }}
-            >
-              {fmtKes(peak.amount)}
-            </span>
-          </div>
-        ) : null}
-      </div>
-      {chart}
-      {note ? (
-        <p className="text-[14px]" style={{ color: LEDGER_MUTED }}>
-          {note}
-        </p>
-      ) : null}
-    </section>
-  );
-}
-
-function StatCard({
+function SummaryMetric({
   label,
   value,
   hint,
@@ -443,27 +384,54 @@ function StatCard({
   className?: string;
 }) {
   return (
-    <article className={cn(PAPER_CARD, "flex flex-col px-5 py-4", className)}>
-      <p className="text-[13px] font-medium" style={{ color: MUTED }}>
+    <div className={cn("min-w-0", className)}>
+      <dt className="text-[11.5px] font-medium leading-tight text-[var(--op-muted)]">
         {label}
-      </p>
-      <p
+      </dt>
+      <dd
+        title={textual ? value : undefined}
         className={cn(
-          "mt-2 font-semibold tracking-[-0.03em]",
+          "mt-1.5 break-words font-semibold tracking-[-0.025em]",
           textual
-            ? "line-clamp-2 text-[1.35rem] leading-tight"
-            : "text-[2rem] leading-none tabular-nums",
+            ? "line-clamp-2 text-[15px] leading-snug"
+            : "text-[1.3rem] leading-none tabular-nums sm:text-[1.45rem]",
+          warn
+            ? "text-[var(--op-highlight)]"
+            : "text-[var(--op-ink)]",
         )}
-        style={{ color: warn ? "#9a2e16" : INK }}
       >
         {value}
-      </p>
+      </dd>
       {hint ? (
-        <p className="mt-2 text-[13px]" style={{ color: MUTED }}>
+        <dd className="mt-1 text-[11.5px] leading-snug text-[var(--op-muted)]">
           {hint}
-        </p>
+        </dd>
       ) : null}
-    </article>
+    </div>
+  );
+}
+
+function SummarySkeleton() {
+  return (
+    <div className={cn(SUMMARY_SURFACE, "p-4 sm:p-5")} aria-hidden>
+      <div className="h-3 w-28 animate-pulse rounded-[1px] bg-[#E4DFD3]" />
+      <div className="mt-4 flex items-end justify-between gap-4">
+        <div>
+          <div className="h-12 w-56 animate-pulse rounded-[1px] bg-[#E9E4D9]" />
+          <div className="mt-3 h-3 w-32 animate-pulse rounded-[1px] bg-[#E4DFD3]" />
+        </div>
+        <div className="h-9 w-36 animate-pulse rounded-[1px] bg-[#E9E4D9]" />
+      </div>
+      <div className="mt-5 h-[114px] w-full animate-pulse rounded-[1px] bg-[#E4DFD3]" />
+      <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[var(--op-rule-soft)] pt-4 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="space-y-2">
+            <div className="h-3 w-20 animate-pulse rounded-[1px] bg-[#E4DFD3]" />
+            <div className="h-5 w-24 animate-pulse rounded-[1px] bg-[#E9E4D9]" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -476,21 +444,21 @@ function PaymentMix({
 }) {
   if (mix.length === 0 || total <= 0) return null;
   return (
-    <section className={cn(PAPER_CARD, "px-5 py-4")}>
+    <section
+      aria-label="Payment mix"
+      className="border-t border-[var(--op-rule)] px-4 pb-4 pt-3.5 sm:px-5"
+    >
       <div className="flex items-baseline justify-between gap-3">
-        <h2
-          className="text-[11px] font-semibold uppercase tracking-[0.07em]"
-          style={{ color: MUTED }}
-        >
+        <h2 className="text-[12px] font-semibold text-[var(--op-ink)]">
           Payment mix
         </h2>
-        <p className="text-[12px] tabular-nums" style={{ color: MUTED }}>
+        <p className="text-[11.5px] tabular-nums text-[var(--op-muted)]">
           {fmtKes(total)} total
         </p>
       </div>
       <div
-        className="mt-3 flex h-2 overflow-hidden rounded-full"
-        style={{ background: "#EFEBE3" }}
+        aria-hidden
+        className="mt-2.5 flex h-1.5 overflow-hidden rounded-[1px] bg-[#E9E5DA]"
       >
         {mix.map(({ method, amount }) => (
           <div
@@ -504,11 +472,11 @@ function PaymentMix({
           />
         ))}
       </div>
-      <ul className="mt-3 space-y-1.5">
+      <ul className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
         {mix.map(({ method, amount, count }) => {
           const pct = Math.round((amount / total) * 100);
           return (
-            <li key={method} className="flex items-center gap-2 text-[12px]">
+            <li key={method} className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden
                 className="size-2 shrink-0 rounded-[2px]"
@@ -516,17 +484,19 @@ function PaymentMix({
                   background: PAYMENT_TINTS[method] ?? PAYMENT_TINTS.other,
                 }}
               />
-              <span className="font-medium" style={{ color: INK }}>
+              <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-[var(--op-ink)]">
                 {formatPaymentMethodLabel(method)}
               </span>
-              <span
-                className="ml-auto font-semibold tabular-nums"
-                style={{ color: INK }}
-              >
-                {fmtKes(amount)}
-              </span>
-              <span className="tabular-nums" style={{ color: MUTED }}>
-                {count} · {pct}%
+              <span className="flex shrink-0 items-baseline gap-1.5 text-[12px] tabular-nums">
+                <span className="font-semibold text-[var(--op-ink)]">
+                  {fmtKes(amount)}
+                </span>
+                <span
+                  className="text-[11px] text-[var(--op-muted)]"
+                  title={`${count} ticket${count === 1 ? "" : "s"} · ${pct}%`}
+                >
+                  {count} · {pct}%
+                </span>
               </span>
             </li>
           );
@@ -582,23 +552,12 @@ function SalesLedger({
   trend: { values: number[]; labels: string[] };
 }) {
   if (loading && !needsDates && !error) {
-    return (
-      <div className="flex flex-col gap-4" aria-hidden>
-        <div
-          className="h-64 animate-pulse rounded-[24px]"
-          style={{ background: LEDGER }}
-        />
-        <div className="grid gap-3 sm:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className={cn(PAPER_CARD, "h-28 animate-pulse")} />
-          ))}
-        </div>
-      </div>
-    );
+    return <SummarySkeleton />;
   }
 
   const quietFailure =
     Boolean(error) && summary.revenue <= 0 && summary.transactions === 0;
+  const showData = !needsDates && !quietFailure;
   const peak = needsDates || quietFailure ? null : peakFromTrend(trend, hourly);
   const chart =
     needsDates || quietFailure || trend.values.filter((v) => v > 0).length < 2 ? null : (
@@ -610,29 +569,86 @@ function SalesLedger({
       ? null
       : "Nothing sold in this period.";
   const refunds = summary.refundLines > 0;
+  const showMetrics =
+    showData && (summary.transactions > 0 || summary.refundLines > 0);
 
   return (
-    <div className="flex flex-col gap-4">
-      <LedgerHero
-        caption={takenCaption(datePreset)}
-        amount={needsDates || quietFailure ? 0 : summary.revenue}
-        peak={peak}
-        chart={chart}
-        note={note}
-      />
-      {needsDates || quietFailure ? null : (
-        <>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1.25fr]">
-            <StatCard
-              label="Tickets"
-              value={summary.transactions.toLocaleString("en-KE")}
+    <section className={SUMMARY_SURFACE} aria-label="Sales summary">
+      <div className="p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+          <div className="min-w-0">
+            <p className="text-[12px] font-medium leading-snug text-[var(--op-muted)]">
+              {takenCaption(datePreset)}
+            </p>
+            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[15px] font-medium text-[var(--op-muted)]">
+                Ksh
+              </span>
+              <span className="font-heading text-[clamp(2.5rem,4.4vw,3.75rem)] font-semibold leading-[0.9] tracking-[-0.04em] tabular-nums text-[var(--op-ink)]">
+                {fmtAmount(showData ? summary.revenue : 0)}
+              </span>
+            </p>
+            {showData ? (
+              <p className="mt-2.5 text-[12.5px] leading-none text-[var(--op-muted)]">
+                {summary.transactions.toLocaleString("en-KE")} ticket
+                {summary.transactions === 1 ? "" : "s"}
+                <span aria-hidden> · </span>
+                {summary.units.toLocaleString("en-KE", {
+                  maximumFractionDigits: 1,
+                })}{" "}
+                units sold
+              </p>
+            ) : null}
+          </div>
+          {peak ? (
+            <div className="shrink-0 text-left sm:text-right">
+              <p className="text-[11px] font-medium text-[var(--op-muted)]">
+                {peak.caption}
+              </p>
+              <p className="mt-1 text-[15px] font-semibold leading-none text-[var(--op-ink)]">
+                {peak.when}
+                <span className="ml-1.5 text-[12px] font-medium text-[var(--op-muted)]">
+                  {fmtKes(peak.amount)}
+                </span>
+              </p>
+            </div>
+          ) : null}
+        </div>
+
+        {chart ? (
+          <div className="mt-4 border-t border-[var(--op-rule-soft)] pt-3.5">
+            <h3 className="text-[12px] font-semibold text-[var(--op-ink)]">
+              {hourly ? "Sales by hour" : "Daily sales"}
+            </h3>
+            <div className="mt-1">{chart}</div>
+          </div>
+        ) : null}
+
+        {note ? (
+          <p
+            className={cn(
+              "text-[13px] leading-relaxed text-[var(--op-muted)]",
+              chart
+                ? "mt-3"
+                : "mt-4 border-t border-[var(--op-rule-soft)] pt-3.5",
+            )}
+          >
+            {note}
+          </p>
+        ) : null}
+
+        {showMetrics ? (
+          <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-[var(--op-rule-soft)] pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.35fr)]">
+            <SummaryMetric
+              label="Average ticket"
+              value={
+                summary.transactions > 0 ? fmtKes(summary.avgTicket) : "—"
+              }
               hint={
-                summary.transactions > 0
-                  ? `${fmtKes(summary.avgTicket)} average ticket`
-                  : "No tickets yet"
+                summary.transactions > 0 ? "Across all tickets" : "No tickets yet"
               }
             />
-            <StatCard
+            <SummaryMetric
               label="Units sold"
               value={summary.units.toLocaleString("en-KE", {
                 maximumFractionDigits: 1,
@@ -643,11 +659,13 @@ function SalesLedger({
                   : undefined
               }
             />
-            <StatCard
-              className="sm:col-span-2 xl:col-span-1"
+            <SummaryMetric
+              className="col-span-2 sm:col-span-1"
               textual={!refunds}
               label={refunds ? "Refunds" : "Top product"}
-              value={refunds ? fmtKes(summary.refundTotal) : summary.topItem || "—"}
+              value={
+                refunds ? fmtKes(summary.refundTotal) : summary.topItem || "—"
+              }
               hint={
                 refunds
                   ? `${summary.refundLines} refunded line${summary.refundLines === 1 ? "" : "s"}`
@@ -659,69 +677,14 @@ function SalesLedger({
               }
               warn={refunds}
             />
-          </div>
-          <PaymentMix mix={summary.paymentMix} total={summary.revenue} />
-        </>
-      )}
-    </div>
+          </dl>
+        ) : null}
+      </div>
+      {showData ? (
+        <PaymentMix mix={summary.paymentMix} total={summary.revenue} />
+      ) : null}
+    </section>
   );
-}
-
-/** Build hourly (today/yesterday) or daily buckets for a compact sparkline. */
-function buildRevenueTrend(
-  rows: RecentSaleRow[],
-  opts: { hourly: boolean; from: string; to: string },
-): { values: number[]; labels: string[] } {
-  const buckets = new Map<string, number>();
-
-  if (opts.hourly) {
-    for (let h = 0; h < 24; h++) {
-      buckets.set(String(h).padStart(2, "0"), 0);
-    }
-  } else {
-    const start = new Date(`${opts.from}T00:00:00`);
-    const end = new Date(`${opts.to}T00:00:00`);
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const key = d.toISOString().slice(0, 10);
-      buckets.set(key, 0);
-    }
-  }
-
-  for (const row of rows) {
-    if (isRefunded(row.status)) continue;
-    const dt = new Date(row.soldAt);
-    if (Number.isNaN(dt.getTime())) continue;
-    const key = opts.hourly
-      ? String(dt.getHours()).padStart(2, "0")
-      : row.soldAt.slice(0, 10);
-    if (!buckets.has(key)) continue;
-    buckets.set(key, (buckets.get(key) ?? 0) + toNum(row.lineTotal));
-  }
-
-  const entries = [...buckets.entries()];
-  // For hourly: drop leading/trailing empty hours if there is any activity
-  let slice = entries;
-  if (opts.hourly) {
-    const first = entries.findIndex(([, v]) => v > 0);
-    let last = -1;
-    for (let i = entries.length - 1; i >= 0; i--) {
-      if ((entries[i]?.[1] ?? 0) > 0) {
-        last = i;
-        break;
-      }
-    }
-    if (first >= 0 && last >= first) {
-      slice = entries.slice(
-        Math.max(0, first - 1),
-        Math.min(entries.length, last + 2),
-      );
-    }
-  }
-
-  return {
-    values: slice.map(([, v]) => v),
-    labels: slice.map(([k]) => (opts.hourly ? `${k}:00` : k.slice(5))),
-  };
 }
 
 function FeedSkeleton() {
@@ -775,7 +738,7 @@ function saleMetaParts(tx: SaleTransaction): string[] {
 }
 
 const TICKET_ACTION =
-  "h-8 gap-1.5 rounded-full border border-black/[0.1] bg-[#FFFEFB] px-3 text-[12.5px] font-medium text-[#121A16] shadow-none hover:bg-[#F6F3EC]";
+  "h-8 gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-transparent px-2.5 text-[12px] font-medium text-[var(--op-ink)] shadow-none hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30";
 
 function TicketStatus({
   refunded,
@@ -784,10 +747,17 @@ function TicketStatus({
   refunded: boolean;
   online: boolean;
 }) {
-  const color = refunded ? "#9a2e16" : online ? MUTED : "#2C8A5E";
+  const color = refunded
+    ? "var(--op-highlight)"
+    : online
+      ? "var(--op-muted)"
+      : "var(--op-accent)";
   const label = refunded ? "Refunded" : online ? "Online" : "Completed";
   return (
-    <span className="inline-flex items-center gap-1.5 text-[13px] font-medium" style={{ color }}>
+    <span
+      className="inline-flex items-center gap-1.5 text-[12.5px] font-medium"
+      style={{ color }}
+    >
       <span aria-hidden className="size-1.5 rounded-full" style={{ background: color }} />
       {label}
     </span>
@@ -825,37 +795,39 @@ function SaleGroup({
   const detail = [
     ...saleMetaParts(tx),
     formatSoldTime(tx.soldAt, nowMs, { relative: showRelativeTime }),
-    `${tx.lineCount} item${tx.lineCount === 1 ? "" : "s"}`,
+    `${tx.lineCount}\u00a0item${tx.lineCount === 1 ? "" : "s"}`,
   ];
 
   return (
     <article
       className={cn(
-        "border-b border-black/[0.06] px-4 py-3.5 last:border-0 sm:px-5",
-        refunded && "bg-[#9a2e16]/[0.03]",
-        isNew && "bg-[#86E8B8]/25",
+        "border-b border-[var(--op-rule-soft)] px-4 py-3.5 last:border-b-0 sm:px-5",
+        refunded && "bg-[rgba(165,82,55,0.035)]",
+        isNew && "bg-[rgba(29,75,59,0.06)]",
       )}
     >
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[14px] font-semibold tabular-nums" style={{ color: INK }}>
+            <span className="text-[14px] font-semibold tabular-nums text-[var(--op-ink)]">
               #{receipt}
             </span>
             <TicketStatus refunded={refunded} online={isOnline} />
             {tx.mpesaVerified && !refunded ? (
-              <span title="M-Pesa confirmed" className="inline-flex items-center gap-1 text-[12px] font-medium text-[#2C8A5E]">
+              <span
+                title="M-Pesa confirmed"
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--op-accent)]"
+              >
                 <BadgeCheck className="size-3.5" aria-hidden />
                 Verified
               </span>
             ) : null}
           </div>
-          <p className="mt-1 truncate text-[13px]" style={{ color: MUTED }}>
+          <p className="mt-1 text-[12px] leading-relaxed text-[var(--op-muted)]">
             {tx.customerId ? (
               <Link
                 href={APP_ROUTES.customer(tx.customerId)}
-                className="underline-offset-2 hover:underline"
-                style={{ color: LEDGER }}
+                className="underline-offset-2 hover:text-[var(--op-accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30"
               >
                 {detail.join(" · ")}
               </Link>
@@ -868,8 +840,12 @@ function SaleGroup({
           </p>
         </div>
         <p
-          className="shrink-0 text-[17px] font-semibold tabular-nums leading-none tracking-[-0.02em]"
-          style={{ color: refunded ? "#9a2e16" : INK }}
+          className={cn(
+            "shrink-0 text-[17px] font-semibold tabular-nums leading-none tracking-[-0.02em]",
+            refunded
+              ? "text-[var(--op-highlight)]"
+              : "text-[var(--op-ink)]",
+          )}
         >
           {refunded && tx.total > 0 ? "−" : ""}
           {fmtKes(Math.abs(tx.total))}
@@ -879,7 +855,7 @@ function SaleGroup({
           onClick={onToggle}
           aria-expanded={open}
           aria-label={open ? `Hide sale ${receipt}` : `Show sale ${receipt}`}
-          className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full text-[#5C675F] hover:bg-black/[0.04]"
+          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[2px] border border-transparent text-[var(--op-muted)] transition-colors hover:border-[var(--op-rule)] hover:bg-[var(--op-bg)] hover:text-[var(--op-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30"
         >
           <ChevronDown
             className={cn("size-4 transition-transform duration-200", open && "rotate-180")}
@@ -889,31 +865,37 @@ function SaleGroup({
       </div>
 
       {open ? (
-        <ul className="mt-3 space-y-1.5 border-l border-black/[0.08] pl-3">
+        <ul className="mt-3 space-y-1.5 border-t border-[var(--op-rule-soft)] pt-2.5">
           {tx.lines.map((line, i) => {
             const lineRefunded = isRefunded(line.status);
             return (
               <li
                 key={`${line.itemId}-${i}`}
-                className="flex items-baseline justify-between gap-3 text-[13px] leading-snug"
+                className="flex items-baseline justify-between gap-3 text-[12.5px] leading-snug"
               >
-                <span className="min-w-0 truncate">
-                  <span className="tabular-nums" style={{ color: MUTED }}>
+                <span className="min-w-0">
+                  <span className="mr-1.5 tabular-nums text-[var(--op-muted)]">
                     {formatQty(line.quantity)}×
                   </span>
                   <span
-                    className={cn("ml-1.5", lineRefunded && "line-through opacity-60")}
-                    style={{ color: INK }}
+                    className={cn(
+                      "text-[var(--op-ink)]",
+                      lineRefunded && "line-through opacity-60",
+                    )}
                   >
                     {line.itemName}
                   </span>
-                  <span className="ml-1.5 tabular-nums" style={{ color: MUTED }}>
+                  <span className="ml-1.5 whitespace-nowrap tabular-nums text-[var(--op-muted)]">
                     @ {fmtKes(line.unitPrice)}
                   </span>
                 </span>
                 <span
-                  className="shrink-0 tabular-nums"
-                  style={{ color: lineRefunded ? "#9a2e16" : MUTED }}
+                  className={cn(
+                    "shrink-0 tabular-nums",
+                    lineRefunded
+                      ? "text-[var(--op-highlight)]"
+                      : "text-[var(--op-muted)]",
+                  )}
                 >
                   {lineRefunded ? "−" : ""}
                   {fmtKes(line.lineTotal)}
@@ -925,7 +907,7 @@ function SaleGroup({
       ) : null}
 
       {open && hasActions ? (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-[var(--op-rule-soft)] pt-2.5">
           {showReceiptActions ? (
             <SaleReceiptActions
               saleId={tx.saleId}
@@ -951,7 +933,7 @@ function SaleGroup({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-8 gap-1.5 rounded-full border border-[#9a2e16]/35 bg-[#FFFEFB] px-3 text-[12.5px] font-medium text-[#9a2e16] shadow-none hover:bg-[#9a2e16]/[0.06]"
+              className="h-8 gap-1.5 rounded-[2px] border border-[color-mix(in_srgb,var(--op-highlight)_35%,transparent)] bg-transparent px-2.5 text-[12px] font-medium text-[var(--op-highlight)] shadow-none hover:bg-[color-mix(in_srgb,var(--op-highlight)_6%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#A55237]/30"
               onClick={onVoid}
               aria-label={`Void sale ${receipt}`}
             >
@@ -1028,8 +1010,8 @@ export function SalesOverviewPage() {
   const searchParams = useSearchParams();
   // `?q=1563` lets the activity diary jump straight to a receipt.
   const [search, setSearch] = useState(() => searchParams.get("q")?.trim() ?? "");
-  const searchRef = useRef<HTMLInputElement>(null);
-  const [openSaleId, setOpenSaleId] = useState<string | null>(null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [openSaleId, setOpenSaleId] = useState<string | null>("");
   const [trackedListKey, setTrackedListKey] = useState("");
   const [lines, setLines] = useState<RecentSaleRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -1048,6 +1030,22 @@ export function SalesOverviewPage() {
   }, [datePreset, customFrom, customTo]);
 
   const isLivePeriod = datePreset === "today" && dateRange != null;
+  const onDatePresetChange = useCallback(
+    (next: SalesDatePreset) => {
+      if (
+        next === "custom" &&
+        datePreset !== "custom" &&
+        !customFrom &&
+        !customTo &&
+        dateRange
+      ) {
+        setCustomFrom(dateRange.from);
+        setCustomTo(dateRange.to);
+      }
+      setDatePreset(next);
+    },
+    [customFrom, customTo, datePreset, dateRange],
+  );
 
   const periodLabel = useMemo(() => {
     if (!dateRange) {
@@ -1366,7 +1364,7 @@ export function SalesOverviewPage() {
   ].join("|");
   if (trackedListKey !== listKey) {
     setTrackedListKey(listKey);
-    setOpenSaleId(null);
+    setOpenSaleId("");
   }
   const expandedSaleId =
     openSaleId === "" ? null : (openSaleId ?? transactions[0]?.saleId ?? null);
@@ -1378,52 +1376,86 @@ export function SalesOverviewPage() {
       ? `${transactions.length.toLocaleString("en-KE")} of ${summary.transactions.toLocaleString("en-KE")} tickets`
       : `${transactions.length.toLocaleString("en-KE")} ticket${transactions.length === 1 ? "" : "s"}`;
 
-  const focusTicketSearch = () => {
-    searchRef.current?.focus();
-    searchRef.current?.scrollIntoView({ block: "center" });
-  };
+  const ticketFilterCount =
+    (statusFilter !== "all" ? 1 : 0) +
+    (paymentFilter !== "all" ? 1 : 0) +
+    (channelFilter !== "all" ? 1 : 0);
+  const feedKeepsViewportHeight = loading || summary.transactions > 0;
 
   const feed = (
     <section
+      aria-label="Tickets"
       className={cn(
-        PAPER_CARD,
-        "flex min-h-[28rem] flex-col max-lg:max-h-[80dvh] lg:sticky lg:top-3 lg:h-[calc(100dvh-7.5rem)] lg:max-h-[calc(100dvh-7.5rem)]",
+        SUMMARY_SURFACE,
+        "flex min-w-0 flex-col lg:sticky lg:top-3",
+        feedKeepsViewportHeight &&
+          "lg:h-[calc(100dvh-7.5rem)] lg:max-h-[calc(100dvh-7.5rem)]",
       )}
     >
-      <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
-        <h2 className="text-[16px] font-semibold tracking-[-0.02em]" style={{ color: INK }}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-[var(--op-rule)] px-4 py-3 sm:px-5">
+        <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--op-ink)]">
           Tickets
         </h2>
-        <span
-          className="rounded-full bg-[#F4F1EA] px-2.5 py-0.5 text-[13px] tabular-nums"
-          style={{ color: MUTED }}
-        >
-          {loading ? "…" : summary.transactions.toLocaleString("en-KE")}
+        <span className="text-[12px] tabular-nums text-[var(--op-muted)]">
+          {ticketCountLabel}
         </span>
       </div>
-      <div className="px-4 sm:px-5">
+      <div className="px-4 pt-3 sm:px-5">
         <div className="relative">
           <Search
-            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#7A847D]"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--op-faint)]"
             aria-hidden
           />
           <input
-            ref={searchRef}
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Receipt no. or M-Pesa code"
+            placeholder="Receipt, M-Pesa code or customer"
             aria-label="Search tickets"
-            className="h-11 w-full rounded-full border border-black/[0.08] bg-[#FBF9F4] pl-10 pr-4 text-[14px] text-[#121A16] outline-none placeholder:text-[#8A938C] focus-visible:border-[#0D3B2E] focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/20"
+            className="h-10 w-full rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-bg)] pl-9 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-faint)] focus-visible:border-[var(--op-accent)] focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/20"
           />
         </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+          <button
+            type="button"
+            onClick={() => setFiltersOpen((open) => !open)}
+            aria-expanded={filtersOpen}
+            aria-controls="sales-ticket-filters"
+            className="inline-flex h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[12px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 sm:h-8"
+          >
+            <SlidersHorizontal className="size-3.5" aria-hidden />
+            Filters
+            {ticketFilterCount > 0 ? (
+              <span className="inline-flex size-4 items-center justify-center rounded-[1px] bg-[var(--op-accent)] text-[10px] font-semibold text-[#F4F2EC]">
+                {ticketFilterCount}
+              </span>
+            ) : null}
+          </button>
+          {ticketFilterCount > 0 ? (
+            <button
+              type="button"
+              onClick={() => {
+                setStatusFilter("all");
+                setPaymentFilter("all");
+                setChannelFilter("all");
+              }}
+              className="inline-flex h-10 items-center text-[12px] font-medium text-[var(--op-muted)] underline underline-offset-2 hover:text-[var(--op-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 sm:h-8"
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
       </div>
-      <div className="px-4 py-3.5 sm:px-5">
+      <div
+        id="sales-ticket-filters"
+        hidden={!filtersOpen}
+        className="border-t border-[var(--op-rule-soft)] bg-[var(--op-bg)] px-4 py-3.5 sm:px-5"
+      >
         <SalesFeedFilters
           board
           hidePeriod
           datePreset={datePreset}
-          onDatePresetChange={setDatePreset}
+          onDatePresetChange={onDatePresetChange}
           customFrom={customFrom}
           customTo={customTo}
           onCustomFromChange={setCustomFrom}
@@ -1437,7 +1469,12 @@ export function SalesOverviewPage() {
           showChannelFilter={canViewWebOrders}
         />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto border-t border-black/[0.06] [scrollbar-color:#c9cfc8_transparent]">
+      <div
+        className={cn(
+          "min-h-0 flex-1 lg:overflow-y-auto [scrollbar-color:#c9cfc8_transparent]",
+          !filtersOpen && "border-t border-[var(--op-rule-soft)]",
+        )}
+      >
         {receiptLookup.receiptNo != null ? (
           <ReceiptLookupBanner
             receiptNo={receiptLookup.receiptNo}
@@ -1458,17 +1495,17 @@ export function SalesOverviewPage() {
           <FeedSkeleton />
         ) : transactions.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
-            <span className="flex size-10 items-center justify-center rounded-full bg-[#F4F1EA] text-[#5C675F]">
+            <span className="flex size-9 items-center justify-center rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-bg)] text-[var(--op-muted)]">
               <Receipt className="size-4" aria-hidden />
             </span>
-            <p className="text-sm font-medium" style={{ color: INK }}>
+            <p className="text-sm font-medium text-[var(--op-ink)]">
               {!dateRange
                 ? "Pick a from and to date"
                 : feedFiltered
                   ? "No sales match your filters"
                   : "No sales in this period"}
             </p>
-            <p className="max-w-[16rem] text-[13px]" style={{ color: MUTED }}>
+            <p className="max-w-[18rem] text-[12.5px] leading-relaxed text-[var(--op-muted)]">
               {!dateRange
                 ? "Choose a start and end date under Custom."
                 : feedFiltered
@@ -1502,183 +1539,194 @@ export function SalesOverviewPage() {
           ))
         )}
       </div>
-      <div
-        className="flex items-center justify-between border-t border-black/[0.06] px-4 py-2.5 text-[12.5px] sm:px-5"
-        style={{ color: MUTED }}
-      >
-        <span>{ticketCountLabel}</span>
-      </div>
     </section>
   );
 
   const toolBtn =
-    "inline-flex h-9 items-center gap-1.5 rounded-full bg-[#FFFEFB] px-3.5 text-[13px] font-medium text-[#121A16] shadow-[0_1px_2px_rgba(18,26,22,0.04)] ring-1 ring-black/[0.06] transition-colors hover:bg-[#F6F3EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/35 disabled:opacity-40";
+    "inline-flex h-9 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12.5px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 disabled:cursor-not-allowed disabled:opacity-40";
+  const viewLink =
+    "whitespace-nowrap text-[12.5px] font-medium text-[var(--op-muted)] underline-offset-4 transition-colors hover:text-[var(--op-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30";
 
   return (
     <div
       className={cn(
         DASHBOARD_MAX_WIDE,
-        "gap-5 selection:bg-[#86E8B8]/80 selection:text-[#0D3B2E] [&_input]:caret-[#0D3B2E]",
+        "gap-4",
       )}
     >
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <span
-            className="flex size-11 shrink-0 items-center justify-center rounded-[14px]"
-            style={{ background: LEDGER, color: LEDGER_INK }}
-          >
-            <Receipt className="size-5" aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <h1
-              className="text-[1.7rem] font-semibold leading-none tracking-[-0.03em]"
-              style={{ color: INK }}
-            >
-              Sales
-            </h1>
-            <SalesScopeLine nowMs={nowMs} />
-          </div>
+      <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-serif text-[2.15rem] font-medium leading-[0.95] tracking-[-0.02em] text-[var(--op-ink)]">
+            Sales
+          </h1>
+          <SalesScopeLine periodLabel={periodLabel} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {hasPermission(me?.permissions, Permission.SalesIntelligenceRead) ? (
-            <Link href={APP_ROUTES.salesBestSellers} className={toolBtn}>
-              <Flame className="size-3.5" aria-hidden />
-              Best sellers
+        <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto sm:justify-end">
+          <nav aria-label="Other sales views" className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {hasPermission(me?.permissions, Permission.SalesIntelligenceRead) ? (
+              <Link href={APP_ROUTES.salesBestSellers} className={viewLink}>
+                Best sellers
+              </Link>
+            ) : null}
+            {hasPermission(me?.permissions, Permission.SalesIntelligenceRead) ? (
+              <Link href={APP_ROUTES.salesByHour} className={viewLink}>
+                By the hour
+              </Link>
+            ) : null}
+            <Link href={APP_ROUTES.salesTransactions} className={viewLink}>
+              Receipts
             </Link>
-          ) : null}
-          {hasPermission(me?.permissions, Permission.SalesIntelligenceRead) ? (
-            <Link href={APP_ROUTES.salesByHour} className={toolBtn}>
-              <Clock className="size-3.5" aria-hidden />
-              By the hour
+          </nav>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className={toolBtn}
+              onClick={downloadPdf}
+              disabled={loading || !dateRange || pdfLoading}
+            >
+              <Download className="size-3.5" aria-hidden />
+              {pdfLoading ? "Preparing PDF…" : "Export PDF"}
+            </button>
+            <Link
+              href={APP_ROUTES.salesQuick}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[2px] bg-[var(--op-accent)] px-3 text-[12.5px] font-semibold text-[#F4F2EC] transition-colors hover:bg-[var(--op-accent-deep)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/40"
+            >
+              <Plus className="size-3.5" aria-hidden />
+              Record sale
             </Link>
-          ) : null}
-          <Link href={APP_ROUTES.salesTransactions} className={toolBtn}>
-            <List className="size-3.5" aria-hidden />
-            Transactions
-          </Link>
-          <button
-            type="button"
-            className="inline-flex size-9 items-center justify-center rounded-full bg-[#FFFEFB] text-[#121A16] shadow-[0_1px_2px_rgba(18,26,22,0.04)] ring-1 ring-black/[0.06] hover:bg-[#F6F3EC] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/35"
-            onClick={focusTicketSearch}
-            aria-label="Search tickets"
-          >
-            <Search className="size-4" aria-hidden />
-          </button>
-          <button
-            type="button"
-            className={toolBtn}
-            onClick={downloadPdf}
-            disabled={loading || !dateRange || pdfLoading}
-          >
-            <Download className="size-3.5" aria-hidden />
-            {pdfLoading ? "PDF…" : "PDF"}
-          </button>
-          <Link
-            href={APP_ROUTES.salesQuick}
-            className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold text-[#F4F2EC] transition-colors hover:bg-[#0A3025] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/40"
-            style={{ background: LEDGER }}
-          >
-            <Plus className="size-3.5" aria-hidden />
-            Record sale
-          </Link>
+          </div>
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div
-          role="group"
-          aria-label="Period"
-          className="inline-flex flex-wrap items-center gap-0.5 rounded-full bg-[#FFFEFB] p-1 shadow-[0_1px_2px_rgba(18,26,22,0.04)] ring-1 ring-black/[0.05]"
-        >
-          {DATE_FILTER_OPTIONS.map(({ id, label }) => {
-            const active = datePreset === id;
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setDatePreset(id)}
-                className={cn(
-                  "inline-flex h-8 items-center rounded-full px-3 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30",
-                  active ? "bg-[#1A211E] text-[#F4F2EC]" : "text-[#121A16] hover:bg-[#F4F1EA]",
-                )}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-[13px]" style={{ color: MUTED }}>
-            Branch
-            <span className="relative">
+      <section
+        aria-label="Sales filters"
+        className="flex flex-col gap-2.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 py-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div
+            role="group"
+            aria-label="Period"
+            className="max-w-full"
+          >
+            <div className="relative w-full sm:hidden">
               <select
-                value={branchId}
-                onChange={(e) => onChangeBranch(e.target.value)}
-                aria-label="Branch"
-                disabled={branchLocked}
-                className="h-9 cursor-pointer appearance-none rounded-full bg-[#FFFEFB] py-0 pl-3 pr-8 text-[13px] font-medium text-[#121A16] ring-1 ring-black/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 disabled:cursor-not-allowed disabled:opacity-60"
+                aria-label="Period"
+                value={datePreset}
+                onChange={(e) =>
+                  onDatePresetChange(e.target.value as SalesDatePreset)
+                }
+                className="h-11 w-full cursor-pointer appearance-none rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-bg)] px-2.5 pr-8 text-[13px] font-medium text-[var(--op-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30"
               >
-                <option value="">All branches</option>
-                {branches
-                  .filter((b) => !branchLocked || b.id === me?.branchId)
-                  .map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
+                {DATE_FILTER_OPTIONS.map(({ id, label }) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
               </select>
               <ChevronDown
-                className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[#5C675F]"
+                className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[var(--op-muted)]"
                 aria-hidden
               />
-            </span>
-          </label>
-          {isLivePeriod ? (
-            <button
-              type="button"
-              onClick={() => void load({ silent: true })}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 text-[13px] font-medium disabled:opacity-50"
-              style={{ color: INK }}
-              title="Refresh sales"
-            >
-              <span className="size-2 rounded-full bg-[#2C8A5E] motion-safe:animate-pulse" aria-hidden />
-              Live · {clockLabel(nowMs)}
-            </button>
-          ) : periodLabel ? (
-            <span className="text-[13px]" style={{ color: MUTED }}>
-              {periodLabel}
-            </span>
-          ) : null}
+            </div>
+            <div className="hidden max-w-full flex-wrap items-center gap-0.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-bg)] p-0.5 sm:inline-flex">
+              {DATE_FILTER_OPTIONS.map(({ id, label }) => {
+                const active = datePreset === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onDatePresetChange(id)}
+                    className={cn(
+                      "inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-[1px] px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30",
+                      active
+                        ? "bg-[var(--op-ink)] text-[#F4F2EC]"
+                        : "text-[var(--op-muted)] hover:text-[var(--op-ink)]",
+                    )}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <label className="flex items-center gap-1.5 text-[12px] font-medium text-[var(--op-muted)]">
+              Branch
+              <span className="relative">
+                <select
+                  value={branchId}
+                  onChange={(e) => onChangeBranch(e.target.value)}
+                  aria-label="Branch"
+                  disabled={branchLocked}
+                  className="h-10 cursor-pointer appearance-none rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] py-0 pl-2.5 pr-7 text-[12px] font-medium text-[var(--op-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 disabled:cursor-not-allowed disabled:opacity-60 sm:h-8"
+                >
+                  <option value="">All branches</option>
+                  {branches
+                    .filter((b) => !branchLocked || b.id === me?.branchId)
+                    .map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-[var(--op-muted)]"
+                  aria-hidden
+                />
+              </span>
+            </label>
+            {isLivePeriod ? (
+              <button
+                type="button"
+                onClick={() => void load({ silent: true })}
+                disabled={loading}
+                className="inline-flex h-10 items-center gap-1.5 rounded-[2px] px-1.5 text-[12px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 disabled:opacity-50 sm:h-8"
+                title="Live sales refresh every 8 seconds. Click to refresh now."
+              >
+                <span
+                  className="size-2 rounded-full bg-[var(--op-accent)] motion-safe:animate-pulse"
+                  aria-hidden
+                />
+                Live · {clockLabel(nowMs)}
+                <RefreshCw className="size-3.5 text-[var(--op-muted)]" aria-hidden />
+              </button>
+            ) : null}
+          </div>
         </div>
-      </div>
-
-      {datePreset === "custom" ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-[13px]" style={{ color: MUTED }}>
-            From
-            <input
-              type="date"
-              value={customFrom}
-              onChange={(e) => setCustomFrom(e.target.value)}
-              className={cn(dashboardInputClass(), "h-9 w-auto rounded-full px-3 text-[13px]")}
-            />
-          </label>
-          <label className="flex items-center gap-2 text-[13px]" style={{ color: MUTED }}>
-            To
-            <input
-              type="date"
-              value={customTo}
-              onChange={(e) => setCustomTo(e.target.value)}
-              className={cn(dashboardInputClass(), "h-9 w-auto rounded-full px-3 text-[13px]")}
-            />
-          </label>
-        </div>
-      ) : null}
+        {datePreset === "custom" ? (
+          <div className="flex flex-col gap-2 border-t border-[var(--op-rule-soft)] pt-2.5 sm:flex-row sm:flex-wrap sm:items-end">
+            <label className="grid flex-1 gap-1 text-[11px] font-medium text-[var(--op-muted)] sm:flex-none">
+              From
+              <input
+                type="date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                className={cn(
+                  dashboardInputClass(),
+                  "w-full text-[12.5px] sm:w-[10.5rem]",
+                )}
+              />
+            </label>
+            <label className="grid flex-1 gap-1 text-[11px] font-medium text-[var(--op-muted)] sm:flex-none">
+              To
+              <input
+                type="date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                className={cn(
+                  dashboardInputClass(),
+                  "w-full text-[12.5px] sm:w-[10.5rem]",
+                )}
+              />
+            </label>
+          </div>
+        ) : null}
+      </section>
 
       {error ? <DashboardFeedback kind="error" text={error} /> : null}
 
-      <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1.32fr)_minmax(21.5rem,0.9fr)]">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.32fr)_minmax(21.5rem,0.9fr)]">
         <SalesLedger
           datePreset={datePreset}
           hourly={hourlyTrend}
@@ -1719,7 +1767,7 @@ export function SalesOverviewPage() {
 
       {/* Downloadable reports and their delivery (moved here from Today), for the range shown. */}
       {hasPermission(me?.permissions, Permission.ReportsExport) ? (
-        <ReportsExportPanel range={dateRange} branchId={branchId || undefined} className="mt-4" />
+        <ReportsExportPanel range={dateRange} branchId={branchId || undefined} className="mt-0" />
       ) : null}
     </div>
   );

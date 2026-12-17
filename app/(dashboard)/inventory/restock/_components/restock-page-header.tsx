@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import Link from "next/link";
-import { PackageX, RefreshCw } from "lucide-react";
+import { ArrowLeft, ClipboardList, PackageX, RefreshCw } from "lucide-react";
 
 import { DashboardQuickLinks } from "@/components/dashboard-page-ui";
 import { ActiveScopeSubtitle } from "@/components/active-scope-subtitle";
@@ -38,8 +38,30 @@ export function RestockPageHeader({
           <PackageX className="size-3.5" aria-hidden />
         </span>
         <h1 className="min-w-0 flex-1 truncate font-heading text-[15px] font-semibold tracking-[-0.02em] text-[var(--order-ink,#15231f)]">
-          Out of stock
+          Count corrections
         </h1>
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="h-8 shrink-0 gap-1 rounded-none px-2.5 text-[11px] font-medium"
+        >
+          <Link href={APP_ROUTES.inventoryRestock}>
+            <ArrowLeft className="size-3" aria-hidden />
+            Restock brief
+          </Link>
+        </Button>
+        <Button
+          asChild
+          variant="outline"
+          size="sm"
+          className="h-8 shrink-0 gap-1 rounded-none px-2.5 text-[11px] font-medium"
+        >
+          <Link href={APP_ROUTES.inventoryOrderRun}>
+            <ClipboardList className="size-3" aria-hidden />
+            Order run
+          </Link>
+        </Button>
         <Button
           type="button"
           variant="outline"
@@ -58,8 +80,16 @@ export function RestockPageHeader({
       </div>
       <ActiveScopeSubtitle className="text-[11px] tracking-[-0.02em]" />
       <p className="w-full text-[11px] leading-snug text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)]">
-        Saving a number here corrects the count only: no supplier, no bill.
-        For goods a supplier delivered, use{" "}
+        Use this page when the shelf count is wrong. Saving here corrects the
+        count only: no supplier, no bill. Buying stock? The{" "}
+        <Link
+          href={APP_ROUTES.inventoryRestock}
+          className="font-semibold text-[var(--pos-primary,#0f766e)] underline underline-offset-2"
+        >
+          restock brief
+        </Link>{" "}
+        has the daily list and supplier totals. For goods a supplier delivered,
+        use{" "}
         <Link
           href={APP_ROUTES.orderReceive}
           className="font-semibold text-[var(--pos-primary,#0f766e)] underline underline-offset-2"

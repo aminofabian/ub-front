@@ -28,4 +28,15 @@ describe("isSessionlessMagicLinkPath", () => {
     );
     expect(isSessionlessMagicLinkPath("/api/v1/me")).toBe(false);
   });
+
+  it("treats a daily restock PDF link as a signed, sessionless capability", () => {
+    expect(
+      isSessionlessMagicLinkPath(
+        "/api/v1/public/restock/eyJydW5JZCI6MX0.signature",
+      ),
+    ).toBe(true);
+    expect(isSessionlessMagicLinkPath("/api/v1/inventory/restock/runs")).toBe(
+      false,
+    );
+  });
 });

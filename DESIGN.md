@@ -708,3 +708,85 @@ dialog, Appointments, Services and Settings. Not yet seen in the running app.
   dispensary, Take payment on the bill. "Take the fee first" is offered only before
   anything has started.
 - Words: patient, clinician, room, visit. Never client, stylist, chair or ticket.
+
+## Batch pulse (supplier run)
+
+Seen in the `/dev/batch-pulse` preview harness at 1440, 1366, 768 and 390:
+sign-in, slow-load theatre, board, detail sheet, search, refresh and the
+mobile sticky supplier column. The live `/inventory/supply-batches/pulse` route
+reuses the same board; it has not yet been seen inside the dashboard with a
+real tenant's data.
+
+- **The board is supplier × last ten batches.** Supplier is the sticky first
+  column; the ten cells run oldest → newest (`9 back` … `Now`). Each supplier
+  gets their own last ten, so a slot is a relative position and the cell
+  carries its own batch number. Fewer than ten recorded batches leave quiet
+  blank slots on the left.
+- Colour is earned by what sold, not by batch age: under 50 terracotta,
+  50–69 amber, 70–79 yellow-green, 80–99 lime, 100% or closed deep forest. A
+  batch closed before selling through stays green at its recorded percentage;
+  the sheet says "Closed by hand" and the footer says why. The five swatches
+  are always visible above the table, and every cell also carries its number
+  and an accessible label, so hue is never the only carrier.
+- The page moves at one glance: one selling line, a four-stat band, a profit
+  band, then the board. The forest profit band totals net profit for the last
+  ten deliveries each and names the biggest earner and, when there is one,
+  the biggest loss. Under the board, **The margin ladder** ranks every
+  supplier on a diverging zero line: profit bars run right, loss bars run left.
+  Sort options include **Most profitable** and **Biggest loss first**, and
+  that meta line reveals each supplier's profit while either is selected.
+  Other filters are questions ("Needs a look", "Nearly there", "Latest
+  resolved"), not saved views.
+- **Net profit is the stock batch sheet's definition**: revenue minus the full
+  landed batch cost minus extras. Full cost is counted even while stock is
+  still on the shelf, so a half-sold batch can look negative. Hovering any
+  paid cell opens a dark profit peek with the margin and the three-step
+  arithmetic; clicking it opens the right-hand sheet with the same profit
+  block, units and stock. Losses use terracotta, gains use forest or the
+  yellow-green accent on the forest band. Phone/keyboard users get the same
+  numbers in the sheet and in the cell's accessible label.
+- A slow request is a scene, not a spinner. Sign-in gives way to a forest
+  theatre with a live tenth-second clock, an approaching meter, three steps
+  and the colour run filling left to right as batch positions. Refresh uses a
+  small in-place version of the same meter so the board never leaves the
+  screen. At eight seconds the footnote changes to acknowledge the wait.
+- Motion uses transforms and opacity only: the title, the ten story tiles and
+  the table rows arrive once with a short rise; the only loop is the real
+  pending indicator while a request is in flight. All of it drops under the
+  repo's reduced-motion rule.
+
+## Order run (supplier restock round)
+
+Seen in the `/dev/order-run` preview harness at 1440, 1366, 768 and 390:
+initial stops, search, the single and bulk dispatch sheet, one order drafted,
+all orders drafted, and the mobile version. The live `/inventory/order-run`
+route reads the nightly restock run for the header branch and has not yet been
+seen inside the dashboard with a real tenant's data.
+
+- **A supplier-shaped view of the nightly restock digest.** Pending
+  purchase-order lines group into numbered stops, emptiest shelf first. The
+  page counts only out-now and low lines on the PO side; lines waiting for a
+  supplier link stay as a quiet note pointing back to tonight's list.
+- **It opens on today, and on what is left to order.** The live loader ignores
+  yesterday's active run and only accepts a run dated today; if none exists it
+  shows the build-today state. The **To order** tab is the default view, and the
+  **Drafted** tab is one tap away. Today's tab headings and the tear-off date
+  tab keep that scope visible without a second filter row.
+- Each stop carries its lead time, empty/low count, three visible lines (item,
+  why it is short, what is on the shelf, what to order) and one forest action:
+  **Generate order**. The hero repeats the same operation as **Draft all n
+  orders**. Quantity edits stay on the full digest list; this surface is the
+  fast daily decision.
+- **Generating is a decision, not a silent write.** A dispatch sheet shows the
+  exact lines, units, estimate and any missing cost before creating drafts.
+  The sheet says plainly that nothing is sent to a supplier yet, and the
+  success banner lists the PO numbers and any skipped lines. A done stop gets
+  a rotated **drafted** stamp and moves to the "Drafted this run" ledger.
+- An empty run is its own page: an off-the-shelf illustration, what a run is,
+  and **Build today's run** for buyers. Read-only roles see the same board but
+  the action explains that purchasing write access is needed.
+- The paper is ivory, ink and forest again; terracotta marks an empty shelf,
+  amber a low one, and only the order quantity gets the yellow-green block.
+  A forest tear-off date tab anchors the hero. Cards rise once with a 45ms
+  stagger; the dispatch sheet uses the shared Radix dialog and inherits the
+  tokens through its portal. All motion drops under reduced motion.

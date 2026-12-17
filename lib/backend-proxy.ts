@@ -117,6 +117,7 @@ function resolveTenantHostHeader(req: NextRequest): string | null {
 const SESSIONLESS_MAGIC_LINK_PREFIXES = [
   "/api/v1/public/tills/",
   "/api/v1/public/drawouts/",
+  "/api/v1/public/restock/",
 ] as const;
 
 /**

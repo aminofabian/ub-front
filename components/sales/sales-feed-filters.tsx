@@ -56,7 +56,7 @@ const BOARD_STATUS_OPTIONS: { id: StatusFilter; label: string }[] = [
 ];
 
 const BOARD_LABEL =
-  "text-[11px] font-semibold uppercase tracking-[0.06em] text-[#7A847D]";
+  "text-[11.5px] font-medium text-[var(--op-muted)]";
 
 function BoardChip({
   active,
@@ -77,13 +77,13 @@ function BoardChip({
       title={title}
       onClick={onClick}
       className={cn(
-        "inline-flex h-8 items-center rounded-full px-3 text-[13px] font-medium transition-colors",
+        "inline-flex h-8 items-center rounded-[2px] px-2.5 text-[12px] font-medium transition-colors",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30",
         active
           ? owed
             ? "bg-[#9a2e16] text-white"
-            : "bg-[#1A211E] text-[#F4F2EC]"
-          : "border border-black/[0.08] bg-[#FFFEFB] text-[#121A16] hover:bg-[#F6F3EC]",
+            : "bg-[var(--op-ink)] text-[#F4F2EC]"
+          : "border border-[var(--op-rule)] bg-[var(--op-surface)] text-[var(--op-ink)] hover:bg-[var(--op-bg)]",
       )}
     >
       {children}
@@ -280,7 +280,7 @@ export function SalesFeedFilters({
           <button
             type="button"
             onClick={clearExtra}
-            className="self-start text-[12px] font-medium text-[#5C675F] underline-offset-2 hover:underline"
+            className="self-start text-[12px] font-medium text-[var(--op-muted)] underline-offset-2 hover:text-[var(--op-ink)] hover:underline"
           >
             Clear filters
           </button>

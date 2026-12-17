@@ -10151,6 +10151,42 @@ export async function adjustItemCost(
   );
 }
 
+export type StockCostSyncPayload = {
+  itemIds: string[];
+  branchId?: string | null;
+};
+
+/** Preview / result of setting on-hand batch costs to each product's buying price. */
+export type StockCostSyncRecord = {
+  matchedItems: number;
+  missingItems: number;
+  itemsRecosted: number;
+  itemsAlreadyInSync: number;
+  itemsWithoutBuyingPrice: number;
+  itemsWithoutStock: number;
+  batchesRecosted: number;
+  valueBefore: number | string;
+  valueAfter: number | string;
+};
+
+export async function previewStockCostSync(
+  payload: StockCostSyncPayload,
+): Promise<StockCostSyncRecord> {
+  return request<StockCostSyncRecord>(
+    "/api/v1/inventory/cost-issues/sync-costs/preview",
+    { method: "POST", body: payload },
+  );
+}
+
+export async function syncStockCosts(
+  payload: StockCostSyncPayload,
+): Promise<StockCostSyncRecord> {
+  return request<StockCostSyncRecord>(
+    "/api/v1/inventory/cost-issues/sync-costs",
+    { method: "POST", body: payload },
+  );
+}
+
 export async function fetchInventoryValuation(
   branchId?: string,
   itemTypeId?: string,
@@ -18341,6 +18377,38 @@ export async function fetchRestockActiveRun(
   const params = new URLSearchParams({ branchId: branchId.trim() });
   return request<RestockActiveRunRecord>(
     `/api/v1/inventory/restock/runs/active?${params}`,
+  );
+}
+
+/**
+ * Latest nightly run for a branch, including one already fully accepted.
+ * A 404 is expected before a shop has ever had a run; pass `toast: false` so
+ * the caller can turn that into a calm empty state.
+ */
+export async function fetchRestockLatestRun(
+  branchId: string,
+): Promise<RestockRunRecord> {
+  const params = new URLSearchParams({ branchId: branchId.trim() });
+  return request<RestockRunRecord>(
+    `/api/v1/inventory/restock/runs/latest?${params}`,
+    { toast: false },
+  );
+}
+
+/**
+ * Build today's restock list for a branch. The backend returns the existing
+ * run when one has already been generated for the date, so this is safe after
+ * a refresh or a double tap. Needs purchasing.path_a.write.
+ */
+export async function postRestockGenerateRun(
+  branchId: string,
+  runDate?: string,
+): Promise<RestockRunRecord> {
+  const params = new URLSearchParams({ branchId: branchId.trim() });
+  if (runDate?.trim()) params.set("runDate", runDate.trim());
+  return request<RestockRunRecord>(
+    `/api/v1/inventory/restock/runs/generate?${params}`,
+    { method: "POST" },
   );
 }
 

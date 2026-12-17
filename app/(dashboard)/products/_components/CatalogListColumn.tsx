@@ -8,6 +8,7 @@ import {
   Loader2,
   MapPin,
   Power,
+  RefreshCw,
   Trash2,
   Warehouse,
   X,
@@ -43,6 +44,7 @@ type Props = {
   bulkChangeAisleBusy?: boolean;
   bulkActivateBusy?: boolean;
   bulkRegroupBusy?: boolean;
+  bulkSyncStockCostBusy?: boolean;
   onBulkDelete: () => void | Promise<void>;
   onBulkChangeDepartment?: () => void;
   onBulkChangeAisle?: () => void;
@@ -51,6 +53,7 @@ type Props = {
   onBulkAdjustStock?: () => void;
   onBulkRegroup?: () => void;
   onBulkEditPrices?: () => void;
+  onBulkSyncStockCosts?: () => void;
   /** Label for the regroup bulk action (e.g. "Change family" when variants are selected). */
   bulkRegroupLabel?: string;
   onAddFromCatalog?: () => void;
@@ -84,6 +87,7 @@ export function CatalogListColumn({
   bulkChangeAisleBusy = false,
   bulkActivateBusy = false,
   bulkRegroupBusy = false,
+  bulkSyncStockCostBusy = false,
   onBulkDelete,
   onBulkChangeDepartment,
   onBulkChangeAisle,
@@ -92,6 +96,7 @@ export function CatalogListColumn({
   onBulkAdjustStock,
   onBulkRegroup,
   onBulkEditPrices,
+  onBulkSyncStockCosts,
   bulkRegroupLabel = "Group as family",
   onAddFromCatalog,
   canAddFromCatalog = false,
@@ -118,7 +123,8 @@ export function CatalogListColumn({
     bulkChangeDepartmentBusy ||
     bulkChangeAisleBusy ||
     bulkActivateBusy ||
-    bulkRegroupBusy;
+    bulkRegroupBusy ||
+    bulkSyncStockCostBusy;
   const listBodyRef = useRef<VirtualizedCatalogBodyHandle>(null);
   const pendingScrollIndexRef = useRef<number | null>(null);
   const [activeLetter, setActiveLetter] = useState<CatalogLetterKey | null>(
@@ -301,6 +307,24 @@ export function CatalogListColumn({
                 onClick={onBulkEditPrices}
               >
                 Edit prices
+              </Button>
+            ) : null}
+            {onBulkSyncStockCosts ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="h-7 gap-1 border px-2 text-xs"
+                disabled={selectionBusy}
+                onClick={onBulkSyncStockCosts}
+              >
+                {bulkSyncStockCostBusy ? (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                ) : (
+                  <RefreshCw className="size-3.5" aria-hidden />
+                )}
+                <span className="sm:hidden">Sync costs</span>
+                <span className="hidden sm:inline">Sync stock costs</span>
               </Button>
             ) : null}
             {!catalog.matchAll && canCatalogWrite && onBulkRegroup ? (

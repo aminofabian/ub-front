@@ -477,8 +477,8 @@ export function WhatsAppOpsAlertsPanel({ canEdit }: Props) {
             onChange={setAlertRestockDigest}
             disabled={!canEdit}
             icon={<ClipboardList className="size-4" aria-hidden />}
-            title="Tonight's restock list"
-            description="When the nightly restock list is ready to review"
+            title="Daily restock PDF"
+            description="A single WhatsApp link to the PDF, grouped by supplier with a subtotal each — sent when the day's list is built"
           />
         </div>
 

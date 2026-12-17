@@ -31,8 +31,9 @@ export function toNumber(
 }
 
 /**
- * Resolves the unit cost shown for a supplier link: agreed default, then last
- * purchase cost (updated when receiving supply), then optional catalog fallback.
+ * The current cost used for a product's margin. The catalog buying price is the single
+ * canonical value (kept in step with the supplier-linked buying price by the backend).
+ * A per-supplier link is only a fallback when the product has no catalog cost yet.
  */
 export function effectiveSupplierUnitCost(
   link:
@@ -45,12 +46,13 @@ export function effectiveSupplierUnitCost(
   itemBuyingPrice?: number | string | null,
 ): number | null {
   const buy = toNumber(itemBuyingPrice);
+  if (buy != null) return buy;
   const def = toNumber(link?.defaultCostPrice);
   const last = toNumber(link?.lastCostPrice);
   if (link) {
-    return def ?? last ?? buy ?? null;
+    return def ?? last ?? null;
   }
-  return buy ?? null;
+  return null;
 }
 
 /** Base product id for variants/packages (never a child variant id). */
