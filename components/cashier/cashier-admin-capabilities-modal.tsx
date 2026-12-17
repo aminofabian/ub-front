@@ -45,6 +45,7 @@ type CashierAdminCapabilitiesModalProps = {
   weighedToggleEnabled: boolean;
   addPhotoEnabled: boolean;
   orderPadEnabled: boolean;
+  supplierOrderGenerationEnabled: boolean;
   orderConfirmEnabled: boolean;
   drawoutEnabled: boolean;
   drawoutAccess?: CashierDrawoutAccess | null;
@@ -89,6 +90,7 @@ export function CashierAdminCapabilitiesModal({
   weighedToggleEnabled,
   addPhotoEnabled,
   orderPadEnabled,
+  supplierOrderGenerationEnabled,
   orderConfirmEnabled,
   drawoutEnabled,
   drawoutAccess = null,
@@ -106,6 +108,9 @@ export function CashierAdminCapabilitiesModal({
   const [weighedToggle, setWeighedToggle] = useState(weighedToggleEnabled);
   const [addPhoto, setAddPhoto] = useState(addPhotoEnabled);
   const [orderPad, setOrderPad] = useState(orderPadEnabled);
+  const [supplierOrderGeneration, setSupplierOrderGeneration] = useState(
+    supplierOrderGenerationEnabled,
+  );
   const [orderConfirm, setOrderConfirm] = useState(orderConfirmEnabled);
   const [drawout, setDrawout] = useState(drawoutEnabled);
   const [drawoutScope, setDrawoutScope] = useState<CashierDrawoutScope>(savedScope);
@@ -157,6 +162,7 @@ export function CashierAdminCapabilitiesModal({
     setWeighedToggle(weighedToggleEnabled);
     setAddPhoto(addPhotoEnabled);
     setOrderPad(orderPadEnabled);
+    setSupplierOrderGeneration(supplierOrderGenerationEnabled);
     setOrderConfirm(orderConfirmEnabled);
     setDrawout(drawoutEnabled);
     setDrawoutScope(cashierDrawoutScopeFromAccess(drawoutAccess));
@@ -177,6 +183,7 @@ export function CashierAdminCapabilitiesModal({
     weighedToggleEnabled,
     addPhotoEnabled,
     orderPadEnabled,
+    supplierOrderGenerationEnabled,
     orderConfirmEnabled,
     drawoutEnabled,
     drawoutAccess,
@@ -238,6 +245,7 @@ export function CashierAdminCapabilitiesModal({
     weighedToggle !== weighedToggleEnabled ||
     addPhoto !== addPhotoEnabled ||
     orderPad !== orderPadEnabled ||
+    supplierOrderGeneration !== supplierOrderGenerationEnabled ||
     orderConfirm !== orderConfirmEnabled ||
     drawout !== drawoutEnabled ||
     drawoutScope !== savedScope ||
@@ -283,6 +291,11 @@ export function CashierAdminCapabilitiesModal({
           ...(listenOpenTab !== listenOpenTabEnabled
             ? { tillListen: { openCart: listenOpenTab } }
             : {}),
+        },
+        inventory: {
+          suppliers: {
+            allowSupplierOrderGenerationForCashier: supplierOrderGeneration,
+          },
         },
       }),
       ];
@@ -555,6 +568,12 @@ export function CashierAdminCapabilitiesModal({
               description="Place a supplier order from the till."
               checked={orderPad}
               onCheckedChange={setOrderPad}
+            />
+            <SettingToggle
+              title="Auto order"
+              description="Let cashiers generate a supplier order from history and low stock — review, edit, download, share and print it. Sending stays with purchasing permission."
+              checked={supplierOrderGeneration}
+              onCheckedChange={setSupplierOrderGeneration}
             />
             <SettingToggle
               title="Confirm"

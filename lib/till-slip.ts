@@ -90,7 +90,11 @@ function formatQty(n: number): string {
   return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
-export function buildTillSlipEscPos(slip: TillSlip, kind: TillSlipKind, widthMm = 80): Uint8Array {
+export function buildTillSlipEscPos(
+  slip: TillSlip,
+  kind: TillSlipKind,
+  widthMm = 80,
+): Uint8Array {
   if (kind === "invoice") {
     return buildGroceryInvoiceEscPos(groceryReceiptFromTillSlip(slip), widthMm);
   }
@@ -99,43 +103,69 @@ export function buildTillSlipEscPos(slip: TillSlip, kind: TillSlipKind, widthMm 
   const heading = kind === "receipt" ? "GOODS RECEIPT" : "PURCHASE ORDER";
   const out: string[] = [];
 
-  if (slip.businessName?.trim()) {
-    out.push(center(strip(slip.businessName), w));
-  }
-  if (slip.branchName?.trim()) {
-    out.push(center(strip(slip.branchName), w));
-  }
-  out.push(repeat("-", w));
-  out.push(center(heading, w));
-  out.push(center(strip(slip.reference), w));
-  out.push(center(strip(new Date().toLocaleString("en-KE")), w));
+  const centre = (text: string) => {
+    const t = strip(text);
+    if (!t) return;
+    for (const row of wrap(t, w)) out.push(center(row, w));
+  };
+  const rule = (char = "-") => out.push(repeat(char, w));
+  const row = (left: string, right: string) => {
+    const l = strip(left);
+    const r = strip(right);
+    if (l.length + r.length + 1 > w) {
+      for (const part of wrap(l, w)) out.push(part);
+      out.push(padLeft(r, w));
+      return;
+    }
+    out.push(l + " ".repeat(w - l.length - r.length) + r);
+  };
+
+  centre(slip.businessName ?? "");
+  centre(slip.branchName ?? "");
+  rule("=");
+  centre(heading);
+  centre(slip.reference);
+  centre(new Date().toLocaleString("en-KE"));
   if (slip.placedByName?.trim()) {
-    out.push(center(strip(slip.placedByName), w));
+    centre(
+      `${kind === "receipt" ? "Received by" : "Ordered by"} ${slip.placedByName.trim()}`,
+    );
   }
+
   if (slip.supplierName?.trim()) {
-    out.push(repeat("-", w));
-    out.push(center(`Supplier: ${strip(slip.supplierName)}`, w));
+    rule("-");
+    centre("SUPPLIER");
+    centre(slip.supplierName);
   }
-  out.push(repeat("-", w));
+
+  rule("-");
+  row("ITEM / QTY x PRICE", "AMOUNT");
 
   let grand = 0;
+  let units = 0;
   for (const line of slip.lines) {
     const name = strip(line.name) || "Item";
-    for (const row of wrap(name, w)) out.push(row);
+    for (const nameRow of wrap(name, w)) out.push(nameRow);
+    const qty = asNumber(line.qty);
     const unitCost = asNumber(line.unitCost);
     const lineTotal = asNumber(line.lineTotal);
-    const qty = asNumber(line.qty);
     grand += lineTotal;
-    const detail = `${formatQty(qty)} x ${unitCost.toFixed(2)} = ${lineTotal.toFixed(2)}`;
-    out.push(padLeft(strip(detail), w));
+    units += qty;
+    row(`  ${formatQty(qty)} x ${unitCost.toFixed(2)}`, lineTotal.toFixed(2));
   }
 
-  out.push(repeat("-", w));
-  out.push(padLeft(`TOTAL ${grand.toFixed(2)} ${currency}`, w));
-  out.push(repeat("-", w));
-  out.push(
-    center(kind === "receipt" ? "Received into stock" : "Place with supplier", w),
+  rule("-");
+  row(
+    "ITEMS",
+    `${slip.lines.length} item${slip.lines.length === 1 ? "" : "s"}, ${formatQty(units)} units`,
   );
+  row("TOTAL", `${currency} ${grand.toFixed(2)}`);
+  rule("=");
+
+  if (/\bdraft\b/i.test(strip(slip.reference || ""))) {
+    centre("* DRAFT - NOT SENT *");
+  }
+  centre(kind === "receipt" ? "Received into stock" : "Place with supplier");
 
   const encoder = new TextEncoder();
   const bodyParts = out.map((line) => encoder.encode(`${line}\n`));

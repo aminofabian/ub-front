@@ -13904,7 +13904,7 @@ export async function deleteSupplierReplenishmentLine(
 export async function recordSupplierReplenishmentActivity(
   supplierId: string,
   purchaseOrderId: string,
-  body: { event: "downloaded" | "shared" | "sent"; detail?: string | null },
+  body: { event: "downloaded" | "shared" | "sent" | "printed"; detail?: string | null },
 ): Promise<SupplierOrderActivityRecord> {
   return request<SupplierOrderActivityRecord>(
     `${supplierReplenishmentPath(supplierId)}/${encodeURIComponent(purchaseOrderId.trim())}/activity`,

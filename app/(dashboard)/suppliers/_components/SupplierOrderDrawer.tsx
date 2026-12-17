@@ -51,7 +51,9 @@ import { hasPermission, Permission } from "@/lib/permissions";
 import { canLinkSupplierProducts } from "@/lib/supplier-access";
 import { displaySupplierName } from "@/lib/supplier-display";
 import { buildSupplierOrderPdf, supplierOrderPdfFilename } from "@/lib/supplier-order-pdf";
+import { printTillSlip } from "@/lib/desktop-print";
 import { describeTillSend } from "@/lib/till-remote-print";
+import type { TillSlip } from "@/lib/till-slip";
 import { cn, formatMoney } from "@/lib/utils";
 import {
   buildMarketplaceOrderText,
@@ -542,7 +544,7 @@ export function SupplierOrderDrawer({
 
   const recordActivity = async (
     current: SupplierReplenishmentOrderRecord,
-    event: "downloaded" | "shared" | "sent",
+    event: "downloaded" | "shared" | "sent" | "printed",
     detail?: string,
   ) => {
     if (!supplier) return;
@@ -591,6 +593,61 @@ export function SupplierOrderDrawer({
       toast.success(describeTillSend("order", sent.tills ?? []));
       setPrintOpen(false);
       void refreshHistory(supplier.id);
+    } catch (e) {
+      setError(errorText(e));
+      toast.error(errorText(e));
+    } finally {
+      setAction(null);
+    }
+  };
+
+  const localOrderSlip = (current: SupplierReplenishmentOrderRecord): TillSlip => ({
+    reference:
+      current.status === "draft" ? `${current.poNumber} · DRAFT` : current.poNumber,
+    supplierName: supplier?.name ?? current.supplierName,
+    businessName:
+      business?.branding?.displayName?.trim() || business?.name?.trim() || "Kiosk",
+    branchName: current.branchName ?? branch?.name ?? null,
+    placedByName: me?.name ?? null,
+    currency,
+    lines: current.lines.map((line) => ({
+      name: line.itemName,
+      qty: toNumber(line.qtyOrdered),
+      unitCost: toNumber(line.unitEstimatedCost),
+      lineTotal: toNumber(line.lineTotal),
+    })),
+  });
+
+  /**
+   * Print on this till's own receipt printer — the same local-printer path a
+   * normal sale uses (branch printer / this device's override / the bridge).
+   */
+  const handlePrintOnThisTill = async () => {
+    if (!supplier || !order) return;
+    if (order.lineCount === 0) {
+      toast.error("Add a product to the order before printing.");
+      return;
+    }
+    setAction("print");
+    setError(null);
+    try {
+      const current = hasDirty ? await saveChanges() : order;
+      if (!current) return;
+      const result = await printTillSlip(
+        localOrderSlip(current),
+        "order",
+        undefined,
+        {
+          cupsName: branch?.receipt?.printerCupsName ?? null,
+          branchId: branchId.trim() || current.branchId || null,
+        },
+      );
+      if (result === "failed") return;
+      if (result === "maybe") {
+        toast.message("Print request sent — check the receipt printer.");
+      }
+      await recordActivity(current, "printed", "Receipt printed on this till");
+      setPrintOpen(false);
     } catch (e) {
       setError(errorText(e));
       toast.error(errorText(e));
@@ -854,7 +911,7 @@ export function SupplierOrderDrawer({
               ) : (
                 <Printer className="size-4" aria-hidden />
               )}
-              Print order
+              Print receipt
             </Button>
             {canSend && editable ? (
               <Button
@@ -1003,36 +1060,61 @@ export function SupplierOrderDrawer({
                   Close
                 </button>
               </div>
-              <CashierPrintPicker
-                mode="single"
-                branchId={order.branchId}
-                storageKey={`palmart:supplier-order-print:${order.branchId || "none"}`}
-                onChange={setPrintCashierIds}
-                value={printCashierIds}
-                allowSkip={false}
-                plain
-                title="Print order to"
-                hint="One till only. The slip prints through the same receipt printer the till uses for Sell."
-              />
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
                   size="sm"
                   className="h-9 gap-1.5"
-                  disabled={busy || printCashierIds.length === 0 || order.lineCount === 0}
-                  onClick={() => void handlePrint()}
+                  disabled={busy || order.lineCount === 0}
+                  onClick={() => void handlePrintOnThisTill()}
                 >
                   {action === "print" ? (
                     <Loader2 className="size-4 animate-spin" aria-hidden />
                   ) : (
                     <Printer className="size-4" aria-hidden />
                   )}
-                  Print order
+                  Print receipt
                 </Button>
+                <span className="text-[11px] text-muted-foreground">
+                  Prints on this till&apos;s receipt printer, just like a sale.
+                </span>
                 {order.lineCount === 0 ? (
                   <span className="text-[11px] text-muted-foreground">Add a product first.</span>
                 ) : null}
               </div>
+              <details className="mt-2">
+                <summary className="cursor-pointer text-[11px] font-semibold text-muted-foreground hover:text-foreground">
+                  Or send it to another cashier till
+                </summary>
+                <CashierPrintPicker
+                  mode="single"
+                  branchId={order.branchId}
+                  storageKey={`palmart:supplier-order-print:${order.branchId || "none"}`}
+                  onChange={setPrintCashierIds}
+                  value={printCashierIds}
+                  allowSkip={false}
+                  plain
+                  title="Print order to"
+                  hint="One till only. The slip prints through the same receipt printer the till uses for Sell."
+                />
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-9 gap-1.5"
+                    disabled={busy || printCashierIds.length === 0 || order.lineCount === 0}
+                    onClick={() => void handlePrint()}
+                  >
+                    {action === "print" ? (
+                      <Loader2 className="size-4 animate-spin" aria-hidden />
+                    ) : (
+                      <Printer className="size-4" aria-hidden />
+                    )}
+                    Send to that till
+                  </Button>
+                </div>
+              </details>
             </div>
           ) : null}
 

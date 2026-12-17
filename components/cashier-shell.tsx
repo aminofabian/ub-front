@@ -872,6 +872,10 @@ export function CashierShell({ children }: CashierShellProps) {
               orderPadEnabled={
                 featureFlags[POS_CASHIER_CAPABILITY_FLAGS.orderPad] !== false
               }
+              supplierOrderGenerationEnabled={
+                business?.inventory?.suppliers
+                  ?.allowSupplierOrderGenerationForCashier === true
+              }
               orderConfirmEnabled={
                 featureFlags[POS_CASHIER_CAPABILITY_FLAGS.orderConfirm] !== false
               }

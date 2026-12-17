@@ -182,6 +182,59 @@ describe("till slip", () => {
         "order",
       ),
     );
-    expect(text).toContain("3 x 80.00 = 240.00");
+    expect(text).toContain("3 x 80.00");
+    expect(text).toContain("240.00");
+  });
+
+  it("organizes an order slip with a supplier block, item facts, totals and a draft badge", () => {
+    const text = textOf(
+      buildTillSlipEscPos(
+        {
+          ...slip,
+          reference: "PO-1042 · DRAFT",
+          placedByName: "Jane",
+          lines: [
+            { name: "Tomatoes", qty: 3, unitCost: 80, lineTotal: 240 },
+            { name: "Onions", qty: 2, unitCost: 50, lineTotal: 100 },
+          ],
+        },
+        "order",
+      ),
+    );
+    expect(text).toContain("SUPPLIER");
+    expect(text).toContain("Mirema Greens");
+    expect(text).toContain("Ordered by Jane");
+    expect(text).toContain("ITEM / QTY x PRICE");
+    expect(text).toContain("AMOUNT");
+    expect(text).toContain("ITEMS");
+    expect(text).toContain("2 items, 5 units");
+    expect(text).toContain("TOTAL");
+    expect(text).toContain("KES 340.00");
+    expect(text).toContain("* DRAFT - NOT SENT *");
+    expect(text).toContain("Place with supplier");
+  });
+
+  it("fits the organized order slip on 58mm paper", () => {
+    const text = textOf(
+      buildTillSlipEscPos(
+        {
+          ...slip,
+          placedByName: "Jane",
+          lines: [
+            { name: "Tomatoes", qty: 3, unitCost: 80, lineTotal: 240 },
+            { name: "Onions", qty: 2, unitCost: 50, lineTotal: 100 },
+          ],
+        },
+        "order",
+        58,
+      ),
+    );
+    const rows = text
+      .replace(/\u001b[@d][^\n]*/g, "")
+      .split("\n")
+      .filter(Boolean);
+    expect(Math.max(...rows.map((row) => row.length))).toBeLessThanOrEqual(32);
+    expect(text).toContain("TOTAL");
+    expect(text).toContain("KES 340.00");
   });
 });
