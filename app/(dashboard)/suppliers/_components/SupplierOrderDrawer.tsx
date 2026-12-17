@@ -37,6 +37,7 @@ import {
   recordSupplierReplenishmentActivity,
   type SupplierContactRecord,
   type SupplierItemLinkRecord,
+  type SupplierReplenishmentLineRecord,
   type SupplierRecord,
   type SupplierReplenishmentGenerateRecord,
   type SupplierReplenishmentHistoryRowRecord,
@@ -73,6 +74,32 @@ function errorText(error: unknown): string {
 function toNumber(value: number | string | null | undefined): number {
   const n = Number(value ?? 0);
   return Number.isFinite(n) ? n : 0;
+}
+
+/** Barcode first (it is what the till scans), SKU as fallback. */
+function lineCode(line: SupplierReplenishmentLineRecord): string {
+  return line.barcode?.trim() || line.sku?.trim() || "";
+}
+
+/** One short facts line — the longer reason lives in the hover title. */
+function lineMeta(line: SupplierReplenishmentLineRecord): string {
+  const parts: string[] = [];
+  const code = lineCode(line);
+  if (code) parts.push(code);
+  if (line.purchaseCount > 0) {
+    parts.push(`usual ${Math.ceil(toNumber(line.historicalAvgQty))}`);
+  }
+  const inbound = toNumber(line.inboundQty);
+  if (inbound > 0) parts.push(`${inbound} on order`);
+  return parts.join(" · ");
+}
+
+function lineTitle(line: SupplierReplenishmentLineRecord): string {
+  const past =
+    line.purchaseCount > 0
+      ? ` · ${line.purchaseCount} past purchase${line.purchaseCount === 1 ? "" : "s"}`
+      : "";
+  return `${line.evidence}${past}`;
 }
 
 function statusLabel(status: string): string {
@@ -376,7 +403,7 @@ export function SupplierOrderDrawer({
     notes: current.notes,
     lines: current.lines.map((line) => ({
       name: line.itemName,
-      sku: line.sku,
+      sku: lineCode(line) || null,
       qty: toNumber(line.qtyOrdered),
       unitPrice: toNumber(line.unitEstimatedCost),
       lineTotal: toNumber(line.lineTotal),
@@ -455,7 +482,7 @@ export function SupplierOrderDrawer({
         const price = toNumber(line.unitEstimatedCost);
         return {
           name: line.itemName,
-          sku: line.sku,
+          sku: lineCode(line) || null,
           qty: toNumber(line.qtyOrdered),
           unitPrice: price > 0 ? price : null,
           currency,
@@ -898,15 +925,11 @@ export function SupplierOrderDrawer({
                   <tr key={line.id} className="border-b border-border/70 align-top">
                     <td className="py-2 pr-2">
                       <p className="font-semibold text-foreground">{line.itemName}</p>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        {line.sku ? `${line.sku} · ` : ""}
-                        {line.evidence}
-                      </p>
-                      <p className="mt-0.5 text-[11px] text-muted-foreground">
-                        Usual purchase {Math.ceil(toNumber(line.historicalAvgQty))} ·{" "}
-                        {line.purchaseCount} past purchase
-                        {line.purchaseCount === 1 ? "" : "s"} ·{" "}
-                        {toNumber(line.inboundQty)} on open orders
+                      <p
+                        className="mt-0.5 text-[11px] text-muted-foreground"
+                        title={lineTitle(line)}
+                      >
+                        {lineMeta(line)}
                       </p>
                     </td>
                     <td className="px-2 py-2 text-right tabular-nums">

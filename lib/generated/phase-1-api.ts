@@ -38854,6 +38854,7 @@ export interface components {
             itemId?: string;
             itemName?: string;
             sku?: string;
+            barcode?: string | null;
             unit?: string;
             qtyOrdered?: number;
             qtyReceived?: number;

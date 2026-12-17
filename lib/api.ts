@@ -13768,6 +13768,7 @@ export type SupplierReplenishmentLineRecord = {
   itemId: string;
   itemName: string;
   sku: string | null;
+  barcode?: string | null;
   unit: string | null;
   qtyOrdered: number | string;
   qtyReceived: number | string;
