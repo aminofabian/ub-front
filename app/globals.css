@@ -6470,11 +6470,6 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
         text-align: center !important;
     }
 
-    #pos-receipt-print .pos-receipt-contact--fields,
-    #pos-receipt-print .pos-receipt-contact--fields p {
-        text-align: left !important;
-    }
-
     #pos-receipt-print .pos-receipt-closing {
         font-size: 10pt !important;
         font-weight: 700 !important;

@@ -122,10 +122,7 @@ function wrap(text: string, width: number): string[] {
 }
 
 function formatAmount(amount: number): string {
-  return amount.toLocaleString("en-KE", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+  return amount.toFixed(2);
 }
 
 function formatMoney(amount: number, currency: string): string {
@@ -133,25 +130,15 @@ function formatMoney(amount: number, currency: string): string {
 }
 
 function formatQty(quantity: number): string {
-  return Number.isInteger(quantity) ? String(quantity) : quantity.toFixed(2);
+  if (!Number.isFinite(quantity)) return "0";
+  const rounded = Math.round(quantity * 1000) / 1000;
+  return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
 function formatDisplayDate(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Nairobi",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).formatToParts(d);
-  const part = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((p) => p.type === type)?.value ?? "";
-  const hour = part("hour") === "24" ? "00" : part("hour");
-  return `${part("day")} ${part("month")} ${part("year")}, ${hour}:${part("minute")}`;
+  return d.toLocaleString("en-KE");
 }
 
 /** Short settlement lines. The phone is printed once, with the pay details. */
@@ -241,28 +228,15 @@ export function buildSupplyInvoiceEscPos(
 
   const rule = (ch = "-") => out.push(repeat(ch, w));
   const centred = (text: string) => {
-    for (const row of wrap(strip(text), w)) out.push(center(row, w));
+    const t = strip(text);
+    if (!t) return;
+    for (const row of wrap(t, w)) out.push(center(row, w));
   };
-  const field = (label: string, value: string) => {
-    const l = strip(label);
-    const v = strip(value);
-    if (!v) return;
-    if (l.length + v.length + 1 <= w) {
-      out.push(l + " ".repeat(w - l.length - v.length) + v);
-      return;
-    }
-    if (l) out.push(l.length > w ? l.slice(0, w) : l);
-    for (const row of wrap(v, w)) out.push(row);
-  };
-  const pair = (left: string, right: string) => {
+  const row = (left: string, right: string) => {
     const l = strip(left);
     const r = strip(right);
-    if (!r) {
-      for (const row of wrap(l, w)) out.push(row);
-      return;
-    }
     if (l.length + r.length + 1 > w) {
-      for (const row of wrap(l, w)) out.push(row);
+      for (const part of wrap(l, w)) out.push(part);
       out.push(padLeft(r, w));
       return;
     }
@@ -275,76 +249,67 @@ export function buildSupplyInvoiceEscPos(
   centred("SUPPLY INVOICE");
   centred(`#${invoiceRef}`);
   centred(formatDisplayDate(snapshot.receivedAt));
-  rule();
+  if (snapshot.receivedByName) centred(`Received by ${snapshot.receivedByName}`);
 
-  field("Supplier", snapshot.supplierName);
-  if (snapshot.supplierCode) field("Code", snapshot.supplierCode);
-  if (snapshot.receivedByName) field("Received by", snapshot.receivedByName);
-  rule();
+  rule("-");
+  centred("SUPPLIER");
+  centred(snapshot.supplierName);
+  if (snapshot.supplierCode) centred(snapshot.supplierCode);
 
-  snapshot.lines.forEach((line, index) => {
-    if (index > 0) out.push("");
-    for (const row of wrap(strip(line.description), w)) out.push(row);
+  rule("-");
+  row("ITEM / QTY x PRICE", "AMOUNT");
+
+  let units = 0;
+  for (const line of snapshot.lines) {
+    for (const nameRow of wrap(strip(line.description), w)) out.push(nameRow);
     if (line.sku) {
-      for (const row of wrap(strip(line.sku), w)) out.push(row);
+      for (const skuRow of wrap(strip(line.sku), Math.max(1, w - 2))) {
+        out.push(`  ${skuRow}`);
+      }
     }
-    pair(
-      `${formatQty(line.quantity)} x ${formatAmount(line.unitCost)}`,
+    units += line.quantity;
+    row(
+      `  ${formatQty(line.quantity)} x ${formatAmount(line.unitCost)}`,
       formatAmount(line.lineTotal),
     );
-  });
-
-  if (snapshot.extras.length > 0) {
-    out.push("");
-    out.push("Extras");
-    for (const extra of snapshot.extras) {
-      const category =
-        extra.category.charAt(0).toUpperCase() + extra.category.slice(1);
-      const label = extra.description
-        ? `${category}: ${extra.description}`
-        : category;
-      pair(label, formatAmount(extra.amount));
-    }
   }
 
-  rule("=");
-  pair("AMOUNT DUE", `${currency} ${formatAmount(snapshot.grandTotal)}`);
-  centred(snapshot.paymentTerms);
-  rule();
+  for (const extra of snapshot.extras) {
+    const category =
+      extra.category.charAt(0).toUpperCase() + extra.category.slice(1);
+    const label = extra.description ? `${category}: ${extra.description}` : category;
+    row(label, formatAmount(extra.amount));
+  }
 
+  rule("-");
+  const itemCount = snapshot.lines.length;
+  row(
+    "ITEMS",
+    `${itemCount} item${itemCount === 1 ? "" : "s"}, ${formatQty(units)} units`,
+  );
+  row("TOTAL", `${currency} ${formatAmount(snapshot.grandTotal)}`);
+  rule("=");
+  centred(snapshot.paymentTerms);
   centred("Received in good order.");
 
   const portal = snapshot.portalUrl?.trim()
     ? formatSupplyPortalLabel(snapshot.portalUrl)
     : "";
-  const hasPayBlock = Boolean(
-    snapshot.tillNumber?.trim() ||
-      snapshot.branchPhone?.trim() ||
-      snapshot.branchEmail?.trim() ||
-      snapshot.branchAddress?.trim() ||
-      portal ||
-      (!portal && snapshot.branchWebsite?.trim()) ||
-      snapshot.contactNote.trim(),
-  );
-  if (hasPayBlock) out.push("");
-  if (snapshot.tillNumber?.trim()) field("Till", snapshot.tillNumber);
-  if (snapshot.branchPhone?.trim()) field("Tel", snapshot.branchPhone);
-  if (snapshot.branchEmail?.trim()) field("Email", snapshot.branchEmail);
-  if (snapshot.branchAddress?.trim()) {
-    for (const row of wrap(strip(snapshot.branchAddress), w)) out.push(row);
+  const payLines = [
+    snapshot.tillNumber?.trim() ? `Till ${snapshot.tillNumber.trim()}` : "",
+    snapshot.branchPhone?.trim() ? `Tel ${snapshot.branchPhone.trim()}` : "",
+    snapshot.branchEmail?.trim() ?? "",
+    snapshot.branchAddress?.trim() ?? "",
+    portal,
+    !portal && snapshot.branchWebsite?.trim()
+      ? formatSupplyPortalLabel(snapshot.branchWebsite)
+      : "",
+    !snapshot.branchPhone?.trim() ? snapshot.contactNote.trim() : "",
+  ].filter(Boolean);
+  if (payLines.length > 0) {
+    rule("-");
+    for (const line of payLines) centred(line);
   }
-  if (portal) {
-    out.push("Notes");
-    for (const row of wrap(strip(portal), w)) out.push(row);
-  } else if (snapshot.branchWebsite?.trim()) {
-    field("Web", formatSupplyPortalLabel(snapshot.branchWebsite));
-  }
-  if (snapshot.contactNote.trim() && !snapshot.branchPhone?.trim()) {
-    centred(snapshot.contactNote);
-  }
-
-  rule();
-  centred("Thank you");
 
   const encoder = new TextEncoder();
   const bodyParts = out.map((line) => encoder.encode(`${line}\n`));

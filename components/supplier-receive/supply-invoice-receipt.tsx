@@ -99,6 +99,8 @@ export function SupplyInvoiceReceipt({
   const invoiceRef = receipt.sessionId.slice(0, 8).toUpperCase();
   const location = receipt.branchName.trim() || null;
   const portalUrl = receipt.portalUrl?.trim() || null;
+  const unitCount = receipt.lines.reduce((sum, line) => sum + line.quantity, 0);
+  const itemCountLabel = `${receipt.lines.length} item${receipt.lines.length === 1 ? "" : "s"}, ${Number.isInteger(unitCount) ? String(unitCount) : String(Math.round(unitCount * 1000) / 1000)} units`;
 
   return (
     <div className={className}>
@@ -181,163 +183,120 @@ export function SupplyInvoiceReceipt({
           <p className="pos-receipt-date">
             {formatSupplyInvoiceDate(receipt.receivedAt)}
           </p>
+          {receipt.receivedByName ? (
+            <p className="pos-receipt-cashier">Received by {receipt.receivedByName}</p>
+          ) : null}
         </section>
 
         <hr className="pos-receipt-rule" />
 
-        <section className="space-y-1" aria-label="Parties">
-          <ReceiptPair
-            left={<span>Supplier</span>}
-            right={
-              <span>
-                {receipt.supplierName}
-                {receipt.supplierCode ? ` (${receipt.supplierCode})` : ""}
-              </span>
-            }
-          />
-          {receipt.receivedByName ? (
-            <ReceiptPair
-              left={<span>Received by</span>}
-              right={<span>{receipt.receivedByName}</span>}
-            />
+        <section className="text-center" aria-label="Supplier">
+          <p className="pos-receipt-sale-id font-bold uppercase tracking-wide text-black">
+            Supplier
+          </p>
+          <p className="pos-receipt-customer">{receipt.supplierName}</p>
+          {receipt.supplierCode ? (
+            <p className="pos-receipt-date">{receipt.supplierCode}</p>
           ) : null}
         </section>
 
         <hr className="pos-receipt-rule" />
 
         <section className="pos-receipt-lines-section" aria-label="Goods received">
-          <div className="pos-receipt-lines-head" aria-hidden>
-            <span>Item</span>
-            <span>Qty</span>
-            <span>Cost</span>
-            <span>Total</span>
-          </div>
-          <ul className="pos-receipt-lines">
+          <ReceiptPair
+            left={<span className="text-[9px] font-bold uppercase tracking-wide">Item / qty x price</span>}
+            right={<span className="text-[9px] font-bold uppercase tracking-wide">Amount</span>}
+          />
+          <ul className="mt-1 space-y-1.5">
             {receipt.lines.map((line, i) => (
-              <li
-                key={`${line.description}-${i}`}
-                className="pos-receipt-line-row"
-              >
-                <span className="pos-receipt-line-item">
-                  {line.description}
-                  {line.sku ? (
-                    <span className="mt-0.5 block text-[9px] font-medium tracking-wide">
-                      {line.sku}
+              <li key={`${line.description}-${i}`}>
+                <p className="font-semibold leading-tight">{line.description}</p>
+                {line.sku ? (
+                  <p className="text-[9px] font-medium tracking-wide">{line.sku}</p>
+                ) : null}
+                <ReceiptPair
+                  left={
+                    <span className="tabular-nums">
+                      {line.quantity} x {line.unitCost.toFixed(2)}
                     </span>
-                  ) : null}
-                </span>
-                <span className="pos-receipt-line-qty tabular-nums">
-                  {line.quantity}
-                </span>
-                <span className="pos-receipt-line-price tabular-nums">
-                  {line.unitCost.toFixed(2)}
-                </span>
-                <span className="pos-receipt-line-total tabular-nums">
-                  {line.lineTotal.toFixed(2)}
-                </span>
+                  }
+                  right={
+                    <span className="tabular-nums">{line.lineTotal.toFixed(2)}</span>
+                  }
+                />
               </li>
             ))}
           </ul>
         </section>
 
-        <hr className="pos-receipt-rule" />
-
         {receipt.extras.length > 0 ? (
-          <section className="space-y-1" aria-label="Extra costs">
-            <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
-              Extra costs
-            </p>
-            <ul className="space-y-0.5">
-              {receipt.extras.map((extra, i) => (
-                <li
-                  key={`${extra.category}-${i}`}
-                  className="flex items-baseline justify-between gap-2 text-[11px]"
-                >
-                  <span className="min-w-0 truncate capitalize">
-                    {extra.description
-                      ? `${extra.category} · ${extra.description}`
-                      : extra.category}
-                  </span>
-                  <span className="shrink-0 tabular-nums">
-                    {extra.amount.toFixed(2)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <hr className="pos-receipt-rule" />
-          </section>
+          <ul className="mt-1.5 space-y-0.5" aria-label="Extra costs">
+            {receipt.extras.map((extra, i) => (
+              <li key={`${extra.category}-${i}`}>
+                <ReceiptPair
+                  left={
+                    <span className="capitalize">
+                      {extra.description
+                        ? `${extra.category}: ${extra.description}`
+                        : extra.category}
+                    </span>
+                  }
+                  right={<span className="tabular-nums">{extra.amount.toFixed(2)}</span>}
+                />
+              </li>
+            ))}
+          </ul>
         ) : null}
 
+        <hr className="pos-receipt-rule" />
+
         <section className="pos-receipt-totals space-y-1" aria-label="Amount due">
+          <ReceiptPair left={<span>Items</span>} right={<span>{itemCountLabel}</span>} />
           <ReceiptMoney
             emphasis
-            label="Amount due"
+            label="Total"
             value={formatSupplyInvoiceMoney(
               receipt.grandTotal,
               receipt.currency,
             )}
           />
-          <p className="pos-receipt-payment-note">{receipt.paymentTerms}</p>
         </section>
 
-        <hr className="pos-receipt-rule pos-receipt-rule--dashed" />
+        <hr className="pos-receipt-rule pos-receipt-rule--totals" />
 
-        <p className="mt-2 text-center text-[10px] font-semibold">
+        <p className="text-center text-[10px] font-semibold">{receipt.paymentTerms}</p>
+        <p className="mt-1 text-center text-[10px] font-semibold">
           Received in good order.
         </p>
 
         {showContact ? (
+          <>
+            <hr className="pos-receipt-rule" />
             <footer
-              className="pos-receipt-contact pos-receipt-contact--fields mt-2 space-y-1"
+              className="pos-receipt-contact space-y-0.5 text-center"
               aria-label="How to pay"
             >
-              {receipt.tillNumber ? (
-                <ReceiptPair
-                  left={<span>Till</span>}
-                  right={<span className="tabular-nums">{receipt.tillNumber}</span>}
-                />
-              ) : null}
-              {receipt.branchPhone ? (
-                <ReceiptPair
-                  left={<span>Tel</span>}
-                  right={<span className="tabular-nums">{receipt.branchPhone}</span>}
-                />
-              ) : null}
+              {receipt.tillNumber ? <p>Till {receipt.tillNumber}</p> : null}
+              {receipt.branchPhone ? <p>Tel {receipt.branchPhone}</p> : null}
               {receipt.branchEmail ? (
-                <ReceiptPair
-                  left={<span>Email</span>}
-                  right={<span className="break-all">{receipt.branchEmail}</span>}
-                />
+                <p className="break-all">{receipt.branchEmail}</p>
               ) : null}
               {receipt.branchAddress ? (
                 <p className="pos-receipt-address">{receipt.branchAddress}</p>
               ) : null}
               {portalUrl ? (
-                <p className="break-all leading-snug">
-                  <span className="block text-[9px] font-bold uppercase tracking-[0.08em]">
-                    Notes
-                  </span>
-                  {formatSupplyPortalLabel(portalUrl)}
-                </p>
+                <p className="break-all">{formatSupplyPortalLabel(portalUrl)}</p>
               ) : receipt.branchWebsite ? (
-                <ReceiptPair
-                  left={<span>Web</span>}
-                  right={
-                    <span className="break-all">
-                      {formatSupplyPortalLabel(receipt.branchWebsite)}
-                    </span>
-                  }
-                />
+                <p className="break-all">
+                  {formatSupplyPortalLabel(receipt.branchWebsite)}
+                </p>
               ) : null}
               {!receipt.branchPhone && receipt.contactNote ? (
                 <p>{receipt.contactNote}</p>
               ) : null}
             </footer>
+          </>
         ) : null}
-
-        <p className="pos-receipt-closing mt-2 text-center">
-          Thank you
-        </p>
       </article>
     </div>
   );
