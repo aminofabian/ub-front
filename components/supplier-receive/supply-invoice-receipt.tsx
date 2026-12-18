@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Printer, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -10,7 +11,6 @@ import {
 import {
   formatSupplyInvoiceDue,
   formatSupplyInvoiceStamp,
-  formatSupplyPhone,
   formatSupplyPortalLabel,
   splitSupplyAmount,
   type SupplyInvoiceReceiptSnapshot,
@@ -43,6 +43,12 @@ export function SupplyInvoiceReceipt({
   onDismiss,
 }: SupplyInvoiceReceiptProps) {
   const portalUrl = receipt.portalUrl?.trim() || null;
+  const logoUrl = receipt.logoUrl?.trim() || "";
+  const [logoBroken, setLogoBroken] = useState(false);
+  useEffect(() => {
+    setLogoBroken(false);
+  }, [logoUrl]);
+  const showLogo = Boolean(logoUrl) && !logoBroken;
   const invoiceRef = receipt.sessionId.slice(0, 8).toUpperCase();
   const location = receipt.branchName.trim() || null;
   const amount = splitSupplyAmount(receipt.grandTotal);
@@ -121,9 +127,20 @@ export function SupplyInvoiceReceipt({
         aria-label="Supply invoice"
       >
         <header>
+          {showLogo ? (
+            <div className="pos-receipt-logo mb-[1.5mm] text-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={logoUrl}
+                alt=""
+                className="pos-receipt-logo-img mx-auto max-h-14 w-auto max-w-full object-contain"
+                onError={() => setLogoBroken(true)}
+              />
+            </div>
+          ) : null}
           {receipt.businessName.trim() ? (
             <h1
-              className="m-0 text-[20pt] font-black leading-[0.92] tracking-[-0.025em]"
+              className="m-0 text-[17pt] font-black leading-[0.92] tracking-[-0.025em]"
               style={{ fontFamily: CONDENSED }}
             >
               {receipt.businessName}
@@ -153,23 +170,23 @@ export function SupplyInvoiceReceipt({
             Amount due
           </p>
           <p className="mt-[1.2mm] flex items-baseline whitespace-nowrap leading-[0.84]">
-            <span className="mr-[2mm] text-[15pt] font-extrabold">{receipt.currency}</span>
+            <span className="mr-[2mm] text-[12pt] font-extrabold">{receipt.currency}</span>
             <span
-              className="text-[42pt] font-black tracking-[-0.025em]"
+              className="text-[32pt] font-black tracking-[-0.025em]"
               style={{ fontFamily: CONDENSED }}
             >
               {amount.whole}
             </span>
             <span
-              className="text-[22pt] font-extrabold tracking-[-0.015em]"
+              className="text-[16pt] font-extrabold tracking-[-0.015em]"
               style={{ fontFamily: CONDENSED }}
             >
               {amount.decimal}
             </span>
           </p>
           <p className="mt-[1.8mm] text-[8.8pt] font-bold leading-snug">
-            <strong className="font-extrabold">Pay within 48 hours.</strong>
-            {due ? <span className="block">Due {due}</span> : null}
+            <strong className="font-extrabold">Usually paid within 48 hours.</strong>
+            {due ? <span className="mt-[0.4mm] block font-bold">By {due}</span> : null}
           </p>
         </section>
 
@@ -207,19 +224,11 @@ export function SupplyInvoiceReceipt({
         </section>
 
         <section className="mt-[3.2mm]" aria-label="Goods received">
-          <div className="mb-[1.6mm] flex items-baseline justify-between gap-[4mm]">
-            <h2
-              className="m-0 text-[18pt] font-extrabold leading-none tracking-[-0.02em]"
-              style={{ fontFamily: CONDENSED }}
-            >
-              Received
-            </h2>
-            {sharedPrice != null ? (
-              <p className="whitespace-nowrap text-[8pt] font-bold">
-                KES {sharedPrice.toFixed(2)} each
-              </p>
-            ) : null}
-          </div>
+          {sharedPrice != null ? (
+            <p className="mb-[1.2mm] text-right text-[8pt] font-bold">
+              KES {sharedPrice.toFixed(2)} each
+            </p>
+          ) : null}
           <table className="w-full table-fixed border-collapse">
             <colgroup>
               <col />
@@ -253,31 +262,23 @@ export function SupplyInvoiceReceipt({
                     <span className="block text-[11pt] font-bold leading-tight tracking-[-0.005em]">
                       {row.name}
                     </span>
-                    {row.sku ? (
+                    {row.sku || row.each ? (
                       <span
                         className="mt-[0.3mm] block text-[7pt] font-semibold leading-tight"
                         style={{ fontFamily: CONDENSED }}
                       >
-                        {row.sku}
-                      </span>
-                    ) : null}
-                    {row.each ? (
-                      <span
-                        className="mt-[0.2mm] block text-[7pt] font-semibold leading-tight"
-                        style={{ fontFamily: CONDENSED }}
-                      >
-                        {row.each}
+                        {[row.sku, row.each].filter(Boolean).join(" · ")}
                       </span>
                     ) : null}
                   </td>
                   <td
-                    className="py-[1.2mm] text-right align-middle text-[16pt] font-extrabold leading-none"
+                    className="py-[1.2mm] text-right align-middle text-[13pt] font-extrabold leading-none"
                     style={{ fontFamily: CONDENSED }}
                   >
                     {row.qty}
                   </td>
                   <td
-                    className="py-[1.2mm] text-right align-middle text-[15pt] font-extrabold leading-none"
+                    className="py-[1.2mm] text-right align-middle text-[12.5pt] font-extrabold leading-none"
                     style={{ fontFamily: CONDENSED }}
                   >
                     {row.total}
@@ -289,36 +290,29 @@ export function SupplyInvoiceReceipt({
         </section>
 
         <footer className="mt-[3mm] border-t-[0.7mm] border-black pt-[2.4mm]">
-          <p className="m-0 text-[8.8pt] font-bold leading-snug">Goods received in good order.</p>
-          {receipt.tillNumber?.trim() ? (
-            <div className="mt-[1.6mm]">
-              <span className="mb-[1mm] block text-[7.2pt] font-extrabold uppercase tracking-[0.1em]">
-                Pay to till
-              </span>
-              <span
-                className="text-[16pt] font-extrabold leading-none"
-                style={{ fontFamily: CONDENSED }}
-              >
-                {receipt.tillNumber.trim()}
-              </span>
-            </div>
-          ) : null}
-          {receipt.branchPhone?.trim() ? (
-            <div className="mt-[1.6mm]">
-              <span className="mb-[1mm] block text-[7.2pt] font-extrabold uppercase tracking-[0.1em]">
-                Payment queries or delays
-              </span>
-              <a
-                className="text-[16pt] font-extrabold leading-none text-black no-underline"
-                style={{ fontFamily: CONDENSED }}
-                href={`tel:${receipt.branchPhone.replace(/\s/g, "")}`}
-              >
-                {formatSupplyPhone(receipt.branchPhone)}
-              </a>
-            </div>
-          ) : receipt.contactNote.trim() ? (
-            <p className="mt-[1.6mm] text-[8.8pt] font-bold">{receipt.contactNote}</p>
-          ) : null}
+          <p className="m-0 text-[8.8pt] font-bold leading-snug">Received in good order.</p>
+          <div className="mt-[2mm]">
+            <span className="mb-[0.6mm] block text-[7.2pt] font-extrabold uppercase tracking-[0.1em]">
+              Send payment
+            </span>
+            {receipt.payMethods.length === 0 ? (
+              <p className="mt-[1.2mm] text-[8.8pt] font-bold">Payment details not on file.</p>
+            ) : (
+              receipt.payMethods.map((method) => (
+                <div key={`${method.label}-${method.value}`} className="mt-[1.4mm]">
+                  <span className="mb-[0.4mm] block text-[7.2pt] font-extrabold uppercase tracking-[0.1em]">
+                    {method.label}
+                  </span>
+                  <span
+                    className="block text-[13pt] font-extrabold leading-tight"
+                    style={{ fontFamily: CONDENSED }}
+                  >
+                    {method.value}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
           {portalUrl ? (
             <div className="mt-[1.6mm]">
               <span className="mb-[1mm] block text-[7.2pt] font-extrabold uppercase tracking-[0.1em]">

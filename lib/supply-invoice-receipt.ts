@@ -17,6 +17,11 @@ export type SupplyInvoiceReceiptExtra = {
   description?: string | null;
 };
 
+export type SupplyPayMethod = {
+  label: string;
+  value: string;
+};
+
 export type SupplyInvoiceReceiptSnapshot = {
   businessName: string;
   logoUrl?: string | null;
@@ -37,6 +42,8 @@ export type SupplyInvoiceReceiptSnapshot = {
   grandTotal: number;
   /** Settlement promise shown on the slip. */
   paymentTerms: string;
+  /** How Palmart pays this supplier. Our own till is never printed. */
+  payMethods: SupplyPayMethod[];
   /** Delay / disputes contact line. */
   contactNote: string;
   /** Public supplier portal URL (SMS + slip). */
@@ -61,6 +68,12 @@ export type BuildSupplyInvoiceReceiptInput = {
   lines: SupplyInvoiceReceiptLine[];
   extras?: SupplyInvoiceReceiptExtra[];
   portalUrl?: string | null;
+  payoutPhone?: string | null;
+  payoutTillNumber?: string | null;
+  payoutPaybillNumber?: string | null;
+  payoutPaybillAccount?: string | null;
+  paymentMethodPreferred?: string | null;
+  paymentDetails?: string | null;
 };
 
 const CUT_TAIL = new Uint8Array([0x1b, 0x64, 0x08, 0x1d, 0x56, 0x01]);
@@ -148,7 +161,7 @@ export function buildSupplyPaymentTerms(phone: string | null | undefined): {
 } {
   const tel = phone?.trim() || null;
   return {
-    paymentTerms: "Due within 48 hours",
+    paymentTerms: "Usually paid within 48 hours",
     contactNote: tel ? "" : "Contact the branch.",
   };
 }
@@ -211,6 +224,7 @@ export function buildSupplyInvoiceReceiptSnapshot(
     paymentTerms: terms.paymentTerms,
     contactNote: terms.contactNote,
     portalUrl: input.portalUrl?.trim() || null,
+    payMethods: buildSupplierPayMethods(input),
   };
 }
 
@@ -296,15 +310,12 @@ export function buildSupplyInvoiceEscPos(
     ? formatSupplyPortalLabel(snapshot.portalUrl)
     : "";
   const payLines = [
-    snapshot.tillNumber?.trim() ? `Till ${snapshot.tillNumber.trim()}` : "",
-    snapshot.branchPhone?.trim() ? `Tel ${snapshot.branchPhone.trim()}` : "",
-    snapshot.branchEmail?.trim() ?? "",
-    snapshot.branchAddress?.trim() ?? "",
+    ...snapshot.payMethods.map((method) => `${method.label} ${method.value}`),
+    snapshot.payMethods.length === 0 ? "Payment details not on file" : "",
     portal,
     !portal && snapshot.branchWebsite?.trim()
       ? formatSupplyPortalLabel(snapshot.branchWebsite)
       : "",
-    !snapshot.branchPhone?.trim() ? snapshot.contactNote.trim() : "",
   ].filter(Boolean);
   if (payLines.length > 0) {
     rule("-");
@@ -347,14 +358,30 @@ export function formatSupplyInvoiceStamp(iso: string): string {
   }).formatToParts(d);
   const part = (type: Intl.DateTimeFormatPartTypes) =>
     parts.find((p) => p.type === type)?.value ?? "";
+  const hour = part("hour") === "0" || part("hour") === "00" ? "12" : part("hour");
   const period = part("dayPeriod").toUpperCase();
-  return `${part("day")} ${part("month")} ${part("year")} · ${part("hour")}:${part("minute")} ${period}`;
+  return `${part("day")} ${part("month")} ${part("year")} · ${hour}:${part("minute")} ${period}`;
 }
 
+/** "Sat 20 Dec, 12:28 PM" — the usual moment, not a second full timestamp. */
 export function formatSupplyInvoiceDue(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return formatSupplyInvoiceStamp(new Date(d.getTime() + 48 * 60 * 60 * 1000).toISOString());
+  const due = new Date(d.getTime() + 48 * 60 * 60 * 1000);
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Nairobi",
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(due);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? "";
+  const hour = part("hour") === "0" || part("hour") === "00" ? "12" : part("hour");
+  const period = part("dayPeriod").toUpperCase();
+  return `${part("weekday")} ${part("day")} ${part("month")}, ${hour}:${part("minute")} ${period}`;
 }
 
 /** +254113277767 → +254 113 277 767. Other numbers stay as written. */
@@ -364,7 +391,46 @@ export function formatSupplyPhone(raw: string): string {
   if (digits.length === 12 && digits.startsWith("254")) {
     return `+254 ${digits.slice(3, 6)} ${digits.slice(6, 9)} ${digits.slice(9)}`;
   }
+  if (digits.length === 10 && digits.startsWith("0")) {
+    return `${digits.slice(0, 4)} ${digits.slice(4, 7)} ${digits.slice(7)}`;
+  }
   return raw.trim();
+}
+
+/** Destinations saved on the supplier. The shop's own till is not one of them. */
+export function buildSupplierPayMethods(input: {
+  payoutPhone?: string | null;
+  payoutTillNumber?: string | null;
+  payoutPaybillNumber?: string | null;
+  payoutPaybillAccount?: string | null;
+  paymentMethodPreferred?: string | null;
+  paymentDetails?: string | null;
+}): SupplyPayMethod[] {
+  const methods: SupplyPayMethod[] = [];
+  const seen = new Set<string>();
+  const add = (label: string, value: string | null | undefined) => {
+    const trimmed = value?.trim();
+    if (!trimmed) return;
+    const key = `${label}\n${trimmed}`.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    methods.push({ label, value: trimmed });
+  };
+
+  const phone = input.payoutPhone?.trim();
+  if (phone) add("M-Pesa", formatSupplyPhone(phone));
+  add("Till", input.payoutTillNumber);
+  const paybill = input.payoutPaybillNumber?.trim();
+  const account = input.payoutPaybillAccount?.trim();
+  if (paybill) add("Paybill", account ? `${paybill} · ${account}` : paybill);
+
+  const preferred = input.paymentMethodPreferred?.trim();
+  const details = input.paymentDetails?.trim();
+  if (preferred && details && details !== preferred) add(preferred, details);
+  else if (preferred) add("Pay by", preferred);
+  else if (details) add("Pay by", details);
+
+  return methods;
 }
 
 export function splitSupplyAmount(amount: number): { whole: string; decimal: string } {

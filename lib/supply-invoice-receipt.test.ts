@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
   buildSupplyInvoiceEscPos,
   buildSupplyInvoiceReceiptSnapshot,
+  buildSupplierPayMethods,
   buildSupplyPaymentTerms,
   formatSupplyPhone,
   splitSupplyAmount,
@@ -14,12 +15,31 @@ describe("supply invoice display", () => {
     expect(splitSupplyAmount(3985).decimal).toBe(".00");
     expect(formatSupplyPhone("+254113277767")).toBe("+254 113 277 767");
   });
+
+  it("lists the supplier's saved destinations and skips the shop till", () => {
+    const methods = buildSupplierPayMethods({
+      payoutPhone: "0712345678",
+      payoutTillNumber: "888111",
+      payoutPaybillNumber: "400200",
+      payoutPaybillAccount: "BROADWAYS",
+      paymentMethodPreferred: "Bank",
+      paymentDetails: "KCB 123",
+    });
+    expect(methods.map((method) => method.label)).toEqual([
+      "M-Pesa",
+      "Till",
+      "Paybill",
+      "Bank",
+    ]);
+    expect(methods[2]?.value).toBe("400200 · BROADWAYS");
+    expect(methods[3]?.value).toBe("KCB 123");
+  });
 });
 
 describe("buildSupplyPaymentTerms", () => {
   it("states the due window once and leaves the phone to the pay block", () => {
     const terms = buildSupplyPaymentTerms("0712 345 678");
-    expect(terms.paymentTerms).toBe("Due within 48 hours");
+    expect(terms.paymentTerms).toBe("Usually paid within 48 hours");
     expect(terms.contactNote).toBe("");
   });
 
@@ -56,7 +76,7 @@ describe("buildSupplyInvoiceReceiptSnapshot", () => {
     expect(snap.grandTotal).toBe(1350.5);
     expect(snap.currency).toBe("KES");
     expect(snap.extras).toEqual([]);
-    expect(snap.paymentTerms).toBe("Due within 48 hours");
+    expect(snap.paymentTerms).toBe("Usually paid within 48 hours");
     expect(snap.contactNote).toBe("");
     expect(snap.branchPhone).toBe("0700111222");
   });
@@ -117,10 +137,11 @@ describe("buildSupplyInvoiceEscPos", () => {
     expect(text).toContain("1 item, 3 units");
     expect(text).toContain("TOTAL");
     expect(text).toContain("KES 600.00");
-    expect(text).toContain("Due within 48 hours");
+    expect(text).toContain("Usually paid within 48 hours");
     expect(text).toContain("Received in good order.");
     expect(text).toContain("SUG-2");
-    expect(text).toContain("Tel 0700");
+    expect(text).not.toContain("Tel 0700");
+    expect(text).toContain("Payment details not on file");
     expect(text).not.toContain("PAY WITHIN 48 HOURS");
     expect(text).not.toContain("Should there be any delay");
     expect(text).not.toContain("Track & notes");

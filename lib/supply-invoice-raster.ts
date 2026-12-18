@@ -8,7 +8,6 @@ import { rasterToEscPos } from "@/lib/receipt-watermark";
 import {
   formatSupplyInvoiceDue,
   formatSupplyInvoiceStamp,
-  formatSupplyPhone,
   formatSupplyPortalLabel,
   splitSupplyAmount,
   type SupplyInvoiceReceiptSnapshot,
@@ -21,6 +20,93 @@ const ALIGN_LEFT = new Uint8Array([0x1b, 0x61, 0x00]);
 function paperDots(widthMm: number): { px: number; mm: number } {
   if (widthMm <= 58) return { px: 384, mm: 58 };
   return { px: 576, mm: 80 };
+}
+
+/** Same cap as the cashier slip: 70% of the head, 128 dots tall on 80 mm. */
+function cashierLogoSize(
+  logo: HTMLImageElement,
+  widthPx: number,
+): { w: number; h: number } {
+  const maxW = Math.max(64, Math.round((widthPx * 7) / 10));
+  const maxH = Math.max(8, Math.round((128 * widthPx) / 576));
+  const scale = Math.min(maxW / logo.naturalWidth, maxH / logo.naturalHeight);
+  return {
+    w: Math.max(8, Math.round(logo.naturalWidth * scale)),
+    h: Math.max(8, Math.round(logo.naturalHeight * scale)),
+  };
+}
+
+/**
+ * Paint the mark the way the cashier printer does: centred, and a light
+ * logo is inverted so it still lays down ink.
+ */
+function stampCashierLogo(
+  ctx: CanvasRenderingContext2D,
+  logo: HTMLImageElement,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+) {
+  const scratch = document.createElement("canvas");
+  scratch.width = w;
+  scratch.height = h;
+  const scratchCtx = scratch.getContext("2d", { willReadFrequently: true });
+  if (!scratchCtx) {
+    ctx.drawImage(logo, x, y, w, h);
+    return;
+  }
+  scratchCtx.drawImage(logo, 0, 0, w, h);
+  let pixels: ImageData;
+  try {
+    pixels = scratchCtx.getImageData(0, 0, w, h);
+  } catch {
+    ctx.drawImage(logo, x, y, w, h);
+    return;
+  }
+  const data = pixels.data;
+  let dark = 0;
+  let light = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    if ((data[i + 3] ?? 0) < 32) continue;
+    const lum =
+      ((data[i] ?? 0) * 30 + (data[i + 1] ?? 0) * 59 + (data[i + 2] ?? 0) * 11) / 100;
+    if (lum < 140) dark += 1;
+    else light += 1;
+  }
+  const invert = dark * 4 < light && light > 20;
+  for (let i = 0; i < data.length; i += 4) {
+    const alpha = data[i + 3] ?? 0;
+    const lum =
+      ((data[i] ?? 0) * 30 + (data[i + 1] ?? 0) * 59 + (data[i + 2] ?? 0) * 11) / 100;
+    const ink = alpha >= 32 && (invert ? lum >= 140 : lum < 160);
+    const tone = ink ? 0 : 255;
+    data[i] = tone;
+    data[i + 1] = tone;
+    data[i + 2] = tone;
+    data[i + 3] = 255;
+  }
+  scratchCtx.putImageData(pixels, 0, 0);
+  ctx.drawImage(scratch, x, y);
+}
+
+/** Shop mark for the masthead. A failed or slow load prints the name alone. */
+function loadSupplyLogo(url: string): Promise<HTMLImageElement | null> {
+  if (!url || typeof Image === "undefined") return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const el = new Image();
+    el.crossOrigin = "anonymous";
+    const timer = window.setTimeout(() => resolve(null), 2500);
+    const finish = (image: HTMLImageElement | null) => {
+      window.clearTimeout(timer);
+      resolve(image);
+    };
+    el.onload = () => {
+      finish(el.naturalWidth > 0 && el.naturalHeight > 0 ? el : null);
+    };
+    el.onerror = () => finish(null);
+    el.src = url;
+  });
 }
 
 function qtyLabel(quantity: number): string {
@@ -62,6 +148,7 @@ function paintSupplyInvoice(
   snapshot: SupplyInvoiceReceiptSnapshot,
   widthPx: number,
   paperMm: number,
+  logo: HTMLImageElement | null,
 ): { width: number; height: number; pixels: Uint8Array } | null {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -116,8 +203,15 @@ function paintSupplyInvoice(
     };
 
     let y = pad;
+    if (logo && logo.naturalWidth > 0 && logo.naturalHeight > 0) {
+      const mark = cashierLogoSize(logo, widthPx);
+      if (draw) {
+        stampCashierLogo(ctx, logo, (widthPx - mark.w) / 2, y, mark.w, mark.h);
+      }
+      y += mark.h + mm(1.6);
+    }
 
-    let wordSize = pt(20);
+    let wordSize = pt(16);
     ctx.font = face(900, wordSize, true);
     while (wordSize > pt(13) && ctx.measureText(snapshot.businessName).width > inner) {
       wordSize -= 1;
@@ -142,9 +236,9 @@ function paintSupplyInvoice(
     y += mm(2.6);
     ink("AMOUNT DUE", pad, y, face(800, pt(8.5)));
     y += pt(11);
-    const big = pt(amount.whole.length > 5 ? 36 : 46);
-    const curTop = y + big * 0.55;
-    const curWidth = ink(snapshot.currency, pad, curTop, face(800, pt(15)));
+    const big = pt(amount.whole.length > 5 ? 28 : 32);
+    const curTop = y + big * 0.48;
+    const curWidth = ink(snapshot.currency, pad, curTop, face(800, pt(12)));
     ink(amount.whole, pad + curWidth + mm(2), y, face(900, big, true));
     ctx.font = face(900, big, true);
     const wholeWidth = ctx.measureText(amount.whole).width;
@@ -152,14 +246,14 @@ function paintSupplyInvoice(
       amount.decimal,
       pad + curWidth + mm(2) + wholeWidth,
       y + big * 0.52,
-      face(800, pt(22), true),
+      face(800, pt(16), true),
     );
     y += big * 0.86 + mm(1.8);
-    ink("Pay within 48 hours.", pad, y, face(800, pt(8.8)));
+    ink("Usually paid within 48 hours.", pad, y, face(800, pt(8.8)));
     y += pt(11);
     const due = formatSupplyInvoiceDue(snapshot.receivedAt);
     if (due) {
-      ink(`Due ${due}`, pad, y, face(700, pt(8.8)));
+      ink(`By ${due}`, pad, y, face(700, pt(8.8)));
       y += pt(11);
     }
     y += mm(1.2);
@@ -193,17 +287,16 @@ function paintSupplyInvoice(
     }
 
     y += mm(2);
-    ink("Received", pad, y, face(800, pt(18), true));
     if (sharedPrice != null) {
       ink(
         `KES ${sharedPrice.toFixed(2)} each`,
         pad + inner,
-        y + pt(6),
+        y,
         face(700, pt(8)),
         "right",
       );
+      y += pt(12);
     }
-    y += pt(20);
 
     const totalCol = mm(22);
     const qtyCol = mm(14);
@@ -246,19 +339,16 @@ function paintSupplyInvoice(
         ink(nameLine, pad, top + nameIndex * pt(12.2), face(700, pt(11)));
         textBottom = top + nameIndex * pt(12.2) + pt(12);
       });
-      if (row.sku) {
-        ink(row.sku, pad, textBottom, face(600, pt(7), true));
+      const meta = [row.sku, row.each].filter(Boolean).join(" · ");
+      if (meta) {
+        ink(meta, pad, textBottom, face(600, pt(7), true));
         textBottom += pt(9);
       }
-      if (row.each) {
-        ink(row.each, pad, textBottom, face(600, pt(7), true));
-        textBottom += pt(9);
-      }
-      const numTop = top + Math.max(0, (textBottom - top - pt(16)) / 2);
+      const numTop = top + Math.max(0, (textBottom - top - pt(13)) / 2);
       if (row.qty) {
-        ink(row.qty, pad + inner - totalCol - mm(2), numTop, face(800, pt(16), true), "right");
+        ink(row.qty, pad + inner - totalCol - mm(2), numTop, face(800, pt(13), true), "right");
       }
-      ink(row.total, pad + inner, numTop + pt(1), face(800, pt(15), true), "right");
+      ink(row.total, pad + inner, numTop + pt(0.5), face(800, pt(12.5), true), "right");
       y = Math.max(textBottom, numTop + pt(18)) + mm(1);
       rule(y, index === rows.length - 1 ? mm(0.5) : mm(0.2));
       y += index === rows.length - 1 ? mm(0.5) : mm(0.2);
@@ -267,26 +357,25 @@ function paintSupplyInvoice(
     y += mm(3);
     rule(y, mm(0.7));
     y += mm(3);
-    ink("Goods received in good order.", pad, y, face(700, pt(8.8)));
+    ink("Received in good order.", pad, y, face(700, pt(8.8)));
     y += pt(12);
 
-    if (snapshot.tillNumber?.trim()) {
-      y += mm(1.4);
-      ink("PAY TO TILL", pad, y, face(800, pt(7.2)));
-      y += pt(10);
-      ink(snapshot.tillNumber.trim(), pad, y, face(800, pt(14), true));
-      y += pt(16);
-    }
-    if (snapshot.branchPhone?.trim()) {
-      y += mm(1.2);
-      ink("PAYMENT QUERIES OR DELAYS", pad, y, face(800, pt(7.2)));
-      y += pt(10);
-      ink(formatSupplyPhone(snapshot.branchPhone), pad, y, face(800, pt(16), true));
-      y += pt(18);
-    } else if (snapshot.contactNote.trim()) {
-      y += mm(1.2);
-      ink(snapshot.contactNote.trim(), pad, y, face(700, pt(8.8)));
+    y += mm(1.6);
+    ink("SEND PAYMENT", pad, y, face(800, pt(7.2)));
+    y += pt(11);
+    if (snapshot.payMethods.length === 0) {
+      ink("Payment details not on file.", pad, y, face(700, pt(8.8)));
       y += pt(12);
+    }
+    for (const method of snapshot.payMethods) {
+      y += mm(1.2);
+      ink(method.label.toUpperCase(), pad, y, face(800, pt(7.2)));
+      y += pt(9.5);
+      ctx.font = face(800, pt(13), true);
+      for (const line of wrapText(ctx, method.value, inner)) {
+        ink(line, pad, y, face(800, pt(13), true));
+        y += pt(15);
+      }
     }
     if (portal) {
       y += mm(1.2);
@@ -326,13 +415,14 @@ function paintSupplyInvoice(
 }
 
 /** Null when this runtime cannot draw (tests, the server). */
-export function buildSupplyInvoiceRasterEscPos(
+export async function buildSupplyInvoiceRasterEscPos(
   snapshot: SupplyInvoiceReceiptSnapshot,
   widthMm = 80,
-): Uint8Array | null {
+): Promise<Uint8Array | null> {
   if (typeof document === "undefined") return null;
   const paper = paperDots(widthMm);
-  const picture = paintSupplyInvoice(snapshot, paper.px, paper.mm);
+  const logo = await loadSupplyLogo(snapshot.logoUrl?.trim() || "");
+  const picture = paintSupplyInvoice(snapshot, paper.px, paper.mm, logo);
   if (!picture) return null;
   const raster = rasterToEscPos(picture.pixels, picture.width, picture.height);
   const tail = new Uint8Array([0x0a, 0x0a]);

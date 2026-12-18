@@ -652,13 +652,13 @@ export async function printGroceryInvoiceReceipt(
 }
 
 /** Designed raster when the browser can draw it; plain text otherwise. */
-function supplyInvoiceBytes(
+async function supplyInvoiceBytes(
   snapshot: SupplyInvoiceReceiptSnapshot,
   widthMm: number,
-): Uint8Array {
+): Promise<Uint8Array> {
   try {
     return (
-      buildSupplyInvoiceRasterEscPos(snapshot, widthMm) ??
+      (await buildSupplyInvoiceRasterEscPos(snapshot, widthMm)) ??
       buildSupplyInvoiceEscPos(snapshot, widthMm)
     );
   } catch {
@@ -689,7 +689,7 @@ export async function printSupplyInvoiceReceipt(
       return false;
     }
     try {
-      const raw = supplyInvoiceBytes(snapshot, widthMm);
+      const raw = await supplyInvoiceBytes(snapshot, widthMm);
       await printEscPosOnDesktop(raw);
       if (!quiet) toast.success("Supply invoice sent to printer.");
       return true;
@@ -727,7 +727,7 @@ export async function printSupplyInvoiceReceipt(
   }
 
   try {
-    const raw = supplyInvoiceBytes(snapshot, widthMm);
+    const raw = await supplyInvoiceBytes(snapshot, widthMm);
     const escpos = new Blob([new Uint8Array(raw)], {
       type: "application/octet-stream",
     });
