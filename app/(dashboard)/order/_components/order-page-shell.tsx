@@ -33,6 +33,7 @@ export function OrderPageShell() {
         initialRoundTo10={sp.get("r") === "10"}
         initialEditPoId={sp.get("edit")}
         initialReorderPoId={sp.get("reorder")}
+        initialSlipOpen={sp.get("slip") === "1"}
       />
     </>
   );

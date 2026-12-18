@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
+  Camera,
   ChevronRight,
   Copy,
   FileText,
@@ -787,12 +788,25 @@ export function PurchaseOrdersWorkspace() {
         >
           Purchase orders
         </h1>
-        <Link
-          href={APP_ROUTES.orderHistory}
-          className="text-[13px] font-semibold text-[var(--pos-primary,#1D4B3B)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#1D4B3B)] focus-visible:ring-offset-2"
-        >
-          History
-        </Link>
+        <div className="flex items-center gap-3">
+          {canWrite && hasSupplier ? (
+            <Link
+              href={`${APP_ROUTES.orderNew}?slip=1${
+                selectedSupplierId ? `&sid=${encodeURIComponent(selectedSupplierId)}` : ""
+              }`}
+              className="inline-flex min-h-10 items-center gap-1.5 rounded-[2px] border border-[var(--pos-primary,#1D4B3B)] bg-white px-3 text-[13px] font-semibold text-[var(--pos-primary,#1D4B3B)] transition hover:bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_7%,white)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#1D4B3B)] focus-visible:ring-offset-2"
+            >
+              <Camera className="size-4" aria-hidden />
+              Order from a slip
+            </Link>
+          ) : null}
+          <Link
+            href={APP_ROUTES.orderHistory}
+            className="text-[13px] font-semibold text-[var(--pos-primary,#1D4B3B)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#1D4B3B)] focus-visible:ring-offset-2"
+          >
+            History
+          </Link>
+        </div>
       </header>
 
       {!loading && !loadFailed ? (

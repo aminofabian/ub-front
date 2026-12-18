@@ -12293,6 +12293,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ai/purchase-order-slips/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["readPurchaseOrderSlip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/sync/conflicts/{conflictId}/resolve/server-wins": {
         parameters: {
             query?: never;
@@ -39092,6 +39108,26 @@ export interface components {
             lineCount?: number;
             activities?: components["schemas"]["SupplierOrderActivityResponse"][];
         };
+        ReadPurchaseOrderSlipRequest: {
+            imageBase64: string;
+            mimeType: string;
+        };
+        PurchaseOrderSlipReadResponse: {
+            lines?: components["schemas"]["PurchaseOrderSlipLine"][];
+            handwrittenTotal?: number;
+            provider?: string;
+            model?: string;
+        };
+        PurchaseOrderSlipLine: {
+            rawText?: string;
+            writtenName?: string;
+            quantity?: number;
+            unit?: string;
+            lineTotal?: number;
+            /** Format: double */
+            confidence?: number;
+            note?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -61243,6 +61279,30 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["BrandingAppIconGenerateResponse"];
+                };
+            };
+        };
+    };
+    readPurchaseOrderSlip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadPurchaseOrderSlipRequest"];
+            };
+        };
+        responses: {
+            /** @description Written rows transcribed from the photo. No purchase order is created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PurchaseOrderSlipReadResponse"];
                 };
             };
         };

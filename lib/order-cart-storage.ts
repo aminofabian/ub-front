@@ -22,6 +22,9 @@ export type OrderCartPackMeta = Record<string, OrderCartPackSelection>;
 /** Buyer-adjusted price for one cart line (unit or pack, matching the qty unit). */
 export type OrderCartPriceMeta = Record<string, number>;
 
+/** Authoritative line totals after a handwritten-list reconciliation or cash snap. */
+export type OrderCartTotalMeta = Record<string, number>;
+
 export type OrderCartPersisted = {
   v: 1;
   updatedAt: number;
@@ -33,6 +36,8 @@ export type OrderCartPersisted = {
   packsBySupplier?: Record<string, OrderCartPackMeta>;
   /** Optional unit/pack price overrides keyed like cartsBySupplier. */
   pricesBySupplier?: Record<string, OrderCartPriceMeta>;
+  /** Optional authoritative line totals keyed like cartsBySupplier. */
+  totalsBySupplier?: Record<string, OrderCartTotalMeta>;
 };
 
 function storageKey(businessId: string, branchId: string): string {
@@ -108,7 +113,7 @@ function sanitizePackMeta(
   return next;
 }
 
-function sanitizePriceMeta(
+function sanitizeMoneyMeta(
   prices: OrderCartPriceMeta | undefined | null,
 ): OrderCartPriceMeta {
   if (!prices || typeof prices !== "object") return {};
@@ -149,7 +154,13 @@ export function readOrderCartDraft(
     pricesBySupplier: Object.fromEntries(
       Object.entries(draft.pricesBySupplier ?? {}).map(([supplierId, prices]) => [
         supplierId,
-        sanitizePriceMeta(prices),
+        sanitizeMoneyMeta(prices),
+      ]),
+    ),
+    totalsBySupplier: Object.fromEntries(
+      Object.entries(draft.totalsBySupplier ?? {}).map(([supplierId, totals]) => [
+        supplierId,
+        sanitizeMoneyMeta(totals),
       ]),
     ),
   };
@@ -162,6 +173,7 @@ export function writeOrderCartDraft(input: {
   cartsBySupplier: Record<string, OrderCartQty>;
   packsBySupplier?: Record<string, OrderCartPackMeta>;
   pricesBySupplier?: Record<string, OrderCartPriceMeta>;
+  totalsBySupplier?: Record<string, OrderCartTotalMeta>;
 }): void {
   const businessId = input.businessId.trim();
   if (!businessId) return;
@@ -191,13 +203,25 @@ export function writeOrderCartDraft(input: {
     input.pricesBySupplier ?? {},
   )) {
     if (!cartsBySupplier[supplierId]) continue;
-    const clean = sanitizePriceMeta(prices);
+    const clean = sanitizeMoneyMeta(prices);
     const pruned: OrderCartPriceMeta = {};
     for (const [itemId, price] of Object.entries(clean)) {
       if (cartsBySupplier[supplierId][itemId] != null) pruned[itemId] = price;
     }
     if (Object.keys(pruned).length === 0) continue;
     pricesBySupplier[supplierId] = pruned;
+  }
+  const totalsBySupplier: Record<string, OrderCartTotalMeta> = {};
+  for (const [supplierId, totals] of Object.entries(
+    input.totalsBySupplier ?? {},
+  )) {
+    if (!cartsBySupplier[supplierId]) continue;
+    const clean = sanitizeMoneyMeta(totals);
+    const pruned: OrderCartPriceMeta = {};
+    for (const [itemId, total] of Object.entries(clean)) {
+      if (cartsBySupplier[supplierId][itemId] != null) pruned[itemId] = total;
+    }
+    if (Object.keys(pruned).length > 0) totalsBySupplier[supplierId] = pruned;
   }
   writeJson(storageKey(businessId, branchId), {
     v: 1,
@@ -210,6 +234,8 @@ export function writeOrderCartDraft(input: {
       Object.keys(packsBySupplier).length > 0 ? packsBySupplier : undefined,
     pricesBySupplier:
       Object.keys(pricesBySupplier).length > 0 ? pricesBySupplier : undefined,
+    totalsBySupplier:
+      Object.keys(totalsBySupplier).length > 0 ? totalsBySupplier : undefined,
   });
 }
 
@@ -226,6 +252,8 @@ export function clearOrderCartForSupplier(input: {
   delete packsBySupplier[input.supplierId];
   const pricesBySupplier = { ...(draft.pricesBySupplier ?? {}) };
   delete pricesBySupplier[input.supplierId];
+  const totalsBySupplier = { ...(draft.totalsBySupplier ?? {}) };
+  delete totalsBySupplier[input.supplierId];
   writeOrderCartDraft({
     businessId: input.businessId,
     branchId: input.branchId,
@@ -233,5 +261,6 @@ export function clearOrderCartForSupplier(input: {
     cartsBySupplier,
     packsBySupplier,
     pricesBySupplier,
+    totalsBySupplier,
   });
 }

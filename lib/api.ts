@@ -1625,6 +1625,37 @@ export async function fetchAiStatus(): Promise<AiStatusRecord | null> {
   }
 }
 
+/**
+ * Transcribe a photographed handwritten purchase list. This only returns
+ * written rows; the order page matches them to its supplier catalogue and no
+ * purchase order is created here.
+ */
+export async function readPurchaseOrderSlip(body: {
+  imageBase64: string;
+  mimeType: string;
+}): Promise<{
+  lines: {
+    rawText: string;
+    writtenName: string;
+    quantity: number | null;
+    unit?: string | null;
+    lineTotal?: number | null;
+    confidence?: number | null;
+    note?: string | null;
+  }[];
+  handwrittenTotal?: number | null;
+  provider?: string | null;
+  model?: string | null;
+}> {
+  return request("/api/v1/ai/purchase-order-slips/read", {
+    method: "POST",
+    requiresAuth: true,
+    toast: false,
+    timeoutMs: 180_000,
+    body,
+  });
+}
+
 export type StocktakePatchPayload = {
   showSystemStockToStockManager?: boolean;
   dailyAuditSampleSize?: number;

@@ -8,7 +8,7 @@ import { APP_ROUTES } from "@/lib/config";
 import { PurchaseOrdersWorkspace } from "./purchase-orders-workspace";
 
 /** Query keys that belong to the order builder; old `/order?…` links keep working. */
-const BUILDER_KEYS = ["ticket", "o", "sid", "msid", "r", "edit", "reorder"];
+const BUILDER_KEYS = ["ticket", "o", "sid", "msid", "r", "edit", "reorder", "slip"];
 
 export function PurchaseOrdersPageClient() {
   const router = useRouter();

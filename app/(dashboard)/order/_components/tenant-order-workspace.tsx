@@ -85,6 +85,7 @@ import {
   type OrderCartPackSelection,
   type OrderCartPriceMeta,
   type OrderCartQty,
+  type OrderCartTotalMeta,
 } from "@/lib/order-cart-storage";
 import {
   encodeTenantCartTicket,
@@ -109,6 +110,10 @@ import { OrderPastOrdersDrawer } from "./order-past-orders-drawer";
 import { OrderProductLedger } from "./order-product-ledger";
 import { OrderProductShelf } from "./order-product-shelf";
 import { OrderQtyField } from "./order-qty-field";
+import {
+  OrderSlipImportDialog,
+  type SlipApplyResult,
+} from "./order-slip-import-dialog";
 import { OrderTemplatePicker } from "./order-template-picker";
 import { type OrderParentOption } from "./order-parent-floater";
 import {
@@ -404,6 +409,7 @@ export function TenantOrderWorkspace({
   initialRoundTo10 = false,
   initialEditPoId = null,
   initialReorderPoId = null,
+  initialSlipOpen = false,
   embedded = false,
   onOpenConfirm,
 }: {
@@ -416,6 +422,8 @@ export function TenantOrderWorkspace({
   initialEditPoId?: string | null;
   /** Past purchase order to copy into a new one. */
   initialReorderPoId?: string | null;
+  /** Open the handwritten-slip reader straight away (the `/order?slip=1` shortcut). */
+  initialSlipOpen?: boolean;
   /** Fill parent (e.g. till / grocery drawer) instead of page viewport height. */
   embedded?: boolean;
   /** When set, Confirm opens this callback instead of navigating to receive. */
@@ -529,6 +537,7 @@ export function TenantOrderWorkspace({
   const [roundMode, setRoundMode] = useState<OrderRoundMode>("exact");
   const [importOpen, setImportOpen] = useState(false);
   const [importText, setImportText] = useState("");
+  const [slipImportOpen, setSlipImportOpen] = useState(Boolean(initialSlipOpen));
   const [linkProductsOpen, setLinkProductsOpen] = useState(false);
   const [linkCatalogQuery, setLinkCatalogQuery] = useState("");
   const [createProductOpen, setCreateProductOpen] = useState(false);
@@ -536,6 +545,7 @@ export function TenantOrderWorkspace({
   const cartsBySupplierRef = useRef<Record<string, CartQty>>({});
   const packsBySupplierRef = useRef<Record<string, OrderCartPackMeta>>({});
   const pricesBySupplierRef = useRef<Record<string, OrderCartPriceMeta>>({});
+  const totalsBySupplierRef = useRef<Record<string, OrderCartTotalMeta>>({});
   const supplierIdRef = useRef<string | null>(null);
   const ticketAppliedRef = useRef(false);
   const pendingTicketRef = useRef(parseOrderTicket(initialTicket));
@@ -554,17 +564,20 @@ export function TenantOrderWorkspace({
     nextCart: CartQty,
     nextPacks: OrderCartPackMeta,
     nextPrices: OrderCartPriceMeta,
+    nextTotals: OrderCartTotalMeta,
   ) => {
     if (!businessId) return;
     const maps = { ...cartsBySupplierRef.current };
     const packMaps = { ...packsBySupplierRef.current };
     const priceMaps = { ...pricesBySupplierRef.current };
+    const totalMaps = { ...totalsBySupplierRef.current };
     if (selectedSupplierId) {
       const clean = { ...nextCart };
       if (Object.keys(clean).length === 0) {
         delete maps[selectedSupplierId];
         delete packMaps[selectedSupplierId];
         delete priceMaps[selectedSupplierId];
+        delete totalMaps[selectedSupplierId];
       } else {
         maps[selectedSupplierId] = clean;
         const pruned: OrderCartPackMeta = {};
@@ -583,11 +596,23 @@ export function TenantOrderWorkspace({
         } else {
           priceMaps[selectedSupplierId] = prunedPrices;
         }
+        const prunedTotals: OrderCartTotalMeta = {};
+        for (const [itemId, total] of Object.entries(nextTotals)) {
+          if (clean[itemId] != null && Number.isFinite(total)) {
+            prunedTotals[itemId] = total;
+          }
+        }
+        if (Object.keys(prunedTotals).length === 0) {
+          delete totalMaps[selectedSupplierId];
+        } else {
+          totalMaps[selectedSupplierId] = prunedTotals;
+        }
       }
     }
     cartsBySupplierRef.current = maps;
     packsBySupplierRef.current = packMaps;
     pricesBySupplierRef.current = priceMaps;
+    totalsBySupplierRef.current = totalMaps;
     writeOrderCartDraft({
       businessId,
       branchId,
@@ -595,6 +620,7 @@ export function TenantOrderWorkspace({
       cartsBySupplier: maps,
       packsBySupplier: packMaps,
       pricesBySupplier: priceMaps,
+      totalsBySupplier: totalMaps,
     });
   };
 
@@ -619,6 +645,7 @@ export function TenantOrderWorkspace({
       cartsBySupplierRef.current = draft.cartsBySupplier;
       packsBySupplierRef.current = draft.packsBySupplier ?? {};
       pricesBySupplierRef.current = draft.pricesBySupplier ?? {};
+      totalsBySupplierRef.current = draft.totalsBySupplier ?? {};
       const preferred =
         initialSupplierId?.trim() || draft.selectedSupplierId || null;
       if (preferred) {
@@ -628,12 +655,14 @@ export function TenantOrderWorkspace({
           setCart({});
           setPackByItemId({});
           setPriceByItemId({});
+          setTotalOverrideByItemId({});
           setLineOrder([]);
         } else {
           const nextCart = draft.cartsBySupplier[preferred] ?? {};
           setCart(nextCart);
           setPackByItemId(draft.packsBySupplier?.[preferred] ?? {});
           setPriceByItemId(draft.pricesBySupplier?.[preferred] ?? {});
+          setTotalOverrideByItemId(draft.totalsBySupplier?.[preferred] ?? {});
           setLineOrder(cartItemIds(nextCart));
         }
       }
@@ -641,10 +670,12 @@ export function TenantOrderWorkspace({
       cartsBySupplierRef.current = {};
       packsBySupplierRef.current = {};
       pricesBySupplierRef.current = {};
+      totalsBySupplierRef.current = {};
       if (!initialSupplierId?.trim()) {
         setCart({});
         setPackByItemId({});
         setPriceByItemId({});
+        setTotalOverrideByItemId({});
       }
     }
     setHydrated(true);
@@ -802,7 +833,7 @@ export function TenantOrderWorkspace({
     setCart(cartsBySupplierRef.current[supplierId] ?? {});
     setPackByItemId(packsBySupplierRef.current[supplierId] ?? {});
     setPriceByItemId(pricesBySupplierRef.current[supplierId] ?? {});
-    setTotalOverrideByItemId({});
+    setTotalOverrideByItemId(totalsBySupplierRef.current[supplierId] ?? {});
     setPriceDraftByItemId({});
     setTotalDraftByItemId({});
     setLineOrder(cartItemIds(cartsBySupplierRef.current[supplierId] ?? {}));
@@ -904,8 +935,14 @@ export function TenantOrderWorkspace({
 
   useEffect(() => {
     if (!hydrated || !businessId) return;
-    persistDraft(supplierId, cart, packByItemId, priceByItemId);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- persist cart/supplier/packs/prices only
+    persistDraft(
+      supplierId,
+      cart,
+      packByItemId,
+      priceByItemId,
+      totalOverrideByItemId,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- persist cart/supplier/packs/prices/totals only
   }, [
     hydrated,
     businessId,
@@ -914,6 +951,7 @@ export function TenantOrderWorkspace({
     cart,
     packByItemId,
     priceByItemId,
+    totalOverrideByItemId,
   ]);
 
   const selectSupplier = (nextId: string) => {
@@ -928,6 +966,10 @@ export function TenantOrderWorkspace({
         [prev]: priceByItemId,
       };
       pricesBySupplierRef.current = priceMaps;
+      totalsBySupplierRef.current = {
+        ...totalsBySupplierRef.current,
+        [prev]: totalOverrideByItemId,
+      };
     }
     setSupplierId(nextId);
   };
@@ -1246,6 +1288,30 @@ export function TenantOrderWorkspace({
       `Imported ${result.matched} line${result.matched === 1 ? "" : "s"}${
         result.missed.length ? ` · ${result.missed.length} skipped` : ""
       }`,
+    );
+  };
+
+  const applySlipReview = (result: SlipApplyResult) => {
+    setCart(result.cart);
+    setLineOrder(result.lineOrder);
+    setPackByItemId({});
+    setPriceByItemId(result.prices);
+    setPriceDraftByItemId({});
+    setTotalDraftByItemId({});
+    setTotalOverrideByItemId(result.totalOverrides);
+    setRoundMode("exact");
+    setSlipImportOpen(false);
+    setPlacedOrder(null);
+    setMobileOrderOpen(true);
+    const count = result.lineOrder.length;
+    toast.success(
+      `Loaded ${count} line${count === 1 ? "" : "s"} from the slip · ${formatMoney(
+        result.summary.appliedTotal,
+        currency,
+      )}`,
+      {
+        description: "Check the order slip, then send when ready.",
+      },
     );
   };
 
@@ -2276,8 +2342,8 @@ export function TenantOrderWorkspace({
               <Check className="size-4" strokeWidth={2.5} aria-hidden />
             </span>
             {placedOrder.draft
-              ? `Draft ${placedOrder.poNumber} saved`
-              : `Order ${placedOrder.poNumber} sent`}
+              ? `Draft ${placedOrder.poNumber} saved · ${formatMoney(placedOrder.total, currency)}`
+              : `Order ${placedOrder.poNumber} sent · ${formatMoney(placedOrder.total, currency)}`}
           </p>
           <p className="mt-1 text-[12px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)]">
             {placedOrder.draft
@@ -2317,6 +2383,19 @@ export function TenantOrderWorkspace({
               Done
             </button>
           )}
+          <button
+            type="button"
+            onClick={() =>
+              void copyText(
+                `${placedOrder.draft ? "Draft" : "Order"} ${placedOrder.poNumber} · ${placedOrder.supplierName} · ${formatMoney(placedOrder.total, currency)}`,
+                "Order summary",
+              )
+            }
+            className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-1.5 rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-2 text-[12px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_72%,transparent)]"
+          >
+            <Copy className="size-3.5" aria-hidden />
+            Copy summary
+          </button>
           {canDeposit && !placedOrder.draft ? (
             <div className="mt-3 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] pt-2.5">
               <p className="text-[11px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
@@ -2896,6 +2975,20 @@ export function TenantOrderWorkspace({
             >
               {activeSupplierLabel ?? "Select a supplier"}
             </p>
+            <button
+              type="button"
+              disabled={!activeSupplier || links.length === 0}
+              onClick={() => setSlipImportOpen(true)}
+              title={
+                !activeSupplier || links.length === 0
+                  ? "Pick a supplier with a catalogue first"
+                  : "Read a handwritten order slip into this supplier’s order"
+              }
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[2px] border border-[var(--pos-primary,#1D4B3B)] bg-white px-2.5 text-[12px] font-semibold text-[var(--pos-primary,#1D4B3B)] transition hover:bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_7%,white)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <Camera className="size-3.5" aria-hidden />
+              From slip
+            </button>
             <OrderTemplatePicker
               value={orderTemplate}
               onChange={setOrderTemplate}
@@ -3303,6 +3396,18 @@ export function TenantOrderWorkspace({
               </button>
             </div>
             <div className="grid gap-1.5">
+              <button
+                type="button"
+                disabled={!activeSupplier || links.length === 0}
+                onClick={() => {
+                  setToolsOpen(false);
+                  setSlipImportOpen(true);
+                }}
+                className="flex min-h-12 items-center gap-3 rounded-2xl bg-[var(--pos-primary,#1D4B3B)] px-3.5 text-left text-[15px] font-semibold text-white active:scale-[0.99] disabled:opacity-45"
+              >
+                <Camera className="size-4" aria-hidden />
+                Order from a slip
+              </button>
               {onOpenConfirm ? (
                 <button
                   type="button"
@@ -3683,6 +3788,25 @@ export function TenantOrderWorkspace({
               toast.message("Products linked — tap them to add to your order");
             });
           }}
+        />
+      ) : null}
+
+      {slipImportOpen &&
+      supplierId &&
+      activeSupplier &&
+      !loadingLinks &&
+      linksSupplierId === supplierId &&
+      links.length > 0 ? (
+        <OrderSlipImportDialog
+          businessId={businessId}
+          branchId={branchId}
+          supplierId={supplierId}
+          supplierName={activeSupplierLabel ?? activeSupplier.name}
+          links={links}
+          currency={currency}
+          hasExistingCart={cartLines.length > 0}
+          onApply={applySlipReview}
+          onClose={() => setSlipImportOpen(false)}
         />
       ) : null}
 
