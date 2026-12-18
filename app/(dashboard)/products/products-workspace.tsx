@@ -927,12 +927,6 @@ export function ProductsWorkspace() {
                                   );
                                   return;
                                 }
-                                if (ids.length > 500) {
-                                  catalog.setMessage(
-                                    "Select at most 500 products at a time to sync stock costs.",
-                                  );
-                                  return;
-                                }
                                 setSyncStockCostIds(ids);
                                 setSyncStockCostOpen(true);
                               })
@@ -1245,15 +1239,16 @@ export function ProductsWorkspace() {
         branches={branches}
         defaultBranchId={branchId}
         currencyCode={business?.currency?.trim() || ""}
-        onSynced={(result) => {
+        onSynced={(result, notice) => {
           catalog.clearRowSelection();
           void catalog.refreshFullCatalog();
           catalog.setMessage(
-            result.itemsRecosted > 0
-              ? `Synced stock costs for ${result.itemsRecosted.toLocaleString()} ${
-                  result.itemsRecosted === 1 ? "product" : "products"
-                }.`
-              : "No stock costs needed syncing.",
+            notice ??
+              (result.itemsRecosted > 0
+                ? `Synced stock costs for ${result.itemsRecosted.toLocaleString()} ${
+                    result.itemsRecosted === 1 ? "product" : "products"
+                  }.`
+                : "No stock costs needed syncing."),
           );
         }}
       />

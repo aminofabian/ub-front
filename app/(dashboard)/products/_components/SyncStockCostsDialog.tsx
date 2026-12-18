@@ -21,6 +21,11 @@ import {
   type BranchRecord,
   type StockCostSyncRecord,
 } from "@/lib/api";
+import {
+  chunkItemIds,
+  mergeStockCostSyncRecords,
+  STOCK_COST_SYNC_BATCH_SIZE,
+} from "./stock-cost-sync-batches";
 
 type Props = {
   open: boolean;
@@ -29,7 +34,7 @@ type Props = {
   branches: BranchRecord[];
   defaultBranchId?: string | null;
   currencyCode: string;
-  onSynced: (result: StockCostSyncRecord) => void;
+  onSynced: (result: StockCostSyncRecord, notice?: string) => void;
 };
 
 function count(n: number, one: string, many = `${one}s`): string {
@@ -60,7 +65,9 @@ export function SyncStockCostsDialog({
   const [result, setResult] = useState<StockCostSyncRecord | null>(null);
   const [loading, setLoading] = useState(false);
   const [applying, setApplying] = useState(false);
+  const [batchProgress, setBatchProgress] = useState("");
   const [error, setError] = useState("");
+  const chunks = useMemo(() => chunkItemIds(itemIds), [itemIds]);
 
   useEffect(() => {
     if (!open) return;
@@ -72,6 +79,7 @@ export function SyncStockCostsDialog({
     );
     setPreview(null);
     setResult(null);
+    setBatchProgress("");
     setError("");
   }, [open, activeBranches, defaultBranchId]);
 
@@ -81,36 +89,79 @@ export function SyncStockCostsDialog({
     setLoading(true);
     setError("");
     setPreview(null);
-    previewStockCostSync({ itemIds, branchId: branchId || null })
-      .then((next) => {
-        if (!cancelled) setPreview(next);
-      })
-      .catch((nextError) => {
+    setBatchProgress("");
+    const branch = branchId || null;
+    void (async () => {
+      const parts: StockCostSyncRecord[] = [];
+      try {
+        if (chunks.length === 0) {
+          if (!cancelled) setError("Select at least one product.");
+          return;
+        }
+        for (let index = 0; index < chunks.length; index += 1) {
+          if (cancelled) return;
+          if (chunks.length > 1) {
+            setBatchProgress(
+              `Checking batch ${index + 1} of ${chunks.length}…`,
+            );
+          }
+          parts.push(
+            await previewStockCostSync({
+              itemIds: chunks[index] ?? [],
+              branchId: branch,
+            }),
+          );
+        }
+        if (!cancelled) setPreview(mergeStockCostSyncRecords(parts));
+      } catch (nextError) {
         if (!cancelled) setError(messageOf(nextError));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+          setBatchProgress("");
+        }
+      }
+    })();
     return () => {
       cancelled = true;
     };
-  }, [branchId, itemIds, open, result]);
+  }, [branchId, chunks, open, result]);
 
   const onApply = async () => {
     if (!preview || preview.itemsRecosted === 0 || applying) return;
     setApplying(true);
     setError("");
+    setBatchProgress("");
+    const branch = branchId || null;
+    const applied: StockCostSyncRecord[] = [];
     try {
-      const next = await syncStockCosts({
-        itemIds,
-        branchId: branchId || null,
-      });
+      for (let index = 0; index < chunks.length; index += 1) {
+        if (chunks.length > 1) {
+          setBatchProgress(`Syncing batch ${index + 1} of ${chunks.length}…`);
+        }
+        applied.push(
+          await syncStockCosts({
+            itemIds: chunks[index] ?? [],
+            branchId: branch,
+          }),
+        );
+      }
+      const next = mergeStockCostSyncRecords(applied);
       setResult(next);
       onSynced(next);
     } catch (nextError) {
-      setError(messageOf(nextError));
+      if (applied.length > 0) {
+        const partial = mergeStockCostSyncRecords(applied);
+        setResult(partial);
+        const notice = `Synced ${count(partial.itemsRecosted, "product")}. The rest could not be synced: ${messageOf(nextError)}`;
+        setError(notice);
+        onSynced(partial, notice);
+      } else {
+        setError(messageOf(nextError));
+      }
     } finally {
       setApplying(false);
+      setBatchProgress("");
     }
   };
 
@@ -160,6 +211,9 @@ export function SyncStockCostsDialog({
           <DialogDescription>
             Set the cost of stock you already hold to each product&apos;s
             current buying price.
+            {chunks.length > 1
+              ? ` Larger selections are updated ${STOCK_COST_SYNC_BATCH_SIZE.toLocaleString()} products at a time.`
+              : ""}
           </DialogDescription>
         </DialogHeader>
 
@@ -190,6 +244,11 @@ export function SyncStockCostsDialog({
                   </span>
                   .
                 </p>
+                {error ? (
+                  <p role="alert" className="mt-2 text-xs text-destructive">
+                    {error}
+                  </p>
+                ) : null}
               </div>
             </div>
           </div>
@@ -223,7 +282,7 @@ export function SyncStockCostsDialog({
             {loading ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="size-4 animate-spin" aria-hidden />
-                Checking the selected products…
+                {batchProgress || "Checking the selected products…"}
               </div>
             ) : preview ? (
               preview.itemsRecosted === 0 ? (
@@ -308,7 +367,7 @@ export function SyncStockCostsDialog({
                 {applying ? (
                   <>
                     <Loader2 className="size-4 animate-spin" aria-hidden />
-                    Syncing…
+                    {batchProgress || "Syncing…"}
                   </>
                 ) : (
                   <span
