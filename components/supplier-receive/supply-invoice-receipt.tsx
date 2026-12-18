@@ -90,6 +90,7 @@ export function SupplyInvoiceReceipt({
   showPrintButton = true,
   onDismiss,
 }: SupplyInvoiceReceiptProps) {
+  const portalUrl = receipt.portalUrl?.trim() || null;
   const showContact =
     hasReceiptContact(receipt) ||
     Boolean(portalUrl) ||
@@ -98,7 +99,6 @@ export function SupplyInvoiceReceipt({
     !receipt.logoUrl && Boolean(receipt.businessName.trim());
   const invoiceRef = receipt.sessionId.slice(0, 8).toUpperCase();
   const location = receipt.branchName.trim() || null;
-  const portalUrl = receipt.portalUrl?.trim() || null;
   const unitCount = receipt.lines.reduce((sum, line) => sum + line.quantity, 0);
   const itemCountLabel = `${receipt.lines.length} item${receipt.lines.length === 1 ? "" : "s"}, ${Number.isInteger(unitCount) ? String(unitCount) : String(Math.round(unitCount * 1000) / 1000)} units`;
 
