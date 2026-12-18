@@ -1,8 +1,14 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
-import type { CategoryRecord, SupplierItemLinkRecord } from "@/lib/api";
+import { itemCatalogDisplayTitle } from "@/lib/cashier-item-display";
+import {
+  fetchItemsPage,
+  type CategoryRecord,
+  type ItemSummaryRecord,
+  type SupplierItemLinkRecord,
+} from "@/lib/api";
 import { supplierCategoryLabel } from "@/lib/supplier-roster";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +34,16 @@ export function categoryMatchingSupplier(
   );
   if (matches.length === 0) return null;
   return matches.find((category) => !category.parentId) ?? matches[0];
+}
+
+const LINK_PAGE = 40;
+
+/** Catalog rows that can still be linked: sellable SKUs not already on this supplier. */
+export function catalogRowsToLink(
+  rows: readonly ItemSummaryRecord[],
+  linkedItemIds: ReadonlySet<string>,
+): ItemSummaryRecord[] {
+  return rows.filter((row) => row.groupLabelOnly !== true && !linkedItemIds.has(row.id));
 }
 
 function categoryLabel(
@@ -91,7 +107,265 @@ export function SupplierColumnSwitch({
   );
 }
 
+function CatalogToLink({
+  supplierId,
+  linkedItemIds,
+  disabled,
+  onLink,
+}: {
+  supplierId: string;
+  linkedItemIds: ReadonlySet<string>;
+  disabled: boolean;
+  onLink: (itemIds: string[]) => Promise<void>;
+}) {
+  const [query, setQuery] = useState("");
+  const [debounced, setDebounced] = useState("");
+  const [rows, setRows] = useState<ItemSummaryRecord[]>([]);
+  const [total, setTotal] = useState<number | null>(null);
+  const [page, setPage] = useState(0);
+  const [last, setLast] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const [linking, setLinking] = useState(false);
+  const [reload, setReload] = useState(0);
+  const [error, setError] = useState<string | null>(null);
+  const gen = useRef(0);
+  const linkedRef = useRef(linkedItemIds);
+  linkedRef.current = linkedItemIds;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebounced(query.trim()), 200);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
+    const ticket = ++gen.current;
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    void fetchItemsPage(debounced || undefined, {
+      page: 0,
+      size: LINK_PAGE,
+      catalogScope: "SKUS_ONLY",
+      excludeLinkedSupplierId: supplierId,
+      sort: [{ property: "name", direction: "asc" }],
+      signal: controller.signal,
+    })
+      .then((result) => {
+        if (ticket !== gen.current) return;
+        setRows(catalogRowsToLink(result.content, linkedRef.current));
+        setTotal(result.totalElements);
+        setPage(result.number);
+        setLast(result.last);
+      })
+      .catch((caught: unknown) => {
+        if (ticket !== gen.current || controller.signal.aborted) return;
+        setRows([]);
+        setTotal(null);
+        setError(caught instanceof Error ? caught.message : "Could not load the catalog.");
+      })
+      .finally(() => {
+        if (ticket === gen.current) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [supplierId, debounced, reload]);
+
+  useEffect(() => {
+    setRows((current) => catalogRowsToLink(current, linkedItemIds));
+    setSelected((current) => {
+      if (current.size === 0) return current;
+      const next = new Set<string>();
+      for (const id of current) {
+        if (!linkedItemIds.has(id)) next.add(id);
+      }
+      return next.size === current.size ? current : next;
+    });
+  }, [linkedItemIds]);
+
+  const visible = useMemo(
+    () => catalogRowsToLink(rows, linkedItemIds),
+    [rows, linkedItemIds],
+  );
+  const allOn = visible.length > 0 && visible.every((row) => selected.has(row.id));
+
+  const loadMore = async () => {
+    if (last || loadingMore || loading) return;
+    const ticket = gen.current;
+    setLoadingMore(true);
+    try {
+      const result = await fetchItemsPage(debounced || undefined, {
+        page: page + 1,
+        size: LINK_PAGE,
+        catalogScope: "SKUS_ONLY",
+        excludeLinkedSupplierId: supplierId,
+        sort: [{ property: "name", direction: "asc" }],
+      });
+      if (ticket !== gen.current) return;
+      setRows((current) => {
+        const seen = new Set(current.map((row) => row.id));
+        const extra = catalogRowsToLink(result.content, linkedRef.current).filter(
+          (row) => !seen.has(row.id),
+        );
+        return [...current, ...extra];
+      });
+      setTotal(result.totalElements);
+      setPage(result.number);
+      setLast(result.last);
+    } catch (caught) {
+      if (ticket === gen.current) {
+        setError(caught instanceof Error ? caught.message : "Could not load more products.");
+      }
+    } finally {
+      if (ticket === gen.current) setLoadingMore(false);
+    }
+  };
+
+  const linkIds = async (ids: string[]) => {
+    const pending = ids.filter((id) => !linkedItemIds.has(id));
+    if (pending.length === 0 || linking) return;
+    setLinking(true);
+    setError(null);
+    try {
+      await onLink(pending);
+      setReload((current) => current + 1);
+      setSelected((current) => {
+        const next = new Set(current);
+        for (const id of pending) next.delete(id);
+        return next;
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not link the products.");
+    } finally {
+      setLinking(false);
+    }
+  };
+
+  const busy = disabled || linking;
+  const chosen = Array.from(selected).filter((id) => !linkedItemIds.has(id));
+
+  return (
+    <div className="mt-2">
+      <input
+        className={cn(selectClass, "w-full")}
+        value={query}
+        disabled={busy}
+        placeholder="Search the catalog to link more"
+        aria-label="Search the catalog to link more"
+        onChange={(event) => setQuery(event.target.value)}
+      />
+      <div className={cn("mt-1.5 max-h-52 overflow-y-auto border bg-white", HAIRLINE)}>
+        <div className={cn("sticky top-0 z-10 flex items-center gap-2 border-b bg-white px-2 py-1.5", HAIRLINE)}>
+          <input
+            type="checkbox"
+            className="size-3.5 shrink-0 accent-[var(--pos-primary,#1D4B3B)]"
+            checked={allOn}
+            disabled={busy || visible.length === 0}
+            aria-label="Select every product shown"
+            onChange={() => {
+              setSelected((current) => {
+                const next = new Set(current);
+                if (allOn) {
+                  for (const row of visible) next.delete(row.id);
+                } else {
+                  for (const row of visible) next.add(row.id);
+                }
+                return next;
+              });
+            }}
+          />
+          <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
+            {loading && visible.length === 0
+              ? "Loading catalog…"
+              : total == null
+                ? "Catalog"
+                : `${total.toLocaleString("en-KE")} not linked yet`}
+          </span>
+          <button
+            type="button"
+            className="h-7 shrink-0 rounded-[2px] bg-[var(--pos-primary,#1D4B3B)] px-2 text-[12px] font-semibold text-white hover:bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_88%,black)] disabled:opacity-50"
+            disabled={busy || chosen.length === 0}
+            onClick={() => void linkIds(chosen)}
+          >
+            {linking ? "Linking…" : chosen.length <= 1 ? "Link" : `Link ${chosen.length}`}
+          </button>
+        </div>
+        {error ? (
+          <p className="px-2 py-1.5 text-[12px] text-[#9a2e16]" role="alert">
+            {error}
+          </p>
+        ) : null}
+        {!loading && visible.length === 0 ? (
+          <p className="px-2 py-3 text-[12px] text-muted-foreground">
+            {debounced
+              ? "No other products match that search."
+              : "Every catalog product is already linked to this supplier."}
+          </p>
+        ) : (
+          <ul>
+            {visible.map((row) => {
+              const title = itemCatalogDisplayTitle(row);
+              const checked = selected.has(row.id);
+              return (
+                <li
+                  key={row.id}
+                  className={cn("flex items-center gap-2 border-b px-2 py-1.5", HAIRLINE)}
+                >
+                  <input
+                    type="checkbox"
+                    className="size-3.5 shrink-0 accent-[var(--pos-primary,#1D4B3B)]"
+                    checked={checked}
+                    disabled={busy}
+                    aria-label={`Select ${title}`}
+                    onChange={() => {
+                      setSelected((current) => {
+                        const next = new Set(current);
+                        if (next.has(row.id)) next.delete(row.id);
+                        else next.add(row.id);
+                        return next;
+                      });
+                    }}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] font-medium text-foreground">
+                      {title}
+                    </span>
+                    {row.sku?.trim() ? (
+                      <span className="block truncate text-[11px] text-muted-foreground">
+                        {row.sku.trim()}
+                      </span>
+                    ) : null}
+                  </span>
+                  <button
+                    type="button"
+                    className="shrink-0 text-[12px] font-semibold text-[var(--pos-primary,#1D4B3B)] underline-offset-2 hover:underline disabled:opacity-50"
+                    disabled={busy}
+                    onClick={() => void linkIds([row.id])}
+                  >
+                    Link
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {!last && visible.length > 0 ? (
+          <button
+            type="button"
+            className="w-full px-2 py-2 text-[12px] font-semibold text-[var(--pos-primary,#1D4B3B)] hover:bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_6%,white)] disabled:opacity-50"
+            disabled={busy || loadingMore}
+            onClick={() => void loadMore()}
+          >
+            {loadingMore ? "Loading…" : "Show more"}
+          </button>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 export function SupplierLinkedProducts({
+  supplierId,
   supplierType,
   links,
   linksBusy,
@@ -100,8 +374,10 @@ export function SupplierLinkedProducts({
   canLinkProducts,
   onChangeCategory,
   onMoveAll,
+  onLinkCatalogItems,
   onLinkProducts,
 }: {
+  supplierId?: string;
   supplierType: string | null | undefined;
   links: SupplierItemLinkRecord[];
   linksBusy: boolean;
@@ -110,6 +386,7 @@ export function SupplierLinkedProducts({
   canLinkProducts: boolean;
   onChangeCategory: (itemId: string, categoryId: string) => Promise<void>;
   onMoveAll: (categoryId: string) => Promise<void>;
+  onLinkCatalogItems?: (itemIds: string[]) => Promise<void>;
   onLinkProducts?: () => void;
 }) {
   const supplierCategory = supplierCategoryLabel(supplierType);
@@ -119,6 +396,10 @@ export function SupplierLinkedProducts({
   const [bulkBusy, setBulkBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const linkedItemIds = useMemo(
+    () => new Set(links.map((link) => link.itemId)),
+    [links],
+  );
   const byId = useMemo(
     () => new Map(categories.map((category) => [category.id, category])),
     [categories],
@@ -197,13 +478,21 @@ export function SupplierLinkedProducts({
             </button>
           </div>
         ) : null}
+        {canLinkProducts && supplierId && onLinkCatalogItems ? (
+          <CatalogToLink
+            supplierId={supplierId}
+            linkedItemIds={linkedItemIds}
+            disabled={linksBusy}
+            onLink={onLinkCatalogItems}
+          />
+        ) : null}
         {canLinkProducts && onLinkProducts ? (
           <button
             type="button"
             className="mt-2 text-[12px] font-semibold text-[var(--pos-primary,#1D4B3B)] underline-offset-2 hover:underline"
             onClick={onLinkProducts}
           >
-            Link products
+            Edit links
           </button>
         ) : null}
         {error ? (

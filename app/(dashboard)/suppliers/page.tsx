@@ -1627,6 +1627,7 @@ export default function SuppliersPage() {
                       {canReadCatalog && columnPane === "products" ? (
                         <SupplierLinkedProducts
                           key={detail.id}
+                          supplierId={detail.id}
                           supplierType={detail.supplierType}
                           links={itemLinks}
                           linksBusy={linksBusy}
@@ -1635,6 +1636,7 @@ export default function SuppliersPage() {
                           canLinkProducts={canLinkProducts}
                           onChangeCategory={onChangeProductCategory}
                           onMoveAll={onMoveAllProductCategories}
+                          onLinkCatalogItems={(itemIds) => onLinkCatalogItems(itemIds, {})}
                           onLinkProducts={() => setCatalogDrawerOpen(true)}
                         />
                       ) : (
@@ -1875,6 +1877,7 @@ export default function SuppliersPage() {
                 <div className="flex min-h-[60vh] flex-col">
                   <SupplierLinkedProducts
                     key={detail.id}
+                    supplierId={detail.id}
                     supplierType={detail.supplierType}
                     links={itemLinks}
                     linksBusy={linksBusy}
@@ -1883,6 +1886,7 @@ export default function SuppliersPage() {
                     canLinkProducts={canLinkProducts}
                     onChangeCategory={onChangeProductCategory}
                     onMoveAll={onMoveAllProductCategories}
+                    onLinkCatalogItems={(itemIds) => onLinkCatalogItems(itemIds, {})}
                     onLinkProducts={() => {
                       setEditDrawerOpen(false);
                       setCatalogDrawerOpen(true);

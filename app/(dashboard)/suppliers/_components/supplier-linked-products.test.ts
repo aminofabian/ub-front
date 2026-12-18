@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
 
-import type { CategoryRecord } from "@/lib/api";
+import type { CategoryRecord, ItemSummaryRecord } from "@/lib/api";
 
-import { categoryMatchingSupplier } from "./supplier-linked-products";
+import {
+  catalogRowsToLink,
+  categoryMatchingSupplier,
+} from "./supplier-linked-products";
 
 function category(partial: Partial<CategoryRecord> & Pick<CategoryRecord, "id" | "name">): CategoryRecord {
   return {
@@ -34,5 +37,20 @@ describe("categoryMatchingSupplier", () => {
 
   test("does not invent a match for a generic supplier type", () => {
     expect(categoryMatchingSupplier("distributor", [category({ id: "g", name: "Grocery" })])).toBeNull();
+  });
+});
+
+function item(partial: Partial<ItemSummaryRecord> & Pick<ItemSummaryRecord, "id" | "name">): ItemSummaryRecord {
+  return { sku: partial.sku ?? partial.id, ...partial };
+}
+
+describe("catalogRowsToLink", () => {
+  test("drops products already linked and group labels", () => {
+    const rows = [
+      item({ id: "a", name: "Milk" }),
+      item({ id: "b", name: "Soda" }),
+      item({ id: "c", name: "Drinks", groupLabelOnly: true }),
+    ];
+    expect(catalogRowsToLink(rows, new Set(["a"])).map((row) => row.id)).toEqual(["b"]);
   });
 });
