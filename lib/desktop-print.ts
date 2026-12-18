@@ -38,6 +38,7 @@ import {
   buildSupplyInvoiceEscPos,
   type SupplyInvoiceReceiptSnapshot,
 } from "@/lib/supply-invoice-receipt";
+import { buildSupplyInvoiceRasterEscPos } from "@/lib/supply-invoice-raster";
 import {
   buildGroceryInvoiceEscPos,
   type GroceryInvoiceReceiptSnapshot,
@@ -650,6 +651,21 @@ export async function printGroceryInvoiceReceipt(
   }
 }
 
+/** Designed raster when the browser can draw it; plain text otherwise. */
+function supplyInvoiceBytes(
+  snapshot: SupplyInvoiceReceiptSnapshot,
+  widthMm: number,
+): Uint8Array {
+  try {
+    return (
+      buildSupplyInvoiceRasterEscPos(snapshot, widthMm) ??
+      buildSupplyInvoiceEscPos(snapshot, widthMm)
+    );
+  } catch {
+    return buildSupplyInvoiceEscPos(snapshot, widthMm);
+  }
+}
+
 /**
  * Print a Path B supply invoice on the till thermal printer (client-built ESC/POS).
  * Quiet when no printer / bridge — receive till still succeeds without paper.
@@ -673,7 +689,7 @@ export async function printSupplyInvoiceReceipt(
       return false;
     }
     try {
-      const raw = buildSupplyInvoiceEscPos(snapshot, widthMm);
+      const raw = supplyInvoiceBytes(snapshot, widthMm);
       await printEscPosOnDesktop(raw);
       if (!quiet) toast.success("Supply invoice sent to printer.");
       return true;
@@ -711,7 +727,7 @@ export async function printSupplyInvoiceReceipt(
   }
 
   try {
-    const raw = buildSupplyInvoiceEscPos(snapshot, widthMm);
+    const raw = supplyInvoiceBytes(snapshot, widthMm);
     const escpos = new Blob([new Uint8Array(raw)], {
       type: "application/octet-stream",
     });

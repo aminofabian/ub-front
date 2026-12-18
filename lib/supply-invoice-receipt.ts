@@ -332,6 +332,48 @@ export function formatSupplyInvoiceDate(iso: string): string {
   return formatDisplayDate(iso);
 }
 
+/** "18 Dec 2026 · 11:07 AM", Nairobi time. */
+export function formatSupplyInvoiceStamp(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Nairobi",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(d);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((p) => p.type === type)?.value ?? "";
+  const period = part("dayPeriod").toUpperCase();
+  return `${part("day")} ${part("month")} ${part("year")} · ${part("hour")}:${part("minute")} ${period}`;
+}
+
+export function formatSupplyInvoiceDue(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return formatSupplyInvoiceStamp(new Date(d.getTime() + 48 * 60 * 60 * 1000).toISOString());
+}
+
+/** +254113277767 → +254 113 277 767. Other numbers stay as written. */
+export function formatSupplyPhone(raw: string): string {
+  const compact = raw.trim().replace(/[\s-]/g, "");
+  const digits = compact.replace(/\D/g, "");
+  if (digits.length === 12 && digits.startsWith("254")) {
+    return `+254 ${digits.slice(3, 6)} ${digits.slice(6, 9)} ${digits.slice(9)}`;
+  }
+  return raw.trim();
+}
+
+export function splitSupplyAmount(amount: number): { whole: string; decimal: string } {
+  const [whole, decimal] = amount.toFixed(2).split(".");
+  const grouped =
+    Number(whole) >= 1000 ? Number(whole).toLocaleString("en-KE") : whole;
+  return { whole: grouped ?? "0", decimal: `.${decimal ?? "00"}` };
+}
+
 export function formatSupplyInvoiceMoney(
   amount: number,
   currency: string,

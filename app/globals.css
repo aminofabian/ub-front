@@ -6316,6 +6316,15 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
         box-shadow: none !important;
     }
 
+    #pos-receipt-print.supply-invoice-slip {
+        width: 80mm !important;
+        max-width: 80mm !important;
+        padding: 4mm 4mm 4.5mm !important;
+        font-family: "Avenir Next", "Helvetica Neue", Arial, sans-serif !important;
+        font-weight: 700 !important;
+        line-height: 1.15 !important;
+    }
+
     #pos-receipt-print {
         box-sizing: border-box !important;
         width: 80mm !important;

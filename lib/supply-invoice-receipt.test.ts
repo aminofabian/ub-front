@@ -4,7 +4,17 @@ import {
   buildSupplyInvoiceEscPos,
   buildSupplyInvoiceReceiptSnapshot,
   buildSupplyPaymentTerms,
+  formatSupplyPhone,
+  splitSupplyAmount,
 } from "@/lib/supply-invoice-receipt";
+
+describe("supply invoice display", () => {
+  it("groups the shillings and spaces a Kenyan phone", () => {
+    expect(splitSupplyAmount(3985).whole).toBe("3,985");
+    expect(splitSupplyAmount(3985).decimal).toBe(".00");
+    expect(formatSupplyPhone("+254113277767")).toBe("+254 113 277 767");
+  });
+});
 
 describe("buildSupplyPaymentTerms", () => {
   it("states the due window once and leaves the phone to the pay block", () => {
