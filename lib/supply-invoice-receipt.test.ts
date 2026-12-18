@@ -7,15 +7,15 @@ import {
 } from "@/lib/supply-invoice-receipt";
 
 describe("buildSupplyPaymentTerms", () => {
-  it("includes phone when provided", () => {
+  it("states the due window once and leaves the phone to the pay block", () => {
     const terms = buildSupplyPaymentTerms("0712 345 678");
-    expect(terms.paymentTerms).toMatch(/48 hours/i);
-    expect(terms.contactNote).toContain("0712 345 678");
+    expect(terms.paymentTerms).toBe("Due within 48 hours");
+    expect(terms.contactNote).toBe("");
   });
 
-  it("falls back when phone missing", () => {
+  it("points queries to the branch when no phone is printed", () => {
     const terms = buildSupplyPaymentTerms(null);
-    expect(terms.contactNote).toMatch(/branch/i);
+    expect(terms.contactNote).toBe("Contact the branch.");
   });
 });
 
@@ -46,8 +46,9 @@ describe("buildSupplyInvoiceReceiptSnapshot", () => {
     expect(snap.grandTotal).toBe(1350.5);
     expect(snap.currency).toBe("KES");
     expect(snap.extras).toEqual([]);
-    expect(snap.paymentTerms).toMatch(/48 hours/i);
-    expect(snap.contactNote).toContain("0700111222");
+    expect(snap.paymentTerms).toBe("Due within 48 hours");
+    expect(snap.contactNote).toBe("");
+    expect(snap.branchPhone).toBe("0700111222");
   });
 
   it("adds extra costs into grand total", () => {
@@ -100,9 +101,15 @@ describe("buildSupplyInvoiceEscPos", () => {
     const text = new TextDecoder("ascii", { fatal: false }).decode(bytes);
     expect(text).toContain("SUPPLY INVOICE");
     expect(text).toContain("Acme Supplies");
-    expect(text).toContain("PAY WITHIN 48 HOURS");
     expect(text).toContain("AMOUNT DUE");
-    expect(text).toContain("Tel: 0700");
+    expect(text).toContain("Due within 48 hours");
+    expect(text).toContain("Received in good order.");
+    expect(text).toContain("SUG-2");
+    expect(text).toContain("Tel");
+    expect(text).toContain("0700");
+    expect(text).not.toContain("PAY WITHIN 48 HOURS");
+    expect(text).not.toContain("Should there be any delay");
+    expect(text).not.toContain("Track & notes");
     // Partial cut: GS V 1
     expect(bytes[bytes.length - 3]).toBe(0x1d);
     expect(bytes[bytes.length - 2]).toBe(0x56);
