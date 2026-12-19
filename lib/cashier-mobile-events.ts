@@ -16,6 +16,7 @@ export type CashierCartSummaryDetail = {
 
 export type CashierMobileToolId =
   | "add-product"
+  | "spoils"
   | "suppliers"
   | "credit-tabs"
   | "order-pad"

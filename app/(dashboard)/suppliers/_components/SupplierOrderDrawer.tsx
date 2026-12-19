@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  Activity,
   Check,
   Download,
   ExternalLink,
@@ -88,7 +89,42 @@ const ACTIVITY_LABELS: Record<string, string> = {
   discarded: "Discarded",
   printed: "Printed",
   refreshed: "Refreshed",
+  filtered: "Filtered for movement",
 };
+
+type ActivityWindow = 0 | 7 | 30;
+
+const ACTIVITY_OPTIONS: { value: ActivityWindow; label: string }[] = [
+  { value: 0, label: "Any time" },
+  { value: 7, label: "Last 7 days" },
+  { value: 30, label: "Last 30 days" },
+];
+
+function activityWindowKey(businessId: string | null | undefined): string {
+  return `palmart:supplier-order-activity-window:v1:${businessId?.trim() || "default"}`;
+}
+
+function readActivityWindow(businessId: string | null | undefined): ActivityWindow {
+  if (typeof window === "undefined") return 0;
+  try {
+    const value = Number(window.localStorage.getItem(activityWindowKey(businessId)));
+    return value === 7 || value === 30 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function rememberActivityWindow(
+  businessId: string | null | undefined,
+  windowDays: ActivityWindow,
+): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(activityWindowKey(businessId), String(windowDays));
+  } catch {
+    /* the filter still applies to this check when storage is unavailable */
+  }
+}
 
 function errorText(error: unknown): string {
   return error instanceof Error ? error.message : "Something went wrong";
@@ -109,6 +145,8 @@ function lineMeta(line: SupplierReplenishmentLineRecord): string {
   const parts: string[] = [];
   const code = lineCode(line);
   if (code) parts.push(code);
+  const movement = lineMovement(line);
+  if (movement) parts.push(movement);
   if (line.purchaseCount > 0) {
     parts.push(`usual ${Math.ceil(toNumber(line.historicalAvgQty))}`);
   }
@@ -117,12 +155,51 @@ function lineMeta(line: SupplierReplenishmentLineRecord): string {
   return parts.join(" · ");
 }
 
+function relativeActivity(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const time = new Date(iso).getTime();
+  if (!Number.isFinite(time)) return "";
+  const minutes = Math.max(0, Math.floor((Date.now() - time) / 60000));
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  return new Intl.DateTimeFormat("en-KE", { day: "numeric", month: "short" }).format(
+    new Date(time),
+  );
+}
+
+function lineMovement(line: SupplierReplenishmentLineRecord): string {
+  const parts: string[] = [];
+  if (line.lastSoldAt) parts.push(`sold ${relativeActivity(line.lastSoldAt)}`);
+  if (line.lastBoughtAt) parts.push(`bought ${relativeActivity(line.lastBoughtAt)}`);
+  return parts.join(" · ");
+}
+
+function formatActivityAt(iso: string): string {
+  return new Intl.DateTimeFormat("en-KE", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
 function lineTitle(line: SupplierReplenishmentLineRecord): string {
   const past =
     line.purchaseCount > 0
       ? ` · ${line.purchaseCount} past purchase${line.purchaseCount === 1 ? "" : "s"}`
       : "";
-  return `${line.evidence}${past}`;
+  const movement = [
+    line.lastSoldAt ? `Last sold ${formatActivityAt(line.lastSoldAt)}` : null,
+    line.lastBoughtAt ? `Last bought ${formatActivityAt(line.lastBoughtAt)}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return `${line.evidence}${past}${movement ? ` · ${movement}` : ""}`;
 }
 
 function statusLabel(status: string): string {
@@ -153,6 +230,109 @@ function statusTone(status: string): string {
   }
 }
 
+function ActivityFilterBar({
+  value,
+  onSelect,
+  busy,
+  dirty,
+  summaryCount,
+  skipped,
+}: {
+  value: ActivityWindow;
+  onSelect: (next: ActivityWindow) => void;
+  busy: boolean;
+  dirty: boolean;
+  /** Null while no generation summary is available for the chosen window. */
+  summaryCount: number | null;
+  skipped: { itemId: string; itemName: string }[];
+}) {
+  return (
+    <div className="mb-3 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2.5%,white)] px-3 py-2.5">
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <div className="min-w-0 max-w-[36rem]">
+          <p className="flex items-center gap-1.5 text-[11px] font-semibold text-foreground">
+            <Activity
+              className="size-3.5 text-[var(--pos-primary,#1D4B3B)]"
+              aria-hidden
+            />
+            Only products that moved
+          </p>
+          <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+            Sold to a customer or bought from a supplier in the chosen period. Quiet
+            products come off the auto-generated draft.
+          </p>
+        </div>
+        <div
+          role="group"
+          aria-label="Only include products sold or bought in the last"
+          className="inline-flex shrink-0 overflow-hidden rounded-[2px] border border-[color-mix(in_srgb,var(--order-ink,#15231f)_16%,transparent)] bg-white"
+        >
+          {ACTIVITY_OPTIONS.map((option) => {
+            const selected = value === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={selected}
+                disabled={busy || dirty}
+                title={
+                  dirty
+                    ? "Save your line changes before switching the filter."
+                    : undefined
+                }
+                className={cn(
+                  "h-8 border-r border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] px-2.5 text-[11px] font-semibold transition-colors last:border-r-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#1D4B3B)] disabled:cursor-not-allowed disabled:opacity-50",
+                  selected
+                    ? "bg-[var(--pos-primary,#1D4B3B)] text-white"
+                    : "text-muted-foreground hover:bg-muted/50 hover:text-foreground",
+                )}
+                onClick={() => onSelect(option.value)}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {dirty ? (
+        <p className="mt-1.5 text-[11px] text-amber-700">
+          Save your line changes before switching the filter.
+        </p>
+      ) : null}
+
+      {summaryCount !== null ? (
+        <div className="mt-2 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] pt-2">
+          <p className="text-[11px] font-semibold text-foreground">
+            {summaryCount > 0
+              ? `${summaryCount} quiet low-stock product${
+                  summaryCount === 1 ? "" : "s"
+                } left out of this check.`
+              : "No quiet low-stock products were left out of this check."}
+          </p>
+          {skipped.length > 0 ? (
+            <details className="mt-1">
+              <summary className="cursor-pointer text-[11px] font-semibold text-muted-foreground hover:text-foreground">
+                See what the filter left out ({skipped.length})
+              </summary>
+              <ul className="mt-1.5 grid gap-1 text-[11px] text-muted-foreground sm:grid-cols-2">
+                {skipped.slice(0, 30).map((row) => (
+                  <li key={row.itemId} className="flex min-w-0 justify-between gap-3">
+                    <span className="min-w-0 truncate">{row.itemName}</span>
+                    <span className="shrink-0">
+                      no sale or purchase in {value} days
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function SupplierOrderDrawer({
   open,
   supplier,
@@ -171,11 +351,13 @@ export function SupplierOrderDrawer({
 }) {
   const { me, business, branches } = useDashboard();
   const currency = business?.currency?.trim() || "KES";
+  const businessId = business?.id;
   const branch = branches.find((b) => b.id === branchId) ?? null;
 
   const [generateResult, setGenerateResult] =
     useState<SupplierReplenishmentGenerateRecord | null>(null);
   const [order, setOrder] = useState<SupplierReplenishmentOrderRecord | null>(null);
+  const [activityWindow, setActivityWindow] = useState<ActivityWindow>(0);
   const [history, setHistory] = useState<SupplierReplenishmentHistoryRowRecord[]>([]);
   const [contacts, setContacts] = useState<SupplierContactRecord[]>([]);
   const [links, setLinks] = useState<SupplierItemLinkRecord[]>([]);
@@ -263,7 +445,10 @@ export function SupplierOrderDrawer({
     setError(null);
     setConfirmDiscard(false);
     try {
-      const result = await postSupplierReplenishmentOrder(supplier.id, { branchId });
+      const result = await postSupplierReplenishmentOrder(supplier.id, {
+        branchId,
+        activityWindowDays: activityWindow,
+      });
       setGenerateResult(result);
       rememberOrder(result.order);
       setAction(null);
@@ -273,7 +458,7 @@ export function SupplierOrderDrawer({
     } finally {
       setLoading(false);
     }
-  }, [branchId, rememberOrder, refreshHistory, supplier]);
+  }, [activityWindow, branchId, rememberOrder, refreshHistory, supplier]);
 
   useEffect(() => {
     if (!open || !supplier) return;
@@ -296,6 +481,8 @@ export function SupplierOrderDrawer({
     setAddCost("");
     setLoading(true);
     setAction(null);
+    const storedWindow = readActivityWindow(businessId);
+    setActivityWindow(storedWindow);
 
     void (async () => {
       if (!branchId.trim()) {
@@ -306,7 +493,10 @@ export function SupplierOrderDrawer({
         return;
       }
       try {
-        const result = await postSupplierReplenishmentOrder(supplier.id, { branchId });
+        const result = await postSupplierReplenishmentOrder(supplier.id, {
+          branchId,
+          activityWindowDays: storedWindow,
+        });
         if (seq !== requestSeq.current) return;
         setGenerateResult(result);
         rememberOrder(result.order);
@@ -334,7 +524,7 @@ export function SupplierOrderDrawer({
       .catch(() => {});
     // `supplier` is the row the page opened the drawer with; its id is the identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, supplierId, branchId, rememberOrder, refreshHistory]);
+  }, [open, supplierId, branchId, businessId, rememberOrder, refreshHistory]);
 
   const supplierPhone = useMemo(() => {
     const primary =
@@ -371,6 +561,45 @@ export function SupplierOrderDrawer({
 
   const hasDirty = dirtyLines.length > 0;
   const editable = Boolean(order?.editable);
+
+  const applyActivityWindow = useCallback(
+    async (next: ActivityWindow) => {
+      if (!supplier || next === activityWindow || loading || action !== null) return;
+      if (hasDirty) {
+        toast.message("Save your line changes before changing the movement filter.");
+        return;
+      }
+      setLoading(true);
+      setError(null);
+      setConfirmDiscard(false);
+      try {
+        const result = await postSupplierReplenishmentOrder(supplier.id, {
+          branchId,
+          activityWindowDays: next,
+        });
+        setActivityWindow(next);
+        rememberActivityWindow(businessId, next);
+        setGenerateResult(result);
+        rememberOrder(result.order);
+        void refreshHistory(supplier.id);
+      } catch (e) {
+        setError(errorText(e));
+      } finally {
+        setLoading(false);
+      }
+    },
+    [
+      action,
+      activityWindow,
+      branchId,
+      businessId,
+      hasDirty,
+      loading,
+      rememberOrder,
+      refreshHistory,
+      supplier,
+    ],
+  );
 
   const linkByItem = useMemo(() => {
     const map = new Map<string, SupplierItemLinkRecord>();
@@ -906,6 +1135,16 @@ export function SupplierOrderDrawer({
     }
   };
 
+  const activitySkipped = useMemo(
+    () =>
+      (generateResult?.skipped ?? []).filter((row) =>
+        row.reason.startsWith("No sale or purchase in the last"),
+      ),
+    [generateResult],
+  );
+  const activityFilteredCount =
+    generateResult?.activityFilteredCount ?? activitySkipped.length;
+
   const busy = action !== null || loading;
   const title = supplier
     ? `Generate order · ${displaySupplierName({ name: supplier.name, code: supplier.code })}`
@@ -1029,6 +1268,19 @@ export function SupplierOrderDrawer({
         >
           {error}
         </div>
+      ) : null}
+
+      {!order || order.editable ? (
+        <ActivityFilterBar
+          value={activityWindow}
+          onSelect={(next) => void applyActivityWindow(next)}
+          busy={busy}
+          dirty={hasDirty}
+          summaryCount={
+            activityWindow > 0 && generateResult && !loading ? activityFilteredCount : null
+          }
+          skipped={activityWindow > 0 && generateResult ? activitySkipped : []}
+        />
       ) : null}
 
       {loading ? (
@@ -1443,7 +1695,9 @@ export function SupplierOrderDrawer({
             </table>
             {order.lines.length === 0 ? (
               <p className="py-5 text-center text-[12px] text-muted-foreground">
-                This draft has no products. Add one below or discard it.
+                {activityWindow > 0
+                  ? `No low-stock products were sold or bought in the last ${activityWindow} days. Try Any time or a longer window.`
+                  : "This draft has no products. Add one below or discard it."}
               </p>
             ) : null}
           </div>

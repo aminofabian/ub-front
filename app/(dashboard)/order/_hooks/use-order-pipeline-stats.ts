@@ -27,6 +27,11 @@ export function toOrderStatNum(v: unknown): number {
   return 0;
 }
 
+/** Keep quantity totals free of floating-point tails after decimal kg / pieces. */
+function cleanStatQuantity(value: number): number {
+  return Math.round(value * 10000) / 10000;
+}
+
 export function summarizeLocalDraft(businessId: string, branchId: string) {
   const draft = readOrderCartDraft(businessId, branchId);
   if (!draft) {
@@ -57,7 +62,12 @@ export function summarizePoRows(rows: PathAPurchaseOrderListRowRecord[]) {
     );
     lineCount += row.lineCount;
   }
-  return { count: rows.length, value, awaitingUnits, lineCount };
+  return {
+    count: rows.length,
+    value,
+    awaitingUnits: cleanStatQuantity(awaitingUnits),
+    lineCount,
+  };
 }
 
 /** Open POs still expecting goods (sent + draft with remaining qty). */
@@ -95,7 +105,7 @@ export function summarizeOpenReceiveRows(
 
   return {
     openCount: open.length,
-    awaitingUnits,
+    awaitingUnits: cleanStatQuantity(awaitingUnits),
     lineCount,
     partialCount,
     supplierCount: supplierIds.size,

@@ -61,7 +61,7 @@ export function ReceiveArrivalControls({
         onClick={() => choose(ARRIVAL_MISSING)}
       >
         <X className="size-4" aria-hidden />
-        Didn't come
+        Didn’t come
       </button>
       <div className="relative">
         <button
@@ -76,7 +76,7 @@ export function ReceiveArrivalControls({
             ? "Short"
             : decision === ARRIVAL_DAMAGED
               ? "Damaged"
-              : "More"}
+              : "Short / damaged"}
         </button>
         {moreOpen ? (
           <div

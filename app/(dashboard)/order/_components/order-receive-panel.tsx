@@ -4,6 +4,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ChevronDown,
+  CircleAlert,
   Check,
   Copy,
   FileDown,
@@ -16,6 +18,7 @@ import {
   Printer,
   Search,
   Trash2,
+  Undo2,
   ArrowLeft,
   PackagePlus,
 } from "lucide-react";
@@ -96,6 +99,7 @@ import { OrderProductLedger } from "./order-product-ledger";
 import { OrderProductShelf } from "./order-product-shelf";
 import { OrderTemplatePicker } from "./order-template-picker";
 import { ReceiveArrivalControls } from "./receive-arrival-controls";
+import { formatReceiveQuantity } from "./order-receive-stats-strip";
 import { ReceiveUnpackSheet, type UnpackSheetLine } from "./receive-unpack-sheet";
 
 const ORDER_CURRENCY = "KES";
@@ -407,6 +411,12 @@ export function OrderReceivePanel({
         return ordered > received;
       });
       merged.sort((a, b) => {
+        // Orders that were sent are the real arrivals to expect. Drafts stay
+        // below them and are clearly labelled; they should never be the default
+        // thing a person opening the receive desk lands on.
+        const rank = (row: PathAPurchaseOrderListRowRecord) =>
+          row.status === "draft" ? 1 : 0;
+        if (rank(a) !== rank(b)) return rank(a) - rank(b);
         const aTime = a.createdAt ? Date.parse(a.createdAt) : 0;
         const bTime = b.createdAt ? Date.parse(b.createdAt) : 0;
         if (aTime !== bTime) return bTime - aTime;
@@ -1684,26 +1694,88 @@ export function OrderReceivePanel({
       (line.decision === ARRIVAL_AS_ORDERED || line.decision === ARRIVAL_SHORT) &&
       line.qty > 0,
   );
+  const sentOrders = orders.filter((order) => order.status !== "draft");
+  const draftOrders = orders.filter((order) => order.status === "draft");
+  const countedLineCount = openLines.filter((line) => arrivalByLine[line.id] != null).length;
+  const remainingToCount = Math.max(0, openLines.length - countedLineCount);
+  const selectedLineCount = openLines.filter((line) => selectedLines[line.id]).length;
+  const detailIsDraft = detail?.status === "draft";
+  const activeDelivery = detail ? deliveryPhaseLabel(detail.deliveryStatus) : null;
+
+  const renderQueueOrder = (order: PathAPurchaseOrderListRowRecord) => {
+    const orderSupplier = suppliers.find((supplier) => supplier.id === order.supplierId);
+    const name = orderSupplier
+      ? displaySupplierName({ name: orderSupplier.name, code: orderSupplier.code })
+      : "Supplier";
+    const active = selectedId === order.id;
+    const phase =
+      order.status === "draft"
+        ? { label: "Draft · not sent", className: "border-amber-700/35 bg-amber-50 text-amber-900" }
+        : deliveryPhaseLabel(order.deliveryStatus);
+    const ordered = toNum(order.totalOrdered);
+    const received = roundQty(Math.max(0, toNum(order.totalReceived)));
+    const due = roundQty(Math.max(0, ordered - received));
+    return (
+      <li key={order.id}>
+        <button
+          type="button"
+          onClick={() => selectOrder(order.id)}
+          aria-pressed={active}
+          className={cn(
+            "group flex w-full flex-col gap-1.5 rounded-[2px] border px-3 py-3 text-left transition-colors",
+            active
+              ? "border-[var(--pos-primary)] bg-[var(--op-accent-soft)]"
+              : "border-[var(--op-rule)] bg-[var(--op-surface)] hover:border-[color-mix(in_srgb,var(--order-ink,#121A16)_24%,transparent)] hover:bg-white",
+          )}
+        >
+          <span className="flex items-start justify-between gap-2">
+            <span className="min-w-0 break-words text-[14px] font-semibold leading-snug text-[var(--order-ink,#121A16)]">
+              {name}
+            </span>
+            <span
+              className={cn(
+                "shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                phase.className,
+              )}
+            >
+              {phase.label}
+            </span>
+          </span>
+          <span className="flex flex-wrap items-center gap-x-1.5 text-[11px] tabular-nums text-[var(--op-muted,#556159)]">
+            <span className="font-mono">{order.poNumber}</span>
+            <span aria-hidden>·</span>
+            <span>{order.lineCount} line{order.lineCount === 1 ? "" : "s"}</span>
+            <span aria-hidden>·</span>
+            <span>{formatOrderCreatedAt(order.createdAt)}</span>
+          </span>
+          <span className="flex flex-wrap items-baseline gap-x-2 text-[12px] tabular-nums">
+            <span className={cn("font-semibold", due > 0 ? "text-[var(--order-ink,#121A16)]" : "text-[var(--op-muted,#556159)]")}>
+              {formatReceiveQuantity(due)} still due
+            </span>
+            {received > 0 ? (
+              <span className="text-[11px] text-[var(--op-muted,#556159)]">
+                {formatReceiveQuantity(received)} already received
+              </span>
+            ) : null}
+          </span>
+        </button>
+      </li>
+    );
+  };
 
   return (
     <div
       data-receive-detail={selectedId && !embedded ? "" : undefined}
       className={cn(
-        "relative flex flex-col bg-white font-sans text-[var(--order-ink,#15231f)]",
+        "relative flex flex-col bg-[var(--op-surface,#FCFAF5)] font-sans text-[var(--order-ink,#121A16)]",
         embedded
           ? "h-[min(82dvh,52rem)] min-h-[28rem] overflow-hidden rounded-2xl ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(16,24,40,0.05)] lg:flex-row"
-          : "rounded-2xl ring-1 ring-black/[0.05] shadow-[0_1px_2px_rgba(16,24,40,0.05)] lg:min-h-0 lg:flex-1 lg:flex-row lg:overflow-hidden",
+          : "rounded-[2px] border border-[var(--op-rule)] shadow-[0_1px_2px_rgba(18,26,22,0.04)] lg:min-h-0 lg:flex-1 lg:flex-row lg:overflow-hidden",
       )}
-      style={{
-        ["--pos-primary" as string]: "#0f766e",
-        ["--order-ink" as string]: "#15231f",
-        ["--order-shelf" as string]: "#ffffff",
-        ["--order-slip" as string]: "#ffffff",
-      }}
     >
       <aside
         className={cn(
-          "relative z-[1] flex w-full shrink-0 flex-col overflow-hidden border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white",
+          "relative z-[1] flex w-full shrink-0 flex-col overflow-hidden border-b border-[var(--op-rule)] bg-[var(--op-surface,#FCFAF5)]",
           "lg:max-h-none lg:w-[19rem] lg:border-b-0 lg:border-r xl:w-[21rem]",
           // Phone: full-screen queue until a PO is opened
           selectedId
@@ -1711,24 +1783,32 @@ export function OrderReceivePanel({
             : "flex max-h-none min-h-0 flex-1 lg:max-h-none lg:flex-none",
         )}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-3 py-2.5 sm:py-1.5">
-          <div>
-            <p className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--order-ink,#15231f)] sm:text-[12px]">
-              Orders waiting for delivery
-            </p>
-            <p className="hidden text-[11px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)] lg:block">
-              {isStockFloor
-                ? twoStepDelivery
-                  ? "Tap a PO · arrive · unpack"
-                  : "Tap a PO · set qty · add to stock"
-                : twoStepDelivery
-                  ? "Mark it arrived, then count it into stock"
-                  : "Pick the order, then count what arrived"}
-            </p>
+        <div className="border-b border-[var(--op-rule)] px-4 pb-3.5 pt-4">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--order-ink,#121A16)]">
+                Orders to receive
+              </h2>
+              <p className="mt-1 text-[12px] leading-relaxed text-[var(--op-muted,#556159)]">
+                Pick the order, then count what actually arrived.
+              </p>
+            </div>
+            <span
+              aria-label={`${orders.length} open orders`}
+              className="inline-flex h-8 min-w-8 shrink-0 items-center justify-center rounded-full bg-[var(--op-accent-soft)] px-2 text-[12px] font-semibold tabular-nums text-[var(--pos-primary)]"
+            >
+              {loading ? "—" : orders.length}
+            </span>
           </div>
-          <span className="inline-flex h-8 min-w-8 items-center justify-center rounded-full bg-[#e6f4f0] px-2 font-heading text-[13px] font-semibold tabular-nums text-[#0f766e] sm:h-7 sm:min-w-7 sm:text-[12px]">
-            {orders.length}
-          </span>
+          {!loading && orders.length > 0 ? (
+            <p className="mt-2 text-[11px] tabular-nums text-[var(--op-muted,#556159)]">
+              {sentOrders.length} awaiting delivery
+              {draftOrders.length > 0
+                ? ` · ${draftOrders.length} draft${draftOrders.length === 1 ? "" : "s"}`
+                : ""}
+              {sentOrders.length > 0 && draftOrders.length > 0 ? " · drafts are marked" : ""}
+            </p>
+          ) : null}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-2 [scrollbar-width:thin]">
           {loading ? (
@@ -1785,87 +1865,48 @@ export function OrderReceivePanel({
               </div>
             </div>
           ) : (
-            <ul className="space-y-1.5">
-              {orders.map((o) => {
-                const oSupplier = suppliers.find((s) => s.id === o.supplierId);
-                const name = oSupplier
-                  ? displaySupplierName({
-                      name: oSupplier.name,
-                      code: oSupplier.code,
-                    })
-                  : "Supplier";
-                const active = selectedId === o.id;
-                // Drafts are listed so they can be received, but they have not gone to the supplier.
-                const phase =
-                  o.status === "draft"
-                    ? {
-                        label: "Draft · not sent",
-                        className:
-                          "border-amber-700/35 bg-amber-50 text-amber-800",
-                      }
-                    : deliveryPhaseLabel(o.deliveryStatus);
-                return (
-                  <li key={o.id}>
-                    <button
-                      type="button"
-                      onClick={() => selectOrder(o.id)}
-                      className={cn(
-                        "group relative flex w-full flex-col gap-1 rounded-xl px-3 py-3 text-left transition-[box-shadow,background-color] duration-150 sm:py-2",
-                        "active:scale-[0.995]",
-                        active
-                          ? "ring-2 ring-[#0f766e] bg-[#f0f9f7]"
-                          : "ring-1 ring-black/[0.05] bg-white hover:ring-black/[0.1]",
-                      )}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-[11px] font-semibold tabular-nums text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
-                          {o.poNumber}
-                        </span>
-                        <span
-                          className={cn(
-                            "shrink-0 rounded-full border px-1.5 py-0.5 text-[10px] font-semibold",
-                            phase.className,
-                          )}
-                        >
-                          {phase.label}
-                        </span>
-                      </div>
-                      <span className="text-base font-semibold leading-snug text-[var(--order-ink,#15231f)] sm:text-[13px]">
-                        {name}
-                      </span>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] tabular-nums text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
-                        <span>
-                          {o.lineCount} lines · {toNum(o.totalOrdered)} ordered
-                          {toNum(o.totalReceived) > 0
-                            ? ` · ${toNum(o.totalReceived)} in stock`
-                            : ""}
-                        </span>
-                      </div>
-                      <span className="hidden text-[9px] tabular-nums text-[color-mix(in_srgb,var(--order-ink,#15231f)_40%,transparent)] sm:inline">
-                        {formatOrderCreatedAt(o.createdAt)}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-              {onNoOrderDelivery ? (
-                <li>
-                  <button
-                    type="button"
-                    onClick={onNoOrderDelivery}
-                    className="flex w-full items-center gap-2 rounded-[2px] border border-dashed border-[var(--op-rule)] px-3 py-3 text-left text-[12px] text-[var(--op-muted)] transition hover:border-[var(--op-accent)] hover:text-[var(--op-ink)]"
+            <div className="space-y-4">
+              {sentOrders.length > 0 ? (
+                <section aria-labelledby="receive-awaiting-heading">
+                  <h3
+                    id="receive-awaiting-heading"
+                    className="px-1 pb-1.5 text-[11px] font-semibold text-[var(--op-muted,#556159)]"
                   >
-                    <PackagePlus className="size-4 shrink-0" aria-hidden />
-                    <span>
-                      Not on this list?{" "}
-                      <strong className="font-semibold text-[var(--op-ink)]">
-                        Record supplies directly
-                      </strong>
-                    </span>
-                  </button>
-                </li>
+                    Waiting for delivery
+                  </h3>
+                  <ul className="space-y-1.5">{sentOrders.map(renderQueueOrder)}</ul>
+                </section>
               ) : null}
-            </ul>
+              {draftOrders.length > 0 ? (
+                <section aria-labelledby="receive-drafts-heading">
+                  <h3
+                    id="receive-drafts-heading"
+                    className="px-1 text-[11px] font-semibold text-[#8f3f2f]"
+                  >
+                    Drafts · not sent yet
+                  </h3>
+                  <p className="mb-1.5 mt-0.5 px-1 text-[11px] leading-relaxed text-[var(--op-muted,#556159)]">
+                    If one of these already arrived, receiving it will send the order first.
+                  </p>
+                  <ul className="space-y-1.5">{draftOrders.map(renderQueueOrder)}</ul>
+                </section>
+              ) : null}
+              {onNoOrderDelivery ? (
+                <button
+                  type="button"
+                  onClick={onNoOrderDelivery}
+                  className="flex w-full items-center gap-2 rounded-[2px] border border-dashed border-[var(--op-rule)] px-3 py-3 text-left text-[12px] text-[var(--op-muted)] transition-colors hover:border-[var(--op-accent)] hover:text-[var(--op-ink)]"
+                >
+                  <PackagePlus className="size-4 shrink-0" aria-hidden />
+                  <span>
+                    Not on this list?{" "}
+                    <strong className="font-semibold text-[var(--op-ink)]">
+                      Record supplies directly
+                    </strong>
+                  </span>
+                </button>
+              ) : null}
+            </div>
           )}
         </div>
       </aside>
@@ -1879,50 +1920,60 @@ export function OrderReceivePanel({
           !selectedId && "hidden lg:flex",
         )}
       >
-        <div className="sticky top-0 z-[2] flex shrink-0 items-center justify-between gap-3 border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 py-2.5 sm:items-center sm:px-4 sm:py-1.5 lg:static">
-          <div className="flex min-w-0 items-start gap-2 sm:items-center">
+        <div className="sticky top-0 z-[2] flex shrink-0 items-start justify-between gap-3 border-b border-[var(--op-rule)] bg-[var(--op-surface)] px-3 py-3 sm:px-4 lg:static lg:items-center lg:px-5">
+          <div className="flex min-w-0 items-start gap-2.5 lg:items-center">
             <button
               type="button"
               onClick={() => {
                 setSelectedId(null);
                 setDetail(null);
               }}
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[#e9f5f1] text-[#0f766e] transition-transform active:scale-[0.96] lg:hidden"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-[2px] border border-[var(--op-rule)] bg-white text-[var(--order-ink,#121A16)] transition-colors hover:bg-[var(--op-bg)] lg:hidden"
               aria-label="Back to open orders"
             >
               <ArrowLeft className="size-4" aria-hidden />
             </button>
             <div className="min-w-0">
-              <h2 className="truncate font-heading text-[18px] font-semibold tracking-[-0.03em] text-[var(--order-ink,#15231f)] lg:text-[15px]">
-                {detail ? supplierName : "Receive a delivery"}
+              <h2 className="truncate text-[19px] font-semibold tracking-[-0.025em] text-[var(--order-ink,#121A16)] lg:text-[20px]">
+                {detail ? supplierName : "Choose an order"}
               </h2>
               {detail ? (
-                <p className="mt-0.5 truncate text-[13px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)] lg:text-[11px]">
-                  {detail.poNumber}
-                  {" · "}
-                  {deliveryPhaseLabel(detail.deliveryStatus).label}
-                </p>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-[var(--op-muted,#556159)]">
+                  <span className="font-mono text-[11px]">{detail.poNumber}</span>
+                  <span
+                    className={cn(
+                      "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-semibold",
+                      detailIsDraft
+                        ? "border-amber-700/35 bg-amber-50 text-amber-900"
+                        : activeDelivery?.className,
+                    )}
+                  >
+                    {detailIsDraft ? "Draft · not sent yet" : activeDelivery?.label}
+                  </span>
+                </div>
               ) : (
-                <p className="mt-0.5 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
+                <p className="mt-1 max-w-[65ch] text-[13px] leading-relaxed text-[var(--op-muted,#556159)]">
                   {twoStepDelivery
-                    ? "Mark the order arrived when goods land, then count them into stock."
+                    ? "Mark the order arrived when the goods land, then count what arrived."
                     : "Pick the order this delivery is for, then count what arrived."}
                 </p>
               )}
             </div>
           </div>
           {!embedded ? (
-            <div
-              className={cn(
-                "hidden shrink-0 flex-wrap items-center justify-end gap-2 lg:flex",
-              )}
-            >
+            <div className="hidden shrink-0 flex-wrap items-center justify-end gap-2 lg:flex">
+              <Link
+                href={APP_ROUTES.order}
+                className="inline-flex h-9 shrink-0 items-center rounded-[2px] px-2.5 text-[12px] font-semibold text-[var(--pos-primary)] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary)]"
+              >
+                All purchase orders
+              </Link>
               {detail ? (
                 <button
                   type="button"
                   disabled={deletingOrder || confirming}
                   onClick={() => void removeOrder()}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-[color-mix(in_srgb,#8f3f2f_24%,transparent)] bg-white px-2.5 text-[11px] font-semibold text-[#8f3f2f] transition-colors hover:bg-[color-mix(in_srgb,#8f3f2f_6%,white)] disabled:opacity-50"
                 >
                   {deletingOrder ? (
                     <Loader2 className="size-3.5 animate-spin" />
@@ -1932,12 +1983,6 @@ export function OrderReceivePanel({
                   Cancel order
                 </button>
               ) : null}
-              <Link
-                href={APP_ROUTES.order}
-                className="inline-flex h-8 shrink-0 items-center rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[11px] font-semibold text-[var(--pos-primary,#0f766e)] transition hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_6%,transparent)]"
-              >
-                All purchase orders
-              </Link>
             </div>
           ) : detail ? (
             <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
@@ -1945,7 +1990,7 @@ export function OrderReceivePanel({
                 type="button"
                 disabled={deletingOrder || confirming}
                 onClick={() => void removeOrder()}
-                className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3 text-[11px] font-semibold text-red-700 transition hover:bg-red-50 disabled:opacity-50"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-[color-mix(in_srgb,#8f3f2f_24%,transparent)] bg-white px-2.5 text-[11px] font-semibold text-[#8f3f2f] transition-colors hover:bg-[color-mix(in_srgb,#8f3f2f_6%,white)] disabled:opacity-50"
               >
                 {deletingOrder ? (
                   <Loader2 className="size-3.5 animate-spin" />
@@ -2003,6 +2048,18 @@ export function OrderReceivePanel({
             </div>
           ) : (
             <>
+              {detailIsDraft ? (
+                <div
+                  role="note"
+                  className="mx-3 mt-3 flex items-start gap-2 rounded-[2px] border border-amber-700/25 bg-amber-50 px-3 py-2.5 text-[12px] leading-relaxed text-amber-950 lg:mx-5"
+                >
+                  <CircleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <p>
+                    <strong className="font-semibold">This order is still a draft.</strong>{" "}
+                    When you add stock, it will be sent to {supplierName} first.
+                  </p>
+                </div>
+              ) : null}
               <div className="sticky top-0 z-[2] hidden grid-cols-[minmax(0,1fr)_5.5rem_6rem_6.5rem_5.5rem_2rem] gap-3 border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-4 py-1.5 text-[11px] font-semibold tracking-[-0.02em] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)] lg:grid">
                 <span>Item</span>
                 <span className="text-center" title="What the supplier charged per unit. Change it if it differs from the order.">Price charged</span>
@@ -2011,14 +2068,23 @@ export function OrderReceivePanel({
                 <span className="text-right">Line total</span>
                 <span className="sr-only">Remove</span>
               </div>
-              <div className="flex items-center justify-between px-3 pt-3 lg:hidden">
-                <p className="text-[13px] font-semibold text-[var(--order-ink,#15231f)]">
-                  Count what arrived
-                </p>
+              <div className="flex flex-wrap items-end justify-between gap-3 px-3 pb-2 pt-4 sm:px-4 lg:px-5">
+                <div>
+                  <h3 className="text-[16px] font-semibold tracking-[-0.02em] text-[var(--order-ink,#121A16)]">
+                    Count what arrived
+                  </h3>
+                  <p className="mt-0.5 text-[12px] text-[var(--op-muted,#556159)]" aria-live="polite">
+                    {openLines.length === 0
+                      ? "Everything on this order has been received."
+                      : remainingToCount > 0
+                        ? `${countedLineCount} of ${openLines.length} lines counted · ${remainingToCount} left to check`
+                        : `All ${openLines.length} lines counted · check the totals below`}
+                  </p>
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowLinePrices((open) => !open)}
-                  className="inline-flex h-10 items-center rounded-full bg-[#e9f5f1] px-3 text-[13px] font-semibold text-[#0f766e] active:scale-[0.98]"
+                  className="inline-flex min-h-10 items-center rounded-[2px] border border-[var(--op-rule)] bg-white px-3 text-[12px] font-semibold text-[var(--pos-primary)] lg:hidden"
                 >
                   {showLinePrices ? "Hide prices" : "Edit prices"}
                 </button>
@@ -2054,11 +2120,11 @@ export function OrderReceivePanel({
                       key={line.id}
                       data-receive-line={line.id}
                       className={cn(
-                        "grid gap-3 rounded-2xl bg-[#f7faf9] p-3 transition-colors lg:rounded-none lg:bg-transparent lg:px-4 lg:py-2.5 lg:grid-cols-[minmax(0,1fr)_5.5rem_6rem_6.5rem_5.5rem_2rem] lg:items-center lg:gap-3",
+                        "grid gap-3 border border-[var(--op-rule)] bg-[var(--op-surface)] p-3 transition-colors lg:grid-cols-[minmax(0,1fr)_5.5rem_6rem_6.5rem_5.5rem_2rem] lg:items-center lg:gap-3 lg:rounded-none lg:border-0 lg:border-b lg:border-[var(--op-rule)] lg:px-5 lg:py-3.5 lg:last:border-b-0",
                         checked
-                          ? "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_4%,transparent)]"
-                          : "bg-transparent",
-                        !canReceive ? "opacity-80" : "",
+                          ? "bg-[color-mix(in_srgb,var(--pos-primary,#1D4B3B)_3%,var(--op-surface))]"
+                          : "bg-[var(--op-surface)]",
+                        !canReceive ? "opacity-65" : "",
                       )}
                     >
                       <div className="flex min-w-0 items-start gap-3 lg:col-span-1">
@@ -2586,275 +2652,191 @@ export function OrderReceivePanel({
           ) : null}
         </div>
 
-        <div className="relative min-h-0 shrink-0 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:max-h-[min(42%,20rem)] lg:shrink lg:overflow-y-auto lg:[scrollbar-width:thin]">
-          <div className="flex flex-col gap-3 p-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start lg:gap-x-4 lg:gap-y-2.5">
-            <div className="order-2 hidden space-y-2 lg:order-none lg:col-start-1 lg:row-start-1 lg:block">
-              <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-h-0 shrink-0 border-t border-[var(--op-rule)] bg-[var(--op-surface)] pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:max-h-[min(46%,22rem)] lg:shrink lg:overflow-y-auto lg:[scrollbar-width:thin]">
+          <div className="space-y-3 px-3 pt-3 sm:px-4 lg:px-5 lg:pt-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <p className="text-[11px] font-semibold text-[var(--op-muted,#556159)]">
+                    {isStockFloor ? "This count" : "Selected total"}
+                  </p>
+                  <p className="font-mono text-[22px] font-semibold leading-none tracking-[-0.03em] tabular-nums text-[var(--order-ink,#121A16)]">
+                    {formatMoney(selectedTotal, ORDER_CURRENCY)}
+                  </p>
+                </div>
+                <p className="mt-1 text-[12px] text-[var(--op-muted,#556159)]">
+                  {formatReceiveQuantity(selectedUnits)} unit{selectedUnits === 1 ? "" : "s"} across {selectedLineCount} line{selectedLineCount === 1 ? "" : "s"}
+                  {openLines.length > 0 && remainingToCount > 0
+                    ? ` · ${remainingToCount} line${remainingToCount === 1 ? "" : "s"} still to check`
+                    : ""}
+                </p>
+              </div>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center lg:shrink-0">
                 <button
                   type="button"
                   disabled={markingArrived || confirming || openLines.length === 0}
-                  className="inline-flex h-8 items-center rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[11px] font-semibold transition hover:text-[var(--pos-primary,#0f766e)] disabled:opacity-40"
                   onClick={() => void markAllAsOrdered()}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[2px] border border-[var(--pos-primary)] bg-white px-4 text-[13px] font-semibold text-[var(--pos-primary)] transition-colors hover:bg-[var(--op-accent-soft)] disabled:opacity-50 sm:w-auto"
                 >
-                  Everything arrived
+                  {markingArrived ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" aria-hidden />
+                      Marking arrived…
+                    </>
+                  ) : (
+                    <>
+                      <PackageCheck className="size-4" aria-hidden />
+                      Everything arrived
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
-                  className="inline-flex h-8 items-center rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[11px] font-semibold transition hover:text-[var(--pos-primary,#0f766e)]"
+                  disabled={confirming || markingArrived || !canPutAway}
+                  onClick={() => openUnpack(false)}
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-[2px] bg-[var(--pos-primary)] px-4 text-[13px] font-semibold text-white transition-colors hover:bg-[color-mix(in_srgb,var(--pos-primary)_88%,black)] disabled:opacity-45 sm:w-auto"
+                >
+                  {confirming ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" aria-hidden />
+                      Adding to stock…
+                    </>
+                  ) : (
+                    <>
+                      <Check className="size-4" aria-hidden />
+                      Add to stock
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <p
+              aria-live="polite"
+              className="text-[11px] leading-relaxed text-[var(--op-muted,#556159)]"
+            >
+              {Object.keys(savingLines).length > 0
+                ? "Saving to order…"
+                : orderDirty
+                  ? "Saving order changes…"
+                  : openLines.length === 0
+                    ? "All lines on this order are already received."
+                    : !canPutAway
+                      ? remainingToCount > 0
+                        ? `Count each line first — ${remainingToCount} left. If nothing is short, choose Everything arrived.`
+                        : "No received quantities to add yet."
+                      : "Stock goes up only when you choose Add to stock."}
+            </p>
+
+            {twoStepDelivery &&
+            detail &&
+            (detail.deliveryStatus ?? "not_shipped").toLowerCase() !== "delivered" ? (
+              <button
+                type="button"
+                disabled={confirming || markingArrived || openLines.length === 0}
+                onClick={() => openUnpack(true)}
+                className="text-left text-[11px] font-semibold text-[var(--op-muted,#556159)] underline decoration-[color-mix(in_srgb,var(--order-ink,#121A16)_24%,transparent)] underline-offset-2 hover:text-[var(--order-ink,#121A16)] disabled:opacity-40"
+              >
+                Add to stock now (skip the arrival step)
+              </button>
+            ) : null}
+
+            <details className="group border-t border-[var(--op-rule)] pt-2">
+              <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 rounded-[2px] text-[12px] font-semibold text-[var(--op-muted,#556159)] hover:text-[var(--order-ink,#121A16)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary)] [&::-webkit-details-marker]:hidden">
+                <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" aria-hidden />
+                More options
+              </summary>
+              <div className="mt-2 grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+                <div className="min-w-0">
+                  <p className="mb-1.5 text-[11px] font-semibold text-[var(--op-muted,#556159)]">
+                    Print receipt on a till
+                  </p>
+                  <CashierPrintPicker
+                    mode="multiple"
+                    branchId={detail?.branchId || branchId}
+                    storageKey={`palmart:receive-print-cashiers:${detail?.branchId || branchId || "none"}`}
+                    onChange={setPrintCashierIds}
+                  />
+                  <button
+                    type="button"
+                    disabled={
+                      printingReceipt ||
+                      confirming ||
+                      !detail ||
+                      printCashierIds.length === 0 ||
+                      selectedUnits <= 0
+                    }
+                    onClick={() => void printReceiptNow()}
+                    className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-[2px] border border-[var(--pos-primary)] bg-white px-3 text-[12px] font-semibold text-[var(--pos-primary)] transition-colors hover:bg-[var(--op-accent-soft)] disabled:opacity-45"
+                  >
+                    {printingReceipt ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" aria-hidden />
+                        Sending to till…
+                      </>
+                    ) : (
+                      <>
+                        <Printer className="size-4" aria-hidden />
+                        Print receipt now
+                      </>
+                    )}
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={shareBusy || shareLines.length === 0}
+                    onClick={() => void sendOrderWhatsApp()}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-white px-3 text-[12px] font-semibold text-[var(--order-ink,#121A16)] transition-colors hover:bg-[var(--op-bg)] disabled:opacity-40"
+                  >
+                    <MessageCircle className="size-3.5" aria-hidden />
+                    {sharing === "whatsapp" ? "Opening…" : "WhatsApp"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={shareBusy || shareLines.length === 0}
+                    onClick={() => void copyOrderList()}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-white px-3 text-[12px] font-semibold text-[var(--order-ink,#121A16)] transition-colors hover:bg-[var(--op-bg)] disabled:opacity-40"
+                  >
+                    <Copy className="size-3.5" aria-hidden />
+                    {sharing === "copy" ? "Copying…" : "Copy list"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={shareBusy || shareLines.length === 0}
+                    onClick={() => void downloadOrderPdf()}
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-white px-3 text-[12px] font-semibold text-[var(--order-ink,#121A16)] transition-colors hover:bg-[var(--op-bg)] disabled:opacity-40"
+                  >
+                    <FileDown className="size-3.5" aria-hidden />
+                    {sharing === "pdf" ? "Preparing…" : "PDF"}
+                  </button>
+                </div>
+              </div>
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
                   onClick={() => {
                     setArrivalByLine({});
                     setSelectedLines({});
                     setUnpackOpen(false);
                   }}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] px-2 text-[12px] font-semibold text-[var(--op-muted,#556159)] transition-colors hover:bg-[var(--op-bg)] hover:text-[var(--order-ink,#121A16)]"
                 >
-                  Clear
+                  <Undo2 className="size-3.5" aria-hidden />
+                  Reset counts
                 </button>
-              </div>
-              <p className="hidden text-[10px] leading-relaxed text-[color-mix(in_srgb,var(--order-ink,#15231f)_48%,transparent)] xl:block">
-                Mark each line as it lands, then put it away. Both choices raise
-                stock; Store room also logs the goods in the store room.
-              </p>
-            </div>
-
-            <div className="order-1 lg:contents">
-              <div className="lg:col-span-2 lg:row-start-2 lg:rounded-2xl lg:bg-white lg:p-3 lg:ring-1 lg:ring-black/[0.05]">
-                <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-start lg:gap-4">
-                  <div className="flex items-end justify-between gap-3 lg:w-[10.5rem] lg:shrink-0 lg:flex-col lg:items-start lg:gap-0.5">
-                    <div>
-                      <p className="text-[11px] font-semibold tracking-[-0.02em] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
-                        {isStockFloor ? "This unpack" : "Selected total"}
-                      </p>
-                      <p className="mt-0.5 text-[11px] tabular-nums text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
-                        {selectedUnits} unit{selectedUnits === 1 ? "" : "s"}
-                      </p>
-                    </div>
-                    <p className="font-heading text-[22px] font-semibold tabular-nums leading-none tracking-[-0.03em] text-[var(--order-ink,#15231f)] lg:text-[20px]">
-                      {formatMoney(selectedTotal, ORDER_CURRENCY)}
-                    </p>
-                  </div>
-                  <div className="hidden lg:block lg:min-w-[16rem] lg:flex-1">
-                    <CashierPrintPicker
-                      mode="multiple"
-                      branchId={detail?.branchId || branchId}
-                      storageKey={`palmart:receive-print-cashiers:${detail?.branchId || branchId || "none"}`}
-                      onChange={setPrintCashierIds}
-                    />
-                    <button
-                      type="button"
-                      disabled={
-                        printingReceipt ||
-                        confirming ||
-                        !detail ||
-                        printCashierIds.length === 0 ||
-                        selectedUnits <= 0
-                      }
-                      onClick={() => void printReceiptNow()}
-                      className="mt-2 inline-flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-[var(--pos-primary,#0f766e)] bg-white text-[13px] font-semibold text-[var(--pos-primary,#0f766e)] transition hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,transparent)] disabled:opacity-50"
-                    >
-                      {printingReceipt ? (
-                        <>
-                          <Loader2 className="size-4 animate-spin" aria-hidden />
-                          Sending to till…
-                        </>
-                      ) : (
-                        <>
-                          <Printer className="size-4" aria-hidden />
-                          Print receipt now
-                        </>
-                      )}
-                    </button>
-                  </div>
-                  <div className="flex flex-col gap-2 lg:w-[24rem] lg:shrink-0">
-                    {twoStepDelivery ? (
-                      <>
-                        <div className="flex flex-col gap-2 lg:flex-row">
-                          <div className="lg:min-w-0 lg:flex-1">
-                            <button
-                              type="button"
-                              disabled={markingArrived || confirming || openLines.length === 0}
-                              onClick={() => void markAllAsOrdered()}
-                              className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[var(--pos-primary,#0f766e)] bg-white text-[14px] font-semibold text-[var(--pos-primary,#0f766e)] transition hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,transparent)] disabled:opacity-50 lg:h-10 lg:text-[13px]"
-                            >
-                              {markingArrived ? (
-                                <>
-                                  <Loader2 className="size-4 animate-spin" />
-                                  Marking arrived…
-                                </>
-                              ) : (
-                                <>
-                                  <PackageCheck className="size-4" />
-                                  Everything arrived
-                                </>
-                              )}
-                            </button>
-                          </div>
-                          <button
-                            type="button"
-                            disabled={confirming || markingArrived || !canPutAway}
-                            onClick={() => openUnpack(false)}
-                            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--pos-primary,#0f766e)] text-[14px] font-semibold text-white transition hover:bg-[#0d6b63] disabled:opacity-50 lg:h-10 lg:w-auto lg:flex-1 lg:text-[13px]"
-                          >
-                            {confirming ? (
-                              <>
-                                <Loader2 className="size-4 animate-spin" />
-                                Adding to stock…
-                              </>
-                            ) : (
-                              <>
-                                <Check className="size-4" />
-                                Add to stock
-                              </>
-                            )}
-                          </button>
-                        </div>
-                        {detail &&
-                        (detail.deliveryStatus ?? "not_shipped").toLowerCase() !==
-                          "delivered" ? (
-                          <button
-                            type="button"
-                            disabled={
-                              confirming ||
-                              markingArrived ||
-                              !detail ||
-                              openLines.length === 0
-                            }
-                            onClick={() => openUnpack(true)}
-                            className="w-full text-center text-[11px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_55%,transparent)] underline-offset-2 transition hover:text-[var(--order-ink,#15231f)] hover:underline disabled:opacity-40"
-                          >
-                            Add to stock now (skip the arrival step)
-                          </button>
-                        ) : null}
-                        <p className="text-center text-[10px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
-                          {Object.keys(savingLines).length > 0
-                            ? "Saving to order…"
-                            : orderDirty
-                              ? "Saving…"
-                              : detail
-                                ? "Stock goes up only when you add to stock"
-                                : "\u00a0"}
-                        </p>
-                      </>
-                    ) : (
-                      <>
-                        <div className="flex flex-col gap-2">
-                          <button
-                            type="button"
-                            disabled={confirming || openLines.length === 0}
-                            onClick={() => void markAllAsOrdered()}
-                            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[var(--pos-primary,#0f766e)] bg-white text-[14px] font-semibold text-[var(--pos-primary,#0f766e)] disabled:opacity-50 lg:h-10 lg:text-[13px]"
-                          >
-                            <PackageCheck className="size-4" />
-                            Everything arrived
-                          </button>
-                          <button
-                            type="button"
-                            disabled={confirming || !canPutAway}
-                            onClick={() => openUnpack(false)}
-                            className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--pos-primary,#0f766e)] text-[14px] font-semibold text-white transition hover:bg-[#0d6b63] disabled:opacity-50 lg:h-10 lg:text-[13px]"
-                          >
-                            {confirming ? (
-                              <>
-                                <Loader2 className="size-4 animate-spin" />
-                                Adding to stock…
-                              </>
-                            ) : (
-                              <>
-                                <Check className="size-4" />
-                                Add to stock
-                              </>
-                            )}
-                          </button>
-                        </div>
-                        <p className="text-center text-[10px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
-                          {Object.keys(savingLines).length > 0
-                            ? "Saving to order…"
-                            : orderDirty
-                              ? "Saving…"
-                              : detail
-                                ? "Stock goes up only when you add to stock"
-                                : "\u00a0"}
-                        </p>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-1 flex flex-wrap items-center justify-between gap-2 lg:hidden">
-                <div className="flex gap-2 lg:hidden">
-                  <button
-                    type="button"
-                    disabled={markingArrived || confirming || openLines.length === 0}
-                    className="inline-flex h-10 items-center rounded-full px-3 text-[13px] font-semibold text-[#0f766e] disabled:opacity-40"
-                    onClick={() => void markAllAsOrdered()}
-                  >
-                    Everything arrived
-                  </button>
-                  <button
-                    type="button"
-                    className="inline-flex h-10 items-center rounded-full px-3 text-[13px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)]"
-                    onClick={() => {
-                      setArrivalByLine({});
-                      setSelectedLines({});
-                      setUnpackOpen(false);
-                    }}
-                  >
-                    Clear
-                  </button>
-                </div>
-                {detail ? (
+                {detail && !embedded ? (
                   <button
                     type="button"
                     disabled={deletingOrder || confirming}
                     onClick={() => void removeOrder()}
-                    className="inline-flex h-10 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-red-700 disabled:opacity-40 lg:hidden"
+                    className="inline-flex min-h-9 items-center gap-1.5 rounded-[2px] px-2 text-[12px] font-semibold text-[#8f3f2f] hover:bg-[color-mix(in_srgb,#8f3f2f_6%,white)] disabled:opacity-40 lg:hidden"
                   >
                     {deletingOrder ? "Cancelling…" : "Cancel order"}
                   </button>
                 ) : null}
               </div>
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2 text-[11px] lg:col-start-2 lg:row-start-1 lg:mt-0 lg:justify-end lg:gap-x-3 lg:gap-y-1">
-                <button
-                  type="button"
-                  disabled={shareBusy || shareLines.length === 0}
-                  onClick={() => void sendOrderWhatsApp()}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[12px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_70%,transparent)] transition-colors hover:text-[var(--order-ink,#15231f)] disabled:opacity-40 lg:h-auto lg:border-0 lg:bg-transparent lg:px-0 lg:text-[11px] lg:text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]"
-                >
-                  <MessageCircle className="size-3.5 lg:hidden" aria-hidden />
-                  {sharing === "whatsapp" ? "Opening…" : "WhatsApp"}
-                </button>
-                <span
-                  className="hidden text-[color-mix(in_srgb,var(--order-ink,#15231f)_18%,transparent)] lg:inline"
-                  aria-hidden
-                >
-                  ·
-                </span>
-                <button
-                  type="button"
-                  disabled={shareBusy || shareLines.length === 0}
-                  onClick={() => void copyOrderList()}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[12px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_70%,transparent)] transition-colors hover:text-[var(--order-ink,#15231f)] disabled:opacity-40 lg:h-auto lg:border-0 lg:bg-transparent lg:px-0 lg:text-[11px] lg:text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]"
-                >
-                  <Copy className="size-3.5 lg:hidden" aria-hidden />
-                  {sharing === "copy" ? "Copying…" : "Copy"}
-                </button>
-                <span
-                  className="hidden text-[color-mix(in_srgb,var(--order-ink,#15231f)_18%,transparent)] lg:inline"
-                  aria-hidden
-                >
-                  ·
-                </span>
-                <button
-                  type="button"
-                  disabled={shareBusy || shareLines.length === 0}
-                  onClick={() => void downloadOrderPdf()}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-3 text-[12px] font-semibold text-[color-mix(in_srgb,var(--order-ink,#15231f)_70%,transparent)] transition-colors hover:text-[var(--order-ink,#15231f)] disabled:opacity-40 lg:h-auto lg:border-0 lg:bg-transparent lg:px-0 lg:text-[11px] lg:text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]"
-                >
-                  <FileDown className="size-3.5 lg:hidden" aria-hidden />
-                  {sharing === "pdf" ? "Preparing…" : "PDF"}
-                </button>
-              </div>
-            </div>
+            </details>
           </div>
         </div>
       </div>

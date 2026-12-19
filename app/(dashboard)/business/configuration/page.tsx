@@ -78,6 +78,7 @@ export default function BusinessConfigurationPage() {
         editor.inventory.allowActivityForStockManager,
         editor.inventory.allowStockEditForGroceryClerk,
         editor.inventory.allowSpoilsForGroceryClerk,
+        editor.inventory.allowSpoilsForCashier,
         editor.inventory.allowMinStockForGroceryClerk,
         editor.inventory.allowParLevelForGroceryClerk,
         editor.inventory.allowOrderPadForGroceryClerk,

@@ -70,6 +70,7 @@ export type InventoryForm = {
   allowStockEditForStockManager: boolean;
   allowStockEditForGroceryClerk: boolean;
   allowSpoilsForGroceryClerk: boolean;
+  allowSpoilsForCashier: boolean;
   allowMinStockForGroceryClerk: boolean;
   allowParLevelForGroceryClerk: boolean;
   allowOrderPadForGroceryClerk: boolean;
@@ -253,6 +254,8 @@ export const DEFAULT_INVENTORY: InventoryForm = {
   allowStockEditForGroceryClerk: true,
   /** Match backend: grocery counter Spoils defaults on. */
   allowSpoilsForGroceryClerk: true,
+  /** Match backend: cashier till Spoils slip defaults on. */
+  allowSpoilsForCashier: true,
   /** Match backend: grocery min / reorder in Edit stock defaults on. */
   allowMinStockForGroceryClerk: true,
   /** Match backend: grocery order-up-to (par) in Edit stock defaults on. */
@@ -489,6 +492,8 @@ export function inventoryFromRecord(b: BusinessRecord | null): InventoryForm {
       b?.inventory?.stockLevels?.allowStockEditForGroceryClerk !== false,
     allowSpoilsForGroceryClerk:
       b?.inventory?.stockLevels?.allowSpoilsForGroceryClerk !== false,
+    allowSpoilsForCashier:
+      b?.inventory?.stockLevels?.allowSpoilsForCashier !== false,
     allowMinStockForGroceryClerk:
       b?.inventory?.stockLevels?.allowMinStockForGroceryClerk !== false,
     allowParLevelForGroceryClerk:

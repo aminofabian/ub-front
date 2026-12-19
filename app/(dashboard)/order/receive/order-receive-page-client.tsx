@@ -45,23 +45,31 @@ export function OrderReceivePageClient() {
         mobileScroll
         className="receive-desk"
         header={
-          <div data-receive-chrome="">
-            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 px-3 py-1.5 sm:px-1">
-              <h1 className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--order-ink,#121A16)]">
-                Receive a delivery
-              </h1>
-              <p className="min-w-0 flex-1 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#121A16)_58%,transparent)]">
-                Count goods that have physically arrived. This is when your
-                stock goes up.
-              </p>
-              {canRecordNoOrder ? (
-                <ReceivePathSwitcher
-                  active={walkInOpen ? "walk-in" : "against-order"}
-                  onWalkIn={() => setWalkInOpen(true)}
-                />
-              ) : null}
-            </div>
-            <OrderReceiveStatsStrip compact={isStockFloor} />
+          <div data-receive-chrome="" className="pt-1">
+            <section className="border border-[var(--op-rule)] bg-[var(--op-surface)]">
+              <div className="grid gap-3 px-4 py-3.5 sm:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,32rem)] lg:items-center lg:gap-6 lg:py-4">
+                <div className="min-w-0">
+                  <h1 className="text-[30px] leading-none tracking-[-0.03em] text-[var(--op-ink)] sm:text-[36px]">
+                    Receive a delivery
+                  </h1>
+                  <p className="mt-1.5 max-w-[62ch] text-[13px] leading-relaxed text-[var(--op-muted)]">
+                    Count what actually arrived. Short deliveries are fine, and stock goes up only when you add it to stock.
+                  </p>
+                </div>
+                {canRecordNoOrder ? (
+                  <div className="min-w-0">
+                    <p className="mb-1.5 text-[11px] font-semibold text-[var(--op-muted)]">
+                      How goods arrived
+                    </p>
+                    <ReceivePathSwitcher
+                      active={walkInOpen ? "walk-in" : "against-order"}
+                      onWalkIn={() => setWalkInOpen(true)}
+                    />
+                  </div>
+                ) : null}
+              </div>
+              <OrderReceiveStatsStrip compact={isStockFloor} />
+            </section>
           </div>
         }
       >

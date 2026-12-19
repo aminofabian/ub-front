@@ -190,6 +190,8 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
     allowPriceEdit = false,
     allowMpesaCode = false,
     allowCreateProduct = false,
+    allowRecordSpoils = false,
+    onOpenSpoils,
     allowCreateSupplier = false,
     allowLinkSupplierProducts = false,
     allowReceiveSupply = false,
@@ -305,6 +307,7 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
         allowAirtime,
         allowOrderPad,
         allowCreateProduct,
+        allowRecordSpoils,
         allowManageSuppliers:
           allowCreateSupplier || allowLinkSupplierProducts || allowReceiveSupply,
         allowSupplierOrder,
@@ -316,6 +319,7 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
       allowAirtime,
       allowOrderPad,
       allowCreateProduct,
+      allowRecordSpoils,
       allowCreateSupplier,
       allowLinkSupplierProducts,
       allowReceiveSupply,
@@ -331,6 +335,9 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
       switch (id) {
         case "add-product":
           setCreateProductOpen(true);
+          break;
+        case "spoils":
+          onOpenSpoils?.();
           break;
         case "suppliers":
           setSuppliersOpen(true);
@@ -366,7 +373,7 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
           break;
       }
     },
-    [posShiftLinks],
+    [posShiftLinks, onOpenSpoils],
   );
   const topIdsKey = topProducts.map((p) => p.id).join(",");
   const hitIdsKey = hits.map((h) => h.id).join(",");

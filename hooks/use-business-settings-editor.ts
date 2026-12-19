@@ -429,6 +429,7 @@ export function useBusinessSettingsEditor() {
               allowStockPageForStockManager:
                 inventory.allowStockPageForStockManager,
               allowSpoilsForGroceryClerk: inventory.allowSpoilsForGroceryClerk,
+              allowSpoilsForCashier: inventory.allowSpoilsForCashier,
               allowMinStockForGroceryClerk:
                 inventory.allowMinStockForGroceryClerk,
               allowParLevelForGroceryClerk:

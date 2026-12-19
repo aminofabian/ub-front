@@ -1229,6 +1229,18 @@ export function BusinessSettingsForm({
                 description="Shows Spoils mode on the grocery counter. Tapping products builds a spoils cart; recording writes stock off as spoilage."
               />
               <ToggleRow
+                checked={inventory.allowSpoilsForCashier}
+                onChange={(checked) =>
+                  setInventory((previous) => ({
+                    ...previous,
+                    allowSpoilsForCashier: checked,
+                  }))
+                }
+                icon={<PackageX className="size-4 text-muted-foreground" />}
+                title="Allow cashiers to record spoils"
+                description="Shows Record spoils in the till's Stock tools. The cashier picks what can't be sold and why; stock is written off at cost."
+              />
+              <ToggleRow
                 checked={inventory.allowMinStockForGroceryClerk}
                 onChange={(checked) =>
                   setInventory((previous) => ({

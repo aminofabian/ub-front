@@ -97,25 +97,25 @@ export function ReceiveUnpackSheet({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[color-mix(in_srgb,var(--order-ink,#15231f)_45%,transparent)] p-2 sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[color-mix(in_srgb,var(--order-ink,#121A16)_45%,transparent)] p-2 sm:items-center sm:p-5">
       <button type="button" className="absolute inset-0" aria-label="Close put away" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative flex max-h-[min(92dvh,40rem)] w-full max-w-lg flex-col rounded-2xl bg-white shadow-[0_16px_40px_-20px_rgba(21,35,31,0.5)]"
+        className="relative flex max-h-[min(92dvh,40rem)] w-full max-w-lg flex-col overflow-hidden rounded-[4px] border border-[var(--op-rule)] bg-[var(--op-surface,#FCFAF5)] text-[var(--order-ink,#121A16)] shadow-[0_16px_40px_-20px_rgba(21,35,31,0.5)]"
       >
-        <div className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] px-4 py-3">
-          <h2 id={titleId} className="font-heading text-[18px] font-semibold tracking-[-0.03em]">
+        <div className="border-b border-[var(--op-rule)] px-5 py-4">
+          <h2 id={titleId} className="font-heading text-[20px] font-semibold tracking-[-0.025em]">
             Where does this delivery go?
           </h2>
-          <p className="mt-1 text-[13px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)]">
+          <p className="mt-1 text-[13px] leading-relaxed text-[var(--op-muted,#556159)]">
             {moving.length} to put away
             {held.length > 0 ? ` · ${held.length} staying off the shelf` : ""}
           </p>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           <div className="grid gap-2 sm:grid-cols-2">
             {DESTINATIONS.map((dest) => {
               const selected = fallback === dest.id;
@@ -127,14 +127,14 @@ export function ReceiveUnpackSheet({
                   disabled={busy}
                   onClick={() => setFallback(dest.id)}
                   className={cn(
-                    "flex min-h-11 flex-col items-start rounded-xl border px-3 py-2 text-left",
+                    "flex min-h-14 flex-col items-start rounded-[2px] border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#1D4B3B)]",
                     selected
-                      ? "border-[#0f766e] bg-[#f0f9f7]"
-                      : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white",
+                      ? "border-[var(--pos-primary,#1D4B3B)] bg-[var(--op-accent-soft)]"
+                      : "border-[var(--op-rule)] bg-white hover:border-[color-mix(in_srgb,var(--order-ink,#121A16)_24%,transparent)]",
                   )}
                 >
                   <span className="text-[14px] font-semibold">{dest.title}</span>
-                  <span className="mt-0.5 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)]">
+                  <span className="mt-0.5 text-[12px] leading-snug text-[var(--op-muted,#556159)]">
                     {dest.detail}
                   </span>
                 </button>
@@ -142,12 +142,12 @@ export function ReceiveUnpackSheet({
             })}
           </div>
 
-          <ul className="mt-3 divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]">
+          <ul className="mt-3 divide-y divide-[var(--op-rule)] border-t border-[var(--op-rule)]">
             {moving.map((line) => (
               <li key={line.id} className="flex items-center gap-2 py-2">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-semibold">{line.name}</p>
-                  <p className="text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_62%,transparent)]">
+                  <p className="text-[12px] text-[var(--op-muted,#556159)]">
                     {arrivalStatusLabel(line.decision, line.qty, line.ordered)}
                     {line.packLabel ? ` · ${line.packLabel}` : ""}
                   </p>
@@ -156,7 +156,7 @@ export function ReceiveUnpackSheet({
                   type="button"
                   disabled={busy}
                   onClick={() => flipLine(line.id)}
-                  className="inline-flex h-11 shrink-0 items-center rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-3 text-[12px] font-semibold"
+                  className="inline-flex h-11 shrink-0 items-center rounded-[2px] border border-[var(--op-rule)] bg-white px-3 text-[12px] font-semibold hover:border-[var(--pos-primary)]"
                 >
                   {destLabel(destFor(line.id))}
                 </button>
@@ -166,14 +166,14 @@ export function ReceiveUnpackSheet({
 
           {held.length > 0 ? (
             <div className="mt-3">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[color-mix(in_srgb,var(--order-ink,#15231f)_48%,transparent)]">
+              <p className="text-[11px] font-semibold text-[var(--op-muted,#556159)]">
                 Staying off the shelf
               </p>
               <ul className="mt-1">
                 {held.map((line) => (
                   <li key={line.id} className="py-1 text-[13px]">
                     <span className="font-medium">{line.name}</span>
-                    <span className="text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)]">
+                    <span className="text-[var(--op-muted,#556159)]">
                       {" "}
                       · {arrivalStatusLabel(line.decision, line.qty, line.ordered)}
                     </span>
@@ -184,12 +184,12 @@ export function ReceiveUnpackSheet({
           ) : null}
         </div>
 
-        <div className="flex gap-2 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] px-4 py-3">
+        <div className="flex gap-2 border-t border-[var(--op-rule)] bg-[var(--op-bg)] px-5 py-4">
           <button
             type="button"
             disabled={busy}
             onClick={onClose}
-            className="inline-flex h-12 flex-1 items-center justify-center rounded-xl border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-[14px] font-semibold"
+            className="inline-flex h-12 flex-1 items-center justify-center rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] text-[13px] font-semibold"
           >
             Back
           </button>
@@ -198,7 +198,7 @@ export function ReceiveUnpackSheet({
             type="button"
             disabled={busy || moving.length === 0}
             onClick={submit}
-            className="inline-flex h-12 flex-[1.4] items-center justify-center gap-2 rounded-xl bg-[#0f766e] text-[14px] font-semibold text-white disabled:opacity-50"
+            className="inline-flex h-12 flex-[1.4] items-center justify-center gap-2 rounded-[2px] bg-[var(--pos-primary)] text-[13px] font-semibold text-white disabled:opacity-50"
           >
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
             Add to stock

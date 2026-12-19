@@ -14020,7 +14020,7 @@ export interface paths {
         };
         get: operations["supplierReplenishmentHistory"];
         put?: never;
-        /** @description Generates (or refreshes) a DRAFT purchase order from the supplier's supply history and current branch stock. Nothing is sent. A waiting draft is refreshed in place with the full latest suggestion list unless it has reviewer edits; only one waiting draft is ever created for a supplier and branch. */
+        /** @description Generates (or refreshes) a DRAFT purchase order from the supplier's supply history and current branch stock. Nothing is sent. A waiting draft is refreshed in place with the full latest suggestion list unless it has reviewer edits; only one waiting draft is ever created for a supplier and branch. An explicit activityWindowDays lets the caller keep only low-stock products sold or bought in the last 7 or 30 days; existing reviewer edits are preserved. */
         post: operations["generateSupplierReplenishmentOrder"];
         delete?: never;
         options?: never;
@@ -20323,6 +20323,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/credits/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["reconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/contact-messages": {
         parameters: {
             query?: never;
@@ -24145,6 +24161,7 @@ export interface components {
             allowActivityForStockManager?: boolean;
             allowStockPageForStockManager?: boolean;
             allowSpoilsForGroceryClerk?: boolean;
+            allowSpoilsForCashier?: boolean;
             allowMinStockForGroceryClerk?: boolean;
             allowParLevelForGroceryClerk?: boolean;
             allowOrderPadForGroceryClerk?: boolean;
@@ -32358,6 +32375,7 @@ export interface components {
             allowActivityForStockManager?: boolean;
             allowStockPageForStockManager?: boolean;
             allowSpoilsForGroceryClerk?: boolean;
+            allowSpoilsForCashier?: boolean;
             allowMinStockForGroceryClerk?: boolean;
             allowParLevelForGroceryClerk?: boolean;
             allowOrderPadForGroceryClerk?: boolean;
@@ -38583,6 +38601,48 @@ export interface components {
             paidAt?: string;
             amount?: number;
         };
+        CreditBalanceReconciliationReport: {
+            businessId?: string;
+            /** Format: date-time */
+            generatedAt?: string;
+            /** Format: int32 */
+            accountsChecked?: number;
+            /** Format: int32 */
+            accountsWithDrift?: number;
+            /** Format: int32 */
+            accountsWithLegacyDeltaGaps?: number;
+            /** Format: int64 */
+            legacyDeltaGapRows?: number;
+            totalOwed?: number;
+            totalWallet?: number;
+            /** Format: int64 */
+            totalLoyaltyPoints?: number;
+            accounts?: {
+                creditAccountId?: string;
+                customerId?: string;
+                storedOwed?: number;
+                movementOwed?: number;
+                walletBalance?: number;
+                movementWallet?: number;
+                /** Format: int32 */
+                loyaltyPoints?: number;
+                /** Format: int64 */
+                movementLoyaltyPoints?: number;
+                /** Format: int64 */
+                missingDeltaRows?: number;
+                movementDrift?: boolean;
+                /** Format: date-time */
+                reconciledAt?: string;
+            }[];
+            glChecks?: {
+                code?: string;
+                name?: string;
+                controlSide?: string;
+                subledgerTotal?: number;
+                ledgerBalance?: number;
+                difference?: number;
+            }[];
+        };
         CreditsActivitySummaryResponse: {
             totalPaid?: number;
             /** Format: int64 */
@@ -39017,6 +39077,11 @@ export interface components {
         };
         SupplierReplenishmentGenerateRequest: {
             branchId: string;
+            /**
+             * @description Omit to keep the original Generate Order behaviour. 7 or 30 keeps only low-stock products sold or bought in that many days. 0 explicitly refreshes with all time (adding missing suggestions without removing reviewer edits). A draft with edits is never rebuilt; only quiet lines are removed and missing qualifying suggestions are added.
+             * @enum {integer}
+             */
+            activityWindowDays?: 0 | 7 | 30;
         };
         SupplierReplenishmentAddLineRequest: {
             itemId: string;
@@ -39053,6 +39118,16 @@ export interface components {
             historicalAvgQty?: number;
             /** Format: int32 */
             purchaseCount?: number;
+            /**
+             * Format: date-time
+             * @description Last completed, non-voided sale of this product at this branch.
+             */
+            lastSoldAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Last purchase receipt of this product at this branch.
+             */
+            lastBoughtAt?: string | null;
             evidence?: string;
         };
         SupplierReplenishmentOrderResponse: {
@@ -39089,6 +39164,13 @@ export interface components {
             /** Format: int32 */
             lowStockCount?: number;
             skipped?: components["schemas"]["SupplierReplenishmentSkipped"][];
+            /** @description The window used for this check (7 or 30), 0 for an explicit all-time check, or null when the caller omitted it. */
+            activityWindowDays?: number | null;
+            /**
+             * Format: int32
+             * @description Low-stock products that were ready to order but left out because they had no sale or purchase in the chosen window.
+             */
+            activityFilteredCount?: number;
         };
         SupplierOrderActivityResponse: {
             event?: string;
@@ -74542,6 +74624,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CreditsActivitySummaryResponse"];
+                };
+            };
+        };
+    };
+    reconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CreditBalanceReconciliationReport"];
                 };
             };
         };

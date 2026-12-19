@@ -19,6 +19,7 @@ import {
 } from "@/components/cashier/cashier-app-chrome";
 import { showThemedConfirmToast } from "@/components/super-admin/themed-confirm-toast";
 import { CASHIER_POS_UI_COPY } from "@/lib/cashier-pos-copy";
+import { canRecordTillSpoils } from "@/lib/cashier-spoils";
 import { APP_ROUTES } from "@/lib/config";
 import { useOnlineStatus } from "@/hooks/use-online-status";
 import { usePosDraftEvents } from "@/hooks/use-pos-draft-events";
@@ -290,6 +291,11 @@ const DispensingDialog = dynamic(loadDispensingDialog, { ssr: false });
 const loadPharmacyDesk = () =>
   import("@/components/pharmacy/pharmacy-desk").then((m) => m.PharmacyDesk);
 const PharmacyDesk = dynamic(loadPharmacyDesk, { ssr: false });
+const loadCashierSpoilsDrawer = () =>
+  import("@/components/cashier/cashier-spoils-drawer").then(
+    (m) => m.CashierSpoilsDrawer,
+  );
+const CashierSpoilsDrawer = dynamic(loadCashierSpoilsDrawer, { ssr: false });
 
 function payMethodNeedsCustomer(
   method: SalePaymentMethod | "remote_bill" | "kiosk_pay",
@@ -435,7 +441,13 @@ export function QuickSaleWorkspace({
   onRequestClose,
 }: QuickSaleWorkspaceProps) {
   useEffect(
-    () => preloadWhenIdle([loadShiftModals, loadDispensingDialog, loadPharmacyDesk]),
+    () =>
+      preloadWhenIdle([
+        loadShiftModals,
+        loadDispensingDialog,
+        loadPharmacyDesk,
+        loadCashierSpoilsDrawer,
+      ]),
     [],
   );
   const router = useRouter();
@@ -545,6 +557,7 @@ export function QuickSaleWorkspace({
     [featureFlags],
   );
   const [checkoutDrawerOpen, setCheckoutDrawerOpen] = useState(false);
+  const [spoilsOpen, setSpoilsOpen] = useState(false);
   const priceEditFlagEnabled =
     featureFlags[POS_CASHIER_CAPABILITY_FLAGS.priceEdit] === true;
   const createProductFlagEnabled =
@@ -615,6 +628,8 @@ export function QuickSaleWorkspace({
   const allowClearAllSales =
     allowClearSale && posClearAllSalesEnabled(featureFlags);
   const allowAirtime = hasPermission(me?.permissions, Permission.AirtimeSell);
+  const allowRecordSpoils =
+    variant === "cashier" && canRecordTillSpoils(me, business);
   const requirePhoneVerification = phoneVerificationRequiredForNewTab(business);
   const allowSearchCustomersByName = canSearchCustomersByName(business);
   const captureCustomerAtCheckout = captureCustomerForCashAndMpesa(business);
@@ -6343,6 +6358,8 @@ export function QuickSaleWorkspace({
         allowMpesaCode={allowMpesaCode}
         canPersistShelfPrice={canPersistShelfPrice}
         allowCreateProduct={allowCreateProduct}
+        allowRecordSpoils={allowRecordSpoils}
+        onOpenSpoils={() => setSpoilsOpen(true)}
         allowAddPhoto={allowAddPhoto}
         onProductPhotoUploaded={(itemId, imageUrl) => {
           setTopProducts((prev) =>
@@ -6515,6 +6532,17 @@ export function QuickSaleWorkspace({
           ),
         }}
       />
+      {allowRecordSpoils ? (
+        <WhenOpened open={spoilsOpen}>
+          <CashierSpoilsDrawer
+            open={spoilsOpen}
+            onOpenChange={setSpoilsOpen}
+            branchId={branchId}
+            currency={currency}
+            online={online}
+          />
+        </WhenOpened>
+      ) : null}
       {useTillChrome ? (
         <>
           <WhenOpened open={openShiftModal}>

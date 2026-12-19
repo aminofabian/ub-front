@@ -1304,6 +1304,8 @@ export type StockLevelsSettingsRecord = {
   allowStockPageForStockManager?: boolean;
   /** Grocery counter Spoils mode. Default on when absent. */
   allowSpoilsForGroceryClerk?: boolean;
+  /** Cashier till Spoils slip. Default on when absent. */
+  allowSpoilsForCashier?: boolean;
   /** Grocery Edit stock: set minimum / reorder. Default on when absent. */
   allowMinStockForGroceryClerk?: boolean;
   /** Grocery Edit stock: set order-up-to (par). Default on when absent. */
@@ -1672,6 +1674,7 @@ export type StockLevelsPatchPayload = {
   allowActivityForStockManager?: boolean;
   allowStockPageForStockManager?: boolean;
   allowSpoilsForGroceryClerk?: boolean;
+  allowSpoilsForCashier?: boolean;
   allowMinStockForGroceryClerk?: boolean;
   allowParLevelForGroceryClerk?: boolean;
   allowOrderPadForGroceryClerk?: boolean;
@@ -13969,6 +13972,8 @@ export type SupplierReplenishmentLineRecord = {
   inboundQty: number | string;
   historicalAvgQty: number | string;
   purchaseCount: number;
+  lastSoldAt?: string | null;
+  lastBoughtAt?: string | null;
   evidence: string;
 };
 
@@ -14003,6 +14008,8 @@ export type SupplierReplenishmentGenerateRecord = {
   consideredCount: number;
   lowStockCount: number;
   skipped: SupplierReplenishmentSkippedRecord[];
+  activityWindowDays?: number | null;
+  activityFilteredCount?: number;
 };
 
 export type SupplierOrderActivityRecord = {
@@ -14025,7 +14032,7 @@ export type SupplierReplenishmentHistoryRowRecord = {
 /** Generate (or re-open) the waiting draft supplier order for one supplier + branch. */
 export async function postSupplierReplenishmentOrder(
   supplierId: string,
-  body: { branchId: string },
+  body: { branchId: string; activityWindowDays?: 0 | 7 | 30 },
 ): Promise<SupplierReplenishmentGenerateRecord> {
   return request<SupplierReplenishmentGenerateRecord>(
     supplierReplenishmentPath(supplierId),

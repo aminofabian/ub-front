@@ -9,6 +9,7 @@ import {
   PlusCircle,
   ShoppingCart,
   Smartphone,
+  Trash2,
   Truck,
   Users,
   Wallet,
@@ -22,6 +23,7 @@ import type {
 
 export const CASHIER_TOOL_ICONS: Record<CashierMobileToolId, LucideIcon> = {
   "add-product": PackagePlus,
+  spoils: Trash2,
   suppliers: Truck,
   "credit-tabs": Users,
   "order-pad": ClipboardList,
@@ -46,6 +48,7 @@ export type CashierToolCapabilities = {
   allowAirtime: boolean;
   allowOrderPad: boolean;
   allowCreateProduct: boolean;
+  allowRecordSpoils?: boolean;
   allowManageSuppliers: boolean;
   allowSupplierOrder: boolean;
   allowOrderConfirm: boolean;
@@ -99,6 +102,14 @@ export function buildCashierTools(
       id: "add-product",
       label: "Add product",
       hint: "Create an item that is not in the catalog yet",
+      section: "stock",
+    });
+  }
+  if (caps.allowRecordSpoils) {
+    tools.push({
+      id: "spoils",
+      label: "Record spoils",
+      hint: "Write off spoiled, damaged or missing stock",
       section: "stock",
     });
   }

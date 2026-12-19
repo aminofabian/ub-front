@@ -441,6 +441,10 @@ export type CashierPosLayoutProps = {
   canPersistShelfPrice?: boolean;
   /** Quick-create products from POS. */
   allowCreateProduct?: boolean;
+  /** Write off stock from the till — a spoils slip beside the sale. */
+  allowRecordSpoils?: boolean;
+  /** Open the till's spoils slip (owned by the workspace above the layout). */
+  onOpenSpoils?: () => void;
   /**
    * Owners/admins may upload product photos from shelf tiles when the
    * business setting is enabled.
@@ -1899,6 +1903,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     allowMpesaCode = false,
     canPersistShelfPrice = false,
     allowCreateProduct = false,
+    allowRecordSpoils = false,
+    onOpenSpoils,
     allowAddPhoto = false,
     onProductPhotoUploaded,
     allowCreateSupplier = false,
@@ -2591,6 +2597,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
         allowAirtime,
         allowOrderPad,
         allowCreateProduct,
+        allowRecordSpoils,
         allowManageSuppliers,
         allowSupplierOrder,
         allowOrderConfirm,
@@ -2605,6 +2612,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     allowAirtime,
     allowOrderPad,
     allowCreateProduct,
+    allowRecordSpoils,
     allowManageSuppliers,
     allowSupplierOrder,
     allowOrderConfirm,
@@ -2623,6 +2631,9 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       switch (id) {
         case "add-product":
           setCreateProductOpen(true);
+          break;
+        case "spoils":
+          onOpenSpoils?.();
           break;
         case "suppliers":
           setSuppliersOpen(true);
@@ -2671,6 +2682,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     focusSearch,
     setCheckoutDrawerOpen,
     posShiftLinks,
+    onOpenSpoils,
   ]);
 
   const mobilePhone = !isLg;
@@ -2946,6 +2958,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           onClearSale={cart.onClearSale}
           allowCreateProduct={allowCreateProduct}
           onCreateProduct={() => setCreateProductOpen(true)}
+          allowRecordSpoils={allowRecordSpoils}
+          onOpenSpoils={onOpenSpoils}
           allowManageSuppliers={allowManageSuppliers}
           onOpenSuppliers={() => setSuppliersOpen(true)}
           allowCreditTabs={allowCreditTabs}
@@ -3111,6 +3125,17 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
               >
                 <PackagePlus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
                 Add product
+              </button>
+            ) : null}
+            {allowRecordSpoils ? (
+              <button
+                type="button"
+                onClick={() => onOpenSpoils?.()}
+                title="Write off spoiled, damaged or missing stock"
+                className={POS_PRIMARY_CHIP_CLASS}
+              >
+                <Trash2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                Spoils
               </button>
             ) : null}
             {allowManageSuppliers ? (

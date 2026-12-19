@@ -197,6 +197,8 @@ export type CashierCounterStageProps = {
   onClearSale?: () => void;
   allowCreateProduct?: boolean;
   onCreateProduct?: () => void;
+  allowRecordSpoils?: boolean;
+  onOpenSpoils?: () => void;
   allowManageSuppliers?: boolean;
   onOpenSuppliers?: () => void;
   allowCreditTabs?: boolean;
@@ -501,6 +503,8 @@ export function CashierCounterStage(props: CashierCounterStageProps) {
     onClearSale,
     allowCreateProduct,
     onCreateProduct,
+    allowRecordSpoils,
+    onOpenSpoils,
     allowManageSuppliers,
     onOpenSuppliers,
     allowCreditTabs,
@@ -752,6 +756,12 @@ export function CashierCounterStage(props: CashierCounterStageProps) {
             <button type="button" className={toolClass} onClick={onCreateProduct}>
               <PackagePlus className="size-3.5" aria-hidden />
               Add product
+            </button>
+          ) : null}
+          {allowRecordSpoils && onOpenSpoils ? (
+            <button type="button" className={toolClass} onClick={onOpenSpoils}>
+              <Trash2 className="size-3.5" aria-hidden />
+              Spoils
             </button>
           ) : null}
           {allowManageSuppliers && onOpenSuppliers ? (
