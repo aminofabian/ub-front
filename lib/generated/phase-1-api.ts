@@ -29545,6 +29545,7 @@ export interface components {
             reason?: string;
             batchId?: string;
             wastageReason?: string;
+            supplierId?: string;
         };
         InventoryMutationResponse: {
             journalEntryId?: string;

@@ -10506,6 +10506,8 @@ export async function postStandaloneWastage(body: {
   unitCost: number | string;
   reason: string;
   wastageReason: string;
+  /** Only write off batches received from this supplier. */
+  supplierId?: string | null;
 }): Promise<{
   journalEntryId: string;
   stockMovementId: string;
