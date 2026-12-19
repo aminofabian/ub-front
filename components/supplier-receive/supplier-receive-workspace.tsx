@@ -37,6 +37,7 @@ import {
 } from "@/components/dashboard-page-ui";
 import { useDashboard } from "@/components/dashboard-provider";
 import { CashierCreateProductModal } from "@/components/cashier/cashier-create-product-modal";
+import { CashierSpoilsDrawer } from "@/components/cashier/cashier-spoils-drawer";
 import { SupplierReceiveLinkModal } from "@/components/supplier-receive/supplier-receive-link-modal";
 import { SupplierOrderDrawer } from "@/app/(dashboard)/suppliers/_components/SupplierOrderDrawer";
 import { SupplyInvoiceReceipt } from "@/components/supplier-receive/supply-invoice-receipt";
@@ -72,6 +73,7 @@ import { costIssuesSellsAtLossHref, isSellBelowCost } from "@/lib/margin-guard";
 import { getSessionTenantId } from "@/lib/auth";
 import { printSupplyInvoiceReceipt } from "@/lib/desktop-print";
 import { usePosBarcodeWedge } from "@/hooks/use-pos-barcode-wedge";
+import { useOnlineStatus } from "@/hooks/use-online-status";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { posTileThumbUrl } from "@/lib/pos-tile-thumb";
 import {
@@ -83,6 +85,7 @@ import {
   canGenerateSupplierOrders,
   canLinkSupplierProducts,
 } from "@/lib/supplier-access";
+import { canRecordTillSpoils } from "@/lib/cashier-spoils";
 import {
   isSupplierIdSegment,
   resolveSupplierFromSlug,
@@ -1845,6 +1848,7 @@ export function SupplierReceiveWorkspace({
     canPathBWrite,
     canViewSuppliers,
   } = useDashboard();
+  const online = useOnlineStatus();
 
   const currency =
     business?.currency?.trim().toUpperCase() || "KES";
@@ -1874,11 +1878,16 @@ export function SupplierReceiveWorkspace({
     Permission.PurchasingPathAWrite,
   );
   const canAccess = canPathBWrite && canViewSuppliers;
+  const canRecordSpoils = canRecordTillSpoils(me, business);
   const activeBranchName =
     branches.find((b) => b.id === branchId)?.name?.trim() || "";
 
   const [resolveBusy, setResolveBusy] = useState(true);
   const [supplier, setSupplier] = useState<SupplierRecord | null>(null);
+  const spoilsSupplier = useMemo(
+    () => (supplier ? { id: supplier.id, name: supplier.name } : null),
+    [supplier],
+  );
   const [candidates, setCandidates] = useState<SupplierRecord[]>([]);
   const [resolveError, setResolveError] = useState<string | null>(null);
 
@@ -1904,6 +1913,7 @@ export function SupplierReceiveWorkspace({
   const [createProductOpen, setCreateProductOpen] = useState(false);
   const [linkProductsOpen, setLinkProductsOpen] = useState(false);
   const [orderDrawerOpen, setOrderDrawerOpen] = useState(false);
+  const [spoilsOpen, setSpoilsOpen] = useState(false);
   /** When false, tile/parent edit controls stay hidden even for admins. */
   const [adminEditOn, setAdminEditOn] = useState(false);
   const [lastInvoice, setLastInvoice] =
@@ -3093,6 +3103,17 @@ export function SupplierReceiveWorkspace({
                     Generate order
                   </button>
                 ) : null}
+                {canRecordSpoils ? (
+                  <button
+                    type="button"
+                    onClick={() => setSpoilsOpen(true)}
+                    className={CHIP_ACCENT}
+                    title={`Record spoils from ${supplier.name}'s stock`}
+                  >
+                    <Trash2 className="size-3" aria-hidden />
+                    Record spoils
+                  </button>
+                ) : null}
                 {isDrawer && onClose ? (
                   <button type="button" onClick={onClose} className={CHIP_IDLE}>
                     <X className="size-3" aria-hidden />
@@ -3340,6 +3361,20 @@ export function SupplierReceiveWorkspace({
           onOrderChanged={() => {
             void reloadLinks();
           }}
+        />
+      ) : null}
+
+      {canRecordSpoils ? (
+        <CashierSpoilsDrawer
+          open={spoilsOpen}
+          onOpenChange={(next) => {
+            setSpoilsOpen(next);
+            if (!next) void reloadLinks();
+          }}
+          branchId={branchId}
+          currency={currency}
+          online={online}
+          initialSupplier={spoilsSupplier}
         />
       ) : null}
 

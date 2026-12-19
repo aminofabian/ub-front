@@ -67,6 +67,8 @@ type CashierSpoilsDrawerProps = {
   branchId: string;
   currency: string;
   online: boolean;
+  /** Pre-scope a slip opened from a supplier's Receive screen. */
+  initialSupplier?: SpoilsSupplier | null;
 };
 
 function itemLabel(item: ItemSummaryRecord): string {
@@ -137,6 +139,7 @@ export function CashierSpoilsDrawer({
   branchId,
   currency,
   online,
+  initialSupplier,
 }: CashierSpoilsDrawerProps) {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<ItemSummaryRecord[]>([]);
@@ -169,12 +172,17 @@ export function CashierSpoilsDrawer({
       setSearchError(null);
       setSubmitError(null);
       setSupplierPickerOpen(false);
+      if (initialSupplier) {
+        // Scope a freshly opened slip to where it was launched from, but keep
+        // a supplier the cashier deliberately switched to on a parked slip.
+        setSupplier((current) => current ?? initialSupplier);
+      }
     }
     wasOpenRef.current = open;
     if (!open) return;
     const timer = window.setTimeout(() => searchRef.current?.focus(), 80);
     return () => window.clearTimeout(timer);
-  }, [open]);
+  }, [open, initialSupplier]);
 
   // A slip belongs to one branch's stock. Moving the till to another branch
   // must not carry yesterday's on-hand or a half-written list across.
@@ -185,9 +193,9 @@ export function CashierSpoilsDrawer({
     setHits([]);
     setSearchState("idle");
     setSubmitError(null);
-    setSupplier(null);
+    setSupplier(initialSupplier ?? null);
     setSupplierPickerOpen(false);
-  }, [branchId]);
+  }, [branchId, initialSupplier]);
 
   useEffect(() => {
     if (!open || supplierPickerOpen) return;
