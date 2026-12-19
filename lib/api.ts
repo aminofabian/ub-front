@@ -10526,10 +10526,12 @@ export async function postStandaloneWastage(body: {
 export async function addSupplyBatchExpense(
   batchId: string,
   body: { category: string; amount: number; description?: string | null },
+  opts?: { toast?: boolean },
 ): Promise<void> {
   return request("/api/v1/inventory/supply-batches/" + batchId + "/expenses", {
     method: "POST",
     body,
+    toast: opts?.toast,
   });
 }
 
@@ -14238,10 +14240,12 @@ export async function postPathAGrnSupplierInvoice(
 
 export async function createPathBSession(
   body: CreatePathBSessionPayload,
+  opts?: { toast?: boolean },
 ): Promise<PathBSessionDetailRecord> {
   return request<PathBSessionDetailRecord>(PATH_B_SESSIONS, {
     method: "POST",
     body,
+    toast: opts?.toast,
   });
 }
 
@@ -14266,10 +14270,11 @@ export async function fetchPathBSession(
 export async function addPathBLine(
   sessionId: string,
   body: AddPathBLinePayload,
+  opts?: { toast?: boolean },
 ): Promise<PathBLineRecord> {
   return request<PathBLineRecord>(
     `${PATH_B_SESSIONS}/${encodeURIComponent(sessionId.trim())}/lines`,
-    { method: "POST", body },
+    { method: "POST", body, toast: opts?.toast },
   );
 }
 
@@ -14297,13 +14302,14 @@ export async function deletePathBLine(
 export async function postPathBSession(
   sessionId: string,
   body: PostPathBPayload,
-  opts?: { idempotencyKey?: string },
+  opts?: { idempotencyKey?: string; toast?: boolean },
 ): Promise<PostPathBResult> {
   return request<PostPathBResult>(
     `${PATH_B_SESSIONS}/${encodeURIComponent(sessionId.trim())}/post`,
     {
       method: "POST",
       body,
+      toast: opts?.toast,
       ...(opts?.idempotencyKey?.trim()
         ? { idempotencyKey: opts.idempotencyKey.trim() }
         : {}),

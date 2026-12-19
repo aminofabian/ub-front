@@ -59,6 +59,11 @@ import {
   type SupplierRecord,
   type ItemLinkPackOfferRecord,
 } from "@/lib/api";
+import {
+  isMissingCatalogItemError,
+  missingReceiveItemMessage,
+  removedMissingReceiveItemsMessage,
+} from "@/lib/receive-till-item";
 import { resolveReceiptWebsite } from "@/lib/branch-receipt";
 import { posBrandThemeStyle } from "@/lib/brand-theme";
 import { kioskPlaceholderWashClass } from "@/components/cashier/kiosk-listing-styles";
@@ -1879,6 +1884,7 @@ export function SupplierReceiveWorkspace({
 
   const [links, setLinks] = useState<SupplierItemLinkRecord[]>([]);
   const [linksBusy, setLinksBusy] = useState(false);
+  const [linksReady, setLinksReady] = useState(false);
   const [filter, setFilter] = useState("");
   const [parentFilterId, setParentFilterId] = useState<string | null>(null);
   /** Fetched parent catalog thumbnails (keyed by parent item id). */
@@ -2139,17 +2145,23 @@ export function SupplierReceiveWorkspace({
   useEffect(() => {
     if (!supplier || !branchId.trim()) {
       setLinks([]);
+      setLinksReady(false);
       return;
     }
     let cancelled = false;
     setLinksBusy(true);
+    setLinksReady(false);
     void fetchSupplierItemLinks(supplier.id, { branchId })
       .then((list) => {
-        if (!cancelled) setLinks(list.filter((l) => l.active));
+        if (!cancelled) {
+          setLinks(list.filter((l) => l.active));
+          setLinksReady(true);
+        }
       })
       .catch(() => {
         if (!cancelled) {
           setLinks([]);
+          setLinksReady(false);
           toast.error("Could not load supplier products");
         }
       })
@@ -2180,6 +2192,7 @@ export function SupplierReceiveWorkspace({
         try {
           const detail = await fetchItemById(id, {
             branchId: branchId.trim() || undefined,
+            toast: false,
           });
           const fromSummary = itemListThumbnailUrl(detail);
           if (fromSummary) {
@@ -2206,6 +2219,44 @@ export function SupplierReceiveWorkspace({
       cancelled = true;
     };
   }, [links, branchId]);
+
+  // Restored drafts can keep item ids that were later deleted. Drop those lines
+  // once the supplier catalog is in, so Post supply does not fail with a bare
+  // "Item not found" toast.
+  useEffect(() => {
+    if (!draftReady || !linksReady || cart.length === 0) {
+      return;
+    }
+    const linkedIds = new Set(links.map((l) => l.itemId));
+    const suspects = cart.filter((line) => !linkedIds.has(line.itemId));
+    if (suspects.length === 0) {
+      return;
+    }
+    let cancelled = false;
+    void Promise.all(
+      suspects.map(async (line) => {
+        try {
+          await fetchItemById(line.itemId, {
+            branchId: branchId.trim() || undefined,
+            toast: false,
+          });
+          return null;
+        } catch (e) {
+          return isMissingCatalogItemError(e) ? line : null;
+        }
+      }),
+    ).then((rows) => {
+      if (cancelled) return;
+      const gone = rows.filter((row): row is SupplyCartLine => row != null);
+      if (gone.length === 0) return;
+      const goneIds = new Set(gone.map((line) => line.itemId));
+      setCart((prev) => prev.filter((line) => !goneIds.has(line.itemId)));
+      toast.warning(removedMissingReceiveItemsMessage(gone.map((line) => line.name)));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [draftReady, linksReady, cart, links, branchId]);
 
   const parentOptions = useMemo((): ParentOption[] => {
     const map = new Map<string, string>();
@@ -2409,6 +2460,7 @@ export function SupplierReceiveWorkspace({
         branchId,
       });
       setLinks(list.filter((l) => l.active));
+      setLinksReady(true);
     } catch {
       toast.error("Could not refresh supplier products");
     }
@@ -2524,12 +2576,15 @@ export function SupplierReceiveWorkspace({
 
     setSaving(true);
     try {
-      const session = await createPathBSession({
-        supplierId: supplier.id,
-        branchId: bid,
-        receivedAt: new Date().toISOString(),
-        notes: `Receive from ${supplier.name}`,
-      });
+      const session = await createPathBSession(
+        {
+          supplierId: supplier.id,
+          branchId: bid,
+          receivedAt: new Date().toISOString(),
+          notes: `Receive from ${supplier.name}`,
+        },
+        { toast: false },
+      );
 
       const synced: { line: SupplyCartLine; serverLineId: string }[] = [];
       for (const line of readyLines) {
@@ -2537,32 +2592,46 @@ export function SupplierReceiveWorkspace({
         const cost = supplyUnitCost(line.costStr, line.packMode)!;
         const amountMoney =
           supplyLineTotal(line.qtyStr, line.costStr, line.packMode)!;
-        const created = await addPathBLine(session.id, {
-          description: `${line.name}${line.sku ? ` (${line.sku})` : ""}`,
-          amountMoney,
-          suggestedItemId: line.itemId,
-          // Packaged lines carry the packaging, so the server (not the browser)
-          // owns the pack → stock-unit conversion and the line history.
-          ...(line.packOptionId
-            ? {
-                draftQty: parsePos(line.qtyStr) ?? qty,
-                packOptionId: line.packOptionId,
-                purchaseUnit: line.packMode?.packUnit,
-                purchaseQty: parsePos(line.qtyStr) ?? undefined,
-                unitsPerPurchaseUnit: line.packMode?.unitsPerPack,
-                packPrice: line.packMode ? parsePos(line.costStr) ?? undefined : undefined,
-              }
-            : line.packMode
-              ? {
-                  draftQty: qty,
-                  purchaseUnit: line.packMode.packUnit,
-                  purchaseQty: parsePos(line.qtyStr) ?? undefined,
-                  unitsPerPurchaseUnit: line.packMode.unitsPerPack,
-                  packPrice: parsePos(line.costStr) ?? undefined,
-                }
-              : { draftQty: qty }),
-          draftUnitCost: cost,
-        });
+        let created;
+        try {
+          created = await addPathBLine(
+            session.id,
+            {
+              description: `${line.name}${line.sku ? ` (${line.sku})` : ""}`,
+              amountMoney,
+              suggestedItemId: line.itemId,
+              // Packaged lines carry the packaging, so the server (not the browser)
+              // owns the pack → stock-unit conversion and the line history.
+              ...(line.packOptionId
+                ? {
+                    draftQty: parsePos(line.qtyStr) ?? qty,
+                    packOptionId: line.packOptionId,
+                    purchaseUnit: line.packMode?.packUnit,
+                    purchaseQty: parsePos(line.qtyStr) ?? undefined,
+                    unitsPerPurchaseUnit: line.packMode?.unitsPerPack,
+                    packPrice: line.packMode
+                      ? parsePos(line.costStr) ?? undefined
+                      : undefined,
+                  }
+                : line.packMode
+                  ? {
+                      draftQty: qty,
+                      purchaseUnit: line.packMode.packUnit,
+                      purchaseQty: parsePos(line.qtyStr) ?? undefined,
+                      unitsPerPurchaseUnit: line.packMode.unitsPerPack,
+                      packPrice: parsePos(line.costStr) ?? undefined,
+                    }
+                  : { draftQty: qty }),
+              draftUnitCost: cost,
+            },
+            { toast: false },
+          );
+        } catch (e) {
+          if (isMissingCatalogItemError(e)) {
+            throw new Error(missingReceiveItemMessage(line.name));
+          }
+          throw e;
+        }
         synced.push({ line, serverLineId: created.id });
       }
 
@@ -2579,29 +2648,51 @@ export function SupplierReceiveWorkspace({
         })
         .filter((e): e is NonNullable<typeof e> => e != null);
 
-      const postResult = await postPathBSession(session.id, {
-        lines: synced.map(({ line, serverLineId }) => ({
-          lineId: serverLineId,
-          itemId: line.itemId,
-          usableQty: supplyStockQty(line.qtyStr, line.packMode)!,
-          wastageQty: 0,
-          purchaseQty: line.packMode ? parsePos(line.qtyStr) ?? undefined : undefined,
-          purchaseUnit: line.packMode?.packUnit,
-          unitsPerPurchaseUnit: line.packMode?.unitsPerPack,
-          packPrice: line.packMode ? parsePos(line.costStr) ?? undefined : undefined,
-          packOptionId: line.packOptionId ?? undefined,
-        })),
-      });
+      let postResult;
+      try {
+        postResult = await postPathBSession(
+          session.id,
+          {
+            lines: synced.map(({ line, serverLineId }) => ({
+              lineId: serverLineId,
+              itemId: line.itemId,
+              usableQty: supplyStockQty(line.qtyStr, line.packMode)!,
+              wastageQty: 0,
+              purchaseQty: line.packMode
+                ? parsePos(line.qtyStr) ?? undefined
+                : undefined,
+              purchaseUnit: line.packMode?.packUnit,
+              unitsPerPurchaseUnit: line.packMode?.unitsPerPack,
+              packPrice: line.packMode
+                ? parsePos(line.costStr) ?? undefined
+                : undefined,
+              packOptionId: line.packOptionId ?? undefined,
+            })),
+          },
+          { toast: false },
+        );
+      } catch (e) {
+        if (isMissingCatalogItemError(e)) {
+          throw new Error(
+            "A product on this manifest is no longer in the catalog. Remove it and try again.",
+          );
+        }
+        throw e;
+      }
 
       const sbId = postResult.supplyBatchId?.trim();
       if (sbId && postedExtras.length > 0) {
         for (const e of postedExtras) {
           try {
-            await addSupplyBatchExpense(sbId, {
-              category: e.category,
-              amount: e.amount,
-              description: e.description,
-            });
+            await addSupplyBatchExpense(
+              sbId,
+              {
+                category: e.category,
+                amount: e.amount,
+                description: e.description,
+              },
+              { toast: false },
+            );
           } catch {
             /* stock already posted; expense is best-effort */
           }
