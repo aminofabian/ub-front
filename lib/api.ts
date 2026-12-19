@@ -10498,17 +10498,20 @@ export async function clearSupplyBatch(
 
 // ── Standalone wastage ─────────────────────────────────────────────────
 
-export async function postStandaloneWastage(body: {
-  branchId: string;
-  itemId: string;
-  batchId?: string | null;
-  quantity: number | string;
-  unitCost: number | string;
-  reason: string;
-  wastageReason: string;
-  /** Only write off batches received from this supplier. */
-  supplierId?: string | null;
-}): Promise<{
+export async function postStandaloneWastage(
+  body: {
+    branchId: string;
+    itemId: string;
+    batchId?: string | null;
+    quantity: number | string;
+    unitCost: number | string;
+    reason: string;
+    wastageReason: string;
+    /** Only write off batches received from this supplier. */
+    supplierId?: string | null;
+  },
+  idempotencyKey?: string,
+): Promise<{
   journalEntryId: string;
   stockMovementId: string;
   inventoryBatchId: string | null;
@@ -10516,6 +10519,9 @@ export async function postStandaloneWastage(body: {
   return request("/api/v1/inventory/wastage", {
     method: "POST",
     body,
+    ...(idempotencyKey?.trim()
+      ? { idempotencyKey: idempotencyKey.trim() }
+      : {}),
     // The caller (grocery spoils flow) owns the error toast — the global
     // handler previously fired a second identical toast, and a multi-line
     // save stacked several copies of the same failure.

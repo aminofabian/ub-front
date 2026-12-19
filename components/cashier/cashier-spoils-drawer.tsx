@@ -40,6 +40,7 @@ import {
   type CashierSpoilReasonValue,
 } from "@/lib/cashier-spoils";
 import { formatMoney } from "@/lib/money";
+import { nextIdempotencyKey } from "@/lib/idempotency-key";
 import { cn } from "@/lib/utils";
 
 type SpoilsLine = {
@@ -47,6 +48,11 @@ type SpoilsLine = {
   /** Kept as typed so the cashier can clear the field while correcting a number. */
   quantity: string;
   reason: CashierSpoilReasonValue;
+  /**
+   * One key per submission payload. A retry after an ambiguous timeout sends the
+   * same key, so the server replays the first write-off instead of deducting again.
+   */
+  idempotencyKey: string;
 };
 
 /** The supplier whose batches this slip may write off. Name is for the slip copy only. */
@@ -250,10 +256,19 @@ export function CashierSpoilsDrawer({
         next[existing] = {
           ...line,
           quantity: formatCartQtyValue(base + 1),
+          idempotencyKey: nextIdempotencyKey(),
         };
         return next;
       }
-      return [...prev, { item, quantity: "1", reason: defaultReason }];
+      return [
+        ...prev,
+        {
+          item,
+          quantity: "1",
+          reason: defaultReason,
+          idempotencyKey: nextIdempotencyKey(),
+        },
+      ];
     });
     // Emptying the query brings the slip back into view, with the search still
     // focused so the next product can be typed without a tap.
@@ -270,7 +285,9 @@ export function CashierSpoilsDrawer({
   const setQuantity = (itemId: string, quantity: string) => {
     setLines((prev) =>
       prev.map((line) =>
-        line.item.id === itemId ? { ...line, quantity } : line,
+        line.item.id === itemId
+          ? { ...line, quantity, idempotencyKey: nextIdempotencyKey() }
+          : line,
       ),
     );
   };
@@ -288,8 +305,21 @@ export function CashierSpoilsDrawer({
     setDefaultReason(reason);
     setLines((prev) =>
       prev.map((line) =>
-        line.item.id === itemId ? { ...line, reason } : line,
+        line.item.id === itemId
+          ? { ...line, reason, idempotencyKey: nextIdempotencyKey() }
+          : line,
       ),
+    );
+  };
+
+  const changeNote = (value: string) => {
+    setNote(value);
+    // The note rides in every movement reason, so it changes the request body.
+    setLines((prev) =>
+      prev.map((line) => ({
+        ...line,
+        idempotencyKey: nextIdempotencyKey(),
+      })),
     );
   };
 
@@ -300,6 +330,15 @@ export function CashierSpoilsDrawer({
   };
 
   const applySupplier = (next: SupplierRecord | null) => {
+    if ((next?.id ?? null) !== supplierId) {
+      // The supplier changes the request body (and which batches may be used).
+      setLines((prev) =>
+        prev.map((line) => ({
+          ...line,
+          idempotencyKey: nextIdempotencyKey(),
+        })),
+      );
+    }
     setSupplier(next ? { id: next.id, name: next.name } : null);
     setSupplierPickerOpen(false);
     setQuery("");
@@ -375,15 +414,18 @@ export function CashierSpoilsDrawer({
     let done = 0;
     try {
       for (const entry of prepared) {
-        await postStandaloneWastage({
-          branchId: bid,
-          itemId: entry.line.item.id,
-          quantity: Number(entry.qty.toFixed(4)),
-          unitCost: cashierSpoilUnitCost(entry.line.item),
-          reason: reasonText,
-          wastageReason: entry.line.reason,
-          ...(supplierId ? { supplierId } : {}),
-        });
+        await postStandaloneWastage(
+          {
+            branchId: bid,
+            itemId: entry.line.item.id,
+            quantity: Number(entry.qty.toFixed(4)),
+            unitCost: cashierSpoilUnitCost(entry.line.item),
+            reason: reasonText,
+            wastageReason: entry.line.reason,
+            ...(supplierId ? { supplierId } : {}),
+          },
+          entry.line.idempotencyKey,
+        );
         done += 1;
       }
       const value = prepared.reduce(
@@ -645,7 +687,7 @@ export function CashierSpoilsDrawer({
                         </span>
                         <input
                           value={note}
-                          onChange={(event) => setNote(event.target.value)}
+                          onChange={(event) => changeNote(event.target.value)}
                           disabled={saving}
                           maxLength={180}
                           placeholder="e.g. dropped a crate by the dairy shelf"

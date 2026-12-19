@@ -39121,12 +39121,12 @@ export interface components {
             purchaseCount?: number;
             /**
              * Format: date-time
-             * @description Last completed, non-voided sale of this product at this branch.
+             * @description Last completed, non-voided sale of this exact SKU at this branch.
              */
             lastSoldAt?: string | null;
             /**
              * Format: date-time
-             * @description Last purchase receipt of this product at this branch.
+             * @description Last actual purchase receipt (posted goods receipt or direct purchase invoice) of this exact SKU at this branch.
              */
             lastBoughtAt?: string | null;
             evidence?: string;
@@ -55115,7 +55115,9 @@ export interface operations {
     wastage: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };

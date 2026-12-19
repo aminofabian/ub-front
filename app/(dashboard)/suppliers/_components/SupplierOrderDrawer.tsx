@@ -94,6 +94,9 @@ const ACTIVITY_LABELS: Record<string, string> = {
 
 type ActivityWindow = 0 | 7 | 30;
 
+const ACTIVITY_FILTER_NOT_APPLIED =
+  "The server did not apply the movement filter. Restart or update the backend, then choose the period again.";
+
 const ACTIVITY_OPTIONS: { value: ActivityWindow; label: string }[] = [
   { value: 0, label: "Any time" },
   { value: 7, label: "Last 7 days" },
@@ -449,6 +452,10 @@ export function SupplierOrderDrawer({
         branchId,
         activityWindowDays: activityWindow,
       });
+      if (activityWindow > 0 && result.activityWindowDays !== activityWindow) {
+        setError(ACTIVITY_FILTER_NOT_APPLIED);
+        setActivityWindow(0);
+      }
       setGenerateResult(result);
       rememberOrder(result.order);
       setAction(null);
@@ -498,6 +505,10 @@ export function SupplierOrderDrawer({
           activityWindowDays: storedWindow,
         });
         if (seq !== requestSeq.current) return;
+        if (storedWindow > 0 && result.activityWindowDays !== storedWindow) {
+          setError(ACTIVITY_FILTER_NOT_APPLIED);
+          setActivityWindow(0);
+        }
         setGenerateResult(result);
         rememberOrder(result.order);
         void refreshHistory(supplier.id);
@@ -577,6 +588,10 @@ export function SupplierOrderDrawer({
           branchId,
           activityWindowDays: next,
         });
+        if (next > 0 && result.activityWindowDays !== next) {
+          setError(ACTIVITY_FILTER_NOT_APPLIED);
+          return;
+        }
         setActivityWindow(next);
         rememberActivityWindow(businessId, next);
         setGenerateResult(result);
