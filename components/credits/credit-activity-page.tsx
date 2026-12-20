@@ -18,7 +18,6 @@ import {
   DASHBOARD_MAX_WIDE,
   DashboardAccessDenied,
   DashboardFeedback,
-  DashboardPageHero,
 } from "@/components/dashboard-page-ui";
 import { CustomerDetailDrawer } from "@/components/credits/customer-detail-drawer";
 import {
@@ -66,12 +65,6 @@ import {
 } from "@/lib/analytics-date-range";
 import { APP_ROUTES } from "@/lib/config";
 import { IS_DESKTOP } from "@/lib/runtime";
-import {
-  salesMute,
-  salesPaper,
-  salesSurface,
-  SalesPeriodChip,
-} from "@/components/sales/sales-surface";
 import { cn } from "@/lib/utils";
 import styles from "@/components/credits/tab-book.module.css";
 
@@ -88,6 +81,29 @@ const PERIOD_OPTIONS: { id: CreditPeriod; label: string; hint: string }[] = [
   { id: "last30", label: "30 days", hint: "Rolling month" },
   { id: "thisMonth", label: "Month", hint: "Calendar month" },
 ];
+
+const DAY_RULE =
+  "border-[color-mix(in_srgb,var(--op-ink,#121A16)_12%,transparent)]";
+const DAY_INK = "text-[var(--op-ink,#121A16)]";
+const DAY_MUTED = "text-[var(--op-muted,#556159)]";
+const DAY_FOCUS =
+  "outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent,#1D4B3B)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--op-bg,#F4F1EA)]";
+const DAY_FIELD_LABEL =
+  "text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--op-muted,#556159)]";
+
+function periodChipClass(active: boolean): string {
+  return cn(
+    "inline-flex h-11 shrink-0 items-center rounded-[2px] border px-3 text-[12px] font-semibold transition-colors sm:h-10",
+    DAY_FOCUS,
+    active
+      ? "border-[var(--op-accent,#1D4B3B)] bg-[var(--op-accent,#1D4B3B)] text-white"
+      : cn(
+          DAY_RULE,
+          "bg-[var(--op-surface,#FCFAF5)] text-[var(--op-muted,#556159)]",
+          "hover:border-[color-mix(in_srgb,var(--op-accent,#1D4B3B)_45%,transparent)] hover:text-[var(--op-ink,#121A16)]",
+        ),
+  );
+}
 
 function toNum(n: number | string | null | undefined): number {
   if (n == null) return 0;
@@ -267,16 +283,16 @@ export function CreditActivityPage({
   const canSyncBalancesWithPc =
     !IS_DESKTOP && me?.role?.key?.trim().toLowerCase() === "owner";
   const { formatMoneyCompact: fmtKes } = useFormatMoney();
-  const { branchId } = useSessionBranch();
+  const { branchId, branchName } = useSessionBranch();
   const [period, setPeriod] = useState<CreditPeriod>("today");
   const [rows, setRows] = useState<PaymentLedgerRow[]>([]);
   const [openTabs, setOpenTabs] = useState<OutstandingTabRowRecord[]>([]);
   const [summary, setSummary] = useState<CreditsActivitySummaryRecord | null>(
     null,
   );
-  const [listLoading, setListLoading] = useState(false);
-  const [tabsLoading, setTabsLoading] = useState(false);
-  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [listLoading, setListLoading] = useState(true);
+  const [tabsLoading, setTabsLoading] = useState(true);
+  const [summaryLoading, setSummaryLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -339,6 +355,7 @@ export function CreditActivityPage({
   const loadOpenTabs = useCallback(async () => {
     if (!canViewCustomers) {
       setOpenTabs([]);
+      setTabsLoading(false);
       return;
     }
     setTabsLoading(true);
@@ -388,6 +405,16 @@ export function CreditActivityPage({
   const refreshAll = useCallback(async () => {
     await Promise.all([load({ silent: true }), loadOpenTabs(), loadSummary()]);
   }, [load, loadOpenTabs, loadSummary]);
+
+  const choosePeriod = (next: CreditPeriod) => {
+    if (next === period) return;
+    setPeriod(next);
+    setListLoading(true);
+    setSummaryLoading(true);
+    setRows([]);
+    setSummary(null);
+    setError(null);
+  };
 
   const totalPaid = toNum(summary?.totalPaid);
   const paymentCount = summary?.paymentCount ?? 0;
@@ -472,30 +499,27 @@ export function CreditActivityPage({
     [openTabs, selectedId],
   );
 
-  const totalCredit = useMemo(
-    () => filteredCharges.reduce((sum, r) => sum + toNum(r.amount), 0),
-    [filteredCharges],
+  const periodChargedTotal = useMemo(
+    () => rows.reduce((sum, r) => sum + toNum(r.amount), 0),
+    [rows],
   );
-  const tabCount = filteredCharges.length;
-  const ranked = useMemo(
-    () => rankCustomers(filteredCharges),
-    [filteredCharges],
-  );
-  const peopleCount = ranked.length;
-  const avgTab = tabCount > 0 ? totalCredit / tabCount : 0;
-  const hours = useMemo(() => hourBuckets(filteredCharges), [filteredCharges]);
-  const maxHour = useMemo(() => Math.max(1, ...hours), [hours]);
-  const peakHour = useMemo(() => {
+  const periodSaleCount = rows.length;
+  const periodPeopleCount = useMemo(() => rankCustomers(rows).length, [rows]);
+  const avgTab =
+    periodSaleCount > 0 ? periodChargedTotal / periodSaleCount : 0;
+  const periodPeak = useMemo(() => {
+    const buckets = hourBuckets(rows);
     let best = 0;
-    for (let i = 1; i < hours.length; i++) {
-      if (hours[i]! > hours[best]!) best = i;
+    for (let i = 1; i < buckets.length; i++) {
+      if (buckets[i]! > buckets[best]!) best = i;
     }
-    if (hours[best]! <= 0) return null;
-    const label = new Date(2000, 0, 1, best).toLocaleTimeString("en-KE", {
-      hour: "numeric",
-    });
-    return { hour: best, label, amount: hours[best]! };
-  }, [hours]);
+    if (buckets[best]! <= 0) return null;
+    const label = new Date(2000, 0, 1, best)
+      .toLocaleTimeString("en-KE", { hour: "numeric", hour12: true })
+      .replace(/\s+/g, " ")
+      .toUpperCase();
+    return { hour: best, label, amount: buckets[best]! };
+  }, [rows]);
 
   const phoneIssues = useMemo(
     () =>
@@ -503,6 +527,15 @@ export function CreditActivityPage({
         .length,
     [openTabs],
   );
+
+  const stillOwedLoading =
+    summary == null &&
+    summaryLoading &&
+    (tabsLoading || !canViewCustomers);
+  const collectedLoading = summaryLoading && summary == null;
+  const workspaceLoading =
+    canViewCustomers &&
+    (tabsLoading || (openTabs.length > 0 && !selectedTab));
 
   const selectedCharges = useMemo(() => {
     if (!selectedTab) return [];
@@ -616,9 +649,8 @@ export function CreditActivityPage({
     <div
       className={cn(
         !embedded && DASHBOARD_MAX_WIDE,
-        !embedded && salesPaper,
         styles.shell,
-        embedded ? "gap-1.5 pb-8" : "flex flex-col gap-1.5",
+        embedded ? "gap-4 pb-8" : "gap-4 pb-10 lg:gap-5",
       )}
     >
       {embedded ? (
@@ -626,61 +658,78 @@ export function CreditActivityPage({
           Collect or freeze from the list below
         </p>
       ) : (
-        <DashboardPageHero
-          icon={CreditCard}
-          title="On tab"
-          description="Pick a name. Collect, remind, or freeze credit."
+        <header
+          className={cn(
+            "flex flex-col gap-4 border-b pb-5 lg:flex-row lg:items-end lg:justify-between",
+            DAY_RULE,
+          )}
         >
-          {canReviewPaymentClaims ? (
+          <div className="min-w-0">
+            <h1 className="font-serif text-[2.25rem] font-semibold leading-[0.95] tracking-[-0.02em] text-[var(--op-ink,#121A16)] sm:text-[2.5rem]">
+              On tab
+            </h1>
+            <p className={cn("mt-2 text-[13px] leading-relaxed", DAY_MUTED)}>
+              <span className={cn("font-medium", DAY_INK)}>
+                {branchName || "All branches"}
+              </span>
+              <span aria-hidden> · </span>
+              <span>Pick a name. Collect, remind, or freeze credit.</span>
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {canReviewPaymentClaims ? (
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-11 gap-1.5 rounded-[2px] px-3 shadow-none sm:h-10"
+              >
+                <Link href={APP_ROUTES.creditsPaymentClaims}>
+                  They say they paid
+                </Link>
+              </Button>
+            ) : null}
+            {canSyncBalancesWithPc ? (
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-11 gap-1.5 rounded-[2px] px-3 shadow-none sm:h-10"
+              >
+                <Link href={APP_ROUTES.creditsBalanceSync}>
+                  PC and online balances
+                </Link>
+              </Button>
+            ) : null}
+            {canViewCustomers ? (
+              <Button
+                asChild
+                size="sm"
+                variant="outline"
+                className="h-11 gap-1.5 rounded-[2px] px-3 shadow-none sm:h-10"
+              >
+                <Link href={APP_ROUTES.customers}>
+                  <Users className="size-3.5" aria-hidden />
+                  Directory
+                </Link>
+              </Button>
+            ) : null}
             <Button
-              asChild
+              type="button"
               size="sm"
               variant="outline"
-              className="h-8 rounded-none shadow-none"
+              className="h-11 gap-1.5 rounded-[2px] px-3 shadow-none sm:h-10"
+              disabled={busy}
+              onClick={() => void refreshAll()}
             >
-              <Link href={APP_ROUTES.creditsPaymentClaims}>
-                They say they paid
-              </Link>
+              <RefreshCw
+                className={cn("size-3.5", refreshing && "animate-spin")}
+                aria-hidden
+              />
+              Refresh
             </Button>
-          ) : null}
-          {canSyncBalancesWithPc ? (
-            <Button
-              asChild
-              size="sm"
-              variant="outline"
-              className="h-8 rounded-none shadow-none"
-            >
-              <Link href={APP_ROUTES.creditsBalanceSync}>PC and online balances</Link>
-            </Button>
-          ) : null}
-          {canViewCustomers ? (
-            <Button
-              asChild
-              size="sm"
-              variant="outline"
-              className="h-8 rounded-none shadow-none"
-            >
-              <Link href={APP_ROUTES.customers}>
-                <Users className="size-3.5" aria-hidden />
-                Directory
-              </Link>
-            </Button>
-          ) : null}
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 rounded-none shadow-none"
-            disabled={busy}
-            onClick={() => void refreshAll()}
-          >
-            <RefreshCw
-              className={cn("size-3.5", refreshing && "animate-spin")}
-              aria-hidden
-            />
-            Refresh
-          </Button>
-        </DashboardPageHero>
+          </div>
+        </header>
       )}
 
       {error ? <DashboardFeedback kind="error" text={error} /> : null}
@@ -689,45 +738,130 @@ export function CreditActivityPage({
       ) : null}
 
       <section className={styles.book}>
-        <div
+        <section
+          aria-label="Credit overview"
           className={cn(
-            salesSurface,
-            "!rounded-2xl flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:px-3.5",
+            "overflow-hidden rounded-[2px] border bg-[var(--op-surface,#FCFAF5)]",
+            DAY_RULE,
           )}
         >
+          <div className="grid grid-cols-2 gap-px bg-[color-mix(in_srgb,var(--op-ink,#121A16)_12%,transparent)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(0,0.85fr)]">
+            <div className="col-span-2 min-w-0 bg-[var(--op-surface,#FCFAF5)] p-4 sm:p-5 lg:col-span-1">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className={DAY_FIELD_LABEL}>Still owed</h2>
+                {!stillOwedLoading && openTabCount > 0 ? (
+                  <span className={cn("text-[11px]", DAY_MUTED)}>
+                    {openTabCount} open tab
+                    {openTabCount === 1 ? "" : "s"}
+                  </span>
+                ) : null}
+              </div>
+              {stillOwedLoading ? (
+                <span
+                  className="mt-2 block h-8 w-40 max-w-full animate-pulse rounded-[2px] bg-[color-mix(in_srgb,var(--op-highlight,#A55237)_18%,transparent)] sm:h-9"
+                  aria-hidden
+                />
+              ) : (
+                <p className="mt-2 whitespace-nowrap text-[1.5rem] font-semibold leading-none tracking-[-0.04em] tabular-nums text-[var(--op-highlight,#A55237)] min-[360px]:text-[1.85rem] sm:text-[2.15rem]">
+                  {fmtKes(totalOwed)}
+                </p>
+              )}
+              <p className={cn("mt-2 text-[12px] leading-snug", DAY_MUTED)}>
+                {stillOwedLoading
+                  ? "Loading balances"
+                  : openTabCount === 0
+                    ? "All tabs settled."
+                    : `${openTabCount} open tab${openTabCount === 1 ? "" : "s"}${
+                        canViewCustomers && phoneIssues > 0
+                          ? ` · ${phoneIssues} need${phoneIssues === 1 ? "s" : ""} a usable phone`
+                          : ""
+                      }`}
+              </p>
+            </div>
+            <div className="min-w-0 bg-[var(--op-surface,#FCFAF5)] p-4 sm:p-5">
+              <h2 className={DAY_FIELD_LABEL}>Charged this period</h2>
+              {listLoading ? (
+                <span
+                  className="mt-2 block h-8 w-40 max-w-full animate-pulse rounded-[2px] bg-[color-mix(in_srgb,var(--op-ink,#121A16)_9%,transparent)] sm:h-9"
+                  aria-hidden
+                />
+              ) : (
+                <p className="mt-2 whitespace-nowrap text-[1.5rem] font-semibold leading-none tracking-[-0.04em] tabular-nums text-[var(--op-ink,#121A16)] min-[360px]:text-[1.85rem] sm:text-[2.15rem]">
+                  {fmtKes(periodChargedTotal)}
+                </p>
+              )}
+              <p className={cn("mt-2 text-[12px] leading-snug", DAY_MUTED)}>
+                {listLoading
+                  ? "Loading sales"
+                  : periodSaleCount === 0
+                    ? "Nothing this period"
+                    : `${periodSaleCount} sale${periodSaleCount === 1 ? "" : "s"} · ${periodPeopleCount} ${
+                        periodPeopleCount === 1 ? "person" : "people"
+                      }`}
+              </p>
+            </div>
+            <div className="min-w-0 bg-[var(--op-surface,#FCFAF5)] p-4 sm:p-5">
+              <h2 className={DAY_FIELD_LABEL}>Collected</h2>
+              {collectedLoading ? (
+                <span
+                  className="mt-2 block h-8 w-40 max-w-full animate-pulse rounded-[2px] bg-[color-mix(in_srgb,var(--op-accent,#1D4B3B)_12%,transparent)] sm:h-9"
+                  aria-hidden
+                />
+              ) : (
+                <p className="mt-2 whitespace-nowrap text-[1.5rem] font-semibold leading-none tracking-[-0.04em] tabular-nums text-[var(--op-accent,#1D4B3B)] min-[360px]:text-[1.85rem] sm:text-[2.15rem]">
+                  {fmtKes(totalPaid)}
+                </p>
+              )}
+              <p className={cn("mt-2 text-[12px] leading-snug", DAY_MUTED)}>
+                {collectedLoading
+                  ? "Loading payments"
+                  : paymentCount === 0
+                    ? "No collections this period"
+                    : `${paymentCount} payment${paymentCount === 1 ? "" : "s"}`}
+              </p>
+            </div>
+          </div>
           <div
-            className="flex flex-wrap gap-1.5"
-            role="group"
-            aria-label="Credit period"
+            className={cn(
+              "flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 sm:px-5",
+              DAY_RULE,
+            )}
           >
-            {PERIOD_OPTIONS.map(({ id, label, hint }) => (
-              <span key={id} title={hint}>
-                <SalesPeriodChip
-                  active={period === id}
-                  onClick={() => setPeriod(id)}
-                  className="!h-9 !rounded-full"
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label="Credit period"
+            >
+              {PERIOD_OPTIONS.map(({ id, label, hint }) => (
+                <button
+                  key={id}
+                  type="button"
+                  title={hint}
+                  aria-pressed={period === id}
+                  onClick={() => choosePeriod(id)}
+                  className={periodChipClass(period === id)}
                 >
                   {label}
-                </SalesPeriodChip>
-              </span>
-            ))}
+                </button>
+              ))}
+            </div>
+            <p className={cn("text-[12px]", DAY_MUTED)}>
+              {periodLabel}
+              {listLoading || periodSaleCount === 0
+                ? null
+                : ` · avg ${fmtKes(avgTab)}${
+                    periodPeak && singleDay ? ` · peak ${periodPeak.label}` : ""
+                  }`}
+            </p>
           </div>
-          <p className={cn("text-[12px]", salesMute)}>
-            {periodLabel}
-            {listLoading || tabCount === 0
-              ? null
-              : ` · avg ${fmtKes(avgTab)}${
-                  peakHour && singleDay ? ` · peak ${peakHour.label}` : ""
-                }`}
-          </p>
-        </div>
+        </section>
 
-        <div className={cn(styles.theatre, "mt-1.5")}>
+        <div className={styles.theatre}>
             <div className={styles.spread}>
               <div className={styles.index}>
                 <div className={styles.indexHead}>
                   <div>
-                    <h2 className={styles.indexTitle}>Names</h2>
+                    <h2 className={styles.indexTitle}>Open tabs</h2>
                     <p className={styles.indexHint}>
                       {!canViewCustomers
                         ? "Needs customer access"
@@ -768,7 +902,7 @@ export function CreditActivityPage({
                     <li className={cn(styles.empty, styles.muted)}>
                       {query
                         ? "No names match that search."
-                        : "Everyone is settled."}
+                        : "No open tabs."}
                     </li>
                   ) : (
                     filteredTabs.map((tab) => {
@@ -867,87 +1001,68 @@ export function CreditActivityPage({
                       setFeedback({ kind: "error", text })
                     }
                   />
-                ) : (
-                  <div className={styles.masthead}>
-                    <div className={styles.mastheadTop}>
-                      <div className={styles.owedFigure}>
-                        <p className={styles.owedAmount}>
-                          {summaryLoading && summary == null && tabsLoading
-                            ? " "
-                            : fmtKes(totalOwed)}
-                        </p>
-                        <p className={styles.owedMeta}>
-                          {summaryLoading && summary == null && tabsLoading
-                            ? "Loading balances"
-                            : openTabCount === 0
-                              ? "All tabs settled. Pick a charge on the right to read a slip."
-                              : `Still owed · ${openTabCount} open tab${openTabCount === 1 ? "" : "s"}${
-                                  phoneIssues > 0
-                                    ? ` · ${phoneIssues} need a usable phone`
-                                    : ""
-                                }`}
-                        </p>
+                ) : workspaceLoading ? (
+                  <div className="p-4 sm:p-5 lg:p-6">
+                    <p className="sr-only">Loading the selected tab…</p>
+                    <div aria-hidden>
+                      <div className="h-8 w-56 max-w-full animate-pulse rounded-[2px] bg-[color-mix(in_srgb,var(--op-ink,#121A16)_9%,transparent)]" />
+                      <div className="mt-3 h-4 w-36 max-w-full animate-pulse rounded-[2px] bg-[color-mix(in_srgb,var(--op-ink,#121A16)_6%,transparent)]" />
+                      <div
+                        className={cn(
+                          "mt-5 grid grid-cols-3 gap-4 border-y py-3",
+                          DAY_RULE,
+                        )}
+                      >
+                        {[0, 1, 2].map((i) => (
+                          <div key={i}>
+                            <div className="h-2.5 w-16 animate-pulse rounded-[2px] bg-[color-mix(in_srgb,var(--op-ink,#121A16)_7%,transparent)]" />
+                            <div className="mt-2 h-5 w-24 max-w-full animate-pulse rounded-[2px] bg-[color-mix(in_srgb,var(--op-ink,#121A16)_8%,transparent)]" />
+                          </div>
+                        ))}
                       </div>
-                      <dl className={styles.sideFigures}>
-                        <div>
-                          <dt>Charged</dt>
-                          <dd>{listLoading ? " " : fmtKes(totalCredit)}</dd>
-                          <p className={styles.sideHint}>
-                            {listLoading
-                              ? "Loading"
-                              : tabCount === 0
-                                ? "Nothing this period"
-                                : `${tabCount} sale${tabCount === 1 ? "" : "s"} · ${peopleCount} ${peopleCount === 1 ? "person" : "people"}`}
-                          </p>
-                        </div>
-                        <div>
-                          <dt>Collected</dt>
-                          <dd className={styles.collect}>
-                            {summaryLoading && summary == null
-                              ? " "
-                              : fmtKes(totalPaid)}
-                          </dd>
-                          <p className={styles.sideHint}>
-                            {summaryLoading && summary == null
-                              ? "Loading"
-                              : paymentCount === 0
-                                ? "No collections this period"
-                                : `${paymentCount} payment${paymentCount === 1 ? "" : "s"}`}
-                          </p>
-                        </div>
-                      </dl>
+                      <div className="mt-4 flex flex-wrap gap-2">
+                        {[0, 1, 2, 3].map((i) => (
+                          <div
+                            key={i}
+                            className="h-9 w-24 animate-pulse rounded-[2px] bg-[color-mix(in_srgb,var(--op-ink,#121A16)_7%,transparent)]"
+                          />
+                        ))}
+                      </div>
+                      <div className="mt-6">
+                        <LedgerSkeleton rows={4} />
+                      </div>
                     </div>
-                    {singleDay && tabCount > 0 ? (
-                      <div>
-                        <div
-                          className={styles.hours}
-                          role="img"
-                          aria-label="Credit charged by hour of day"
-                        >
-                          {hours.map((value, hour) => (
-                            <div
-                              key={hour}
-                              className={styles.hour}
-                              style={{
-                                height: `${Math.max(10, (value / maxHour) * 100)}%`,
-                                opacity:
-                                  value > 0
-                                    ? 0.28 + (value / maxHour) * 0.72
-                                    : 0.1,
-                              }}
-                              title={`${hour}:00 ${fmtKes(value)}`}
-                            />
-                          ))}
-                        </div>
-                        <div className={styles.hourScale}>
-                          <span>12a</span>
-                          <span>6a</span>
-                          <span>12p</span>
-                          <span>6p</span>
-                          <span>11p</span>
-                        </div>
-                      </div>
-                    ) : null}
+                  </div>
+                ) : (
+                  <div className="flex min-h-[22rem] flex-col items-center justify-center px-6 py-14 text-center">
+                    <div
+                      className={cn(
+                        "flex size-12 items-center justify-center rounded-[2px] border bg-[var(--op-bg,#F4F1EA)]",
+                        DAY_RULE,
+                        DAY_MUTED,
+                      )}
+                    >
+                      <CreditCard className="size-5" aria-hidden />
+                    </div>
+                    <h2 className="mt-4 font-serif text-[2rem] font-semibold leading-none text-[var(--op-ink,#121A16)]">
+                      {!canViewCustomers
+                        ? "Open tabs need customer access."
+                        : openTabCount === 0
+                          ? "Everyone is settled."
+                          : "Pick a name to open their tab."}
+                    </h2>
+                    <p
+                      className={cn(
+                        "mx-auto mt-2 max-w-md text-[13px] leading-relaxed",
+                        DAY_MUTED,
+                      )}
+                    >
+                      {!canViewCustomers
+                        ? "Ask an admin if you should see customer tabs and balances."
+                        : openTabCount === 0
+                          ? "There are no outstanding balances right now."
+                          : "Choose a customer from the list to see their history, balance, and reminders."}
+                    </p>
                   </div>
                 )}
               </div>
@@ -998,7 +1113,7 @@ export function CreditActivityPage({
               <p className={cn(styles.empty, styles.muted)}>
                 {query
                   ? "No credit sales match that search."
-                  : `No credit sales for ${periodLabel.toLowerCase()}.`}
+                  : `No credit sales for ${periodLabel}.`}
               </p>
             ) : (
               <ul className={styles.dayList}>
@@ -1032,7 +1147,7 @@ export function CreditActivityPage({
                               },
                             );
                           }}
-                          className="flex min-w-0 flex-1 items-start gap-3 text-left"
+                          className="flex min-w-0 flex-1 items-start gap-2 text-left sm:gap-3"
                         >
                           <p className={styles.dayWhen}>
                             {fmtDayTime(row.soldAt, singleDay)}
@@ -1063,7 +1178,7 @@ export function CreditActivityPage({
                               : undefined
                           }
                           showPdf={false}
-                          buttonClassName="h-8 px-2"
+                          buttonClassName="h-11 px-2 sm:h-8 max-[379px]:w-10 max-[379px]:px-0 max-[379px]:text-[0px]"
                         />
                       </div>
                     </li>
@@ -1411,7 +1526,8 @@ function SelectedTabWorkspace({
             disabled={!canManageCustomers}
             onClick={canManageCustomers ? onEditCustomer : undefined}
             className={cn(
-              "mt-1 block text-left text-sm",
+              styles.personPhone,
+              "mt-1 text-left text-sm",
               phoneOk ? styles.muted : styles.phoneBad,
               canManageCustomers && "hover:underline",
             )}
@@ -1518,16 +1634,18 @@ function SelectedTabWorkspace({
 
 
       <div className={styles.ledger}>
-        <div className={styles.ledgerHead}>
-          <span>
-            History
+        <div className={styles.ledgerTop}>
+          <h3 className={styles.ledgerTitle}>History</h3>
+          <p className={styles.ledgerHint}>
             {selectedCharges.length > 0
-              ? ` · this period ${selectedCharges.length} sale${
+              ? `This period: ${selectedCharges.length} sale${
                   selectedCharges.length === 1 ? "" : "s"
-                }, ${fmtKes(chargeTotal)}`
-              : ""}
-            {" · tap a row for the slip"}
-          </span>
+                }, ${fmtKes(chargeTotal)}. Tap a row for the slip.`
+              : "Tap a row for the slip."}
+          </p>
+        </div>
+        <div className={styles.ledgerHead}>
+          <span>Entry</span>
           <span>Kind</span>
           <span>Amount</span>
         </div>
