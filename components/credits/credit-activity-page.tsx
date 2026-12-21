@@ -26,6 +26,7 @@ import {
 } from "@/components/credits/customer-phone-flag";
 import { MarkPaidDialog } from "@/components/credits/mark-paid-dialog";
 import { RemindPaymentButtons } from "@/components/credits/remind-payment-buttons";
+import { TabPaymentActions } from "@/components/credits/tab-payment-actions";
 import { LoyaltyCardPreview } from "@/components/credits/loyalty-card-preview";
 import { isUsableStoredCustomerPhone } from "@/lib/customer-phone";
 import { Button } from "@/components/ui/button";
@@ -65,6 +66,7 @@ import {
 } from "@/lib/analytics-date-range";
 import { APP_ROUTES } from "@/lib/config";
 import { IS_DESKTOP } from "@/lib/runtime";
+import { latestReversibleTabPayment } from "@/lib/tab-payment-reverse";
 import { cn } from "@/lib/utils";
 import styles from "@/components/credits/tab-book.module.css";
 
@@ -310,6 +312,7 @@ export function CreditActivityPage({
   const [slip, setSlip] = useState<CreditSlip | null>(null);
   const [slipLoading, setSlipLoading] = useState(false);
   const [slipError, setSlipError] = useState<string | null>(null);
+  const [historyNonce, setHistoryNonce] = useState(0);
 
   const canRemind = canManageCreditSettings || canReviewPaymentClaims;
   const busy = listLoading || refreshing || tabsLoading || summaryLoading;
@@ -405,6 +408,18 @@ export function CreditActivityPage({
   const refreshAll = useCallback(async () => {
     await Promise.all([load({ silent: true }), loadOpenTabs(), loadSummary()]);
   }, [load, loadOpenTabs, loadSummary]);
+
+  const handlePaymentChanged = useCallback(
+    async (customerId: string) => {
+      setSlip(null);
+      setSlipError(null);
+      setSlipLoading(false);
+      setHistoryNonce((n) => n + 1);
+      await refreshAll();
+      setSelectedId(customerId);
+    },
+    [refreshAll],
+  );
 
   const choosePeriod = (next: CreditPeriod) => {
     if (next === period) return;
@@ -673,7 +688,10 @@ export function CreditActivityPage({
                 {branchName || "All branches"}
               </span>
               <span aria-hidden> · </span>
-              <span>Pick a name. Collect, remind, or freeze credit.</span>
+              <span>
+                Pick a name, or tap a payment. Collect, reverse a mistake,
+                remind, or freeze credit.
+              </span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -961,7 +979,14 @@ export function CreditActivityPage({
                     canManageCustomers={canManageCustomers}
                     canReviewPaymentClaims={canReviewPaymentClaims}
                     selectedCharges={selectedCharges}
+                    historyNonce={historyNonce}
                     onOpenSlip={showSlip}
+                    onPaymentChanged={(customerId) =>
+                      void handlePaymentChanged(customerId)
+                    }
+                    onPaymentFeedback={(kind, text) =>
+                      setFeedback({ kind, text })
+                    }
                     onOpenSaleSlip={(saleId, when, extras) =>
                       void openSaleSlip(saleId, when, extras)
                     }
@@ -1196,7 +1221,7 @@ export function CreditActivityPage({
                   ? "Loading collections"
                   : collections.length === 0
                     ? "Money that came back this period"
-                    : `${collections.length} collection${collections.length === 1 ? "" : "s"}`}
+                    : `${collections.length} collection${collections.length === 1 ? "" : "s"} · tap to reverse`}
               </p>
             </div>
             {summaryLoading && summary == null ? (
@@ -1230,6 +1255,8 @@ export function CreditActivityPage({
                             heading: "Collected",
                             when,
                             customerName: row.name,
+                            customerId: row.customerId,
+                            paidAt: row.paidAt,
                             amount,
                           });
                         }}
@@ -1253,7 +1280,7 @@ export function CreditActivityPage({
             )}
             <p className={styles.foot}>
               Remind sends WhatsApp or SMS with a pay link. Mark paid when cash
-              or M-Pesa lands.
+              or M-Pesa lands. Tap a collection to reverse or correct it.
               {canReviewPaymentClaims ? (
                 <>
                   {" "}
@@ -1307,7 +1334,10 @@ export function CreditActivityPage({
         loading={slipLoading}
         error={slipError}
         fmtKes={fmtKes}
+        canReviewPaymentClaims={canReviewPaymentClaims}
         onOpenChange={closeSlip}
+        onPaymentChanged={(customerId) => void handlePaymentChanged(customerId)}
+        onFeedback={(kind, text) => setFeedback({ kind, text })}
       />
 
       <LoyaltyCardPreview
@@ -1381,6 +1411,7 @@ function SelectedTabWorkspace({
   canManageCustomers,
   canReviewPaymentClaims,
   selectedCharges,
+  historyNonce,
   onOpenSlip,
   onOpenSaleSlip,
   onRemindResult,
@@ -1389,6 +1420,8 @@ function SelectedTabWorkspace({
   onEditCustomer,
   onCreditSuspended,
   onSuspendError,
+  onPaymentChanged,
+  onPaymentFeedback,
 }: {
   tab: OutstandingTabRowRecord;
   fmtKes: (n: number) => string;
@@ -1396,6 +1429,7 @@ function SelectedTabWorkspace({
   canManageCustomers: boolean;
   canReviewPaymentClaims: boolean;
   selectedCharges: PaymentLedgerRow[];
+  historyNonce: number;
   onOpenSlip: (slip: CreditSlip) => void;
   onOpenSaleSlip: (
     saleId: string,
@@ -1412,6 +1446,8 @@ function SelectedTabWorkspace({
   onEditCustomer: () => void;
   onCreditSuspended: (customerId: string, creditSuspended: boolean) => void;
   onSuspendError: (text: string) => void;
+  onPaymentChanged: (customerId: string) => void;
+  onPaymentFeedback: (kind: "success" | "error", text: string) => void;
 }) {
   const owed = toNum(tab.balanceOwed);
   const phoneOk = isUsableStoredCustomerPhone(tab.primaryPhone);
@@ -1457,7 +1493,7 @@ function SelectedTabWorkspace({
     return () => {
       cancelled = true;
     };
-  }, [tab.customerId]);
+  }, [tab.customerId, historyNonce]);
 
   const suspended = Boolean(statement?.creditSuspended ?? tab.creditSuspended);
   const tabLines = useMemo(() => {
@@ -1472,6 +1508,7 @@ function SelectedTabWorkspace({
   );
   const totalCharged = toNum(statement?.totalCharged);
   const totalPaid = toNum(statement?.totalPaid);
+  const latestPayment = latestReversibleTabPayment(statement?.lines ?? []);
 
   const toggleSuspend = async (next: boolean) => {
     setSuspendBusy(true);
@@ -1582,6 +1619,15 @@ function SelectedTabWorkspace({
             Mark paid
           </Button>
         ) : null}
+        {canReviewPaymentClaims && latestPayment ? (
+          <TabPaymentActions
+            customerId={tab.customerId}
+            paymentAmount={latestPayment.amount}
+            paymentAt={latestPayment.at}
+            onChanged={() => onPaymentChanged(tab.customerId)}
+            onFeedback={onPaymentFeedback}
+          />
+        ) : null}
         {canRemind ? (
           <RemindPaymentButtons
             customerId={tab.customerId}
@@ -1641,7 +1687,7 @@ function SelectedTabWorkspace({
               ? `This period: ${selectedCharges.length} sale${
                   selectedCharges.length === 1 ? "" : "s"
                 }, ${fmtKes(chargeTotal)}. Tap a row for the slip.`
-              : "Tap a row for the slip."}
+              : "Tap a payment to reverse or correct it."}
           </p>
         </div>
         <div className={styles.ledgerHead}>
@@ -1683,6 +1729,8 @@ function SelectedTabWorkspace({
                       heading: "Collected",
                       when: fmtDayTime(line.at, false),
                       customerName: tab.name,
+                      customerId: tab.customerId,
+                      paidAt: line.at,
                       amount: toNum(line.credit) || toNum(line.debit),
                       note: creditLineLabel(line.kind, line.memo),
                     });

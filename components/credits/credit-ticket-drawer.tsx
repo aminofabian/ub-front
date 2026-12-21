@@ -1,7 +1,16 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { FormDrawer } from "@/components/form-drawer";
+import { TabPaymentActions } from "@/components/credits/tab-payment-actions";
 import { SaleReceiptActions } from "@/components/sales/sale-receipt-actions";
+import { fetchCustomerCreditStatement } from "@/lib/api";
+import {
+  latestReversibleTabPayment,
+  paymentSlipMatchesLatest,
+  type LatestReversibleTabPayment,
+} from "@/lib/tab-payment-reverse";
 
 import styles from "./credit-ticket-drawer.module.css";
 
@@ -29,6 +38,8 @@ export type CreditSlip =
       heading: string;
       when: string;
       customerName?: string;
+      customerId?: string;
+      paidAt?: string;
       amount: number;
       note?: string;
     };
@@ -44,17 +55,79 @@ export function CreditTicketDrawer({
   loading,
   error,
   fmtKes,
+  canReviewPaymentClaims = false,
   onOpenChange,
+  onPaymentChanged,
+  onFeedback,
 }: {
   slip: CreditSlip | null;
   loading: boolean;
   error: string | null;
   fmtKes: (n: number) => string;
+  canReviewPaymentClaims?: boolean;
   onOpenChange: (open: boolean) => void;
+  onPaymentChanged?: (customerId: string) => void;
+  onFeedback?: (kind: "success" | "error", text: string) => void;
 }) {
   const open = slip != null || loading;
   const title = slip?.heading ?? (loading ? "Till slip" : "Till slip");
   const when = slip?.when;
+  const paymentSlip = slip?.kind === "payment" ? slip : null;
+  const isPaymentSlip = paymentSlip != null;
+  const customerId = paymentSlip?.customerId?.trim() || "";
+  const paymentAmount = paymentSlip?.amount;
+  const paymentPaidAt = paymentSlip?.paidAt;
+
+  const [latest, setLatest] = useState<LatestReversibleTabPayment | null>(null);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+
+  useEffect(() => {
+    if (!open || !isPaymentSlip || !customerId || !canReviewPaymentClaims) {
+      setLatest(null);
+      setLookupError(null);
+      setLookingUp(false);
+      return;
+    }
+    let cancelled = false;
+    setLookingUp(true);
+    setLookupError(null);
+    void fetchCustomerCreditStatement(customerId)
+      .then((statement) => {
+        if (cancelled) return;
+        setLatest(latestReversibleTabPayment(statement.lines ?? []));
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        setLatest(null);
+        setLookupError(
+          e instanceof Error
+            ? e.message
+            : "Could not check whether this payment can be reversed.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLookingUp(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    open,
+    isPaymentSlip,
+    paymentAmount,
+    paymentPaidAt,
+    customerId,
+    canReviewPaymentClaims,
+  ]);
+
+  const canUndoThisPayment =
+    paymentSlip != null &&
+    latest != null &&
+    paymentSlipMatchesLatest(
+      { amount: paymentSlip.amount, paidAt: paymentSlip.paidAt },
+      latest,
+    );
 
   return (
     <FormDrawer
@@ -65,6 +138,46 @@ export function CreditTicketDrawer({
       width="default"
       appearance="sharp"
       headerDensity="compact"
+      footer={
+        paymentSlip && canReviewPaymentClaims && customerId ? (
+          <div className={styles.actions}>
+            {lookingUp ? (
+              <p className={styles.status}>Checking this payment…</p>
+            ) : lookupError ? (
+              <p className={styles.error}>{lookupError}</p>
+            ) : canUndoThisPayment && latest ? (
+              <>
+                <p className={styles.actionHint}>
+                  Wrong amount? Reverse this payment, or correct it to what they
+                  actually paid.
+                </p>
+                <TabPaymentActions
+                  customerId={customerId}
+                  paymentAmount={latest.amount}
+                  paymentAt={latest.at}
+                  layout="slip"
+                  onChanged={() => onPaymentChanged?.(customerId)}
+                  onFeedback={(kind, text) => onFeedback?.(kind, text)}
+                />
+              </>
+            ) : latest == null ? (
+              <p className={styles.actionHint}>
+                There is no payment left to reverse on this tab.
+              </p>
+            ) : (
+              <p className={styles.actionHint}>
+                Only the latest payment on this tab can be reversed. Open the
+                newest collection for{" "}
+                {paymentSlip.customerName ?? "this customer"} first.
+              </p>
+            )}
+          </div>
+        ) : paymentSlip && !canReviewPaymentClaims ? (
+          <p className={styles.actionHint}>
+            Ask someone who can mark tabs paid to reverse this payment.
+          </p>
+        ) : null
+      }
     >
       <div className={styles.wrap}>
         {loading ? (

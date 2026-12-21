@@ -37,6 +37,8 @@ type TabPaymentActionsProps = {
   paymentAt: string;
   onChanged: () => void;
   onFeedback: (kind: "success" | "error", text: string) => void;
+  /** `slip` uses full-width labels on the Collected drawer. */
+  layout?: "inline" | "slip";
 };
 
 /**
@@ -50,6 +52,7 @@ export function TabPaymentActions({
   paymentAt,
   onChanged,
   onFeedback,
+  layout = "inline",
 }: TabPaymentActionsProps) {
   const { formatMoneyCompact: fmtMoney } = useFormatMoney();
   const paid = toNum(paymentAmount);
@@ -77,7 +80,7 @@ export function TabPaymentActions({
     try {
       await reverseTabPayment(customerId);
       setReverseOpen(false);
-      onFeedback("success", "Payment reversed — the tab balance was restored.");
+      onFeedback("success", "Payment reversed. The tab balance is back.");
       onChanged();
     } catch (e) {
       setError(
@@ -104,7 +107,7 @@ export function TabPaymentActions({
         reference: reference.trim() || null,
       });
       setEditOpen(false);
-      onFeedback("success", "Payment corrected — the tab balance was updated.");
+      onFeedback("success", "Payment corrected. The tab balance was updated.");
       onChanged();
     } catch (e) {
       setError(
@@ -117,12 +120,21 @@ export function TabPaymentActions({
 
   return (
     <>
-      <div className="flex items-center justify-end gap-1">
+      <div
+        className={
+          layout === "slip"
+            ? "grid grid-cols-1 gap-2 sm:grid-cols-2"
+            : "flex flex-wrap items-center justify-end gap-1"
+        }
+      >
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="outline"
-          className="text-muted-foreground"
+          className={cn(
+            "rounded-none shadow-none",
+            layout === "slip" && "h-11 sm:h-10",
+          )}
           disabled={submitting}
           onClick={() => {
             setError(null);
@@ -130,13 +142,16 @@ export function TabPaymentActions({
           }}
         >
           <RotateCcw aria-hidden />
-          Reverse
+          Reverse payment
         </Button>
         <Button
           type="button"
-          size="xs"
+          size="sm"
           variant="outline"
-          className="text-muted-foreground"
+          className={cn(
+            "rounded-none shadow-none",
+            layout === "slip" && "h-11 sm:h-10",
+          )}
           disabled={submitting}
           onClick={() => {
             setError(null);
@@ -144,7 +159,7 @@ export function TabPaymentActions({
           }}
         >
           <Pencil aria-hidden />
-          Edit
+          Correct amount
         </Button>
       </div>
 
@@ -198,10 +213,10 @@ export function TabPaymentActions({
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
         <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
           <DialogHeader className="space-y-1 border-b border-border/60 px-5 py-4 text-left">
-            <DialogTitle className="text-base">Edit tab payment</DialogTitle>
+            <DialogTitle className="text-base">Correct this payment</DialogTitle>
             <DialogDescription className="text-xs">
               Reverses the most recent payment of {fmtMoney(paid)} and records
-              the corrected amount instead.
+              the amount they actually paid.
             </DialogDescription>
           </DialogHeader>
 
@@ -300,7 +315,7 @@ export function TabPaymentActions({
               {submitting ? (
                 <Loader2 className="size-3.5 animate-spin" aria-hidden />
               ) : null}
-              Save corrected payment
+              Save correct amount
             </Button>
           </DialogFooter>
         </DialogContent>

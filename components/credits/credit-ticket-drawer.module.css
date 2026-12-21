@@ -156,7 +156,28 @@
   margin-top: 0.85rem;
 }
 
-:global(.dark) .wrap {
+.actions {
+  --ink: var(--order-ink, #15231f);
+  --soft: color-mix(in srgb, var(--order-ink, #15231f) 62%, white);
+  display: grid;
+  gap: 0.65rem;
+  color: var(--ink);
+}
+
+.actionHint {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--soft, #5b6762);
+}
+
+.actions .status,
+.actions .error {
+  padding: 0;
+}
+
+:global(.dark) .wrap,
+:global(.dark) .actions {
   --ink: #f4f4f4;
   --soft: #d0d0d0;
   --rule: #3f3f3f;
