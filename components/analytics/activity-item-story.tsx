@@ -232,7 +232,7 @@ function EditDrawer({
     readOnly?: boolean,
   ) => (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">
+      <span className="text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">
         {label}
       </span>
       <input
@@ -244,7 +244,7 @@ function EditDrawer({
         onChange={(e) => set(e.target.value)}
         placeholder={hint ?? "—"}
         className={cn(
-          "h-8 rounded-xl border bg-muted/20 px-3.5 text-[16px] font-medium outline-none transition-colors hover:border-border focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/30 placeholder:text-muted-foreground/35 read-only:cursor-default read-only:opacity-70 md:h-10 md:text-[13px]",
+          "h-8 rounded-[2px] border bg-[var(--op-bg)] px-3.5 text-[16px] font-medium outline-none transition-colors hover:border-[var(--op-rule)] focus-visible:border-[var(--op-accent)] focus-visible:ring-1 focus-visible:ring-[var(--op-accent)]/30 placeholder:text-[var(--op-muted)] read-only:cursor-default read-only:opacity-70 md:h-10 md:text-[13px]",
           salesHair,
         )}
       />
@@ -260,36 +260,36 @@ function EditDrawer({
         showCloseButton={false}
       >
         <div className="flex justify-center pt-2.5 md:hidden" aria-hidden>
-          <span className="h-1 w-10 rounded-full bg-muted-foreground/25" />
+          <span className="h-1 w-10 rounded-full bg-[var(--op-rule)]" />
         </div>
-        <div className="flex items-center justify-between border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-4 pb-3 pt-1 md:pt-3">
+        <div className="flex items-center justify-between border-b border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] px-4 pb-3 pt-1 md:pt-3">
           <div className="min-w-0">
             <DialogTitle className="truncate text-[15px] font-semibold tracking-tight">
               {s.itemName}
             </DialogTitle>
             {s.sku ? (
-              <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/50">
+              <p className="mt-0.5 font-mono text-[10px] text-[var(--op-muted)]">
                 {s.sku}
               </p>
             ) : null}
           </div>
           <button
             onClick={onClose}
-            className="ml-2 flex size-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground active:scale-95"
+            className="ml-2 flex size-10 shrink-0 items-center justify-center rounded-[2px] text-[var(--op-muted)] transition-colors hover:bg-[var(--op-bg)] hover:text-[var(--op-ink)] active:scale-95"
             aria-label="Close"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
           </button>
         </div>
 
-        <div className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-4 py-3">
+        <div className="border-b border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] px-4 py-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
               disabled={uploading || !canUploadPhoto}
               onClick={() => fileRef.current?.click()}
               className={cn(
-                "group relative flex size-[4.25rem] shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed bg-muted/20 transition-colors active:scale-[0.98] hover:border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_45%,transparent)] hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_4%,white)] disabled:opacity-60",
+                "group relative flex size-[4.25rem] shrink-0 items-center justify-center overflow-hidden rounded-[2px] border-2 border-dashed bg-[var(--op-bg)] transition-colors active:scale-[0.98] hover:border-[color-mix(in_srgb,var(--op-accent)_45%,transparent)] hover:bg-[color-mix(in_srgb,var(--op-accent)_4%,white)] disabled:opacity-60",
                 salesHair,
               )}
             >
@@ -300,7 +300,7 @@ function EditDrawer({
                   className="absolute inset-0 size-full object-cover"
                 />
               ) : (
-                <ImageIcon className="size-5 text-muted-foreground/35 group-hover:text-[var(--pos-primary,#0f766e)]/50" />
+                <ImageIcon className="size-5 text-[var(--op-muted)] group-hover:text-[var(--op-accent)]/50" />
               )}
               {canUploadPhoto ? (
                 <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-100 md:opacity-0 md:group-hover:bg-black/20 md:group-hover:opacity-100">
@@ -311,13 +311,13 @@ function EditDrawer({
               ) : null}
               {uploading ? (
                 <div className="absolute inset-0 flex items-center justify-center bg-background/70">
-                  <svg className="size-4 animate-spin text-[var(--pos-primary,#0f766e)]" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.2"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/></svg>
+                  <svg className="size-4 animate-spin text-[var(--op-accent)]" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.2"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/></svg>
                 </div>
               ) : null}
             </button>
             <div className="min-w-0">
-              <p className="text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">Photo</p>
-              <p className="mt-0.5 text-[12px] text-muted-foreground/55">
+              <p className="text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">Photo</p>
+              <p className="mt-0.5 text-[12px] text-[var(--op-muted)]">
                 {!canUploadPhoto
                   ? "Photo upload not available for your role"
                   : s.imageKey
@@ -331,7 +331,7 @@ function EditDrawer({
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
           {error ? (
-            <div className="rounded-xl border border-[#9a2e16]/35 bg-[color-mix(in_srgb,#9a2e16_5%,white)] px-3 py-2.5 text-[12px] font-medium text-[#9a2e16]">
+            <div className="rounded-[2px] border border-[#9a2e16]/35 bg-[color-mix(in_srgb,#9a2e16_5%,white)] px-3 py-2.5 text-[12px] font-medium text-[#9a2e16]">
               {error}
             </div>
           ) : null}
@@ -360,12 +360,12 @@ function EditDrawer({
           </div>
         </div>
 
-        <div className="border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3">
+        <div className="border-t border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3">
           <button
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--pos-primary,#0f766e)] text-[14px] font-semibold text-white transition-all hover:bg-[#0d6b63] active:scale-[0.98] disabled:opacity-50"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-[2px] bg-[var(--op-accent)] text-[14px] font-semibold text-white transition-all hover:bg-[#0d6b63] active:scale-[0.98] disabled:opacity-50"
           >
             <Save className="size-4" />
             {saving ? "Saving…" : "Save changes"}
@@ -459,35 +459,35 @@ export function ActivityItemStory({
     <div className="space-y-4">
       {/* Search */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--bs-faint-2)]" aria-hidden />
+        <Search className="absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--op-muted)]" aria-hidden />
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search a product — e.g. Eggs…"
-          className="h-12 w-full rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-panel)] pl-9 pr-3 text-[16px] text-[var(--bs-ink)] outline-none placeholder:text-[var(--bs-faint-2)] focus:border-[var(--bs-accent)] sm:h-10 sm:text-sm"
+          className="h-12 w-full rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] pl-9 pr-3 text-[16px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)] sm:h-10 sm:text-sm"
         />
         {query.trim().length >= 2 ? (
           <div
             className={cn(
-              "absolute left-0 right-0 top-[calc(100%+4px)] z-20 overflow-hidden rounded-xl border bg-white shadow-lg",
+              "absolute left-0 right-0 top-[calc(100%+4px)] z-20 overflow-hidden rounded-[2px] border bg-[var(--op-surface)] shadow-lg",
               salesHair,
             )}
           >
             {searching ? (
-              <p className="px-3 py-2.5 text-xs text-muted-foreground">Searching…</p>
+              <p className="px-3 py-2.5 text-xs text-[var(--op-muted)]">Searching…</p>
             ) : suggestions.length === 0 ? (
-              <p className="px-3 py-2.5 text-xs text-muted-foreground">No products found.</p>
+              <p className="px-3 py-2.5 text-xs text-[var(--op-muted)]">No products found.</p>
             ) : (
               <ul>
                 {suggestions.map((item) => (
                   <li key={item.id}>
                     <button
                       type="button"
-                      className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-muted/50"
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left text-sm hover:bg-[var(--op-bg)]"
                       onClick={() => { onPickItem(item.id); setQuery(""); setSuggestions([]); }}
                     >
                       <span className="truncate font-medium">{item.name}</span>
-                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{item.sku}</span>
+                      <span className="shrink-0 font-mono text-[10px] text-[var(--op-muted)]">{item.sku}</span>
                     </button>
                   </li>
                 ))}
@@ -501,18 +501,18 @@ export function ActivityItemStory({
       {!itemId ? (
         <div
           className={cn(
-            "rounded-2xl border border-dashed bg-muted/10 px-6 py-12 text-center",
+            "rounded-[2px] border border-dashed bg-[var(--op-bg)] px-6 py-12 text-center",
             salesHair,
           )}
         >
-          <Package className="mx-auto size-8 text-muted-foreground/40" aria-hidden />
-          <p className="mt-3 text-sm font-medium text-foreground/80">Pick a product to see its story</p>
-          <p className="mt-1 text-xs text-muted-foreground">Stocking history, sell-through, and how it has been moving day by day.</p>
+          <Package className="mx-auto size-8 text-[var(--op-muted)]" aria-hidden />
+          <p className="mt-3 text-sm font-medium text-[var(--op-ink)]">Pick a product to see its story</p>
+          <p className="mt-1 text-xs text-[var(--op-muted)]">Stocking history, sell-through, and how it has been moving day by day.</p>
         </div>
       ) : null}
 
       {itemId && loading ? (
-        <p className="py-8 text-center text-xs text-muted-foreground">Loading product activity…</p>
+        <p className="py-8 text-center text-xs text-[var(--op-muted)]">Loading product activity…</p>
       ) : null}
 
       {itemId && error ? (
@@ -528,12 +528,12 @@ export function ActivityItemStory({
                 <img
                   src={headerImageSrc}
                   alt=""
-                  className={cn("size-10 shrink-0 rounded-xl border object-cover", salesHair)}
+                  className={cn("size-10 shrink-0 rounded-[2px] border object-cover", salesHair)}
                 />
               ) : null}
               <div>
-                <h2 className="text-lg font-semibold tracking-tight text-foreground">{s?.itemName}</h2>
-                <p className="mt-0.5 font-mono text-[11px] text-muted-foreground">{s?.sku || "No SKU"}</p>
+                <h2 className="text-lg font-semibold tracking-tight text-[var(--op-ink)]">{s?.itemName}</h2>
+                <p className="mt-0.5 font-mono text-[11px] text-[var(--op-muted)]">{s?.sku || "No SKU"}</p>
               </div>
             </div>
             <div className="flex items-center gap-1.5">
@@ -541,7 +541,7 @@ export function ActivityItemStory({
                 type="button"
                 onClick={() => setEditOpen(true)}
                 className={cn(
-                  "inline-flex h-11 items-center gap-1.5 rounded-xl border bg-muted/30 px-3.5 text-[13px] font-semibold text-foreground/80 transition-colors hover:bg-muted/50 active:scale-[0.98] sm:h-8 sm:px-2.5 sm:text-[11px]",
+                  "inline-flex h-11 items-center gap-1.5 rounded-[2px] border bg-[var(--op-bg)] px-3.5 text-[13px] font-semibold text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] active:scale-[0.98] sm:h-8 sm:px-2.5 sm:text-[11px]",
                   salesHair,
                 )}
               >
@@ -551,7 +551,7 @@ export function ActivityItemStory({
               <Link
                 href={`/products/${s?.itemId}`}
                 className={cn(
-                  "inline-flex h-11 items-center gap-1.5 rounded-xl border bg-muted/30 px-3.5 text-[13px] font-semibold text-foreground/80 transition-colors hover:bg-muted/50 sm:h-8 sm:px-2.5 sm:text-[11px]",
+                  "inline-flex h-11 items-center gap-1.5 rounded-[2px] border bg-[var(--op-bg)] px-3.5 text-[13px] font-semibold text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] sm:h-8 sm:px-2.5 sm:text-[11px]",
                   salesHair,
                 )}
               >
@@ -566,22 +566,22 @@ export function ActivityItemStory({
             {s?.buyingPrice != null && toNum(s.buyingPrice) > 0 ? (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full border bg-muted/15 px-2 py-0.5 font-mono text-[10.5px] tabular-nums",
+                  "inline-flex items-center gap-1 rounded-full border bg-[var(--op-bg)] px-2 py-0.5 font-mono text-[10.5px] tabular-nums",
                   salesHair,
                 )}
               >
-                <span className="text-[9px] text-muted-foreground/60">Buy</span>
+                <span className="text-[9px] text-[var(--op-muted)]">Buy</span>
                 {formatMoneyCompact(s.buyingPrice)}
               </span>
             ) : null}
             {s?.sellingPrice != null && toNum(s.sellingPrice) > 0 ? (
               <span
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full border bg-muted/15 px-2 py-0.5 font-mono text-[10.5px] tabular-nums",
+                  "inline-flex items-center gap-1 rounded-full border bg-[var(--op-bg)] px-2 py-0.5 font-mono text-[10.5px] tabular-nums",
                   salesHair,
                 )}
               >
-                <span className="text-[9px] text-muted-foreground/60">Sell</span>
+                <span className="text-[9px] text-[var(--op-muted)]">Sell</span>
                 {formatMoneyCompact(s.sellingPrice)}
               </span>
             ) : null}
@@ -606,22 +606,22 @@ export function ActivityItemStory({
               <div
                 key={chip.label}
                 className={cn(
-                  "min-w-[5.5rem] flex-1 rounded-xl border bg-muted/15 px-3 py-2",
+                  "min-w-[5.5rem] flex-1 rounded-[2px] border bg-[var(--op-bg)] px-3 py-2",
                   salesHair,
                 )}
               >
-                <p className="text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">{chip.label}</p>
+                <p className="text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">{chip.label}</p>
                 <p className="mt-0.5 font-mono text-sm font-semibold tabular-nums">{formatQty(activity.periods[chip.key])}</p>
-                <p className="font-mono text-[10px] tabular-nums text-muted-foreground/60">{formatMoney(activity.periods[chip.revKey])}</p>
+                <p className="font-mono text-[10px] tabular-nums text-[var(--op-muted)]">{formatMoney(activity.periods[chip.revKey])}</p>
               </div>
             ))}
           </div>
 
           {/* Last stocked */}
           {s?.lastReceiptAt ? (
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] text-[var(--op-muted)]">
               Last stocked{" "}
-              <span className="font-medium text-foreground/80">
+              <span className="font-medium text-[var(--op-ink)]">
                 {new Date(s.lastReceiptAt).toLocaleString(undefined, { month: "short", day: "numeric", year: "numeric", hour: "2-digit", minute: "2-digit" })}
               </span>
               {s.lastReceiptQty != null ? ` · ${formatQty(s.lastReceiptQty)} units` : null}
@@ -630,7 +630,7 @@ export function ActivityItemStory({
 
           {/* Daily chart */}
           <div>
-            <p className="mb-2 text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">Daily units sold</p>
+            <p className="mb-2 text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">Daily units sold</p>
             <div className="flex h-28 items-end gap-px sm:gap-0.5" role="img" aria-label="Daily quantity sold chart">
               {activity.daily.map((point) => {
                 const qty = toNum(point.qty);
@@ -641,11 +641,11 @@ export function ActivityItemStory({
                     <span
                       className={cn(
                         "w-full max-w-[10px] rounded-t-sm transition-colors",
-                        qty > 0 ? "bg-[var(--pos-primary,#0f766e)]/70 group-hover:bg-[var(--pos-primary,#0f766e)]" : "bg-muted/50",
+                        qty > 0 ? "bg-[var(--op-accent)]/70 group-hover:bg-[var(--op-accent)]" : "bg-[var(--op-bg)]",
                       )}
                       style={{ height: `${h}%` }}
                     />
-                    <span className="mt-1 hidden text-[8px] text-muted-foreground/50 sm:block">{day.getDate()}</span>
+                    <span className="mt-1 hidden text-[8px] text-[var(--op-muted)] sm:block">{day.getDate()}</span>
                   </div>
                 );
               })}
@@ -653,7 +653,7 @@ export function ActivityItemStory({
           </div>
 
           {season ? (
-            <div className={cn("rounded-xl border bg-muted/10 px-3 py-2.5", salesHair)}>
+            <div className={cn("rounded-[2px] border bg-[var(--op-bg)] px-3 py-2.5", salesHair)}>
               <ItemSeasonalityChart
                 data={season}
                 view={seasonView}
@@ -661,7 +661,7 @@ export function ActivityItemStory({
               />
               <Link
                 href={`${APP_ROUTES.customerSegments}?itemId=${encodeURIComponent(itemId)}&mode=similar`}
-                className="mt-2 inline-block text-[11px] font-semibold text-foreground underline-offset-2 hover:underline"
+                className="mt-2 inline-block text-[11px] font-semibold text-[var(--op-ink)] underline-offset-2 hover:underline"
               >
                 Likely buyers of similar products
               </Link>
@@ -671,13 +671,13 @@ export function ActivityItemStory({
           {/* Stock-ins + Recent sales */}
           <div className="grid gap-4 lg:grid-cols-2">
             <div>
-              <p className="mb-2 text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">Stock-in history</p>
+              <p className="mb-2 text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">Stock-in history</p>
               {activity.stockIns.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No inbound movements recorded.</p>
+                <p className="text-xs text-[var(--op-muted)]">No inbound movements recorded.</p>
               ) : (
                 <ul
                   className={cn(
-                    "divide-y rounded-xl border",
+                    "divide-y rounded-[2px] border",
                     salesHair,
                     salesHairDivide,
                   )}
@@ -685,15 +685,15 @@ export function ActivityItemStory({
                   {activity.stockIns.map((m) => (
                     <li key={m.id} className="flex items-start justify-between gap-3 px-3 py-2.5">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-foreground/90">{movementLabel(m.movementType)}</p>
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-[11px] font-medium text-[var(--op-ink)]">{movementLabel(m.movementType)}</p>
+                        <p className="text-[10px] text-[var(--op-muted)]">
                           {new Date(m.createdAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                         </p>
                         {m.reason || m.notes ? (
-                          <p className="mt-0.5 truncate text-[10px] text-muted-foreground/70">{m.reason || m.notes}</p>
+                          <p className="mt-0.5 truncate text-[10px] text-[var(--op-muted)]">{m.reason || m.notes}</p>
                         ) : null}
                       </div>
-                      <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-[var(--pos-primary,#0f766e)]">+{formatQty(m.quantityDelta)}</span>
+                      <span className="shrink-0 font-mono text-[11px] font-semibold tabular-nums text-[var(--op-accent)]">+{formatQty(m.quantityDelta)}</span>
                     </li>
                   ))}
                 </ul>
@@ -701,13 +701,13 @@ export function ActivityItemStory({
             </div>
 
             <div>
-              <p className="mb-2 text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">Recent sales</p>
+              <p className="mb-2 text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">Recent sales</p>
               {activity.recentSales.length === 0 ? (
-                <p className="text-xs text-muted-foreground">No sale lines in this window.</p>
+                <p className="text-xs text-[var(--op-muted)]">No sale lines in this window.</p>
               ) : (
                 <ul
                   className={cn(
-                    "divide-y rounded-xl border",
+                    "divide-y rounded-[2px] border",
                     salesHair,
                     salesHairDivide,
                   )}
@@ -715,10 +715,10 @@ export function ActivityItemStory({
                   {activity.recentSales.slice(0, 12).map((s, idx) => (
                     <li key={`${s.saleId}-${idx}`} className="flex items-center justify-between gap-3 px-3 py-2.5">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-foreground/90">
+                        <p className="text-[11px] font-medium text-[var(--op-ink)]">
                           {new Date(s.soldAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                         </p>
-                        <p className="truncate text-[10px] text-muted-foreground">
+                        <p className="truncate text-[10px] text-[var(--op-muted)]">
                           {s.cashierName || "—"} · {s.paymentMethod}
                           {s.status === "voided" ? " · Voided" : ""}
                         </p>
@@ -727,7 +727,7 @@ export function ActivityItemStory({
                         <p className="font-mono text-[11px] font-semibold tabular-nums">{formatQty(s.quantity)}</p>
                         <p
                           className={cn(
-                            "font-mono text-[10px] tabular-nums text-muted-foreground",
+                            "font-mono text-[10px] tabular-nums text-[var(--op-muted)]",
                             s.status === "voided" && "text-[#9a2e16] line-through",
                           )}
                         >
@@ -774,13 +774,13 @@ function Kpi({
   hint?: string;
 }) {
   return (
-    <div className="rounded-xl border border-[var(--bs-line)] bg-[var(--bs-panel)] px-3 py-2.5 text-[var(--bs-ink)]">
-      <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">
+    <div className="rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 py-2.5 text-[var(--op-ink)]">
+      <div className="flex items-center gap-1.5 text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">
         <Icon className="size-3" aria-hidden />
         {label}
       </div>
       <p className="mt-1 font-mono text-lg font-semibold tabular-nums tracking-tight">{value}</p>
-      {hint ? <p className="mt-0.5 text-[10px] text-muted-foreground/65">{hint}</p> : null}
+      {hint ? <p className="mt-0.5 text-[10px] text-[var(--op-muted)]">{hint}</p> : null}
     </div>
   );
 }

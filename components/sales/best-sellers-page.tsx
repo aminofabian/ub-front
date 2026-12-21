@@ -6,27 +6,25 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
   ArrowDownRight,
   ArrowUpRight,
-  Banknote,
-  BarChart3,
   Crown,
-  Flame,
-  Moon,
   Package,
-  Percent,
   RefreshCw,
   Search,
-  Sun,
 } from "lucide-react";
 
+import {
+  DASHBOARD_MAX_WIDE,
+  DashboardAccessDenied,
+} from "@/components/dashboard-page-ui";
 import { useDashboard } from "@/components/dashboard-provider";
 import { useOptionalRealtime } from "@/components/realtime-provider";
+import { useSessionBranch, useSessionItemType } from "@/hooks/use-session-scope";
 import { getSessionTokens, hasAccessSession } from "@/lib/auth";
 import { fetchItemVelocity, fetchSalesByHour, type ItemVelocityRow } from "@/lib/api";
 import { presetRange } from "@/lib/analytics-date-range";
@@ -37,14 +35,17 @@ import { cn } from "@/lib/utils";
 
 import styles from "./best-sellers-page.module.css";
 
-const ACCENT = "var(--bs-accent)";
+const ACCENT = "var(--op-accent)";
 const LIMIT = 100;
 const FETCH_CAP = 500;
 const POLL_MS = 20_000;
 const FLASH_MS = 2_200;
-const THEME_KEY = "kiosk.best-sellers.theme.v3";
-
-type Theme = "dark" | "light";
+const SURFACE =
+  "min-w-0 overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)]";
+const VIEW_LINK =
+  "inline-flex h-11 items-center whitespace-nowrap text-[12.5px] font-medium text-[var(--op-muted)] underline-offset-4 transition-colors hover:text-[var(--op-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-auto";
+const TOOL_BTN =
+  "inline-flex h-11 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12.5px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10";
 
 type SortKey = "qty" | "revenue" | "marginPct" | "stock";
 type StockFilter = "all" | "ok" | "low" | "out";
@@ -136,10 +137,10 @@ function marginTone(pct: number | null): "good" | "warn" | "bad" | "muted" {
 }
 
 const MARGIN_TEXT_CLASS: Record<ReturnType<typeof marginTone>, string> = {
-  good: "text-[var(--bs-good)]",
-  warn: "text-[var(--bs-warn-text)]",
-  bad: "text-[var(--bs-bad-text)]",
-  muted: "text-[var(--bs-muted-2)]",
+  good: "text-[var(--op-accent)]",
+  warn: "text-[var(--op-highlight)]",
+  bad: "text-[var(--op-highlight)]",
+  muted: "text-[var(--op-muted)]",
 };
 
 /** The text tone for a margin, shared by the podium and the table's margin cells. */
@@ -198,8 +199,10 @@ function buildRow(row: ItemVelocityRow): Omit<BoardRow, "salesRank"> {
 }
 
 export function BestSellersPage() {
-  const { me, business, branchId, itemTypeId, headerScopeReady } = useDashboard();
+  const { me, branchId, itemTypeId, headerScopeReady } = useDashboard();
   const realtime = useOptionalRealtime();
+  const { branchName } = useSessionBranch();
+  const { itemTypeLabel } = useSessionItemType();
   const allowed = hasPermission(
     me?.permissions,
     Permission.SalesIntelligenceRead,
@@ -214,26 +217,12 @@ export function BestSellersPage() {
   const [stockFilter, setStockFilter] = useState<StockFilter>("all");
   const [search, setSearch] = useState("");
   const [flashIds, setFlashIds] = useState<Set<string>>(new Set());
-  const [theme, setTheme] = useState<Theme>("light");
   const [dayRevenue, setDayRevenue] = useState<number | null>(null);
   const [daySaleCount, setDaySaleCount] = useState<number | null>(null);
 
   const prevQtyRef = useRef<Map<string, number>>(new Map());
   const flashTimerRef = useRef<number | null>(null);
   const requestSeqRef = useRef(0);
-
-  useEffect(() => {
-    const stored = window.localStorage.getItem(THEME_KEY);
-    if (stored === "light" || stored === "dark") setTheme(stored);
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next: Theme = prev === "dark" ? "light" : "dark";
-      window.localStorage.setItem(THEME_KEY, next);
-      return next;
-    });
-  }, []);
 
   const load = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -463,10 +452,7 @@ export function BestSellersPage() {
   }, [ranked, search, sortKey, stockFilter]);
 
   const liveConnected = realtime?.connectionState === "connected";
-  const currency = business?.currency?.trim() || "KES";
-  const scopeLabel = branchId.trim()
-    ? "Selected branch"
-    : "All branches";
+  const blockingError = error != null && !loading && raw.length === 0;
   const dayTotal = dayRevenue ?? summary.revenue;
   const dayShare =
     dayRevenue != null && dayRevenue > 0
@@ -475,185 +461,168 @@ export function BestSellersPage() {
 
   if (!allowed) {
     return (
-      <div
-        className={cn(
-          "relative -mx-3 -mt-2 min-h-full bg-[var(--bs-bg)] px-3 pt-10 pb-10 text-[var(--bs-ink)] sm:-mx-4 sm:-mt-3 sm:px-4 xl:-m-6 xl:p-10",
-          theme === "light" ? styles.themeLight : styles.themeDark,
-        )}
-      >
-        <div className="mx-auto w-full max-w-xl rounded-2xl border border-[var(--bs-line-2)] bg-[var(--bs-panel)] p-6 text-center">
-          <Flame className="mx-auto size-8 text-[var(--bs-accent)]" aria-hidden />
-          <h1 className="mt-3 text-lg font-black uppercase tracking-[0.04em]">
-            Best sellers is restricted
-          </h1>
-          <p className="mt-1 text-sm text-[var(--bs-muted)]">
-            Your role needs{" "}
-            <code className="rounded bg-[var(--bs-line)] px-1.5 py-0.5 text-[var(--bs-accent)]">
-              {Permission.SalesIntelligenceRead}
-            </code>{" "}
-            to open the live sales book.
-          </p>
-          <Link
-            href={APP_ROUTES.sales}
-            className="mt-4 inline-flex h-10 items-center rounded-lg bg-[var(--bs-accent)] px-4 text-sm font-bold text-[var(--bs-accent-ink)]"
-          >
-            Back to sales
-          </Link>
-        </div>
-      </div>
+      <DashboardAccessDenied
+        title="Best sellers"
+        description={`You need permission ${Permission.SalesIntelligenceRead} to view best sellers.`}
+        backHref={APP_ROUTES.sales}
+        backLabel="Sales"
+      />
     );
   }
 
   return (
-    <div
-      className={cn(
-        "relative -mx-3 -mt-2 min-h-full bg-[var(--bs-bg)] px-3 pt-2 pb-10 text-[var(--bs-ink)] sm:-mx-4 sm:-mt-3 sm:px-4 sm:pt-3 xl:-m-6 xl:p-6",
-        theme === "light" ? styles.themeLight : styles.themeDark,
-        styles.gridGlow,
-      )}
-    >
-      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-3">
+    <div className={cn(DASHBOARD_MAX_WIDE, "gap-4 pb-10 lg:gap-5")}>
+      <div className="flex min-w-0 flex-col gap-4">
         {/* ── Book header ─────────────────────────────────────────────── */}
-        <header className="flex flex-col gap-3 py-1 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <div
-              className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--bs-accent-ink)] shadow-[0_0_34px_var(--bs-accent-glow)]"
-              style={{ backgroundColor: ACCENT }}
-            >
-              <Flame className="size-6" strokeWidth={2.5} aria-hidden />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[18px] font-black uppercase leading-none tracking-[-0.02em] text-[var(--bs-ink-strong)] sm:text-[22px]">
-                  Best sellers
-                </h1>
-                <span className="rounded-full bg-[var(--bs-accent)] px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.16em] text-[var(--bs-accent-ink)]">
-                  Top 100
-                </span>
-              </div>
-              <p className="mt-1 truncate text-[11px] text-[var(--bs-muted)]">
-                Units sold today · {scopeLabel} · {currency} · updated{" "}
-                {displayTime(lastUpdated)}
-              </p>
-            </div>
+        <header className="flex flex-col gap-4 border-b border-[var(--op-rule)] pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <h1 className="font-serif text-[2.25rem] font-semibold leading-[0.95] tracking-[-0.02em] text-[var(--op-ink)] sm:text-[2.5rem]">
+              Best sellers
+            </h1>
+            <p className="mt-2 text-[13px] leading-relaxed text-[var(--op-muted)]">
+              Top 100 by units today ·{" "}
+              {branchName ||
+                (branchId.trim() ? "Selected branch" : "All branches")}
+              {itemTypeLabel ? ` · ${itemTypeLabel}` : ""} · updated{" "}
+              {displayTime(lastUpdated)}
+            </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span
-              className={cn(
-                "inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-[10px] font-black uppercase tracking-[0.14em]",
-                liveConnected
-                  ? "border-[var(--bs-accent-line)] bg-[var(--bs-accent-soft)] text-[var(--bs-good)]"
-                  : "border-[var(--bs-line-3)] bg-[var(--bs-panel)] text-[var(--bs-muted)]",
-              )}
-              title={
-                liveConnected
-                  ? "Realtime connection is live"
-                  : "Realtime is reconnecting; the board still refreshes on a timer"
-              }
+          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto sm:justify-end">
+            <nav
+              aria-label="Other sales views"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1"
             >
+              <Link href={APP_ROUTES.sales} className={VIEW_LINK}>
+                Sales
+              </Link>
+              <Link href={APP_ROUTES.salesByHour} className={VIEW_LINK}>
+                By the hour
+              </Link>
+              <Link href={APP_ROUTES.salesTransactions} className={VIEW_LINK}>
+                Receipts
+              </Link>
+            </nav>
+            <div className="flex items-center gap-3">
               <span
                 className={cn(
-                  "size-1.5 rounded-full",
-                  liveConnected ? "bg-[var(--bs-accent)]" : "bg-[var(--bs-muted)]",
-                  liveConnected && styles.liveDot,
+                  "inline-flex items-center gap-1.5 text-[11.5px] font-medium",
+                  liveConnected
+                    ? "text-[var(--op-accent)]"
+                    : "text-[var(--op-muted)]",
                 )}
-              />
-              {liveConnected ? "Live" : "Polling"}
-            </span>
-            <button
-              type="button"
-              onClick={() => void load({ silent: true })}
-              disabled={refreshing}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--bs-line-3)] bg-[var(--bs-panel)] px-3 text-[11px] font-bold text-[var(--bs-ink-soft)] transition-colors hover:border-[var(--bs-accent)] hover:text-[var(--bs-accent)] disabled:opacity-60"
-            >
-              <RefreshCw
-                className={cn("size-3.5", refreshing && "animate-spin")}
-                aria-hidden
-              />
-              Refresh
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={
-                theme === "dark"
-                  ? "Switch to light theme"
-                  : "Switch to dark theme"
-              }
-              title={
-                theme === "dark"
-                  ? "Switch to light theme"
-                  : "Switch to dark theme"
-              }
-              className="inline-flex size-9 items-center justify-center rounded-full border border-[var(--bs-line-3)] bg-[var(--bs-panel)] text-[var(--bs-ink-soft)] transition-colors hover:border-[var(--bs-accent)] hover:text-[var(--bs-accent)]"
-            >
-              {theme === "dark" ? (
-                <Sun className="size-4" aria-hidden />
-              ) : (
-                <Moon className="size-4" aria-hidden />
-              )}
-            </button>
+                title={
+                  liveConnected
+                    ? "Realtime connection is live"
+                    : "Realtime is reconnecting; the board still refreshes on a timer"
+                }
+              >
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    liveConnected
+                      ? "bg-[var(--op-accent)]"
+                      : "bg-[var(--op-muted)]",
+                    liveConnected && styles.liveDot,
+                  )}
+                  aria-hidden
+                />
+                {liveConnected ? "Live" : "Polling"}
+              </span>
+              <button
+                type="button"
+                onClick={() => void load({ silent: true })}
+                disabled={refreshing}
+                className={TOOL_BTN}
+              >
+                <RefreshCw
+                  className={cn("size-3.5", refreshing && "animate-spin")}
+                  aria-hidden
+                />
+                Refresh
+              </button>
+            </div>
           </div>
         </header>
 
+        {blockingError ? (
+          <section
+            aria-label="Best sellers unavailable"
+            className="rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-4 py-5 sm:px-5"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <h2 className="font-serif text-[1.5rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
+                  Best sellers couldn’t be loaded.
+                </h2>
+                <p className="mt-2 max-w-[56ch] text-[13px] leading-relaxed text-[var(--op-muted)]">
+                  {error}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void load()}
+                className={TOOL_BTN}
+              >
+                <RefreshCw className="size-3.5" aria-hidden />
+                Try again
+              </button>
+            </div>
+          </section>
+        ) : (
+          <>
         {/* ── Market strip ────────────────────────────────────────────── */}
-        <section
-          aria-label="Today's top-100 summary"
-          className="grid grid-cols-2 gap-2 lg:grid-cols-4"
-        >
-          <StatTile
-            icon={<Banknote className="size-4" aria-hidden />}
-            label="Day revenue"
-            value={loading && !lastUpdated ? "—" : fmtMoney(dayTotal)}
-            hint={
-              dayRevenue != null
-                ? `${fmtQty(daySaleCount ?? 0)} sales · top 100 ${dayShare != null ? Math.round(dayShare) : 0}%`
-                : "Top 100 only · day total unavailable"
-            }
-            accent="lime"
-            progress={dayShare ?? undefined}
-          />
-          <StatTile
-            icon={<BarChart3 className="size-4" aria-hidden />}
-            label="Top-100 units"
-            value={loading && !lastUpdated ? "—" : fmtQty(summary.units)}
-            hint={`${ranked.length} sellers · ranked by units`}
-            accent="neutral"
-          />
-          <StatTile
-            icon={<Percent className="size-4" aria-hidden />}
-            label="Est. margin"
-            value={
-              loading && !lastUpdated
-                ? "—"
-                : fmtMarginPct(summary.marginPct)
-            }
-            hint="Shelf sell vs buying price, weighted"
-            accent={marginTone(summary.marginPct)}
-          />
-          <StatTile
-            icon={<AlertTriangle className="size-4" aria-hidden />}
-            label="Stock alerts"
-            value={
-              loading && !lastUpdated
-                ? "—"
-                : `${summary.low + summary.out}`
-            }
-            hint={`${summary.out} out · ${summary.low} low · ${summary.ok} covered`}
-            accent={summary.out > 0 ? "bad" : summary.low > 0 ? "warn" : "good"}
-          />
+        <section aria-label="Today's top-100 summary" className={SURFACE}>
+          <div className="grid grid-cols-2 gap-px bg-[var(--op-rule)] lg:grid-cols-4">
+            <StatTile
+              label="Day revenue"
+              value={loading && !lastUpdated ? "—" : fmtMoney(dayTotal)}
+              hint={
+                dayRevenue != null
+                  ? `${fmtQty(daySaleCount ?? 0)} sales · top 100 = ${dayShare != null ? Math.round(dayShare) : 0}%`
+                  : "Top 100 only · day total unavailable"
+              }
+              accent="neutral"
+              progress={dayShare ?? undefined}
+            />
+            <StatTile
+              label="Top-100 units"
+              value={loading && !lastUpdated ? "—" : fmtQty(summary.units)}
+              hint={`${ranked.length} sellers · ranked by units`}
+              accent="neutral"
+            />
+            <StatTile
+              label="Est. margin"
+              value={
+                loading && !lastUpdated
+                  ? "—"
+                  : fmtMarginPct(summary.marginPct)
+              }
+              hint="Shelf sell vs buying price, weighted"
+              accent={marginTone(summary.marginPct)}
+            />
+            <StatTile
+              label="Stock alerts"
+              value={
+                loading && !lastUpdated
+                  ? "—"
+                  : `${summary.low + summary.out}`
+              }
+              hint={`${summary.out} out · ${summary.low} low · ${summary.ok} covered`}
+              accent={summary.out > 0 ? "bad" : summary.low > 0 ? "warn" : "good"}
+            />
+          </div>
         </section>
 
         {/* ── Podium ──────────────────────────────────────────────────── */}
         {ranked.length > 0 ? <PodiumStrip rows={ranked.slice(0, 3)} /> : null}
 
         {/* ── Controls ────────────────────────────────────────────────── */}
-        <div className="sticky top-0 z-20 -mx-3 border-y border-[var(--bs-line-strong)] bg-[var(--bs-bg)] px-3 py-2 backdrop-blur sm:-mx-4 sm:px-4 xl:-mx-6 xl:px-6">
-          <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+        <div className="sticky top-0 z-20 border-y border-[var(--op-rule)] bg-[var(--op-bg)] py-2.5">
+          <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
             <div className="relative min-w-0 flex-1 lg:max-w-sm">
               <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--bs-faint-2)]"
+                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--op-muted)]"
                 aria-hidden
               />
               <input
@@ -661,60 +630,71 @@ export function BestSellersPage() {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Find a product or SKU"
                 aria-label="Search products"
-                className="h-10 w-full rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-panel)] pl-9 pr-3 text-[13px] text-[var(--bs-ink)] outline-none placeholder:text-[var(--bs-faint-2)] focus:border-[var(--bs-accent)]"
+                className="h-11 w-full rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] pl-9 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus-visible:border-[var(--op-accent)] focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]/20 sm:h-10"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="mr-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--bs-faint-2)]">
-                Rank by
-              </span>
-              {SORTS.map((sort) => (
-                <button
-                  key={sort.key}
-                  type="button"
-                  onClick={() => setSortKey(sort.key)}
-                  aria-pressed={sortKey === sort.key}
-                  className={cn(
-                    "h-8 rounded-md border px-2.5 text-[11px] font-bold transition-colors",
-                    sortKey === sort.key
-                      ? "border-[var(--bs-accent)] bg-[var(--bs-accent)] text-[var(--bs-accent-ink)]"
-                      : "border-[var(--bs-line-2)] bg-[var(--bs-panel)] text-[var(--bs-muted-4)] hover:border-[var(--bs-faint)] hover:text-[var(--bs-ink)]",
-                  )}
-                >
-                  {sort.label}
-                </button>
-              ))}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div
+                role="group"
+                aria-label="Rank by"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                <span className="mr-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--op-muted)]">
+                  Rank by
+                </span>
+                {SORTS.map((sort) => (
+                  <button
+                    key={sort.key}
+                    type="button"
+                    onClick={() => setSortKey(sort.key)}
+                    aria-pressed={sortKey === sort.key}
+                    className={cn(
+                      "h-11 rounded-[2px] border px-2.5 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-8",
+                      sortKey === sort.key
+                        ? "border-[var(--op-accent)] bg-[var(--op-accent)] text-[#F4F2EC]"
+                        : "border-[var(--op-rule)] bg-[var(--op-surface)] text-[var(--op-muted)] hover:text-[var(--op-ink)]",
+                    )}
+                  >
+                    {sort.label}
+                  </button>
+                ))}
+              </div>
 
-              <span className="mx-1 h-5 w-px bg-[var(--bs-line-2)]" aria-hidden />
-              {STOCK_FILTERS.map((filter) => (
-                <button
-                  key={filter.key}
-                  type="button"
-                  onClick={() => setStockFilter(filter.key)}
-                  aria-pressed={stockFilter === filter.key}
-                  className={cn(
-                    "h-8 rounded-md px-2 text-[10px] font-bold uppercase tracking-[0.08em] transition-colors",
-                    stockFilter === filter.key
-                      ? "bg-[var(--bs-chip-bg)] text-[var(--bs-good)]"
-                      : "text-[var(--bs-muted-3)] hover:text-[var(--bs-ink)]",
-                  )}
-                >
-                  {filter.label}
-                </button>
-              ))}
+              <div
+                role="group"
+                aria-label="Stock"
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {STOCK_FILTERS.map((filter) => (
+                  <button
+                    key={filter.key}
+                    type="button"
+                    onClick={() => setStockFilter(filter.key)}
+                    aria-pressed={stockFilter === filter.key}
+                    className={cn(
+                      "h-11 rounded-[2px] border px-2.5 text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-8",
+                      stockFilter === filter.key
+                        ? "border-[var(--op-accent)] text-[var(--op-accent)]"
+                        : "border-transparent text-[var(--op-muted)] hover:text-[var(--op-ink)]",
+                    )}
+                  >
+                    {filter.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </div>
 
         {error ? (
-          <div className="flex items-center gap-3 rounded-xl border border-[var(--bs-bad-line)] bg-[var(--bs-bad-bg)] px-4 py-3 text-[12px] text-[var(--bs-bad-text)]">
+          <div className="flex flex-wrap items-center gap-3 rounded-[2px] border border-[color-mix(in_srgb,var(--op-highlight)_35%,transparent)] bg-[var(--op-surface)] px-4 py-3 text-[12.5px] text-[var(--op-highlight)]">
             <AlertTriangle className="size-4 shrink-0" aria-hidden />
             <span className="min-w-0 flex-1">{error}</span>
             <button
               type="button"
               onClick={() => void load()}
-              className="shrink-0 rounded-md bg-[var(--bs-bad)] px-3 py-1.5 text-[11px] font-bold text-[var(--bs-bad-ink)]"
+              className="h-10 shrink-0 rounded-[2px] border border-[color-mix(in_srgb,var(--op-highlight)_35%,transparent)] px-3 text-[12px] font-medium text-[var(--op-highlight)] transition-colors hover:bg-[color-mix(in_srgb,var(--op-highlight)_6%,transparent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-highlight)] sm:h-8"
             >
               Try again
             </button>
@@ -722,52 +702,53 @@ export function BestSellersPage() {
         ) : null}
 
         {/* ── The book ────────────────────────────────────────────────── */}
-        <div className="overflow-hidden rounded-xl border border-[var(--bs-line-strong)] bg-[var(--bs-panel-2)]">
+        <div className={SURFACE}>
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
+            <table className="w-full border-collapse text-left max-sm:table-fixed">
               <caption className="sr-only">
                 The 100 best-selling products today, ranked by units sold, with
                 selling price, buying price, estimated margin, stock and
                 revenue.
               </caption>
               <thead>
-                <tr className="border-b border-[var(--bs-line-strong)] text-[9px] uppercase tracking-[0.16em] text-[var(--bs-muted-2)]">
-                  <th scope="col" className="w-12 px-2 py-2.5 text-center font-bold">
+                <tr className="border-b border-[var(--op-rule)] text-[10px] uppercase tracking-[0.12em] text-[var(--op-muted)]">
+                  <th scope="col" className="w-12 px-2 py-3 text-center font-semibold">
                     #
                   </th>
-                  <th scope="col" className="min-w-[150px] px-2 py-2.5 font-bold">
+                  <th scope="col" className="min-w-[120px] px-2 py-3 font-semibold sm:min-w-[150px]">
                     Product
                   </th>
                   <th
                     scope="col"
-                    className="hidden px-2 py-2.5 text-right font-bold lg:table-cell"
+                    className="hidden px-2 py-3 text-right font-semibold lg:table-cell"
                   >
                     Sell
                   </th>
                   <th
                     scope="col"
-                    className="hidden px-2 py-2.5 text-right font-bold lg:table-cell"
+                    className="hidden px-2 py-3 text-right font-semibold lg:table-cell"
                   >
                     Buy
                   </th>
                   <th
                     scope="col"
-                    className="hidden px-2 py-2.5 text-right font-bold lg:table-cell"
+                    className="hidden px-2 py-3 text-right font-semibold lg:table-cell"
                   >
                     Margin
                   </th>
                   <th
                     scope="col"
-                    className="hidden px-2 py-2.5 text-right font-bold lg:table-cell"
+                    className="hidden px-2 py-3 text-right font-semibold lg:table-cell"
                   >
                     Stock
                   </th>
-                  <th scope="col" className="px-2 py-2.5 text-right font-bold">
-                    Units today
+                  <th scope="col" className="w-[96px] px-2 py-3 text-right font-semibold">
+                    <span className="sm:hidden">Units</span>
+                    <span className="hidden sm:inline">Units today</span>
                   </th>
                   <th
                     scope="col"
-                    className="hidden px-2 py-2.5 text-right font-bold lg:table-cell"
+                    className="hidden px-2 py-3 text-right font-semibold lg:table-cell"
                   >
                     Revenue
                   </th>
@@ -780,15 +761,15 @@ export function BestSellersPage() {
                   <tr>
                     <td colSpan={8} className="px-4 py-14 text-center">
                       <Package
-                        className="mx-auto size-7 text-[var(--bs-faint)]"
+                        className="mx-auto size-7 text-[var(--op-muted)]"
                         aria-hidden
                       />
-                      <p className="mt-2 text-[13px] font-semibold text-[var(--bs-ink-soft)]">
+                      <p className="mt-2 text-[13px] font-semibold text-[var(--op-ink)]">
                         {ranked.length === 0
                           ? "No sales yet today"
                           : "Nothing matches this view"}
                       </p>
-                      <p className="mt-1 text-[11px] text-[var(--bs-muted-2)]">
+                      <p className="mt-1 text-[11px] text-[var(--op-muted)]">
                         {ranked.length === 0
                           ? "Ring up a sale on the till and it lands here."
                           : "Clear the search or pick a different stock filter."}
@@ -811,74 +792,61 @@ export function BestSellersPage() {
           </div>
         </div>
 
-        <p className="px-1 text-[10px] leading-relaxed text-[var(--bs-faint-2)]">
+        <p className="px-1 text-[11.5px] leading-relaxed text-[var(--op-muted)]">
           Ranked by units sold today. Margin uses the open selling price (branch
           price first, then shelf price) minus the buying price, before
           discounts and fees. Stock is branch on-hand when a branch is selected.
         </p>
+          </>
+        )}
       </div>
     </div>
   );
 }
 
 function StatTile({
-  icon,
   label,
   value,
   hint,
   accent,
   progress,
 }: {
-  icon: ReactNode;
   label: string;
   value: string;
   hint: string;
-  accent: "lime" | "neutral" | "good" | "warn" | "bad" | "muted";
+  accent: "neutral" | "good" | "warn" | "bad" | "muted";
   progress?: number;
 }) {
   const valueTone =
-    accent === "lime" || accent === "good"
-      ? "text-[var(--bs-good)]"
-      : accent === "warn"
-        ? "text-[var(--bs-warn-text)]"
-        : accent === "bad"
-          ? "text-[var(--bs-bad-text)]"
-          : "text-[var(--bs-ink)]";
+    accent === "good"
+      ? "text-[var(--op-accent)]"
+      : accent === "warn" || accent === "bad"
+        ? "text-[var(--op-highlight)]"
+        : "text-[var(--op-ink)]";
 
   return (
-    <div className="relative overflow-hidden rounded-xl border border-[var(--bs-line-strong)] bg-[var(--bs-panel)] px-3 py-2.5">
-      <div
-        className="absolute inset-x-0 top-0 h-px"
-        style={{
-          background:
-            accent === "bad"
-              ? "linear-gradient(90deg, transparent, var(--bs-bad), transparent)"
-              : accent === "warn"
-                ? "linear-gradient(90deg, transparent, var(--bs-warn), transparent)"
-                : "linear-gradient(90deg, transparent, var(--bs-accent), transparent)",
-        }}
-        aria-hidden
-      />
-      <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--bs-muted-2)]">
-        <span className="text-[var(--bs-muted)]">{icon}</span>
+    <div className="min-w-0 bg-[var(--op-surface)] px-4 py-4 sm:px-5">
+      <p className="text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[var(--op-muted)]">
         {label}
-      </div>
+      </p>
       <p
         className={cn(
-          "mt-1 truncate text-[19px] font-black leading-none tabular-nums sm:text-[22px]",
+          "mt-2 break-words text-[clamp(1.25rem,5.6vw,1.9rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums",
           valueTone,
         )}
       >
         {value}
       </p>
-      <p className="mt-1 truncate text-[10px] text-[var(--bs-faint-2)]">{hint}</p>
+      <p className="mt-1.5 text-[12px] leading-snug text-[var(--op-muted)]">
+        {hint}
+      </p>
       {progress != null ? (
         <div
-          className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--bs-line)]"
+          className="mt-3 h-1 overflow-hidden rounded-[1px] bg-[var(--op-rule-soft)]"
           aria-hidden
         >
           <div
-            className="h-full rounded-full"
+            className="h-full rounded-[1px]"
             style={{
               width: `${Math.min(100, Math.max(0, progress))}%`,
               backgroundColor: ACCENT,
@@ -890,114 +858,71 @@ function StatTile({
   );
 }
 
-function medalTone(rank: number): {
-  label: string;
-  card: string;
-  medal: string;
-  bar: string;
-} {
-  if (rank === 1) {
-    return {
-      label: "Champion",
-      card: "border-[var(--bs-gold-line)] shadow-[0_14px_40px_-30px_var(--bs-gold)]",
-      medal:
-        "border-[var(--bs-gold-line)] bg-[var(--bs-gold-bg)] text-[var(--bs-gold-ink)]",
-      bar: "var(--bs-gold)",
-    };
-  }
-  if (rank === 2) {
-    return {
-      label: "Runner-up",
-      card: "border-[var(--bs-silver-line)]",
-      medal:
-        "border-[var(--bs-silver-line)] bg-[var(--bs-silver-bg)] text-[var(--bs-silver-ink)]",
-      bar: "var(--bs-silver)",
-    };
-  }
-  return {
-    label: "Third place",
-    card: "border-[var(--bs-bronze-line)]",
-    medal:
-      "border-[var(--bs-bronze-line)] bg-[var(--bs-bronze-bg)] text-[var(--bs-bronze-ink)]",
-    bar: "var(--bs-bronze)",
-  };
-}
-
-/** The top three, on the podium: a champion card in gold and the two behind it in silver and bronze. */
+/** The three leaders, laid side by side as the first page of the book. */
 function PodiumStrip({ rows }: { rows: BoardRow[] }) {
   if (rows.length === 0) return null;
   const leaderQty = rows[0]?.qty ?? 0;
   return (
     <section
       aria-label="Today's top three sellers"
-      className="hidden grid-cols-1 gap-2 sm:grid sm:grid-cols-3"
+      className="hidden gap-px overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-rule)] sm:grid sm:grid-cols-3"
     >
       {rows.map((row) => {
-        const tone = medalTone(row.salesRank);
         const share = sharePct(row.qty, leaderQty);
         return (
           <article
             key={row.id}
             className={cn(
-              "relative overflow-hidden rounded-xl border bg-[var(--bs-panel)] px-3 py-2.5",
+              "min-w-0 bg-[var(--op-surface)] p-4 sm:p-5",
               styles.podiumCard,
-              tone.card,
             )}
           >
-            <span
-              className="absolute inset-x-0 top-0 h-px"
-              style={{
-                background: `linear-gradient(90deg, transparent, ${tone.bar}, transparent)`,
-              }}
-              aria-hidden
-            />
-            <div className="flex items-center gap-2.5">
-              <span
-                className={cn(
-                  "grid size-9 shrink-0 place-items-center rounded-lg border text-[13px] font-black",
-                  tone.medal,
-                )}
-              >
-                {row.salesRank === 1 ? (
-                  <Crown className="size-4" aria-hidden />
-                ) : (
-                  row.salesRank
-                )}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[12.5px] font-bold text-[var(--bs-ink)]">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[var(--op-muted)]">
+                  {row.salesRank === 1 ? "Most sold" : `No. ${row.salesRank}`}
+                </p>
+                <p className="mt-2 truncate font-serif text-[1.35rem] font-semibold leading-tight tracking-[-0.02em] text-[var(--op-ink)]">
                   {row.name}
                 </p>
-                <p className="mt-0.5 text-[9px] font-black uppercase tracking-[0.14em] text-[var(--bs-muted-2)]">
-                  {tone.label}
-                </p>
               </div>
-              <div className="text-right">
-                <p className="text-[18px] font-black leading-none tabular-nums text-[var(--bs-ink-strong)]">
-                  {fmtQty(row.qty)}
-                </p>
-                <p className="mt-0.5 text-[8.5px] font-bold uppercase tracking-[0.12em] text-[var(--bs-muted-2)]">
-                  sold
-                </p>
-              </div>
+              <span
+                className={cn(
+                  "font-serif text-[2rem] font-semibold leading-none tabular-nums",
+                  row.salesRank === 1
+                    ? "text-[var(--op-highlight)]"
+                    : "text-[var(--op-muted)]",
+                )}
+              >
+                {row.salesRank}
+              </span>
             </div>
-            <div className="mt-2 flex items-center justify-between gap-2 text-[10px] tabular-nums">
-              <span className="font-bold text-[var(--bs-ink-soft)]">
+
+            <p className="mt-3 flex flex-wrap items-baseline gap-x-2 gap-y-0.5 tabular-nums">
+              <span className="text-[1.05rem] font-semibold leading-none text-[var(--op-ink)]">
+                {fmtQty(row.qty)} sold
+              </span>
+              <span className="text-[12px] text-[var(--op-muted)]">
                 {fmtMoney(row.revenue)}
               </span>
-              <span className={cn("font-bold", marginTextClass(row.marginPct))}>
-                {row.marginPct == null
-                  ? "no cost"
-                  : `${fmtMarginPct(row.marginPct)} margin`}
-              </span>
-            </div>
+            </p>
+            <p
+              className={cn(
+                "mt-1 text-[11.5px] font-medium tabular-nums",
+                marginTextClass(row.marginPct),
+              )}
+            >
+              {row.marginPct == null
+                ? "No cost price"
+                : `${fmtMarginPct(row.marginPct)} margin · ${fmtMoney(row.marginKes)} per unit`}
+            </p>
             <div
-              className="mt-1.5 h-1 overflow-hidden rounded-full bg-[var(--bs-line)]"
+              className="mt-4 h-1 overflow-hidden rounded-[1px] bg-[var(--op-rule-soft)]"
               aria-hidden
             >
               <div
-                className={cn("h-full rounded-full", styles.barGrow)}
-                style={{ width: `${share}%`, backgroundColor: tone.bar }}
+                className={cn("h-full rounded-[1px]", styles.barGrow)}
+                style={{ width: `${share}%`, backgroundColor: ACCENT }}
               />
             </div>
           </article>
@@ -1026,10 +951,9 @@ function ProductRow({
   return (
     <tr
       className={cn(
-        "group border-b border-[var(--bs-line)] align-middle transition-colors last:border-b-0 hover:bg-[var(--bs-hover)]",
+        "group border-b border-[var(--op-rule-soft)] align-middle transition-colors last:border-b-0 hover:bg-[rgba(29,75,59,0.035)]",
         styles.rowIn,
-        topThree &&
-        styles.topThree,
+        topThree && "bg-[rgba(29,75,59,0.025)]",
         flash && styles.rowFlash,
       )}
       style={
@@ -1038,13 +962,13 @@ function ProductRow({
           : undefined
       }
     >
-      <td className="px-2 py-2.5 text-center">
+      <td className="px-2 py-3 text-center">
         <RankBadge rank={row.salesRank} />
       </td>
 
-      <td className="px-2 py-2.5">
+      <td className="px-2 py-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="relative size-9 shrink-0 overflow-hidden rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-cell-2)]">
+          <div className="relative size-10 shrink-0 overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-bg)]">
             {row.image ? (
               // Cloudinary URLs are already sized; plain <img> keeps the page
               // free of next/image loader config for tenant uploads.
@@ -1058,32 +982,27 @@ function ProductRow({
               />
             ) : (
               <Package
-                className="absolute inset-0 m-auto size-4 text-[var(--bs-faint)]"
+                className="absolute inset-0 m-auto size-4 text-[var(--op-muted)]"
                 aria-hidden
               />
             )}
           </div>
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
-              <p className="truncate text-[12.5px] font-semibold text-[var(--bs-ink)] sm:text-[13px]">
+              <p className="truncate text-[13px] font-semibold text-[var(--op-ink)]">
                 {row.name}
               </p>
               {row.salesRank === 1 ? (
                 <Crown
-                  className="size-3 shrink-0 text-[var(--bs-gold)]"
-                  aria-hidden
-                />
-              ) : topThree ? (
-                <Flame
-                  className="size-3 shrink-0 text-[var(--bs-accent)]"
+                  className="size-3 shrink-0 text-[var(--op-highlight)]"
                   aria-hidden
                 />
               ) : null}
             </div>
-            <p className="mt-0.5 truncate text-[9.5px] uppercase tracking-[0.08em] text-[var(--bs-faint-2)]">
+            <p className="mt-0.5 truncate text-[10px] uppercase tracking-[0.08em] text-[var(--op-muted)]">
               {row.sku ?? "No SKU"}
             </p>
-            <p className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[9.5px] font-semibold tabular-nums text-[var(--bs-muted)] lg:hidden">
+            <p className="mt-1 flex flex-wrap gap-x-2 gap-y-0.5 text-[10.5px] font-medium tabular-nums text-[var(--op-muted)] lg:hidden">
               <span>Sell {fmtPrice(row.sell)}</span>
               <span>Buy {fmtPrice(row.buy)}</span>
               <span className={marginTextClass(row.marginPct)}>
@@ -1096,41 +1015,41 @@ function ProductRow({
         </div>
       </td>
 
-      <td className="hidden px-1.5 py-2.5 text-right lg:table-cell">
+      <td className="hidden px-1.5 py-3 text-right lg:table-cell">
         <PriceCell value={fmtPrice(row.sell)} />
       </td>
 
-      <td className="hidden px-1.5 py-2.5 text-right lg:table-cell">
+      <td className="hidden px-1.5 py-3 text-right lg:table-cell">
         <PriceCell value={fmtPrice(row.buy)} />
       </td>
 
-      <td className="hidden px-1.5 py-2.5 text-right lg:table-cell">
+      <td className="hidden px-1.5 py-3 text-right lg:table-cell">
         <span
           className={cn(
-            "inline-flex min-w-[76px] flex-col items-end rounded-md border px-2 py-1 tabular-nums",
+            "inline-flex min-w-[76px] flex-col items-end rounded-[2px] border px-2 py-1.5 tabular-nums",
             cellToneClass(marginCellTone),
           )}
         >
-          <span className="text-[12px] font-bold leading-tight">
+          <span className="text-[12px] font-semibold leading-tight">
             {fmtMarginPct(row.marginPct)}
           </span>
-          <span className="text-[9px] font-semibold leading-tight opacity-70">
+          <span className="text-[10px] leading-tight opacity-75">
             {row.marginPct == null ? "no cost" : fmtMoney(row.marginKes)}
           </span>
         </span>
       </td>
 
-      <td className="hidden px-1.5 py-2.5 text-right lg:table-cell">
+      <td className="hidden px-1.5 py-3 text-right lg:table-cell">
         <span
           className={cn(
-            "inline-flex min-w-[62px] flex-col items-end rounded-md border px-2 py-1 tabular-nums",
+            "inline-flex min-w-[62px] flex-col items-end rounded-[2px] border px-2 py-1.5 tabular-nums",
             cellToneClass(stockCellTone),
           )}
         >
-          <span className="text-[12px] font-bold leading-tight">
+          <span className="text-[12px] font-semibold leading-tight">
             {fmtQty(row.stock)}
           </span>
-          <span className="text-[8.5px] font-bold uppercase leading-tight tracking-[0.08em] opacity-70">
+          <span className="text-[9.5px] font-medium uppercase leading-tight tracking-[0.08em] opacity-75">
             {row.stockState === "out"
               ? "out"
               : row.stockState === "low"
@@ -1140,46 +1059,43 @@ function ProductRow({
         </span>
       </td>
 
-      <td className="px-1.5 py-2.5 text-right">
-        <div className="ml-auto inline-flex w-[78px] flex-col gap-1">
-          <span
-            className="inline-flex w-full flex-col items-end rounded-md px-2 py-1 tabular-nums text-[var(--bs-accent-ink)]"
-            style={{ backgroundColor: ACCENT }}
-          >
-            <span className="text-[13px] font-black leading-tight">
-              {fmtQty(row.qty)}
-            </span>
-            <span className="inline-flex items-center gap-0.5 text-[8.5px] font-bold leading-tight">
-              {row.delta > 0 ? (
-                <>
-                  <ArrowUpRight className="size-2.5" aria-hidden />
-                  {fmtQty(row.delta)}
-                </>
-              ) : row.delta < 0 ? (
-                <>
-                  <ArrowDownRight className="size-2.5" aria-hidden />
-                  {fmtQty(Math.abs(row.delta))}
-                </>
-              ) : (
-                "—"
-              )}
-              <span className="font-semibold opacity-60">vs yest.</span>
-            </span>
+      <td className="px-1.5 py-3 text-right">
+        <div className="ml-auto inline-flex w-[76px] flex-col items-end gap-1 sm:w-[84px]">
+          <span className="text-[15px] font-semibold leading-none tabular-nums text-[var(--op-ink)]">
+            {fmtQty(row.qty)}
           </span>
           <span
-            className="h-1 w-full overflow-hidden rounded-full bg-[var(--bs-line)]"
+            className={cn(
+              "inline-flex items-center gap-0.5 text-[10px] font-medium leading-tight",
+              row.delta > 0
+                ? "text-[var(--op-accent)]"
+                : row.delta < 0
+                  ? "text-[var(--op-highlight)]"
+                  : "text-[var(--op-muted)]",
+            )}
+          >
+            {row.delta > 0 ? (
+              <ArrowUpRight className="size-2.5" aria-hidden />
+            ) : row.delta < 0 ? (
+              <ArrowDownRight className="size-2.5" aria-hidden />
+            ) : null}
+            {row.delta === 0 ? "—" : fmtQty(Math.abs(row.delta))}
+            <span className="font-normal text-[var(--op-muted)]">vs yest.</span>
+          </span>
+          <span
+            className="h-1 w-full overflow-hidden rounded-[1px] bg-[var(--op-rule-soft)]"
             aria-hidden
           >
             <span
-              className={cn("block h-full rounded-full", styles.barGrow)}
+              className={cn("block h-full rounded-[1px]", styles.barGrow)}
               style={{ width: `${share}%`, backgroundColor: ACCENT }}
             />
           </span>
         </div>
       </td>
 
-      <td className="hidden px-2 py-2.5 text-right tabular-nums lg:table-cell">
-        <span className="text-[12px] font-bold text-[var(--bs-ink-soft)]">
+      <td className="hidden px-2 py-3 text-right tabular-nums lg:table-cell">
+        <span className="text-[12px] font-semibold text-[var(--op-ink)]">
           {fmtMoney(row.revenue)}
         </span>
       </td>
@@ -1189,7 +1105,7 @@ function ProductRow({
 
 function PriceCell({ value }: { value: string }) {
   return (
-    <span className="inline-flex min-w-[72px] justify-end rounded-md border border-[var(--bs-line-2)] bg-[var(--bs-cell)] px-2 py-1.5 text-[12px] font-bold tabular-nums text-[var(--bs-ink-soft)] transition-colors group-hover:border-[var(--bs-faint)]">
+    <span className="inline-flex min-w-[64px] justify-end text-[12px] font-medium tabular-nums text-[var(--op-ink)]">
       {value}
     </span>
   );
@@ -1198,27 +1114,20 @@ function PriceCell({ value }: { value: string }) {
 function RankBadge({ rank }: { rank: number }) {
   if (rank === 1) {
     return (
-      <span className="inline-grid size-7 place-items-center rounded-md border border-[var(--bs-gold-line)] bg-[var(--bs-gold-bg)] text-[12px] font-black text-[var(--bs-gold-ink)]">
+      <span className="inline-grid size-7 place-items-center rounded-[2px] bg-[var(--op-accent)] text-[12px] font-semibold text-[#F4F2EC]">
         1
       </span>
     );
   }
   if (rank <= 3) {
     return (
-      <span
-        className={cn(
-          "inline-grid size-7 place-items-center rounded-md border text-[12px] font-black",
-          rank === 2
-            ? "border-[var(--bs-silver-line)] bg-[var(--bs-silver-bg)] text-[var(--bs-silver-ink)]"
-            : "border-[var(--bs-bronze-line)] bg-[var(--bs-bronze-bg)] text-[var(--bs-bronze-ink)]",
-        )}
-      >
+      <span className="inline-grid size-7 place-items-center rounded-[2px] border border-[var(--op-rule)] text-[12px] font-semibold text-[var(--op-ink)]">
         {rank}
       </span>
     );
   }
   return (
-    <span className="inline-block min-w-7 text-[11px] font-bold tabular-nums text-[var(--bs-muted-2)]">
+    <span className="inline-block min-w-7 text-[11.5px] font-medium tabular-nums text-[var(--op-muted)]">
       {rank}
     </span>
   );
@@ -1228,36 +1137,36 @@ function SkeletonRows() {
   return (
     <>
       {Array.from({ length: 10 }).map((_, index) => (
-        <tr key={index} className="border-b border-[var(--bs-line)] last:border-b-0">
+        <tr key={index} className="border-b border-[var(--op-rule-soft)] last:border-b-0">
           <td className="px-2 py-3 text-center">
-            <span className="inline-block size-6 animate-pulse rounded bg-[var(--bs-line)]" />
+            <span className="inline-block size-6 animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
           </td>
           <td className="px-2 py-3">
             <div className="flex items-center gap-2.5">
-              <span className="size-9 animate-pulse rounded-lg bg-[var(--bs-line)]" />
+              <span className="size-10 animate-pulse rounded-[2px] bg-[var(--op-rule-soft)]" />
               <div className="min-w-0 flex-1">
-                <span className="block h-3 w-40 max-w-full animate-pulse rounded bg-[var(--bs-line)]" />
-                <span className="mt-1.5 block h-2 w-24 animate-pulse rounded bg-[var(--bs-cell-2)]" />
+                <span className="block h-3 w-40 max-w-full animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
+                <span className="mt-1.5 block h-2 w-24 animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
               </div>
             </div>
           </td>
           <td className="hidden px-2 py-3 lg:table-cell">
-            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[var(--bs-line)]" />
+            <span className="ml-auto block h-6 w-16 animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
           </td>
           <td className="hidden px-2 py-3 lg:table-cell">
-            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[var(--bs-line)]" />
+            <span className="ml-auto block h-6 w-16 animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
           </td>
           <td className="hidden px-2 py-3 lg:table-cell">
-            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[var(--bs-line)]" />
+            <span className="ml-auto block h-6 w-16 animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
           </td>
           <td className="hidden px-2 py-3 lg:table-cell">
-            <span className="ml-auto block h-6 w-14 animate-pulse rounded bg-[var(--bs-line)]" />
+            <span className="ml-auto block h-6 w-14 animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
           </td>
           <td className="px-2 py-3">
-            <span className="ml-auto block h-6 w-16 animate-pulse rounded bg-[var(--bs-line)]" />
+            <span className="ml-auto block h-6 w-16 animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
           </td>
           <td className="hidden px-2 py-3 lg:table-cell">
-            <span className="ml-auto block h-6 w-20 animate-pulse rounded bg-[var(--bs-line)]" />
+            <span className="ml-auto block h-6 w-20 animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
           </td>
         </tr>
       ))}
@@ -1267,13 +1176,10 @@ function SkeletonRows() {
 
 function cellToneClass(tone: "good" | "warn" | "bad" | "muted"): string {
   if (tone === "good") {
-    return "border-[var(--bs-good-line)] bg-[var(--bs-good-bg)] text-[var(--bs-good)]";
+    return "border-[color-mix(in_srgb,var(--op-accent)_30%,transparent)] bg-[rgba(29,75,59,0.03)] text-[var(--op-accent)]";
   }
-  if (tone === "warn") {
-    return "border-[var(--bs-warn-line)] bg-[var(--bs-warn-bg)] text-[var(--bs-warn-text)]";
+  if (tone === "warn" || tone === "bad") {
+    return "border-[color-mix(in_srgb,var(--op-highlight)_35%,transparent)] bg-[rgba(165,82,55,0.045)] text-[var(--op-highlight)]";
   }
-  if (tone === "bad") {
-    return "border-[var(--bs-bad-line)] bg-[var(--bs-bad-bg)] text-[var(--bs-bad-text)]";
-  }
-  return "border-[var(--bs-line-2)] bg-[var(--bs-cell)] text-[var(--bs-muted)]";
+  return "border-[var(--op-rule)] bg-[var(--op-bg)] text-[var(--op-muted)]";
 }

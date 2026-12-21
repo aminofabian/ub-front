@@ -11,16 +11,14 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ArrowLeft,
   ClipboardList,
+  ChevronDown,
   Crown,
   Gauge,
-  Moon,
   PackageSearch,
   RefreshCw,
   Search,
   ShoppingCart,
-  Sun,
 } from "lucide-react";
 
 import { useDashboard } from "@/components/dashboard-provider";
@@ -96,12 +94,14 @@ function formatMoneyCompact(n: number | string | null | undefined): string {
 }
 
 const VOIDED_SALE_STATUS = "voided";
+const ACTIVITY_LINK =
+  "inline-flex h-11 items-center whitespace-nowrap text-[12.5px] font-medium text-[var(--op-muted)] underline-offset-4 transition-colors hover:text-[var(--op-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-auto";
+const ACTIVITY_TOOL_BTN =
+  "inline-flex h-11 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12.5px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10";
 
 function saleWasVoided(status: string): boolean {
   return status === VOIDED_SALE_STATUS;
 }
-
-const ACTIVITY_THEME_KEY = "kiosk.best-sellers.theme.v3";
 
 function ActivityStat({
   label,
@@ -115,19 +115,21 @@ function ActivityStat({
   warn?: boolean;
 }) {
   return (
-    <article className="rounded-xl border border-[var(--bs-line-strong)] bg-[var(--bs-panel)] px-3 py-2.5">
-      <p className="text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--bs-faint-2)]">
+    <article className="min-w-0 bg-[var(--op-surface)] px-4 py-4 sm:px-5">
+      <p className="text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[var(--op-muted)]">
         {label}
       </p>
       <p
         className={cn(
-          "mt-1 text-[20px] font-black tabular-nums leading-none tracking-[-0.03em]",
-          warn ? "text-[var(--bs-bad)]" : "text-[var(--bs-ink-strong)]",
+          "mt-2 break-words text-[clamp(1.25rem,5.6vw,1.9rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums",
+          warn ? "text-[var(--op-highlight)]" : "text-[var(--op-ink)]",
         )}
       >
         {value}
       </p>
-      <p className="mt-1.5 truncate text-[10px] text-[var(--bs-muted)]">{hint}</p>
+      <p className="mt-1.5 text-[12px] leading-snug text-[var(--op-muted)]">
+        {hint}
+      </p>
     </article>
   );
 }
@@ -146,14 +148,14 @@ function SectionCard({
   bodyClassName?: string;
 }) {
   return (
-    <section className="overflow-hidden rounded-xl border border-[var(--bs-line-strong)] bg-[var(--bs-panel)]">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--bs-line)] px-3 py-2.5">
-        <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--bs-muted)]">
+    <section className="overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)]">
+      <div className="flex flex-wrap items-end justify-between gap-2 border-b border-[var(--op-rule)] px-4 py-4 sm:px-5">
+        <h2 className="font-serif text-[1.4rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
           {title}
         </h2>
         {action}
       </div>
-      <div className={cn("px-3 py-3", bodyClassName)}>{children}</div>
+      <div className={cn("p-4 sm:p-5", bodyClassName)}>{children}</div>
     </section>
   );
 }
@@ -207,21 +209,6 @@ export default function AnalyticsActivityPage() {
   const [velocitySearch, setVelocitySearch] = useState("");
   const [sortKey, setSortKey] = useState<VelocitySortKey>("todayQty");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-
-  useEffect(() => {
-    const stored = window.localStorage.getItem(ACTIVITY_THEME_KEY);
-    if (stored === "light" || stored === "dark") setTheme(stored);
-  }, []);
-
-  const toggleTheme = useCallback(() => {
-    setTheme((prev) => {
-      const next = prev === "dark" ? "light" : "dark";
-      window.localStorage.setItem(ACTIVITY_THEME_KEY, next);
-      return next;
-    });
-  }, []);
-
   const [selectedItemId, setSelectedItemId] = useState<string | null>(
     itemFromUrl || null,
   );
@@ -534,9 +521,7 @@ export default function AnalyticsActivityPage() {
   }, [velocityRows]);
 
   const shell = cn(
-    "relative -mx-3 -mt-2 min-h-full bg-[var(--bs-bg)] px-3 pt-2 text-[var(--bs-ink)] sm:-mx-4 sm:-mt-3 sm:px-4 sm:pt-3 xl:-m-6 xl:p-6",
-    theme === "light" ? boardStyles.themeLight : boardStyles.themeDark,
-    boardStyles.gridGlow,
+    "relative mx-auto flex min-h-full w-full max-w-[1400px] flex-col gap-4 bg-[var(--op-bg)] px-0 pb-[calc(var(--shell-bottom-inset)+5rem)] text-[var(--op-ink)] md:pb-10 lg:gap-5",
   );
 
   if (loading && !refreshing) {
@@ -552,108 +537,96 @@ export default function AnalyticsActivityPage() {
   const leaderQty = toNum(velocityLeaders[0]?.todayQty);
 
   return (
-    <div className={cn(shell, "pb-[calc(var(--shell-bottom-inset)+5rem)] md:pb-10")}>
-      <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-3">
-        <header className="flex flex-col gap-3 py-1 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <Link
-              href="/analytics"
-              aria-label="Back to analytics"
-              className="grid size-11 shrink-0 place-items-center rounded-xl text-[var(--bs-accent-ink)] shadow-[0_0_34px_var(--bs-accent-glow)]"
-              style={{ backgroundColor: "var(--bs-accent)" }}
-            >
-              <ArrowLeft className="size-5" strokeWidth={2.5} aria-hidden />
-            </Link>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-[18px] font-black uppercase leading-none tracking-[-0.02em] text-[var(--bs-ink-strong)] sm:text-[22px]">
-                  Item activity
-                </h1>
-                <span className="rounded-full bg-[var(--bs-accent)] px-2 py-0.5 text-[9px] font-black uppercase tracking-[0.16em] text-[var(--bs-accent-ink)]">
-                  {velocityTotals.count} products
-                </span>
-              </div>
-              <div className="mt-1 flex min-w-0 items-center gap-1 truncate text-[11px] text-[var(--bs-muted)]">
-                <ActiveScopeSubtitle className="truncate text-[11px] text-[var(--bs-muted)]" />
-                <span className="truncate">
-                  {showDatePresets && activeRangeSummary
-                    ? activeRangeSummary
-                    : "Units by period, and days left on the shelf"}
-                </span>
-              </div>
+    <div className={shell}>
+      <div className="flex min-w-0 flex-col gap-4">
+        <header className="flex flex-col gap-4 border-b border-[var(--op-rule)] pb-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h1 className="font-serif text-[2.25rem] font-semibold leading-[0.95] tracking-[-0.02em] text-[var(--op-ink)] sm:text-[2.5rem]">
+                Item activity
+              </h1>
+              <span className="text-[11.5px] font-medium text-[var(--op-muted)]">
+                {velocityTotals.count} products
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] leading-relaxed text-[var(--op-muted)]">
+              <ActiveScopeSubtitle className="text-[13px]" />
+              {showDatePresets && activeRangeSummary ? (
+                <span className="tabular-nums">{activeRangeSummary}</span>
+              ) : (
+                <span>Units by period, and days left on the shelf</span>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="relative">
-              <select
-                value={branchId}
-                onChange={(e) => onChangeBranch(e.target.value)}
-                disabled={branchLocked}
-                aria-label="Branch"
-                className="h-9 max-w-[9rem] appearance-none rounded-full border border-[var(--bs-line-3)] bg-[var(--bs-panel)] py-0 pl-3 pr-7 text-[11px] font-bold text-[var(--bs-ink-soft)] outline-none disabled:opacity-60 sm:max-w-none"
+          <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto sm:justify-end">
+            <nav
+              aria-label="Analytics views"
+              className="flex flex-wrap items-center gap-x-4 gap-y-1"
+            >
+              <Link href="/analytics" className={ACTIVITY_LINK}>
+                Trends
+              </Link>
+              <Link href="/analytics/customers" className={ACTIVITY_LINK}>
+                Shoppers
+              </Link>
+            </nav>
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="relative min-w-0">
+                <span className="sr-only">Branch</span>
+                <select
+                  value={branchId}
+                  onChange={(e) => onChangeBranch(e.target.value)}
+                  disabled={branchLocked}
+                  aria-label="Branch"
+                  className="h-11 max-w-[9rem] cursor-pointer appearance-none rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] py-0 pl-2.5 pr-7 text-[12px] font-medium text-[var(--op-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] disabled:opacity-60 sm:h-10 sm:max-w-none"
+                >
+                  <option value="">All branches</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  className="pointer-events-none absolute right-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--op-muted)]"
+                  aria-hidden
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  setRefreshing(true);
+                  load();
+                  if (selectedItemId) {
+                    setItemLoading(true);
+                    fetchItemActivity(selectedItemId, {
+                      branchId: branchId || undefined,
+                    })
+                      .then(setItemActivity)
+                      .catch(() => null)
+                      .finally(() => setItemLoading(false));
+                  }
+                }}
+                disabled={refreshing}
+                aria-label="Refresh"
+                className={ACTIVITY_TOOL_BTN}
               >
-                <option value="">All branches</option>
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-              <svg
-                className="pointer-events-none absolute right-2.5 top-1/2 size-3 -translate-y-1/2 text-[var(--bs-muted)]"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={2}
-                viewBox="0 0 24 24"
-                aria-hidden
-              >
-                <path d="m6 9 6 6 6-6" />
-              </svg>
+                <RefreshCw
+                  className={cn("size-3.5", refreshing && "animate-spin")}
+                  aria-hidden
+                />
+                Refresh
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setRefreshing(true);
-                load();
-                if (selectedItemId) {
-                  setItemLoading(true);
-                  fetchItemActivity(selectedItemId, {
-                    branchId: branchId || undefined,
-                  })
-                    .then(setItemActivity)
-                    .catch(() => null)
-                    .finally(() => setItemLoading(false));
-                }
-              }}
-              disabled={refreshing}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--bs-line-3)] bg-[var(--bs-panel)] px-3 text-[11px] font-bold text-[var(--bs-ink-soft)] transition-colors hover:border-[var(--bs-accent)] hover:text-[var(--bs-accent)] disabled:opacity-60"
-            >
-              <RefreshCw
-                className={cn("size-3.5", refreshing && "animate-spin")}
-                aria-hidden
-              />
-              Refresh
-            </button>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              className="inline-flex size-9 items-center justify-center rounded-full border border-[var(--bs-line-3)] bg-[var(--bs-panel)] text-[var(--bs-ink-soft)] transition-colors hover:border-[var(--bs-accent)] hover:text-[var(--bs-accent)]"
-            >
-              {theme === "dark" ? (
-                <Sun className="size-4" aria-hidden />
-              ) : (
-                <Moon className="size-4" aria-hidden />
-              )}
-            </button>
           </div>
         </header>
+
 
         {view === "velocity" ? (
           <section
             aria-label="Today's activity"
-            className="grid grid-cols-2 gap-2 lg:grid-cols-4"
+            className="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-rule)] lg:grid-cols-4"
           >
             <ActivityStat
               label="Units today"
@@ -690,23 +663,23 @@ export default function AnalyticsActivityPage() {
               const share = leaderQty > 0 ? Math.round((qty / leaderQty) * 100) : 0;
               const medal =
                 rank === 1
-                  ? "border-[var(--bs-gold-line)] bg-[var(--bs-gold-bg)] text-[var(--bs-gold-ink)]"
+                  ? "border-[var(--op-highlight)] bg-[var(--op-accent-soft,#EEF2EC)] text-[var(--op-highlight)]"
                   : rank === 2
-                    ? "border-[var(--bs-silver-line)] bg-[var(--bs-silver-bg)] text-[var(--bs-silver-ink)]"
-                    : "border-[var(--bs-bronze-line)] bg-[var(--bs-bronze-bg)] text-[var(--bs-bronze-ink)]";
+                    ? "border-[var(--op-rule)] bg-[var(--op-bg)] text-[var(--op-ink)]"
+                    : "border-[var(--op-rule)] bg-[var(--op-bg)] text-[var(--op-ink)]";
               return (
                 <button
                   key={row.itemId}
                   type="button"
                   onClick={() => openItemStory(row.itemId)}
                   className={cn(
-                    "relative overflow-hidden rounded-xl border bg-[var(--bs-panel)] px-3 py-2.5 text-left",
+                    "relative overflow-hidden rounded-[2px] border bg-[var(--op-surface)] px-3 py-2.5 text-left",
                     boardStyles.podiumCard,
                     rank === 1
-                      ? "border-[var(--bs-gold-line)]"
+                      ? "border-[var(--op-highlight)]"
                       : rank === 2
-                        ? "border-[var(--bs-silver-line)]"
-                        : "border-[var(--bs-bronze-line)]",
+                        ? "border-[var(--op-rule)]"
+                        : "border-[var(--op-rule)]",
                   )}
                 >
                   <div className="flex items-center gap-2.5">
@@ -719,21 +692,21 @@ export default function AnalyticsActivityPage() {
                       {rank === 1 ? <Crown className="size-4" aria-hidden /> : rank}
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[12.5px] font-bold text-[var(--bs-ink)]">
+                      <p className="truncate text-[12.5px] font-bold text-[var(--op-ink)]">
                         {row.itemName}
                       </p>
-                      <p className="mt-0.5 text-[11px] font-bold tabular-nums text-[var(--bs-ink-soft)]">
+                      <p className="mt-0.5 text-[11px] font-bold tabular-nums text-[var(--op-ink)]">
                         {formatQty(qty)} today
                       </p>
                     </div>
                   </div>
                   <span
-                    className="mt-2 block h-1 overflow-hidden rounded-full bg-[var(--bs-line)]"
+                    className="mt-2 block h-1 overflow-hidden rounded-full bg-[var(--op-rule)]"
                     aria-hidden
                   >
                     <span
                       className={cn("block h-full rounded-full", boardStyles.barGrow)}
-                      style={{ width: `${share}%`, backgroundColor: "var(--bs-accent)" }}
+                      style={{ width: `${share}%`, backgroundColor: "var(--op-accent)" }}
                     />
                   </span>
                 </button>
@@ -742,12 +715,12 @@ export default function AnalyticsActivityPage() {
           </section>
         ) : null}
 
-        <div className="sticky top-0 z-20 -mx-3 border-y border-[var(--bs-line-strong)] bg-[var(--bs-bg)] px-3 py-2 sm:-mx-4 sm:px-4 xl:-mx-6 xl:px-6">
+        <div className="sticky top-0 z-20 -mx-3 border-y border-[var(--op-rule)] bg-[var(--op-bg)] px-3 py-2 sm:-mx-4 sm:px-4 xl:-mx-6 xl:px-6">
           <div className="mx-auto flex w-full max-w-[1400px] flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
             {view === "velocity" ? (
               <div className="relative min-w-0 flex-1 lg:max-w-sm">
                 <Search
-                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--bs-faint-2)]"
+                  className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--op-muted)]"
                   aria-hidden
                 />
                 <input
@@ -755,18 +728,18 @@ export default function AnalyticsActivityPage() {
                   onChange={(e) => setVelocitySearch(e.target.value)}
                   placeholder="Find a product or SKU"
                   aria-label="Search products"
-                  className="h-10 w-full rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-panel)] pl-9 pr-3 text-[13px] text-[var(--bs-ink)] outline-none placeholder:text-[var(--bs-faint-2)] focus:border-[var(--bs-accent)]"
+                  className="h-10 w-full rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] pl-9 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)]"
                 />
               </div>
             ) : (
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--bs-muted)]">
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[var(--op-muted)]">
                 {view === "story" ? "Item story" : "Sale lines"}
                 {activeRangeSummary ? ` · ${activeRangeSummary}` : ""}
               </p>
             )}
 
             <div className="hidden flex-wrap items-center gap-1.5 md:flex">
-              <span className="mr-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--bs-faint-2)]">
+              <span className="mr-1 text-[9px] font-bold uppercase tracking-[0.16em] text-[var(--op-muted)]">
                 View
               </span>
               {VIEW_TABS.map((tab) => {
@@ -780,8 +753,8 @@ export default function AnalyticsActivityPage() {
                     className={cn(
                       "h-8 rounded-md border px-2.5 text-[11px] font-bold transition-colors",
                       active
-                        ? "border-[var(--bs-accent)] bg-[var(--bs-accent)] text-[var(--bs-accent-ink)]"
-                        : "border-[var(--bs-line-2)] bg-[var(--bs-panel)] text-[var(--bs-muted-4)] hover:border-[var(--bs-faint)] hover:text-[var(--bs-ink)]",
+                        ? "border-[var(--op-accent)] bg-[var(--op-accent)] text-[#F4F2EC]"
+                        : "border-[var(--op-rule)] bg-[var(--op-surface)] text-[var(--op-muted)] hover:border-[var(--op-muted)] hover:text-[var(--op-ink)]",
                     )}
                   >
                     {tab.label}
@@ -803,8 +776,8 @@ export default function AnalyticsActivityPage() {
                   className={cn(
                     "h-8 shrink-0 rounded-md px-2 text-[10px] font-bold uppercase tracking-[0.08em] transition-colors",
                     preset === key
-                      ? "bg-[var(--bs-chip-bg)] text-[var(--bs-good)]"
-                      : "text-[var(--bs-muted-3)] hover:text-[var(--bs-ink)]",
+                      ? "bg-[var(--op-bg)] text-[var(--op-accent)]"
+                      : "text-[var(--op-muted)] hover:text-[var(--op-ink)]",
                   )}
                 >
                   {label}
@@ -815,21 +788,21 @@ export default function AnalyticsActivityPage() {
 
           {showDatePresets && preset === "custom" ? (
             <div className="mx-auto mt-2 flex w-full max-w-[1400px] flex-wrap items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--bs-faint-2)]">
+              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[var(--op-muted)]">
                 From
               </span>
               <input
                 type="date"
                 value={customFrom}
                 onChange={(e) => setCustomFrom(e.target.value)}
-                className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-panel)] px-2.5 text-[13px] text-[var(--bs-ink)] outline-none sm:flex-none"
+                className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[13px] text-[var(--op-ink)] outline-none sm:flex-none"
               />
-              <span className="text-[11px] text-[var(--bs-muted)]">to</span>
+              <span className="text-[11px] text-[var(--op-muted)]">to</span>
               <input
                 type="date"
                 value={customTo}
                 onChange={(e) => setCustomTo(e.target.value)}
-                className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-panel)] px-2.5 text-[13px] text-[var(--bs-ink)] outline-none sm:flex-none"
+                className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[13px] text-[var(--op-ink)] outline-none sm:flex-none"
               />
             </div>
           ) : null}
@@ -838,7 +811,7 @@ export default function AnalyticsActivityPage() {
         {error ? <DashboardFeedback kind="error" text={error} /> : null}
 
         {view === "velocity" ? (
-          <div className="overflow-hidden rounded-xl border border-[var(--bs-line-strong)] bg-[var(--bs-panel-2)] p-2 sm:p-3">
+          <div className="overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] p-2 sm:p-3">
             <ActivityVelocityBoard
               rows={velocityRows}
               sortKey={sortKey}
@@ -880,7 +853,7 @@ export default function AnalyticsActivityPage() {
                       setSelectedItemId(null);
                       syncItemInUrl(null);
                     }}
-                    className="h-9 rounded-md border border-[var(--bs-line-2)] bg-[var(--bs-panel)] px-2.5 text-[11px] font-bold text-[var(--bs-muted)] sm:h-7 sm:px-2 sm:text-[10px]"
+                    className="h-9 rounded-md border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[11px] font-bold text-[var(--op-muted)] sm:h-7 sm:px-2 sm:text-[10px]"
                   >
                     Clear item filter
                   </button>
@@ -892,7 +865,7 @@ export default function AnalyticsActivityPage() {
                       setStockTakeBranchId(branchId || (branches[0]?.id ?? ""));
                       setShowStockTakeDialog(true);
                     }}
-                    className="flex h-9 items-center gap-1.5 rounded-md border border-[var(--bs-accent)] bg-[var(--bs-accent)] px-2.5 text-[12px] font-bold text-[var(--bs-accent-ink)] sm:h-7 sm:text-[11px]"
+                    className="flex h-9 items-center gap-1.5 rounded-md border border-[var(--op-accent)] bg-[var(--op-accent)] px-2.5 text-[12px] font-bold text-[#F4F2EC] sm:h-7 sm:text-[11px]"
                   >
                     <ClipboardList className="size-3.5" />
                     Stock Take ({selectedItemIds.size})
@@ -900,7 +873,7 @@ export default function AnalyticsActivityPage() {
                 ) : null}
                 <div className="relative min-w-0 flex-1 sm:flex-none">
                   <Search
-                    className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--bs-faint-2)]"
+                    className="absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-[var(--op-muted)]"
                     aria-hidden
                   />
                   <input
@@ -909,7 +882,7 @@ export default function AnalyticsActivityPage() {
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                       setSaleSearch(e.target.value)
                     }
-                    className="h-10 w-full rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-panel)] pl-8 pr-3 text-[13px] text-[var(--bs-ink)] outline-none placeholder:text-[var(--bs-faint-2)] focus:border-[var(--bs-accent)] sm:h-8 sm:w-auto sm:text-[12px]"
+                    className="h-10 w-full rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] pl-8 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)] sm:h-8 sm:w-auto sm:text-[12px]"
                   />
                 </div>
               </div>
@@ -925,7 +898,7 @@ export default function AnalyticsActivityPage() {
                     return (
                       <li
                         key={`${s.saleId}-${s.itemId}-${idx}`}
-                        className="rounded-lg border border-[var(--bs-line)] bg-[var(--bs-panel)] p-3"
+                        className="rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] p-3"
                       >
                         <div className="flex items-start gap-2.5">
                           <label className="flex size-10 shrink-0 items-center justify-center">
@@ -933,19 +906,19 @@ export default function AnalyticsActivityPage() {
                               type="checkbox"
                               checked={selectedItemIds.has(s.itemId)}
                               onChange={() => toggleSelectItem(s.itemId)}
-                              className="size-4 accent-primary"
+                              className="size-4 accent-[var(--op-accent)]"
                               aria-label={`Select ${s.itemName}`}
                             />
                           </label>
                           <div className="min-w-0 flex-1">
                             <button
                               type="button"
-                              className="block w-full truncate text-left text-[14px] font-semibold text-foreground active:opacity-70"
+                              className="block w-full truncate text-left text-[14px] font-semibold text-[var(--op-ink)] active:opacity-70"
                               onClick={() => openItemStory(s.itemId)}
                             >
                               {s.itemName}
                             </button>
-                              <p className="mt-0.5 text-[11px] text-muted-foreground/70">
+                              <p className="mt-0.5 text-[11px] text-[var(--op-muted)]">
                               {date.toLocaleDateString(undefined, {
                                 month: "short",
                                 day: "numeric",
@@ -961,7 +934,7 @@ export default function AnalyticsActivityPage() {
                             </p>
                             <div className="mt-2 flex flex-wrap items-end justify-between gap-2">
                               <div className="flex items-baseline gap-2 font-mono tabular-nums">
-                                <span className="text-[12px] text-muted-foreground">
+                                <span className="text-[12px] text-[var(--op-muted)]">
                                   ×
                                   {Number(s.quantity).toFixed(
                                     Number.isInteger(Number(s.quantity))
@@ -971,7 +944,7 @@ export default function AnalyticsActivityPage() {
                                 </span>
                                 <span
                                   className={cn(
-                                    "text-[16px] font-bold text-foreground",
+                                    "text-[16px] font-bold text-[var(--op-ink)]",
                                     saleWasVoided(s.status) &&
                                       "text-[#9a2e16] line-through",
                                   )}
@@ -984,11 +957,11 @@ export default function AnalyticsActivityPage() {
                                   className={cn(
                                     "rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tracking-[-0.02em]",
                                     s.paymentMethod.toLowerCase() === "cash"
-                                      ? "border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_40%,transparent)] bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_6%,white)] text-[var(--pos-primary,#0f766e)]"
+                                      ? "border-[color-mix(in_srgb,var(--op-accent)_40%,transparent)] bg-[color-mix(in_srgb,var(--op-accent)_6%,white)] text-[var(--op-accent)]"
                                       : s.paymentMethod.toLowerCase() ===
                                           "mpesa"
-                                        ? "border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-transparent text-muted-foreground"
-                                        : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-muted/30 text-muted-foreground",
+                                        ? "border-[color-mix(in_srgb,var(--op-ink)_14%,transparent)] bg-transparent text-[var(--op-muted)]"
+                                        : "border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-bg)] text-[var(--op-muted)]",
                                   )}
                                 >
                                   {s.paymentMethod}
@@ -997,7 +970,7 @@ export default function AnalyticsActivityPage() {
                                   className={cn(
                                     "font-mono text-[11px] font-medium tabular-nums",
                                     profitVal >= 0
-                                      ? "text-[var(--pos-primary,#0f766e)]"
+                                      ? "text-[var(--op-accent)]"
                                       : "text-[#9a2e16]",
                                   )}
                                 >
@@ -1017,8 +990,8 @@ export default function AnalyticsActivityPage() {
                 <div className="hidden overflow-x-auto md:block">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="border-b border-[var(--bs-line-strong)] text-left">
-                        <th className="sticky top-0 z-10 w-8 bg-[var(--bs-panel)] pb-2.5 pt-1 text-center text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)]">
+                      <tr className="border-b border-[var(--op-rule)] text-left">
+                        <th className="sticky top-0 z-10 w-8 bg-[var(--op-surface)] pb-2.5 pt-1 text-center text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--op-muted)]">
                           <input
                             type="checkbox"
                             checked={
@@ -1032,34 +1005,34 @@ export default function AnalyticsActivityPage() {
                                 clearSelection();
                               else selectAll();
                             }}
-                            className="size-3.5 accent-primary"
+                            className="size-3.5 accent-[var(--op-accent)]"
                           />
                         </th>
-                        <th className="sticky top-0 z-10 bg-muted/20 pb-2.5 pt-1 text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 backdrop-blur-sm">
+                        <th className="sticky top-0 z-10 bg-[var(--op-bg)] pb-2.5 pt-1 text-[10px] font-bold tracking-[-0.02em] text-[var(--op-muted)] backdrop-blur-sm">
                           Date
                         </th>
-                        <th className="sticky top-0 z-10 bg-muted/20 pb-2.5 pt-1 text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 backdrop-blur-sm">
+                        <th className="sticky top-0 z-10 bg-[var(--op-bg)] pb-2.5 pt-1 text-[10px] font-bold tracking-[-0.02em] text-[var(--op-muted)] backdrop-blur-sm">
                           Product
                         </th>
-                        <th className="sticky top-0 z-10 bg-muted/20 pb-2.5 pt-1 text-right text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 backdrop-blur-sm">
+                        <th className="sticky top-0 z-10 bg-[var(--op-bg)] pb-2.5 pt-1 text-right text-[10px] font-bold tracking-[-0.02em] text-[var(--op-muted)] backdrop-blur-sm">
                           Qty
                         </th>
-                        <th className="sticky top-0 z-10 bg-muted/20 pb-2.5 pt-1 text-right text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 backdrop-blur-sm">
+                        <th className="sticky top-0 z-10 bg-[var(--op-bg)] pb-2.5 pt-1 text-right text-[10px] font-bold tracking-[-0.02em] text-[var(--op-muted)] backdrop-blur-sm">
                           Price
                         </th>
-                        <th className="sticky top-0 z-10 bg-muted/20 pb-2.5 pt-1 text-right text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 backdrop-blur-sm">
+                        <th className="sticky top-0 z-10 bg-[var(--op-bg)] pb-2.5 pt-1 text-right text-[10px] font-bold tracking-[-0.02em] text-[var(--op-muted)] backdrop-blur-sm">
                           Total
                         </th>
-                        <th className="sticky top-0 z-10 bg-muted/20 pb-2.5 pt-1 text-right text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 backdrop-blur-sm">
+                        <th className="sticky top-0 z-10 bg-[var(--op-bg)] pb-2.5 pt-1 text-right text-[10px] font-bold tracking-[-0.02em] text-[var(--op-muted)] backdrop-blur-sm">
                           Profit
                         </th>
-                        <th className="sticky top-0 z-10 bg-muted/20 pb-2.5 pt-1 text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 backdrop-blur-sm">
+                        <th className="sticky top-0 z-10 bg-[var(--op-bg)] pb-2.5 pt-1 text-[10px] font-bold tracking-[-0.02em] text-[var(--op-muted)] backdrop-blur-sm">
                           Cashier
                         </th>
-                        <th className="sticky top-0 z-10 bg-muted/20 pb-2.5 pt-1 text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 backdrop-blur-sm">
+                        <th className="sticky top-0 z-10 bg-[var(--op-bg)] pb-2.5 pt-1 text-[10px] font-bold tracking-[-0.02em] text-[var(--op-muted)] backdrop-blur-sm">
                           Payment
                         </th>
-                        <th className="sticky top-0 z-10 bg-muted/20 pb-2.5 pt-1 text-[10px] font-bold tracking-[-0.02em] text-muted-foreground/70 backdrop-blur-sm">
+                        <th className="sticky top-0 z-10 bg-[var(--op-bg)] pb-2.5 pt-1 text-[10px] font-bold tracking-[-0.02em] text-[var(--op-muted)] backdrop-blur-sm">
                           Status
                         </th>
                       </tr>
@@ -1083,8 +1056,8 @@ export default function AnalyticsActivityPage() {
                             key={`${s.saleId}-${s.itemId}-${idx}`}
                             className={cn(
                               "group relative transition-all duration-150",
-                              "hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_3%,white)] ",
-                              isEven ? "bg-transparent" : "bg-muted/[0.15]",
+                              "hover:bg-[color-mix(in_srgb,var(--op-accent)_3%,white)] ",
+                              isEven ? "bg-transparent" : "bg-[var(--op-bg)]",
                             )}
                           >
                             <td className="w-8 py-2.5 pl-2.5 text-center">
@@ -1092,38 +1065,38 @@ export default function AnalyticsActivityPage() {
                                 type="checkbox"
                                 checked={selectedItemIds.has(s.itemId)}
                                 onChange={() => toggleSelectItem(s.itemId)}
-                                className="size-3.5 accent-primary"
+                                className="size-3.5 accent-[var(--op-accent)]"
                               />
                             </td>
                             <td className="whitespace-nowrap py-2.5 pl-2.5 text-xs">
-                              <span className="block text-[11px] font-medium leading-tight text-foreground/90">
+                              <span className="block text-[11px] font-medium leading-tight text-[var(--op-ink)]">
                                 {date.toLocaleDateString(undefined, {
                                   month: "short",
                                   day: "numeric",
                                 })}
                               </span>
-                              <span className="block font-mono text-[10px] leading-tight text-muted-foreground/60">
+                              <span className="block font-mono text-[10px] leading-tight text-[var(--op-muted)]">
                                 {timeStr}
                               </span>
                             </td>
                             <td className="py-2.5 pl-3">
                               <button
                                 type="button"
-                                className="max-w-[180px] truncate text-left text-[11px] font-medium text-foreground/85 hover:text-[var(--pos-primary,#0f766e)] hover:underline"
+                                className="max-w-[180px] truncate text-left text-[11px] font-medium text-[var(--op-ink)] hover:text-[var(--op-accent)] hover:underline"
                                 onClick={() => openItemStory(s.itemId)}
                               >
                                 {s.itemName}
                               </button>
                             </td>
-                            <td className="px-3 py-2.5 text-right font-mono text-[11px] tabular-nums text-foreground/80">
+                            <td className="px-3 py-2.5 text-right font-mono text-[11px] tabular-nums text-[var(--op-ink)]">
                               {Number(s.quantity).toFixed(2)}
                             </td>
-                            <td className="px-3 py-2.5 text-right font-mono text-[11px] tabular-nums text-foreground/70">
+                            <td className="px-3 py-2.5 text-right font-mono text-[11px] tabular-nums text-[var(--op-ink)]">
                               {formatMoney(s.unitPrice)}
                             </td>
                             <td
                               className={cn(
-                                "px-3 py-2.5 text-right font-mono text-[11px] font-semibold tabular-nums text-foreground",
+                                "px-3 py-2.5 text-right font-mono text-[11px] font-semibold tabular-nums text-[var(--op-ink)]",
                                 saleWasVoided(s.status) &&
                                   "text-[#9a2e16] line-through",
                               )}
@@ -1136,7 +1109,7 @@ export default function AnalyticsActivityPage() {
                                   className={cn(
                                     "size-1.5 shrink-0 rounded-full",
                                     profitVal >= 0
-                                      ? "bg-[var(--pos-primary,#0f766e)]"
+                                      ? "bg-[var(--op-accent)]"
                                       : "bg-[#9a2e16]",
                                   )}
                                   aria-hidden
@@ -1145,19 +1118,19 @@ export default function AnalyticsActivityPage() {
                                   className={cn(
                                     "font-mono text-[11px] font-medium tabular-nums",
                                     profitVal >= 0
-                                      ? "text-[var(--pos-primary,#0f766e)]"
+                                      ? "text-[var(--op-accent)]"
                                       : "text-[#9a2e16]",
                                   )}
                                 >
                                   {formatMoney(s.profit)}
                                 </span>
-                                <span className="w-9 text-right font-mono text-[10px] tabular-nums text-muted-foreground/50">
+                                <span className="w-9 text-right font-mono text-[10px] tabular-nums text-[var(--op-muted)]">
                                   {profitPct.toFixed(0)}%
                                 </span>
                               </div>
                             </td>
                             <td className="px-3 py-2.5">
-                              <span className="text-[11px] font-medium text-foreground/70">
+                              <span className="text-[11px] font-medium text-[var(--op-ink)]">
                                 {s.cashierName}
                               </span>
                             </td>
@@ -1166,10 +1139,10 @@ export default function AnalyticsActivityPage() {
                                 className={cn(
                                   "inline-flex items-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold tracking-[-0.02em]",
                                   s.paymentMethod.toLowerCase() === "cash"
-                                    ? "border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_40%,transparent)] bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_6%,white)] text-[var(--pos-primary,#0f766e)]"
+                                    ? "border-[color-mix(in_srgb,var(--op-accent)_40%,transparent)] bg-[color-mix(in_srgb,var(--op-accent)_6%,white)] text-[var(--op-accent)]"
                                     : s.paymentMethod.toLowerCase() === "mpesa"
-                                      ? "border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-transparent text-muted-foreground"
-                                      : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-muted/30 text-muted-foreground",
+                                      ? "border-[color-mix(in_srgb,var(--op-ink)_14%,transparent)] bg-transparent text-[var(--op-muted)]"
+                                      : "border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-bg)] text-[var(--op-muted)]",
                                 )}
                               >
                                 {s.paymentMethod}
@@ -1182,8 +1155,8 @@ export default function AnalyticsActivityPage() {
                                   saleWasVoided(s.status)
                                     ? "border-[color-mix(in_srgb,#9a2e16_40%,transparent)] bg-[color-mix(in_srgb,#9a2e16_8%,white)] text-[#9a2e16]"
                                     : s.status === "completed"
-                                      ? "border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_40%,transparent)] bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,white)] text-[var(--pos-primary,#0f766e)]"
-                                      : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-muted/30 text-muted-foreground/70",
+                                      ? "border-[color-mix(in_srgb,var(--op-accent)_40%,transparent)] bg-[color-mix(in_srgb,var(--op-accent)_8%,white)] text-[var(--op-accent)]"
+                                      : "border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-bg)] text-[var(--op-muted)]",
                                 )}
                               >
                                 <span
@@ -1192,8 +1165,8 @@ export default function AnalyticsActivityPage() {
                                     saleWasVoided(s.status)
                                       ? "bg-[#9a2e16]"
                                       : s.status === "completed"
-                                        ? "bg-[var(--pos-primary,#0f766e)]"
-                                        : "bg-muted-foreground/50",
+                                        ? "bg-[var(--op-accent)]"
+                                        : "bg-[var(--op-rule)]",
                                   )}
                                   aria-hidden
                                 />
@@ -1207,14 +1180,14 @@ export default function AnalyticsActivityPage() {
                   </table>
                 </div>
                 {filteredSales.length > 100 && (
-                  <div className="mt-3 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] pt-2 text-center text-[11px] font-medium text-muted-foreground">
+                  <div className="mt-3 border-t border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] pt-2 text-center text-[11px] font-medium text-[var(--op-muted)]">
                     Showing 100 of {filteredSales.length.toLocaleString()}{" "}
                     transactions
                   </div>
                 )}
               </>
             ) : (
-              <div className="py-5 text-center text-sm text-muted-foreground">
+              <div className="py-5 text-center text-sm text-[var(--op-muted)]">
                 {saleSearch
                   ? "No lines match your search."
                   : "No sale lines for this period."}
@@ -1227,14 +1200,14 @@ export default function AnalyticsActivityPage() {
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
             <div className="w-full max-w-sm rounded-t-2xl bg-background shadow-2xl sm:rounded-none">
               <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden>
-                <span className="h-1 w-10 rounded-none bg-muted-foreground/25" />
+                <span className="h-1 w-10 rounded-none bg-[var(--op-rule)]" />
               </div>
               <div className="flex items-start justify-between border-b px-5 py-4">
                 <div className="min-w-0">
                   <h3 className="truncate text-base font-semibold">
                     Start Stock Take
                   </h3>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-[var(--op-muted)]">
                     {selectedItemIds.size} item
                     {selectedItemIds.size > 1 ? "s" : ""} from sales
                   </p>
@@ -1244,7 +1217,7 @@ export default function AnalyticsActivityPage() {
                     setShowStockTakeDialog(false);
                     setStockTakeMessage("");
                   }}
-                  className="ml-4 flex size-10 shrink-0 items-center justify-center rounded-none hover:bg-muted sm:size-8"
+                  className="ml-4 flex size-10 shrink-0 items-center justify-center rounded-none hover:bg-[var(--op-bg)] sm:size-8"
                   aria-label="Close"
                 >
                   <svg
@@ -1307,7 +1280,7 @@ export default function AnalyticsActivityPage() {
 
       {/* Thumb-zone view dock — phone only */}
       <nav
-        className="fixed inset-x-0 bottom-[var(--shell-bottom-inset)] z-40 border-t border-[var(--bs-line-strong)] bg-[var(--bs-bg)] px-2 pb-1.5 pt-1.5 md:hidden"
+        className="fixed inset-x-0 bottom-[var(--shell-bottom-inset)] z-40 border-t border-[var(--op-rule)] bg-[var(--op-bg)] px-2 pb-1.5 pt-1.5 md:hidden"
         aria-label="Activity views"
       >
         <div className="mx-auto grid max-w-lg grid-cols-3 gap-1">
@@ -1320,20 +1293,20 @@ export default function AnalyticsActivityPage() {
                 type="button"
                 onClick={() => setView(tab.id)}
                 className={cn(
-                  "relative flex flex-col items-center gap-0.5 rounded-xl px-1 py-2 transition-colors active:scale-[0.97]",
-                  active ? "text-[var(--bs-accent)]" : "text-[var(--bs-muted)]",
+                  "relative flex flex-col items-center gap-0.5 rounded-[2px] px-1 py-2 transition-colors active:scale-[0.97]",
+                  active ? "text-[var(--op-accent)]" : "text-[var(--op-muted)]",
                 )}
               >
                 {active ? (
                   <span
-                    className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-[var(--bs-accent)]"
+                    className="absolute inset-x-3 top-0 h-0.5 rounded-full bg-[var(--op-accent)]"
                     aria-hidden
                   />
                 ) : null}
                 <span
                   className={cn(
-                    "flex size-9 items-center justify-center rounded-xl transition-colors",
-                    active ? "bg-[var(--bs-accent-soft)]" : "bg-transparent",
+                    "flex size-9 items-center justify-center rounded-[2px] transition-colors",
+                    active ? "bg-[var(--op-accent-soft,#EEF2EC)]" : "bg-transparent",
                   )}
                 >
                   <Icon className="size-[18px]" aria-hidden />

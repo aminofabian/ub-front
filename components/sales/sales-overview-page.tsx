@@ -200,7 +200,7 @@ function SalesScopeLine({ periodLabel }: { periodLabel: string }) {
   if (periodLabel) parts.push(periodLabel);
 
   return (
-    <p className="mt-1.5 text-[12.5px] leading-snug text-[var(--op-muted)]">
+    <p className="mt-2 text-[13px] leading-relaxed text-[var(--op-muted)]">
       {parts.join(" · ") || "Today"}
     </p>
   );
@@ -385,7 +385,7 @@ function SummaryMetric({
 }) {
   return (
     <div className={cn("min-w-0", className)}>
-      <dt className="text-[11.5px] font-medium leading-tight text-[var(--op-muted)]">
+      <dt className="text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-[var(--op-muted)]">
         {label}
       </dt>
       <dd
@@ -413,23 +413,29 @@ function SummaryMetric({
 
 function SummarySkeleton() {
   return (
-    <div className={cn(SUMMARY_SURFACE, "p-4 sm:p-5")} aria-hidden>
-      <div className="h-3 w-28 animate-pulse rounded-[1px] bg-[#E4DFD3]" />
-      <div className="mt-4 flex items-end justify-between gap-4">
-        <div>
-          <div className="h-12 w-56 animate-pulse rounded-[1px] bg-[#E9E4D9]" />
+    <div className={SUMMARY_SURFACE} aria-hidden>
+      <div className="grid gap-px bg-[var(--op-rule)] lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]">
+        <div className="min-w-0 bg-[var(--op-surface)] p-4 sm:p-5">
+          <div className="h-3 w-28 animate-pulse rounded-[1px] bg-[#E4DFD3]" />
+          <div className="mt-4 h-12 w-56 max-w-full animate-pulse rounded-[1px] bg-[#E9E4D9]" />
           <div className="mt-3 h-3 w-32 animate-pulse rounded-[1px] bg-[#E4DFD3]" />
         </div>
-        <div className="h-9 w-36 animate-pulse rounded-[1px] bg-[#E9E4D9]" />
+        <div className="min-w-0 bg-[var(--op-surface)] p-4 sm:p-5">
+          <div className="h-4 w-32 animate-pulse rounded-[1px] bg-[#E4DFD3]" />
+          <div className="mt-3 h-[114px] w-full animate-pulse rounded-[1px] bg-[#E4DFD3]" />
+        </div>
       </div>
-      <div className="mt-5 h-[114px] w-full animate-pulse rounded-[1px] bg-[#E4DFD3]" />
-      <div className="mt-4 grid grid-cols-2 gap-4 border-t border-[var(--op-rule-soft)] pt-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-4 border-t border-[var(--op-rule)] px-4 py-4 sm:grid-cols-3 sm:px-5">
         {[0, 1, 2].map((i) => (
           <div key={i} className="space-y-2">
             <div className="h-3 w-20 animate-pulse rounded-[1px] bg-[#E4DFD3]" />
-            <div className="h-5 w-24 animate-pulse rounded-[1px] bg-[#E9E4D9]" />
+            <div className="h-5 w-24 max-w-full animate-pulse rounded-[1px] bg-[#E9E4D9]" />
           </div>
         ))}
+      </div>
+      <div className="border-t border-[var(--op-rule)] px-4 pb-4 pt-4 sm:px-5">
+        <div className="h-4 w-28 animate-pulse rounded-[1px] bg-[#E4DFD3]" />
+        <div className="mt-3 h-2 w-full animate-pulse rounded-[1px] bg-[#E4DFD3]" />
       </div>
     </div>
   );
@@ -446,10 +452,10 @@ function PaymentMix({
   return (
     <section
       aria-label="Payment mix"
-      className="border-t border-[var(--op-rule)] px-4 pb-4 pt-3.5 sm:px-5"
+      className="border-t border-[var(--op-rule)] px-4 pb-4 pt-4 sm:px-5"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[12px] font-semibold text-[var(--op-ink)]">
+        <h2 className="font-serif text-[1.5rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
           Payment mix
         </h2>
         <p className="text-[11.5px] tabular-nums text-[var(--op-muted)]">
@@ -458,7 +464,7 @@ function PaymentMix({
       </div>
       <div
         aria-hidden
-        className="mt-2.5 flex h-1.5 overflow-hidden rounded-[1px] bg-[#E9E5DA]"
+        className="mt-3 flex h-2 overflow-hidden rounded-[1px] bg-[#E9E5DA]"
       >
         {mix.map(({ method, amount }) => (
           <div
@@ -472,7 +478,7 @@ function PaymentMix({
           />
         ))}
       </div>
-      <ul className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+      <ul className="mt-3 grid gap-x-6 gap-y-2 sm:grid-cols-2 lg:grid-cols-3">
         {mix.map(({ method, amount, count }) => {
           const pct = Math.round((amount / total) * 100);
           return (
@@ -574,112 +580,107 @@ function SalesLedger({
 
   return (
     <section className={SUMMARY_SURFACE} aria-label="Sales summary">
-      <div className="p-4 sm:p-5">
-        <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-          <div className="min-w-0">
-            <p className="text-[12px] font-medium leading-snug text-[var(--op-muted)]">
-              {takenCaption(datePreset)}
+      <div
+        className={cn(
+          "grid gap-px bg-[var(--op-rule)]",
+          chart && "lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.15fr)]",
+        )}
+      >
+        <div className="min-w-0 bg-[var(--op-surface)] p-4 sm:p-5">
+          <p className="text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[var(--op-muted)]">
+            {takenCaption(datePreset)}
+          </p>
+          <p className="mt-2 font-heading text-[clamp(2.5rem,4.2vw,3.6rem)] font-semibold leading-[0.9] tracking-[-0.04em] tabular-nums text-[var(--op-ink)]">
+            {fmtKes(showData ? summary.revenue : 0)}
+          </p>
+          {showData ? (
+            <p className="mt-2.5 text-[12.5px] leading-none text-[var(--op-muted)]">
+              {summary.transactions.toLocaleString("en-KE")} ticket
+              {summary.transactions === 1 ? "" : "s"}
+              <span aria-hidden> · </span>
+              {summary.units.toLocaleString("en-KE", {
+                maximumFractionDigits: 1,
+              })}{" "}
+              units sold
             </p>
-            <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-[15px] font-medium text-[var(--op-muted)]">
-                Ksh
-              </span>
-              <span className="font-heading text-[clamp(2.5rem,4.4vw,3.75rem)] font-semibold leading-[0.9] tracking-[-0.04em] tabular-nums text-[var(--op-ink)]">
-                {fmtAmount(showData ? summary.revenue : 0)}
-              </span>
-            </p>
-            {showData ? (
-              <p className="mt-2.5 text-[12.5px] leading-none text-[var(--op-muted)]">
-                {summary.transactions.toLocaleString("en-KE")} ticket
-                {summary.transactions === 1 ? "" : "s"}
-                <span aria-hidden> · </span>
-                {summary.units.toLocaleString("en-KE", {
-                  maximumFractionDigits: 1,
-                })}{" "}
-                units sold
-              </p>
-            ) : null}
-          </div>
-          {peak ? (
-            <div className="shrink-0 text-left sm:text-right">
-              <p className="text-[11px] font-medium text-[var(--op-muted)]">
-                {peak.caption}
-              </p>
-              <p className="mt-1 text-[15px] font-semibold leading-none text-[var(--op-ink)]">
+          ) : null}
+          {!chart && peak ? (
+            <p className="mt-3 text-[12px] text-[var(--op-muted)]">
+              {peak.caption}{" "}
+              <span className="font-medium text-[var(--op-ink)]">
                 {peak.when}
-                <span className="ml-1.5 text-[12px] font-medium text-[var(--op-muted)]">
-                  {fmtKes(peak.amount)}
-                </span>
-              </p>
-            </div>
+              </span>
+              <span> · {fmtKes(peak.amount)}</span>
+            </p>
+          ) : null}
+          {note ? (
+            <p className="mt-4 max-w-[42ch] text-[13px] leading-relaxed text-[var(--op-muted)]">
+              {note}
+            </p>
           ) : null}
         </div>
 
         {chart ? (
-          <div className="mt-4 border-t border-[var(--op-rule-soft)] pt-3.5">
-            <h3 className="text-[12px] font-semibold text-[var(--op-ink)]">
-              {hourly ? "Sales by hour" : "Daily sales"}
-            </h3>
-            <div className="mt-1">{chart}</div>
+          <div className="min-w-0 bg-[var(--op-surface)] p-4 pt-3.5 sm:p-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+              <h3 className="font-serif text-[1.5rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
+                {hourly ? "Sales by hour" : "Daily sales"}
+              </h3>
+              {peak ? (
+                <p className="text-[11.5px] text-[var(--op-muted)]">
+                  {peak.caption}{" "}
+                  <span className="font-medium text-[var(--op-ink)]">
+                    {peak.when}
+                  </span>
+                  <span> · {fmtKes(peak.amount)}</span>
+                </p>
+              ) : null}
+            </div>
+            <div className="mt-2">{chart}</div>
           </div>
         ) : null}
-
-        {note ? (
-          <p
-            className={cn(
-              "text-[13px] leading-relaxed text-[var(--op-muted)]",
-              chart
-                ? "mt-3"
-                : "mt-4 border-t border-[var(--op-rule-soft)] pt-3.5",
-            )}
-          >
-            {note}
-          </p>
-        ) : null}
-
-        {showMetrics ? (
-          <dl className="mt-4 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-[var(--op-rule-soft)] pt-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.35fr)]">
-            <SummaryMetric
-              label="Average ticket"
-              value={
-                summary.transactions > 0 ? fmtKes(summary.avgTicket) : "—"
-              }
-              hint={
-                summary.transactions > 0 ? "Across all tickets" : "No tickets yet"
-              }
-            />
-            <SummaryMetric
-              label="Units sold"
-              value={summary.units.toLocaleString("en-KE", {
-                maximumFractionDigits: 1,
-              })}
-              hint={
-                summary.lineCount > 0
-                  ? `${summary.lineCount.toLocaleString("en-KE")} lines`
-                  : undefined
-              }
-            />
-            <SummaryMetric
-              className="col-span-2 sm:col-span-1"
-              textual={!refunds}
-              label={refunds ? "Refunds" : "Top product"}
-              value={
-                refunds ? fmtKes(summary.refundTotal) : summary.topItem || "—"
-              }
-              hint={
-                refunds
-                  ? `${summary.refundLines} refunded line${summary.refundLines === 1 ? "" : "s"}`
-                  : summary.topItem
-                    ? datePreset === "today"
-                      ? "Highest revenue today"
-                      : "Highest revenue"
-                    : "Nothing sold yet"
-              }
-              warn={refunds}
-            />
-          </dl>
-        ) : null}
       </div>
+
+      {showMetrics ? (
+        <dl className="grid grid-cols-2 gap-x-5 gap-y-4 border-t border-[var(--op-rule)] px-4 py-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.35fr)] sm:px-5">
+          <SummaryMetric
+            label="Average ticket"
+            value={summary.transactions > 0 ? fmtKes(summary.avgTicket) : "—"}
+            hint={
+              summary.transactions > 0 ? "Across all tickets" : "No tickets yet"
+            }
+          />
+          <SummaryMetric
+            label="Units sold"
+            value={summary.units.toLocaleString("en-KE", {
+              maximumFractionDigits: 1,
+            })}
+            hint={
+              summary.lineCount > 0
+                ? `${summary.lineCount.toLocaleString("en-KE")} lines`
+                : undefined
+            }
+          />
+          <SummaryMetric
+            className="col-span-2 sm:col-span-1"
+            textual={!refunds}
+            label={refunds ? "Refunds" : "Top product"}
+            value={
+              refunds ? fmtKes(summary.refundTotal) : summary.topItem || "—"
+            }
+            hint={
+              refunds
+                ? `${summary.refundLines} refunded line${summary.refundLines === 1 ? "" : "s"}`
+                : summary.topItem
+                  ? datePreset === "today"
+                    ? "Highest revenue today"
+                    : "Highest revenue"
+                  : "Nothing sold yet"
+            }
+            warn={refunds}
+          />
+        </dl>
+      ) : null}
       {showData ? (
         <PaymentMix mix={summary.paymentMix} total={summary.revenue} />
       ) : null}
@@ -855,7 +856,7 @@ function SaleGroup({
           onClick={onToggle}
           aria-expanded={open}
           aria-label={open ? `Hide sale ${receipt}` : `Show sale ${receipt}`}
-          className="mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-[2px] border border-transparent text-[var(--op-muted)] transition-colors hover:border-[var(--op-rule)] hover:bg-[var(--op-bg)] hover:text-[var(--op-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30"
+          className="mt-0.5 inline-flex size-11 shrink-0 items-center justify-center rounded-[2px] border border-transparent text-[var(--op-muted)] transition-colors hover:border-[var(--op-rule)] hover:bg-[var(--op-bg)] hover:text-[var(--op-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 sm:size-8"
         >
           <ChevronDown
             className={cn("size-4 transition-transform duration-200", open && "rotate-180")}
@@ -1380,28 +1381,23 @@ export function SalesOverviewPage() {
     (statusFilter !== "all" ? 1 : 0) +
     (paymentFilter !== "all" ? 1 : 0) +
     (channelFilter !== "all" ? 1 : 0);
-  const feedKeepsViewportHeight = loading || summary.transactions > 0;
-
   const feed = (
     <section
       aria-label="Tickets"
-      className={cn(
-        SUMMARY_SURFACE,
-        "flex min-w-0 flex-col lg:sticky lg:top-3",
-        feedKeepsViewportHeight &&
-          "lg:h-[calc(100dvh-7.5rem)] lg:max-h-[calc(100dvh-7.5rem)]",
-      )}
+      className={cn(SUMMARY_SURFACE, "flex min-w-0 flex-col")}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 border-b border-[var(--op-rule)] px-4 py-3 sm:px-5">
-        <h2 className="text-[15px] font-semibold tracking-[-0.02em] text-[var(--op-ink)]">
-          Tickets
-        </h2>
-        <span className="text-[12px] tabular-nums text-[var(--op-muted)]">
-          {ticketCountLabel}
-        </span>
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1 border-b border-[var(--op-rule)] px-4 py-4 sm:px-5">
+        <div>
+          <h2 className="font-serif text-[1.7rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
+            Tickets
+          </h2>
+          <p className="mt-2 text-[12px] tabular-nums text-[var(--op-muted)]">
+            {ticketCountLabel}
+          </p>
+        </div>
       </div>
-      <div className="px-4 pt-3 sm:px-5">
-        <div className="relative">
+      <div className="flex flex-wrap items-center gap-2 border-b border-[var(--op-rule-soft)] px-4 py-3 sm:px-5">
+        <div className="relative min-w-0 flex-1 basis-full sm:basis-56">
           <Search
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--op-faint)]"
             aria-hidden
@@ -1412,44 +1408,42 @@ export function SalesOverviewPage() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Receipt, M-Pesa code or customer"
             aria-label="Search tickets"
-            className="h-10 w-full rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-bg)] pl-9 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-faint)] focus-visible:border-[var(--op-accent)] focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/20"
+            className="h-11 w-full rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-bg)] pl-9 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-faint)] focus-visible:border-[var(--op-accent)] focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/20 sm:h-10"
           />
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+        <button
+          type="button"
+          onClick={() => setFiltersOpen((open) => !open)}
+          aria-expanded={filtersOpen}
+          aria-controls="sales-ticket-filters"
+          className="inline-flex h-11 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 sm:h-10"
+        >
+          <SlidersHorizontal className="size-3.5" aria-hidden />
+          Filters
+          {ticketFilterCount > 0 ? (
+            <span className="inline-flex size-4 items-center justify-center rounded-[1px] bg-[var(--op-accent)] text-[10px] font-semibold text-[#F4F2EC]">
+              {ticketFilterCount}
+            </span>
+          ) : null}
+        </button>
+        {ticketFilterCount > 0 ? (
           <button
             type="button"
-            onClick={() => setFiltersOpen((open) => !open)}
-            aria-expanded={filtersOpen}
-            aria-controls="sales-ticket-filters"
-            className="inline-flex h-10 items-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[12px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 sm:h-8"
+            onClick={() => {
+              setStatusFilter("all");
+              setPaymentFilter("all");
+              setChannelFilter("all");
+            }}
+            className="inline-flex h-11 items-center px-1.5 text-[12px] font-medium text-[var(--op-muted)] underline underline-offset-2 hover:text-[var(--op-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 sm:h-10"
           >
-            <SlidersHorizontal className="size-3.5" aria-hidden />
-            Filters
-            {ticketFilterCount > 0 ? (
-              <span className="inline-flex size-4 items-center justify-center rounded-[1px] bg-[var(--op-accent)] text-[10px] font-semibold text-[#F4F2EC]">
-                {ticketFilterCount}
-              </span>
-            ) : null}
+            Clear filters
           </button>
-          {ticketFilterCount > 0 ? (
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter("all");
-                setPaymentFilter("all");
-                setChannelFilter("all");
-              }}
-              className="inline-flex h-10 items-center text-[12px] font-medium text-[var(--op-muted)] underline underline-offset-2 hover:text-[var(--op-ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 sm:h-8"
-            >
-              Clear filters
-            </button>
-          ) : null}
-        </div>
+        ) : null}
       </div>
       <div
         id="sales-ticket-filters"
         hidden={!filtersOpen}
-        className="border-t border-[var(--op-rule-soft)] bg-[var(--op-bg)] px-4 py-3.5 sm:px-5"
+        className="border-b border-[var(--op-rule-soft)] bg-[var(--op-bg)] px-4 py-3.5 sm:px-5"
       >
         <SalesFeedFilters
           board
@@ -1469,12 +1463,7 @@ export function SalesOverviewPage() {
           showChannelFilter={canViewWebOrders}
         />
       </div>
-      <div
-        className={cn(
-          "min-h-0 flex-1 lg:overflow-y-auto [scrollbar-color:#c9cfc8_transparent]",
-          !filtersOpen && "border-t border-[var(--op-rule-soft)]",
-        )}
-      >
+      <div className="min-h-0 flex-1">
         {receiptLookup.receiptNo != null ? (
           <ReceiptLookupBanner
             receiptNo={receiptLookup.receiptNo}
@@ -1543,20 +1532,21 @@ export function SalesOverviewPage() {
   );
 
   const toolBtn =
-    "inline-flex h-9 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12.5px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 disabled:cursor-not-allowed disabled:opacity-40";
+    "inline-flex h-11 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12.5px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 disabled:cursor-not-allowed disabled:opacity-40 sm:h-10";
   const viewLink =
-    "whitespace-nowrap text-[12.5px] font-medium text-[var(--op-muted)] underline-offset-4 transition-colors hover:text-[var(--op-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30";
+    "inline-flex h-11 items-center whitespace-nowrap text-[12.5px] font-medium text-[var(--op-muted)] underline-offset-4 transition-colors hover:text-[var(--op-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 sm:h-auto";
+  const blockingError = error != null && !loading && lines.length === 0;
 
   return (
     <div
       className={cn(
         DASHBOARD_MAX_WIDE,
-        "gap-4",
+        "gap-4 pb-10 lg:gap-5",
       )}
     >
-      <header className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 border-b border-[var(--op-rule)] pb-5 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <h1 className="font-serif text-[2.15rem] font-medium leading-[0.95] tracking-[-0.02em] text-[var(--op-ink)]">
+          <h1 className="font-serif text-[2.25rem] font-semibold leading-[0.95] tracking-[-0.02em] text-[var(--op-ink)] sm:text-[2.5rem]">
             Sales
           </h1>
           <SalesScopeLine periodLabel={periodLabel} />
@@ -1589,7 +1579,7 @@ export function SalesOverviewPage() {
             </button>
             <Link
               href={APP_ROUTES.salesQuick}
-              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-[2px] bg-[var(--op-accent)] px-3 text-[12.5px] font-semibold text-[#F4F2EC] transition-colors hover:bg-[var(--op-accent-deep)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/40"
+              className="inline-flex h-11 items-center justify-center gap-1.5 rounded-[2px] bg-[var(--op-accent)] px-3 text-[12.5px] font-semibold text-[#F4F2EC] transition-colors hover:bg-[var(--op-accent-deep)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/40 sm:h-10"
             >
               <Plus className="size-3.5" aria-hidden />
               Record sale
@@ -1640,7 +1630,7 @@ export function SalesOverviewPage() {
                     className={cn(
                       "inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-[1px] px-2.5 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30",
                       active
-                        ? "bg-[var(--op-ink)] text-[#F4F2EC]"
+                        ? "bg-[var(--op-accent)] text-[#F4F2EC]"
                         : "text-[var(--op-muted)] hover:text-[var(--op-ink)]",
                     )}
                   >
@@ -1659,7 +1649,7 @@ export function SalesOverviewPage() {
                   onChange={(e) => onChangeBranch(e.target.value)}
                   aria-label="Branch"
                   disabled={branchLocked}
-                  className="h-10 cursor-pointer appearance-none rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] py-0 pl-2.5 pr-7 text-[12px] font-medium text-[var(--op-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 disabled:cursor-not-allowed disabled:opacity-60 sm:h-8"
+                  className="h-11 cursor-pointer appearance-none rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] py-0 pl-2.5 pr-7 text-[12px] font-medium text-[var(--op-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 disabled:cursor-not-allowed disabled:opacity-60 sm:h-8"
                 >
                   <option value="">All branches</option>
                   {branches
@@ -1681,7 +1671,7 @@ export function SalesOverviewPage() {
                 type="button"
                 onClick={() => void load({ silent: true })}
                 disabled={loading}
-                className="inline-flex h-10 items-center gap-1.5 rounded-[2px] px-1.5 text-[12px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 disabled:opacity-50 sm:h-8"
+                className="inline-flex h-11 items-center gap-1.5 rounded-[2px] px-1.5 text-[12px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0D3B2E]/30 disabled:opacity-50 sm:h-8"
                 title="Live sales refresh every 8 seconds. Click to refresh now."
               >
                 <span
@@ -1724,20 +1714,48 @@ export function SalesOverviewPage() {
         ) : null}
       </section>
 
-      {error ? <DashboardFeedback kind="error" text={error} /> : null}
+      {blockingError ? (
+        <section
+          aria-label="Sales unavailable"
+          className="rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-4 py-5 sm:px-5"
+        >
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 className="font-serif text-[1.5rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
+                Sales couldn’t be loaded.
+              </h2>
+              <p className="mt-2 max-w-[56ch] text-[13px] leading-relaxed text-[var(--op-muted)]">
+                {error}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className={toolBtn}
+            >
+              <RefreshCw className="size-3.5" aria-hidden />
+              Try again
+            </button>
+          </div>
+        </section>
+      ) : (
+        <>
+          {error ? <DashboardFeedback kind="error" text={error} /> : null}
 
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.32fr)_minmax(21.5rem,0.9fr)]">
-        <SalesLedger
-          datePreset={datePreset}
-          hourly={hourlyTrend}
-          needsDates={!dateRange}
-          error={error}
-          loading={loading}
-          summary={summary}
-          trend={revenueTrend}
-        />
-        {feed}
-      </div>
+          <div className="flex min-w-0 flex-col gap-4">
+            <SalesLedger
+              datePreset={datePreset}
+              hourly={hourlyTrend}
+              needsDates={!dateRange}
+              error={error}
+              loading={loading}
+              summary={summary}
+              trend={revenueTrend}
+            />
+            {feed}
+          </div>
+        </>
+      )}
 
       <AdjustSalePaymentDialog
         open={adjustSaleId != null}
@@ -1766,7 +1784,8 @@ export function SalesOverviewPage() {
       />
 
       {/* Downloadable reports and their delivery (moved here from Today), for the range shown. */}
-      {hasPermission(me?.permissions, Permission.ReportsExport) ? (
+      {!blockingError &&
+      hasPermission(me?.permissions, Permission.ReportsExport) ? (
         <ReportsExportPanel range={dateRange} branchId={branchId || undefined} className="mt-0" />
       ) : null}
     </div>

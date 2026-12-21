@@ -32,7 +32,7 @@ import { canEditStockLevels } from "@/lib/inventory-access";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { setCatalogOnHandStock } from "@/lib/set-on-hand-stock";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { salesHair } from "@/components/sales/sales-surface";
+const salesHair = "border-[var(--op-rule)]";
 
 function activityImageSrc(
   imageKey: string | null | undefined,
@@ -348,7 +348,7 @@ function EditDrawer({
     readOnly?: boolean,
   ) => (
     <label className="flex flex-col gap-1.5">
-      <span className="text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">
+      <span className="text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">
         {label}
       </span>
       <input
@@ -360,7 +360,7 @@ function EditDrawer({
         onChange={(e) => set(e.target.value)}
         placeholder={hint ?? "—"}
         className={cn(
-          "h-8 rounded-xl border bg-muted/20 px-3.5 text-[16px] font-medium outline-none transition-colors hover:border-border focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/30 placeholder:text-muted-foreground/35 read-only:cursor-default read-only:opacity-70 md:h-10 md:text-[13px]",
+          "h-8 rounded-[2px] border bg-[var(--op-bg)] px-3.5 text-[16px] font-medium outline-none transition-colors hover:border-[var(--op-rule)] focus-visible:border-[var(--op-accent)] focus-visible:ring-1 focus-visible:ring-[var(--op-accent)]/30 placeholder:text-[var(--op-muted)] read-only:cursor-default read-only:opacity-70 md:h-10 md:text-[13px]",
           salesHair,
         )}
       />
@@ -381,23 +381,23 @@ function EditDrawer({
       >
         {/* Drag handle — mobile bottom sheet cue */}
         <div className="flex justify-center pt-2.5 md:hidden" aria-hidden>
-          <span className="h-1 w-10 rounded-full bg-muted-foreground/25" />
+          <span className="h-1 w-10 rounded-full bg-[var(--op-rule)]" />
         </div>
 
-        <div className="flex items-center justify-between border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-4 pb-3 pt-1 md:pt-3">
+        <div className="flex items-center justify-between border-b border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] px-4 pb-3 pt-1 md:pt-3">
           <div className="min-w-0">
             <DialogTitle className="truncate text-[15px] font-semibold tracking-tight">
               {titleName}
             </DialogTitle>
             {selectedVariant?.sku || row.sku ? (
-              <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/50">
+              <p className="mt-0.5 font-mono text-[10px] text-[var(--op-muted)]">
                 {selectedVariant?.sku || row.sku}
               </p>
             ) : null}
           </div>
           <button
             onClick={onClose}
-            className="ml-2 flex size-10 shrink-0 items-center justify-center rounded-xl text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground active:scale-95"
+            className="ml-2 flex size-10 shrink-0 items-center justify-center rounded-[2px] text-[var(--op-muted)] transition-colors hover:bg-[var(--op-bg)] hover:text-[var(--op-ink)] active:scale-95"
             aria-label="Close"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
@@ -405,14 +405,14 @@ function EditDrawer({
         </div>
 
         {!labelOnlyGroup ? (
-          <div className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-4 py-3">
+          <div className="border-b border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] px-4 py-3">
             <div className="flex items-center gap-3">
               <button
                 type="button"
                 disabled={uploading || !canUploadPhoto}
                 onClick={() => fileRef.current?.click()}
                 className={cn(
-                  "group relative flex size-[4.25rem] shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 border-dashed bg-muted/20 transition-colors active:scale-[0.98] hover:border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_45%,transparent)] hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_4%,white)] disabled:opacity-60",
+                  "group relative flex size-[4.25rem] shrink-0 items-center justify-center overflow-hidden rounded-[2px] border-2 border-dashed bg-[var(--op-bg)] transition-colors active:scale-[0.98] hover:border-[color-mix(in_srgb,var(--op-accent)_45%,transparent)] hover:bg-[color-mix(in_srgb,var(--op-accent)_4%,white)] disabled:opacity-60",
                   salesHair,
                 )}
               >
@@ -423,7 +423,7 @@ function EditDrawer({
                     className="absolute inset-0 size-full object-cover"
                   />
                 ) : (
-                  <ImageIcon className="size-5 text-muted-foreground/35 group-hover:text-[var(--pos-primary,#0f766e)]/50" />
+                  <ImageIcon className="size-5 text-[var(--op-muted)] group-hover:text-[var(--op-accent)]/50" />
                 )}
                 {canUploadPhoto ? (
                   <div className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-100 transition-opacity md:opacity-0 md:group-hover:bg-black/20 md:group-hover:opacity-100">
@@ -434,15 +434,15 @@ function EditDrawer({
                 ) : null}
                 {uploading ? (
                   <div className="absolute inset-0 flex items-center justify-center bg-background/70">
-                    <svg className="size-4 animate-spin text-[var(--pos-primary,#0f766e)]" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.2"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/></svg>
+                    <svg className="size-4 animate-spin text-[var(--op-accent)]" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3" opacity="0.2"/><path d="M12 2a10 10 0 0 1 10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round"/></svg>
                   </div>
                 ) : null}
               </button>
               <div className="min-w-0">
-                <p className="text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground/70">
+                <p className="text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">
                   Photo
                 </p>
-                <p className="mt-0.5 text-[12px] text-muted-foreground/55">
+                <p className="mt-0.5 text-[12px] text-[var(--op-muted)]">
                   {!canUploadPhoto
                     ? "Photo upload not available for your role"
                     : row.imageKey
@@ -457,39 +457,39 @@ function EditDrawer({
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
           {error ? (
-            <div className="rounded-xl border border-[#9a2e16]/35 bg-[color-mix(in_srgb,#9a2e16_5%,white)] px-3 py-2.5 text-[12px] font-medium leading-snug text-[#9a2e16]">
+            <div className="rounded-[2px] border border-[#9a2e16]/35 bg-[color-mix(in_srgb,#9a2e16_5%,white)] px-3 py-2.5 text-[12px] font-medium leading-snug text-[#9a2e16]">
               {error}
             </div>
           ) : null}
 
           {detailLoading ? (
-            <p className="text-[13px] text-muted-foreground">Loading…</p>
+            <p className="text-[13px] text-[var(--op-muted)]">Loading…</p>
           ) : null}
 
           {stockedBase && !detailLoading ? (
-            <div className={cn("space-y-2 rounded-xl border bg-muted/15 px-3.5 py-3", salesHair)}>
-              <p className="text-[13px] leading-relaxed text-muted-foreground">
-                <span className="font-semibold text-foreground">Base stock</span>
+            <div className={cn("space-y-2 rounded-[2px] border bg-[var(--op-bg)] px-3.5 py-3", salesHair)}>
+              <p className="text-[13px] leading-relaxed text-[var(--op-muted)]">
+                <span className="font-semibold text-[var(--op-ink)]">Base stock</span>
                 {" — "}
                 trays and packs sell from this pool. Edit the base here.
               </p>
               {(detail?.variants?.length ?? 0) > 0 ? (
-                <ul className="space-y-1.5 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] pt-2.5">
+                <ul className="space-y-1.5 border-t border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] pt-2.5">
                   {(detail?.variants ?? []).map((v) => (
                     <li
                       key={v.id}
                       className="flex items-center justify-between gap-2 text-[12px]"
                     >
-                      <span className="truncate text-foreground/85">
+                      <span className="truncate text-[var(--op-ink)]">
                         {variantLabel(v)}
                         {v.packageUnitsPerSale != null ? (
-                          <span className="text-muted-foreground">
+                          <span className="text-[var(--op-muted)]">
                             {" "}
                             · {formatQty(v.packageUnitsPerSale)} / pack
                           </span>
                         ) : null}
                       </span>
-                      <span className="shrink-0 font-mono tabular-nums text-muted-foreground">
+                      <span className="shrink-0 font-mono tabular-nums text-[var(--op-muted)]">
                         ≈ {formatQty(v.stockQty)}
                       </span>
                     </li>
@@ -501,8 +501,8 @@ function EditDrawer({
 
           {labelOnlyGroup && !selectedVariant ? (
             <div className="space-y-2">
-              <p className="text-[13px] leading-relaxed text-muted-foreground">
-                <span className="font-semibold text-foreground">{row.itemName}</span>{" "}
+              <p className="text-[13px] leading-relaxed text-[var(--op-muted)]">
+                <span className="font-semibold text-[var(--op-ink)]">{row.itemName}</span>{" "}
                 has no base stock. Pick an option:
               </p>
               <ul className="space-y-2">
@@ -512,21 +512,21 @@ function EditDrawer({
                       type="button"
                       onClick={() => selectVariant(v)}
                       className={cn(
-                        "flex min-h-12 w-full items-center justify-between gap-2 rounded-xl border bg-muted/20 px-3.5 py-3 text-left transition-colors active:scale-[0.99] hover:border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_4%,white)]",
+                        "flex min-h-12 w-full items-center justify-between gap-2 rounded-[2px] border bg-[var(--op-bg)] px-3.5 py-3 text-left transition-colors active:scale-[0.99] hover:border-[color-mix(in_srgb,var(--op-accent)_40%,transparent)] hover:bg-[color-mix(in_srgb,var(--op-accent)_4%,white)]",
                         salesHair,
                       )}
                     >
                       <span className="min-w-0">
-                        <span className="block truncate text-[14px] font-medium text-foreground">
+                        <span className="block truncate text-[14px] font-medium text-[var(--op-ink)]">
                           {variantLabel(v)}
                         </span>
                         {v.sku ? (
-                          <span className="font-mono text-[10px] text-muted-foreground/60">
+                          <span className="font-mono text-[10px] text-[var(--op-muted)]">
                             {v.sku}
                           </span>
                         ) : null}
                       </span>
-                      <span className="shrink-0 font-mono text-[13px] tabular-nums text-foreground/80">
+                      <span className="shrink-0 font-mono text-[13px] tabular-nums text-[var(--op-ink)]">
                         {formatQty(v.stockQty)}
                       </span>
                     </button>
@@ -543,7 +543,7 @@ function EditDrawer({
                 setSelectedVariant(null);
                 setError(null);
               }}
-              className="min-h-10 text-[13px] font-medium text-[var(--pos-primary,#0f766e)]"
+              className="min-h-10 text-[13px] font-medium text-[var(--op-accent)]"
             >
               ← All {row.itemName} options
             </button>
@@ -585,12 +585,12 @@ function EditDrawer({
         </div>
 
         {(!labelOnlyGroup && !detailLoading) || selectedVariant ? (
-          <div className="border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3">
+          <div className="border-t border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3">
             <button
               type="button"
               onClick={handleSave}
               disabled={saving || detailLoading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[var(--pos-primary,#0f766e)] text-[14px] font-semibold text-white transition-all hover:bg-[#0d6b63] active:scale-[0.98] disabled:opacity-50"
+              className="flex h-12 w-full items-center justify-center gap-2 rounded-[2px] bg-[var(--op-accent)] text-[14px] font-semibold text-white transition-all hover:bg-[#0d6b63] active:scale-[0.98] disabled:opacity-50"
             >
               <Save className="size-4" />
               {saving ? "Saving…" : "Save changes"}
@@ -710,7 +710,7 @@ export function ActivityVelocityBoard({
     <div className="space-y-4">
       {pulse.items.length > 0 ? (
         <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex-wrap md:overflow-visible">
-          <span className="flex shrink-0 items-center gap-1.5 self-center text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)]">
+          <span className="flex shrink-0 items-center gap-1.5 self-center text-[10px] font-bold uppercase tracking-[0.14em] text-[var(--op-muted)]">
             <Gauge className="size-3" aria-hidden />
             {pulse.title}
           </span>
@@ -723,8 +723,8 @@ export function ActivityVelocityBoard({
               className={cn(
                 "inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-colors",
                 tone === "up"
-                  ? "border-[var(--bs-accent-line)] bg-[var(--bs-accent-soft)] text-[var(--bs-good)]"
-                  : "border-[var(--bs-bad,#c62835)]/35 bg-[color-mix(in_srgb,var(--bs-bad,#c62835)_8%,transparent)] text-[var(--bs-bad,#c62835)]",
+                  ? "border-[var(--op-accent)] bg-[var(--op-accent-soft,#EEF2EC)] text-[var(--op-accent)]"
+                  : "border-[var(--op-highlight)]/35 bg-[color-mix(in_srgb,var(--op-highlight)_8%,transparent)] text-[var(--op-highlight)]",
               )}
             >
               {tone === "up" ? (
@@ -754,8 +754,8 @@ export function ActivityVelocityBoard({
               className={cn(
                 "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold transition-colors",
                 focus === option.id
-                  ? "border-[var(--bs-accent)] bg-[var(--bs-accent)] text-[var(--bs-accent-ink)]"
-                  : "border-[var(--bs-line-2)] bg-[var(--bs-panel)] text-[var(--bs-muted-4)] hover:text-[var(--bs-ink)]",
+                  ? "border-[var(--op-accent)] bg-[var(--op-accent)] text-[#F4F2EC]"
+                  : "border-[var(--op-rule)] bg-[var(--op-surface)] text-[var(--op-muted)] hover:text-[var(--op-ink)]",
               )}
             >
               {option.label}
@@ -766,7 +766,7 @@ export function ActivityVelocityBoard({
       ) : null}
 
       {sorted.length === 0 ? (
-        <div className="py-10 text-center text-sm text-[var(--bs-muted)]">
+        <div className="py-10 text-center text-sm text-[var(--op-muted)]">
           {search.trim() ? (
             "No products match your search."
           ) : focus !== "all" ? (
@@ -775,7 +775,7 @@ export function ActivityVelocityBoard({
               <button
                 type="button"
                 onClick={() => setFocus("all")}
-                className="text-[12px] font-semibold text-[var(--bs-accent)]"
+                className="text-[12px] font-semibold text-[var(--op-accent)]"
               >
                 Show every product
               </button>
@@ -795,8 +795,8 @@ export function ActivityVelocityBoard({
                 className={cn(
                   "h-8 shrink-0 rounded-full border px-3 text-[11px] font-semibold transition-colors",
                   sortKey === "itemName"
-                    ? "border-[var(--bs-accent)] bg-[var(--bs-accent)] text-[var(--bs-accent-ink)]"
-                    : "border-[var(--bs-line-2)] bg-[var(--bs-panel)] text-[var(--bs-muted)]",
+                    ? "border-[var(--op-accent)] bg-[var(--op-accent)] text-[#F4F2EC]"
+                    : "border-[var(--op-rule)] bg-[var(--op-surface)] text-[var(--op-muted)]",
                 )}
               >
                 A–Z
@@ -811,8 +811,8 @@ export function ActivityVelocityBoard({
                   className={cn(
                     "h-8 shrink-0 rounded-full border px-3 text-[11px] font-semibold transition-colors",
                     sortKey === col.key
-                      ? "border-[var(--bs-accent)] bg-[var(--bs-accent)] text-[var(--bs-accent-ink)]"
-                      : "border-[var(--bs-line-2)] bg-[var(--bs-panel)] text-[var(--bs-muted)]",
+                      ? "border-[var(--op-accent)] bg-[var(--op-accent)] text-[#F4F2EC]"
+                      : "border-[var(--op-rule)] bg-[var(--op-surface)] text-[var(--op-muted)]",
                   )}
                 >
                   {col.label}
@@ -823,7 +823,7 @@ export function ActivityVelocityBoard({
 
             <ul
               className={cn(
-                "divide-y divide-[var(--bs-line)] overflow-hidden bg-[var(--bs-panel)]",
+                "divide-y divide-[var(--op-rule)] overflow-hidden bg-[var(--op-surface)]",
               )}
             >
               {sorted.map((row, idx) => {
@@ -864,24 +864,24 @@ export function ActivityVelocityBoard({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-[14px] font-semibold tracking-tight text-[var(--bs-ink)]">
+                            <p className="truncate text-[14px] font-semibold tracking-tight text-[var(--op-ink)]">
                               {row.itemName}
                             </p>
                             {signal === "empty" || signal === "short" ? (
-                              <p className="mt-0.5 text-[11px] font-semibold text-[var(--bs-bad)]">
+                              <p className="mt-0.5 text-[11px] font-semibold text-[var(--op-highlight)]">
                                 {cover}
                               </p>
                             ) : row.sku ? (
-                              <p className="mt-0.5 text-[9.5px] uppercase tracking-[0.08em] text-[var(--bs-faint-2)]">
+                              <p className="mt-0.5 text-[9.5px] uppercase tracking-[0.08em] text-[var(--op-muted)]">
                                 {row.sku}
                               </p>
                             ) : null}
                           </div>
                           <div className="shrink-0 text-right">
-                            <p className="font-mono text-[18px] font-bold leading-none tabular-nums tracking-tight text-[var(--bs-ink-strong)]">
+                            <p className="font-mono text-[18px] font-bold leading-none tabular-nums tracking-tight text-[var(--op-ink)]">
                               {formatQty(focusQty)}
                             </p>
-                            <p className="mt-0.5 text-[10px] font-medium text-[var(--bs-muted)]">
+                            <p className="mt-0.5 text-[10px] font-medium text-[var(--op-muted)]">
                               {focusCol.label}
                               {focusRev > 0
                                 ? ` · ${formatMoneyCompact(focusRev)}`
@@ -918,8 +918,8 @@ export function ActivityVelocityBoard({
                                   className={cn(
                                     "w-full rounded-sm transition-[height,background-color] duration-300 ease-out",
                                     active
-                                      ? "bg-[var(--bs-accent)]"
-                                      : "bg-[var(--bs-line-strong)]",
+                                      ? "bg-[var(--op-accent)]"
+                                      : "bg-[var(--op-rule)]",
                                   )}
                                   style={{ height: `${pct}%` }}
                                 />
@@ -927,8 +927,8 @@ export function ActivityVelocityBoard({
                                   className={cn(
                                     "text-[8px] font-semibold tracking-[-0.02em]",
                                     active
-                                      ? "text-[var(--bs-accent)]"
-                                      : "text-[var(--bs-faint-2)]",
+                                      ? "text-[var(--op-accent)]"
+                                      : "text-[var(--op-muted)]",
                                   )}
                                 >
                                   {col.label === "Yesterday"
@@ -941,13 +941,13 @@ export function ActivityVelocityBoard({
                         </div>
 
                         <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-                          <span className="font-medium text-[var(--bs-muted)]">
+                          <span className="font-medium text-[var(--op-muted)]">
                             On shelf{" "}
-                            <span className="font-mono tabular-nums text-[var(--bs-ink)]">
+                            <span className="font-mono tabular-nums text-[var(--op-ink)]">
                               {formatQty(row.currentStock)}
                             </span>
                             {cover && signal !== "empty" && signal !== "short" ? (
-                              <span className="ml-1.5 text-[var(--bs-faint-2)]">
+                              <span className="ml-1.5 text-[var(--op-muted)]">
                                 · {cover}
                               </span>
                             ) : null}
@@ -957,8 +957,8 @@ export function ActivityVelocityBoard({
                               className={cn(
                                 "inline-flex items-center gap-0.5 font-mono tabular-nums",
                                 vsYday > 0
-                                  ? "text-[var(--bs-good)]"
-                                  : "text-[var(--bs-bad)]",
+                                  ? "text-[var(--op-accent)]"
+                                  : "text-[var(--op-highlight)]",
                               )}
                             >
                               {vsYday > 0 ? (
@@ -970,7 +970,7 @@ export function ActivityVelocityBoard({
                               {formatQty(vsYday)} vs yday
                             </span>
                           ) : (
-                            <span className="text-[var(--bs-faint-2)]">
+                            <span className="text-[var(--op-muted)]">
                               flat vs yday
                             </span>
                           )}
@@ -980,7 +980,7 @@ export function ActivityVelocityBoard({
                       <button
                         type="button"
                         onClick={() => setEditingRow(row)}
-                        className="flex size-11 shrink-0 items-center justify-center self-center rounded-lg border border-[var(--bs-line-2)] bg-[var(--bs-cell)] text-[var(--bs-ink-soft)]"
+                        className="flex size-11 shrink-0 items-center justify-center self-center rounded-lg border border-[var(--op-rule)] bg-[var(--op-bg)] text-[var(--op-ink)]"
                         aria-label={`Edit ${row.itemName}`}
                       >
                         <Pencil className="size-4" />
@@ -996,12 +996,12 @@ export function ActivityVelocityBoard({
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-xs">
               <thead>
-                <tr className="border-b border-[var(--bs-line-strong)] text-left text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)]">
-                  <th className="sticky left-0 z-10 bg-[var(--bs-panel-2)] px-3 py-2.5">
+                <tr className="border-b border-[var(--op-rule)] text-left text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--op-muted)]">
+                  <th className="sticky left-0 z-10 bg-[var(--op-surface)] px-3 py-2.5">
                     <button
                       type="button"
                       onClick={() => onSort("itemName")}
-                      className="text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)] hover:text-[var(--bs-ink)]"
+                      className="text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--op-muted)] hover:text-[var(--op-ink)]"
                     >
                       Product
                       {sortKey === "itemName"
@@ -1020,7 +1020,7 @@ export function ActivityVelocityBoard({
                       <button
                         type="button"
                         onClick={() => onSort(col.key)}
-                        className="w-full text-right text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)] hover:text-[var(--bs-ink)]"
+                        className="w-full text-right text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--op-muted)] hover:text-[var(--op-ink)]"
                       >
                         {col.label}
                         {sortKey === col.key
@@ -1032,7 +1032,7 @@ export function ActivityVelocityBoard({
                     </th>
                   ))}
                   <th
-                    className="px-1.5 py-2.5 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--bs-faint-2)]"
+                    className="px-1.5 py-2.5 text-right text-[9px] font-bold uppercase tracking-[0.14em] text-[var(--op-muted)]"
                     title="On the shelf now, and days left at the recent selling pace"
                   >
                     On shelf
@@ -1048,27 +1048,27 @@ export function ActivityVelocityBoard({
                   <tr
                     key={row.itemId}
                     className={cn(
-                      "group cursor-pointer border-b border-[var(--bs-line)] transition-colors last:border-b-0 hover:bg-[var(--bs-hover)]",
+                      "group cursor-pointer border-b border-[var(--op-rule)] transition-colors last:border-b-0 hover:bg-[var(--op-accent-soft,#EEF2EC)]",
                       signal === "empty"
-                        ? "bg-[color-mix(in_srgb,var(--bs-bad,#c62835)_8%,transparent)]"
+                        ? "bg-[color-mix(in_srgb,var(--op-highlight)_8%,transparent)]"
                         : signal === "short"
-                          ? "bg-[color-mix(in_srgb,var(--bs-warn,#a66a00)_8%,transparent)]"
+                          ? "bg-[color-mix(in_srgb,var(--op-highlight)_8%,transparent)]"
                           : idx % 2 === 0
                             ? "bg-transparent"
-                            : "bg-[var(--bs-panel)]",
+                            : "bg-[var(--op-surface)]",
                     )}
                     onClick={() => onSelectItem(row.itemId)}
                   >
                     <td className="sticky left-0 z-[1] bg-inherit px-3 py-2.5">
-                      <p className="max-w-[16rem] truncate text-[12.5px] font-semibold text-[var(--bs-ink)] sm:text-[13px]">
+                      <p className="max-w-[16rem] truncate text-[12.5px] font-semibold text-[var(--op-ink)] sm:text-[13px]">
                         {row.itemName}
                       </p>
                       {signal === "empty" || signal === "short" ? (
-                        <p className="text-[11px] font-semibold text-[var(--bs-bad)]">
+                        <p className="text-[11px] font-semibold text-[var(--op-highlight)]">
                           {cover}
                         </p>
                       ) : row.sku ? (
-                        <p className="mt-0.5 truncate text-[9.5px] uppercase tracking-[0.08em] text-[var(--bs-faint-2)]">
+                        <p className="mt-0.5 truncate text-[9.5px] uppercase tracking-[0.08em] text-[var(--op-muted)]">
                           {row.sku}
                         </p>
                       ) : null}
@@ -1091,18 +1091,18 @@ export function ActivityVelocityBoard({
                       return (
                         <td key={col.key} className="px-1.5 py-2 text-right">
                           <div className="ml-auto flex w-[4rem] flex-col items-end gap-0.5">
-                            <span className="font-mono text-[12px] font-bold tabular-nums text-[var(--bs-ink)]">
+                            <span className="font-mono text-[12px] font-bold tabular-nums text-[var(--op-ink)]">
                               {formatQty(qty)}
                             </span>
-                            <span className="font-mono text-[9px] tabular-nums text-[var(--bs-muted)]">
+                            <span className="font-mono text-[9px] tabular-nums text-[var(--op-muted)]">
                               {formatMoneyCompact(rev)}
                             </span>
                             <span
-                              className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-[var(--bs-line)]"
+                              className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-[var(--op-rule)]"
                               aria-hidden
                             >
                               <span
-                                className="block h-full rounded-full bg-[var(--bs-accent)]"
+                                className="block h-full rounded-full bg-[var(--op-accent)]"
                                 style={{ width: `${pct}%` }}
                               />
                             </span>
@@ -1111,7 +1111,7 @@ export function ActivityVelocityBoard({
                       );
                     })}
                     <td className="px-1.5 py-2 text-right">
-                      <span className="block font-mono text-[12px] font-bold tabular-nums text-[var(--bs-ink)]">
+                      <span className="block font-mono text-[12px] font-bold tabular-nums text-[var(--op-ink)]">
                         {formatQty(row.currentStock)}
                       </span>
                       {cover ? (
@@ -1119,8 +1119,8 @@ export function ActivityVelocityBoard({
                           className={cn(
                             "mt-0.5 block text-[10px] font-medium tabular-nums",
                             signal === "empty" || signal === "short"
-                              ? "text-[var(--bs-bad)]"
-                              : "text-[var(--bs-muted)]",
+                              ? "text-[var(--op-highlight)]"
+                              : "text-[var(--op-muted)]",
                           )}
                         >
                           {cover}
@@ -1134,7 +1134,7 @@ export function ActivityVelocityBoard({
                           e.stopPropagation();
                           setEditingRow(row);
                         }}
-                        className="flex size-7 items-center justify-center rounded-lg text-[var(--bs-faint)] transition-colors hover:bg-[var(--bs-hover)] hover:text-[var(--bs-ink)]"
+                        className="flex size-7 items-center justify-center rounded-lg text-[var(--op-muted)] transition-colors hover:bg-[var(--op-accent-soft,#EEF2EC)] hover:text-[var(--op-ink)]"
                         title="Edit stock, prices, photo"
                       >
                         <Pencil className="size-3.5" />

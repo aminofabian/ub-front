@@ -3,12 +3,6 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
 
-import {
-  salesHair,
-  salesInk,
-  salesMute,
-  salesSurface,
-} from "@/components/sales/sales-surface";
 import { cn } from "@/lib/utils";
 import { APP_ROUTES } from "@/lib/config";
 import { formatPaymentMethodLabel } from "@/lib/sale-payment-filter";
@@ -19,7 +13,10 @@ import type {
   PaymentLedgerRow,
 } from "@/lib/api";
 
-const OWED = "#9a2e16";
+const OWED = "var(--op-highlight)";
+const salesMute = "text-[var(--op-muted)]";
+const salesSurface =
+  "min-w-0 overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)]";
 
 function toNum(n: number | string | null | undefined): number {
   if (n == null) return 0;
@@ -68,23 +65,15 @@ function Panel({
   return (
     <section className={cn(salesSurface, "flex min-h-0 flex-col overflow-hidden")}>
       <div
-        className={cn(
-          "flex min-h-11 items-center justify-between gap-2 border-b px-3.5 py-2.5",
-          salesHair,
-        )}
+        className="flex min-h-11 items-center justify-between gap-2 border-b border-[var(--op-rule)] px-4 py-3 sm:px-5"
       >
-        <h2
-          className={cn(
-            "text-[13px] font-semibold tracking-[-0.02em]",
-            salesInk,
-          )}
-        >
+        <h2 className="font-serif text-[1.25rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
           {title}
         </h2>
         {href ? (
           <Link
             href={href}
-            className="inline-flex h-8 items-center px-1 text-[12px] font-semibold text-[var(--pos-primary,#0f766e)] underline-offset-2 transition-opacity hover:underline active:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#0f766e)]"
+            className="inline-flex h-11 items-center px-1 text-[12px] font-medium text-[var(--op-muted)] underline-offset-4 transition-colors hover:text-[var(--op-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-auto"
           >
             {hrefLabel ?? "Open"}
           </Link>
@@ -106,7 +95,7 @@ function MobileEmpty({ children }: { children: React.ReactNode }) {
 function LedgerCheck() {
   return (
     <Check
-      className="size-4 shrink-0 text-[var(--pos-primary,#0f766e)]"
+      className="size-4 shrink-0 text-[var(--op-accent)]"
       strokeWidth={2.25}
       aria-hidden
     />
@@ -124,9 +113,9 @@ function StatusMark({
     <span
       className={cn(
         "text-[10px] font-semibold tracking-[-0.02em]",
-        tone === "ok" && "text-[var(--pos-primary,#0f766e)]",
-        tone === "warn" && "text-[#9a2e16]",
-        tone === "bad" && "text-[#9a2e16]",
+        tone === "ok" && "text-[var(--op-accent)]",
+        tone === "warn" && "text-[var(--op-highlight)]",
+        tone === "bad" && "text-[var(--op-highlight)]",
         tone === "info" && salesMute,
       )}
     >
@@ -146,7 +135,7 @@ function EmptyRow({
     <tr>
       <td
         colSpan={cols}
-        className="px-3 py-6 text-center text-xs text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]"
+        className="px-3 py-6 text-center text-xs text-[var(--op-muted)]"
       >
         {children}
       </td>
@@ -275,7 +264,7 @@ export function AnalyticsOpsBoard({
           href={APP_ROUTES.paymentsDayLedger}
           hrefLabel="Day ledger"
         >
-          <div className="divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] sm:hidden">
+          <div className="divide-y divide-[var(--op-rule-soft)] sm:hidden">
             {shownPayments.length === 0 ? (
               <MobileEmpty>No tenders in this window.</MobileEmpty>
             ) : (
@@ -290,7 +279,7 @@ export function AnalyticsOpsBoard({
                       <p className="truncate text-[14px] font-semibold tracking-[-0.015em]">
                         {row.customerName || row.cashierName || "Walk-in"}
                       </p>
-                      <p className="mt-0.5 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+                      <p className="mt-0.5 text-[12px] text-[var(--op-muted)]">
                         {formatPaymentMethodLabel(row.method)}
                         <span className="mx-1 opacity-40">·</span>
                         {formatWhen(row.soldAt)}
@@ -309,7 +298,7 @@ export function AnalyticsOpsBoard({
           </div>
           <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[28rem] text-left text-[12px]">
-              <thead className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+              <thead className="border-b border-[var(--op-rule)] text-[var(--op-muted)]">
                 <tr className="text-[11px]">
                   <th className="px-3 py-2 font-medium">When</th>
                   <th className="px-3 py-2 font-medium">Channel</th>
@@ -327,9 +316,9 @@ export function AnalyticsOpsBoard({
                     return (
                       <tr
                         key={row.paymentId}
-                        className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] last:border-0"
+                        className="border-b border-[var(--op-rule)] last:border-0"
                       >
-                        <td className="whitespace-nowrap px-3 py-2 text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+                        <td className="whitespace-nowrap px-3 py-2 text-[var(--op-muted)]">
                           {formatWhen(row.soldAt)}
                         </td>
                         <td className="px-3 py-2">
@@ -358,7 +347,7 @@ export function AnalyticsOpsBoard({
           href={APP_ROUTES.paymentsDayLedger}
           hrefLabel="Review"
         >
-          <div className="divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] sm:hidden">
+          <div className="divide-y divide-[var(--op-rule-soft)] sm:hidden">
             {shownReview.length === 0 ? (
               <MobileEmpty>Nothing waiting to review.</MobileEmpty>
             ) : (
@@ -371,19 +360,19 @@ export function AnalyticsOpsBoard({
                     <p className="truncate text-[14px] font-semibold">
                       {row.customerName || row.cashierName || "Walk-in"}
                     </p>
-                    <p className="mt-0.5 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+                    <p className="mt-0.5 text-[12px] text-[var(--op-muted)]">
                       {row.receiptNo != null ? `#${row.receiptNo}` : "No receipt"}
                       <span className="mx-1 opacity-40">·</span>
                       {formatPaymentMethodLabel(row.method)}
                       <span className="mx-1 opacity-40">·</span>
-                      <span className="tabular-nums font-medium text-foreground">
+                      <span className="tabular-nums font-medium text-[var(--op-ink)]">
                         {money(row.amount)}
                       </span>
                     </p>
                   </div>
                   <Link
                     href={APP_ROUTES.paymentsDayLedger}
-                    className="inline-flex h-10 shrink-0 items-center border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-3 text-[12px] font-semibold active:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="inline-flex h-10 shrink-0 items-center border border-[var(--op-rule)] px-3 text-[12px] font-semibold active:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]"
                   >
                     Review
                   </Link>
@@ -393,7 +382,7 @@ export function AnalyticsOpsBoard({
           </div>
           <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[28rem] text-left text-[12px]">
-              <thead className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+              <thead className="border-b border-[var(--op-rule)] text-[var(--op-muted)]">
                 <tr className="text-[11px]">
                   <th className="px-3 py-2 font-medium">Receipt</th>
                   <th className="px-3 py-2 font-medium">Match</th>
@@ -409,7 +398,7 @@ export function AnalyticsOpsBoard({
                   shownReview.map((row) => (
                     <tr
                       key={row.paymentId}
-                      className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] last:border-0"
+                      className="border-b border-[var(--op-rule)] last:border-0"
                     >
                       <td className="px-3 py-2 tabular-nums">
                         {row.receiptNo != null
@@ -419,7 +408,7 @@ export function AnalyticsOpsBoard({
                       <td className="max-w-[10rem] truncate px-3 py-2">
                         {row.customerName || row.cashierName || "Walk-in"}
                       </td>
-                      <td className="px-3 py-2 text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+                      <td className="px-3 py-2 text-[var(--op-muted)]">
                         {formatPaymentMethodLabel(row.method)}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
@@ -428,7 +417,7 @@ export function AnalyticsOpsBoard({
                       <td className="px-3 py-2">
                         <Link
                           href={APP_ROUTES.paymentsDayLedger}
-                          className="inline-flex h-8 items-center border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-2.5 text-[11px] font-semibold hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex h-8 items-center border border-[var(--op-rule)] px-2.5 text-[11px] font-semibold hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]"
                         >
                           Review
                         </Link>
@@ -446,7 +435,7 @@ export function AnalyticsOpsBoard({
           href={APP_ROUTES.creditsOnTab}
           hrefLabel="Credits"
         >
-          <div className="divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] sm:hidden">
+          <div className="divide-y divide-[var(--op-rule-soft)] sm:hidden">
             {shownTabs.length === 0 && shownPaid.length === 0 ? (
               <MobileEmpty>No open tabs in this slice.</MobileEmpty>
             ) : (
@@ -489,7 +478,7 @@ export function AnalyticsOpsBoard({
                         <StatusMark tone="ok">Collected</StatusMark>
                       </div>
                     </div>
-                    <p className="shrink-0 text-[15px] font-semibold tabular-nums text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+                    <p className="shrink-0 text-[15px] font-semibold tabular-nums text-[var(--op-muted)]">
                       {money(row.amount)}
                     </p>
                   </div>
@@ -499,7 +488,7 @@ export function AnalyticsOpsBoard({
           </div>
           <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[28rem] text-left text-[12px]">
-              <thead className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+              <thead className="border-b border-[var(--op-rule)] text-[var(--op-muted)]">
                 <tr className="text-[11px]">
                   <th className="px-3 py-2 font-medium">Customer</th>
                   <th className="px-3 py-2 text-right font-medium">Owed</th>
@@ -514,7 +503,7 @@ export function AnalyticsOpsBoard({
                     {shownTabs.map((row) => (
                       <tr
                         key={row.customerId}
-                        className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] last:border-0"
+                        className="border-b border-[var(--op-rule)] last:border-0"
                       >
                         <td className="px-3 py-2">{row.name}</td>
                         <td
@@ -535,10 +524,10 @@ export function AnalyticsOpsBoard({
                     {shownPaid.map((row) => (
                       <tr
                         key={row.id}
-                        className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] last:border-0"
+                        className="border-b border-[var(--op-rule)] last:border-0"
                       >
                         <td className="px-3 py-2">{row.name}</td>
-                        <td className="px-3 py-2 text-right tabular-nums text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+                        <td className="px-3 py-2 text-right tabular-nums text-[var(--op-muted)]">
                           {money(row.amount)}
                         </td>
                         <td className="px-3 py-2">
@@ -558,7 +547,7 @@ export function AnalyticsOpsBoard({
           href={APP_ROUTES.paymentsDayLedger}
           hrefLabel="Ledger"
         >
-          <div className="divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] sm:hidden">
+          <div className="divide-y divide-[var(--op-rule-soft)] sm:hidden">
             {exceptions.length === 0 ? (
               <MobileEmpty>No exceptions in this window.</MobileEmpty>
             ) : (
@@ -576,7 +565,7 @@ export function AnalyticsOpsBoard({
                     ) : (
                       <>
                         <p className="text-[14px] font-semibold">{row.type}</p>
-                        <p className="mt-0.5 truncate text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+                        <p className="mt-0.5 truncate text-[12px] text-[var(--op-muted)]">
                           {row.detail}
                         </p>
                       </>
@@ -591,7 +580,7 @@ export function AnalyticsOpsBoard({
           </div>
           <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[28rem] text-left text-[12px]">
-              <thead className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+              <thead className="border-b border-[var(--op-rule)] text-[var(--op-muted)]">
                 <tr className="text-[11px]">
                   <th className="px-3 py-2 font-medium">Type</th>
                   <th className="px-3 py-2 font-medium">Detail</th>
@@ -606,12 +595,12 @@ export function AnalyticsOpsBoard({
                   exceptions.map((row) => (
                     <tr
                       key={row.key}
-                      className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] last:border-0"
+                      className="border-b border-[var(--op-rule)] last:border-0"
                     >
                       <td className="px-3 py-2">
                         {row.checked ? <LedgerCheck /> : row.type}
                       </td>
-                      <td className="max-w-[12rem] truncate px-3 py-2 text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+                      <td className="max-w-[12rem] truncate px-3 py-2 text-[var(--op-muted)]">
                         {row.detail}
                       </td>
                       <td className="px-3 py-2 text-right tabular-nums">
@@ -633,19 +622,19 @@ export function AnalyticsOpsBoard({
         <Panel title="Reconciliation">
           <div className="space-y-2.5 px-3 py-3.5 text-[14px] sm:text-[13px]">
             <div className="flex justify-between gap-3">
-              <span className="text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">Imported</span>
+              <span className="text-[var(--op-muted)]">Imported</span>
               <span className="tabular-nums font-semibold">
                 {money(imported)}
               </span>
             </div>
             <div className="flex justify-between gap-3">
-              <span className="text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">Allocated</span>
+              <span className="text-[var(--op-muted)]">Allocated</span>
               <span className="tabular-nums font-semibold">
                 {money(allocated)}
               </span>
             </div>
             <div className="flex justify-between gap-3">
-              <span className="text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">Unallocated</span>
+              <span className="text-[var(--op-muted)]">Unallocated</span>
               <span
                 className="tabular-nums font-semibold"
                 style={{ color: unallocated > 0 ? OWED : undefined }}
@@ -653,17 +642,17 @@ export function AnalyticsOpsBoard({
                 {money(unallocated)}
               </span>
             </div>
-            <div className="mt-2 border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] pt-3">
+            <div className="mt-2 border-t border-[var(--op-rule)] pt-3">
               <p
                 className={cn(
                   "flex items-center gap-1.5 text-[14px] font-bold tracking-[-0.02em] sm:text-[13px]",
-                  balanced ? "text-[var(--pos-primary,#0f766e)]" : "text-[#9a2e16]",
+                  balanced ? "text-[var(--op-accent)]" : "text-[var(--op-highlight)]",
                 )}
               >
                 {balanced ? <Check className="size-3.5" aria-hidden /> : null}
                 {balanced ? "Balanced" : "Needs review"}
               </p>
-              <p className="mt-1 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)] sm:text-[11px]">
+              <p className="mt-1 text-[12px] text-[var(--op-muted)] sm:text-[11px]">
                 {balanced
                   ? "Posted tenders match the period total."
                   : "Open tenders or tabs still need a pass."}
@@ -677,17 +666,17 @@ export function AnalyticsOpsBoard({
             {checks.map((item) => (
               <li
                 key={item.label}
-                className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] last:border-0"
+                className="border-b border-[var(--op-rule)] last:border-0"
               >
                 <Link
                   href={item.href}
-                  className="flex min-h-12 items-center gap-2.5 px-1.5 text-[14px] active:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-10 sm:text-[13px]"
+                  className="flex min-h-12 items-center gap-2.5 px-1.5 text-[14px] active:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:min-h-10 sm:text-[13px]"
                 >
                   <span
                     className={cn(
-                      "flex size-5 shrink-0 items-center justify-center border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] sm:size-4",
+                      "flex size-5 shrink-0 items-center justify-center border border-[var(--op-rule)] sm:size-4",
                       item.done &&
-                        "border-[var(--pos-primary,#0f766e)] text-[var(--pos-primary,#0f766e)]",
+                        "border-[var(--op-accent)] text-[var(--op-accent)]",
                     )}
                     aria-hidden
                   >
@@ -696,7 +685,7 @@ export function AnalyticsOpsBoard({
                   <span
                     className={
                       item.done
-                        ? "text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)] line-through"
+                        ? "text-[var(--op-muted)] line-through"
                         : undefined
                     }
                   >
@@ -713,7 +702,7 @@ export function AnalyticsOpsBoard({
           href={canViewAudit ? APP_ROUTES.businessLogs : undefined}
           hrefLabel="Full log"
         >
-          <div className="divide-y divide-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)] sm:hidden">
+          <div className="divide-y divide-[var(--op-rule-soft)] sm:hidden">
             {!canViewAudit ? (
               <MobileEmpty>You do not have the activity log.</MobileEmpty>
             ) : audit.length === 0 ? (
@@ -724,7 +713,7 @@ export function AnalyticsOpsBoard({
                   <p className="text-[14px] font-semibold">
                     {humanizeEvent(row.eventType)}
                   </p>
-                  <p className="mt-0.5 text-[12px] text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+                  <p className="mt-0.5 text-[12px] text-[var(--op-muted)]">
                     {row.actorName || row.actorType || "System"}
                     <span className="mx-1 opacity-40">·</span>
                     {formatDay(row.createdAt)}
@@ -735,7 +724,7 @@ export function AnalyticsOpsBoard({
           </div>
           <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[20rem] text-left text-[12px]">
-              <thead className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+              <thead className="border-b border-[var(--op-rule)] text-[var(--op-muted)]">
                 <tr className="text-[11px]">
                   <th className="px-3 py-2 font-medium">When</th>
                   <th className="px-3 py-2 font-medium">Who</th>
@@ -753,9 +742,9 @@ export function AnalyticsOpsBoard({
                   audit.slice(0, 6).map((row) => (
                     <tr
                       key={row.id}
-                      className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] last:border-0"
+                      className="border-b border-[var(--op-rule)] last:border-0"
                     >
-                      <td className="whitespace-nowrap px-3 py-2 text-[color-mix(in_srgb,var(--order-ink,#15231f)_52%,transparent)]">
+                      <td className="whitespace-nowrap px-3 py-2 text-[var(--op-muted)]">
                         {formatDay(row.createdAt)}
                       </td>
                       <td className="max-w-[7rem] truncate px-3 py-2">

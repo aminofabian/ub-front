@@ -4,12 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Check,
+  ChevronDown,
   Download,
   Filter,
-  Gauge,
   RefreshCw,
-  TrendingUp,
-  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { downloadBlob } from "@/lib/sales-activity-pdf";
@@ -23,27 +21,14 @@ import {
 import {
   DASHBOARD_MAX_WIDE,
   DashboardFeedback,
-  DashboardPageHero,
 } from "@/components/dashboard-page-ui";
 import { ActiveScopeSubtitle } from "@/components/active-scope-subtitle";
-import {
-  SalesHeroMetric,
-  SalesMetricTile,
-  SalesPeriodChip,
-  SalesStage,
-  salesHair,
-  salesInk,
-  salesMute,
-  salesPaper,
-  salesSurface,
-  salesTeal,
-  salesToolBtnClass,
-} from "@/components/sales/sales-surface";
 import { cn } from "@/lib/utils";
 import { APP_ROUTES } from "@/lib/config";
 import {
   ANALYTICS_PRESET_LABELS,
   type DatePreset,
+  formatDateRangeLabel,
   parseISODate,
   presetRange,
   toISODate,
@@ -78,6 +63,147 @@ import {
   type StaffPerformanceRow,
 } from "@/lib/api";
 import { AnalyticsOpsBoard } from "./analytics-ops-board";
+
+const salesInk = "text-[var(--op-ink)]";
+const salesMute = "text-[var(--op-muted)]";
+const salesHair = "border-[var(--op-rule)]";
+const salesPaper = "gap-4 pb-10 lg:gap-5";
+const salesSurface =
+  "min-w-0 overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)]";
+const salesTeal = "var(--op-accent)";
+const analyticsViewLink =
+  "inline-flex h-11 items-center whitespace-nowrap text-[12.5px] font-medium text-[var(--op-muted)] underline-offset-4 transition-colors hover:text-[var(--op-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-auto";
+
+function salesToolBtnClass() {
+  return "inline-flex h-11 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12.5px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10";
+}
+
+function SalesHeroMetric({
+  label,
+  value,
+  hint,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+}) {
+  return (
+    <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">
+      <p className="text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[var(--op-muted)]">
+        {label}
+      </p>
+      <p className="mt-2 break-words text-[clamp(2.1rem,4vw,3.35rem)] font-semibold leading-none tracking-[-0.035em] tabular-nums text-[var(--op-ink)]">
+        {value}
+      </p>
+      {hint ? (
+        <p className="mt-2 max-w-[44ch] text-[12.5px] leading-relaxed text-[var(--op-muted)]">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function SalesMetricTile({
+  label,
+  value,
+  hint,
+  warn,
+  className,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  warn?: boolean;
+  className?: string;
+}) {
+  return (
+    <div className={cn("min-w-0 min-h-[5.5rem] bg-[var(--op-surface)] px-4 py-4 sm:px-5", className)}>
+      <p className="text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[var(--op-muted)]">
+        {label}
+      </p>
+      <p
+        className={cn(
+          "mt-2 break-words text-[clamp(1.25rem,5.6vw,1.75rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums",
+          warn ? "text-[var(--op-highlight)]" : "text-[var(--op-ink)]",
+        )}
+      >
+        {value}
+      </p>
+      {hint ? (
+        <p className="mt-1.5 text-[12px] leading-snug text-[var(--op-muted)]">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function SalesPeriodChip({
+  active,
+  children,
+  onClick,
+  className,
+}: {
+  active: boolean;
+  children: React.ReactNode;
+  onClick: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "inline-flex h-11 shrink-0 items-center justify-center rounded-[2px] border px-3 text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-8",
+        active
+          ? "border-[var(--op-accent)] bg-[var(--op-accent)] text-[#F4F2EC]"
+          : "border-[var(--op-rule)] bg-[var(--op-surface)] text-[var(--op-muted)] hover:text-[var(--op-ink)]",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SalesStage({
+  title,
+  hint,
+  action,
+  children,
+  className,
+  bodyClassName,
+}: {
+  title: string;
+  hint?: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  bodyClassName?: string;
+}) {
+  return (
+    <section className={cn(salesSurface, "flex min-h-0 flex-col", className)}>
+      <div className="flex items-end justify-between gap-3 border-b border-[var(--op-rule)] px-4 py-4 sm:px-5">
+        <div className="min-w-0">
+          <h2 className="font-serif text-[1.4rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
+            {title}
+          </h2>
+          {hint ? (
+            <p className="mt-2 text-[12px] leading-snug text-[var(--op-muted)]">
+              {hint}
+            </p>
+          ) : null}
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
+      </div>
+      <div className={cn("min-h-0 flex-1 p-4 sm:p-5", bodyClassName)}>
+        {children}
+      </div>
+    </section>
+  );
+}
 
 const BAR = `color-mix(in srgb, ${salesTeal} 28%, transparent)`;
 const BAR_LEAD = salesTeal;
@@ -121,7 +247,7 @@ function compactMoney(
     body = abs.toLocaleString("en-KE", { maximumFractionDigits: 0 });
   }
   const prefix =
-    currency === "KES" ? "KSh " : currency.trim() ? `${currency.trim()} ` : "";
+    currency === "KES" ? "Ksh " : currency.trim() ? `${currency.trim()} ` : "";
   return `${sign}${prefix}${body}`;
 }
 
@@ -202,9 +328,9 @@ function RankedBars({
                 {formatValue(item.value)}
               </span>
             </div>
-            <div className="h-1.5 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,white)]">
+            <div className="h-1.5 overflow-hidden rounded-[1px] bg-[var(--op-rule-soft)]">
               <div
-                className="h-full w-full origin-left rounded-full motion-reduce:transition-none"
+                className="h-full w-full origin-left rounded-[1px] motion-reduce:transition-none"
                 style={{
                   transform: `scaleX(${pct / 100})`,
                   background: index === 0 ? BAR_LEAD : BAR,
@@ -229,6 +355,25 @@ function CustomerTrend({
   if (points.length === 0) {
     return (
       <EmptyPlot>Completed sales in this window will plot here.</EmptyPlot>
+    );
+  }
+  if (points.length === 1) {
+    const point = points[0]!;
+    const incomplete = incompleteKey === point.key;
+    return (
+      <div className="flex min-h-[7.5rem] flex-wrap items-center justify-between gap-4">
+        <div>
+          <p className="text-[clamp(2.1rem,4vw,2.8rem)] font-semibold leading-none tabular-nums text-[var(--op-ink)]">
+            {point.value.toLocaleString("en-KE")}
+          </p>
+          <p className="mt-2 text-[12px] text-[var(--op-muted)]">
+            shoppers {incomplete ? "so far " : ""}in {point.label}
+          </p>
+        </div>
+        <p className="max-w-[22rem] text-[12px] leading-relaxed text-[var(--op-muted)]">
+          Choose a longer period to compare month by month.
+        </p>
+      </div>
     );
   }
   const max = Math.max(...points.map((p) => p.value), 1);
@@ -262,7 +407,7 @@ function CustomerTrend({
     <div>
       <svg
         viewBox={`0 0 ${w} ${h}`}
-        className="h-48 w-full"
+        className="h-48 w-full text-[var(--op-accent)]"
         role="img"
         aria-label="Customers by month"
       >
@@ -340,15 +485,24 @@ function CustomerTrend({
 function BoardSkeleton() {
   return (
     <div
-      className={cn(DASHBOARD_MAX_WIDE, salesPaper)}
+      className={cn(DASHBOARD_MAX_WIDE, "gap-4 pb-10 lg:gap-5")}
       aria-busy="true"
     >
-      <div className={cn(salesSurface, "h-11 animate-pulse bg-[color-mix(in_srgb,var(--order-ink,#15231f)_6%,white)]")} />
-      <div className={cn(salesSurface, "h-12 animate-pulse bg-[color-mix(in_srgb,var(--order-ink,#15231f)_5%,white)]")} />
-      <div className={cn(salesSurface, "h-36 animate-pulse bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)]")} />
-      <div className="grid gap-2 md:grid-cols-2">
-        <div className={cn(salesSurface, "h-56 animate-pulse bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)]")} />
-        <div className={cn(salesSurface, "h-56 animate-pulse bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)]")} />
+      <div className="flex flex-col gap-4 border-b border-[var(--op-rule)] pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="space-y-3">
+          <div className="h-8 w-40 animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
+          <div className="h-3 w-72 max-w-full animate-pulse rounded-[1px] bg-[var(--op-rule-soft)]" />
+        </div>
+        <div className="flex gap-2">
+          <div className="h-11 w-20 animate-pulse rounded-[2px] bg-[var(--op-rule-soft)] sm:h-10" />
+          <div className="h-11 w-20 animate-pulse rounded-[2px] bg-[var(--op-rule-soft)] sm:h-10" />
+        </div>
+      </div>
+      <div className={cn(salesSurface, "h-14 animate-pulse bg-[var(--op-rule-soft)]")} />
+      <div className={cn(salesSurface, "h-56 animate-pulse bg-[var(--op-rule-soft)]")} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div className={cn(salesSurface, "h-64 animate-pulse bg-[var(--op-rule-soft)]")} />
+        <div className={cn(salesSurface, "h-64 animate-pulse bg-[var(--op-rule-soft)]")} />
       </div>
       <span className="sr-only">Loading sales performance</span>
     </div>
@@ -373,25 +527,31 @@ function FilterSelect({
       <span className={cn("hidden shrink-0 text-[11px] font-semibold sm:inline", salesMute)}>
         {label}
       </span>
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        disabled={disabled}
-        aria-label={label}
-        className={cn(
-          "h-9 max-w-[11rem] cursor-pointer appearance-none rounded-xl border bg-white py-0 pl-2.5 pr-7 text-[12px] font-semibold outline-none",
-          salesHair,
-          salesInk,
-          "focus-visible:border-[var(--pos-primary,#0f766e)] focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#0f766e)]/25",
-          "disabled:cursor-not-allowed disabled:opacity-60",
-        )}
-      >
-        {items.map((item) => (
-          <option key={item.id || "all"} value={item.id}>
-            {item.label}
-          </option>
-        ))}
-      </select>
+      <span className="relative min-w-0">
+        <select
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          disabled={disabled}
+          aria-label={label}
+          className={cn(
+            "h-11 max-w-[11rem] cursor-pointer appearance-none rounded-[2px] border bg-[var(--op-surface)] py-0 pl-2.5 pr-7 text-[12px] font-medium outline-none sm:h-9",
+            salesHair,
+            salesInk,
+            "focus-visible:border-[var(--op-accent)] focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]/25",
+            "disabled:cursor-not-allowed disabled:opacity-60",
+          )}
+        >
+          {items.map((item) => (
+            <option key={item.id || "all"} value={item.id}>
+              {item.label}
+            </option>
+          ))}
+        </select>
+        <ChevronDown
+          className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 text-[var(--op-muted)]"
+          aria-hidden
+        />
+      </span>
     </label>
   );
 }
@@ -763,9 +923,13 @@ export function AnalyticsWorkspace({
     .reduce((sum, row) => sum + toNum(row.amount), 0);
   const allocated = Math.max(imported - unallocated, 0);
   const balanced =
-    unallocated === 0 && openShifts === 0 && unverifiedMpesa === 0;
+    error == null &&
+    unallocated === 0 &&
+    openShifts === 0 &&
+    unverifiedMpesa === 0;
 
   if (loading) return <BoardSkeleton />;
+  const blockingError = error != null && !hasLoadedRef.current;
 
   const periodLabel =
     ANALYTICS_PRESET_LABELS.find((p) => p.key === preset)?.label ?? "Period";
@@ -781,9 +945,7 @@ export function AnalyticsWorkspace({
 
 
   const rangeLabel = dateRange
-    ? dateRange.from === dateRange.to
-      ? dateRange.from
-      : `${dateRange.from} → ${dateRange.to}`
+    ? formatDateRangeLabel(dateRange.from, dateRange.to)
     : periodLabel;
 
   const attention = unallocated + owedTotal;
@@ -797,115 +959,170 @@ export function AnalyticsWorkspace({
         refreshing && "opacity-80",
       )}
     >
-      {error ? <DashboardFeedback kind="error" text={error} /> : null}
-
-      <DashboardPageHero
-        icon={TrendingUp}
-        title="Trends"
-        description={
-          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <ActiveScopeSubtitle className="text-[11px]" />
+      <header className="flex flex-col gap-4 border-b border-[var(--op-rule)] pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-serif text-[2.25rem] font-semibold leading-[0.95] tracking-[-0.02em] text-[var(--op-ink)] sm:text-[2.5rem]">
+            Trends
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] leading-relaxed text-[var(--op-muted)]">
+            <ActiveScopeSubtitle className="text-[13px]" />
             {rangeLabel ? (
               <span className="tabular-nums">{rangeLabel}</span>
             ) : null}
             <span
               className={cn(
-                "inline-flex items-center gap-1 font-semibold",
+                "inline-flex items-center gap-1 rounded-[2px] border px-1.5 py-0.5 text-[11px] font-medium",
                 balanced
-                  ? "text-[var(--pos-primary,#0f766e)]"
-                  : "text-[#9a2e16]",
+                  ? "border-[color-mix(in_srgb,var(--op-accent)_30%,transparent)] text-[var(--op-accent)]"
+                  : "border-[color-mix(in_srgb,var(--op-highlight)_35%,transparent)] text-[var(--op-highlight)]",
               )}
             >
               {balanced ? <Check className="size-3" aria-hidden /> : null}
               {balanced ? "Balanced" : "Needs review"}
             </span>
-          </span>
-        }
-      >
-        {activityHref ? (
-          <Link href={activityHref} className={salesToolBtnClass()}>
-            <Gauge className="size-3.5" aria-hidden />
-            Activity
-          </Link>
-        ) : null}
-        <Link
-          href={APP_ROUTES.analyticsCustomers}
-          className={salesToolBtnClass()}
-        >
-          <Users className="size-3.5" aria-hidden />
-          Shoppers
-        </Link>
-        {showCategoryTable ? (
-          <div className="flex items-center gap-1">
-            <label className="sr-only" htmlFor="report-format">
-              Download format
-            </label>
-            <select
-              id="report-format"
-              value={downloadFormat}
-              onChange={(e) =>
-                setDownloadFormat(e.target.value as ReportExportFormat)
-              }
-              disabled={downloading !== null}
-              className={cn(salesToolBtnClass(), "h-8 cursor-pointer bg-white px-2")}
+          </div>
+        </div>
+
+        <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto sm:justify-end">
+          <nav
+            aria-label="Other analytics views"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1"
+          >
+            {activityHref ? (
+              <Link href={activityHref} className={analyticsViewLink}>
+                Activity
+              </Link>
+            ) : null}
+            <Link
+              href={APP_ROUTES.analyticsCustomers}
+              className={analyticsViewLink}
             >
-              <option value="xlsx">Excel</option>
-              <option value="csv">CSV</option>
-              <option value="pdf">PDF</option>
-            </select>
+              Shoppers
+            </Link>
+          </nav>
+          <div className="flex flex-wrap items-center gap-2">
+            {showCategoryTable ? (
+              <>
+                <label className="sr-only" htmlFor="report-format">
+                  Download format
+                </label>
+                <select
+                  id="report-format"
+                  value={downloadFormat}
+                  onChange={(e) =>
+                    setDownloadFormat(e.target.value as ReportExportFormat)
+                  }
+                  disabled={downloading !== null}
+                  className={cn(salesToolBtnClass(), "cursor-pointer px-2")}
+                >
+                  <option value="xlsx">Excel</option>
+                  <option value="csv">CSV</option>
+                  <option value="pdf">PDF</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => void onDownload(downloadFormat)}
+                  disabled={downloading !== null}
+                  className={cn(salesToolBtnClass(), "disabled:opacity-40")}
+                >
+                  <Download
+                    className={cn("size-3.5", downloading && "animate-pulse")}
+                    aria-hidden
+                  />
+                  {downloading ? "Preparing\u2026" : "Download"}
+                </button>
+                <ReportSummaryPanel
+                  reportKey="sales_by_category"
+                  input={() =>
+                    dateRange
+                      ? {
+                          from: dateRange.from,
+                          to: dateRange.to,
+                          categoryId: categoryId || undefined,
+                          branchId: branchId || undefined,
+                          itemTypeId: headerItemTypeId?.trim() || undefined,
+                        }
+                      : null
+                  }
+                />
+              </>
+            ) : null}
             <button
               type="button"
-              onClick={() => void onDownload(downloadFormat)}
-              disabled={downloading !== null}
-              className={cn(salesToolBtnClass(), "disabled:opacity-40")}
+              onClick={() => {
+                setRefreshing(true);
+                void load();
+              }}
+              disabled={refreshing}
+              aria-label="Refresh"
+              className={salesToolBtnClass()}
             >
-              <Download
-                className={cn("size-3.5", downloading && "animate-pulse")}
+              <RefreshCw
+                className={cn("size-3.5", refreshing && "animate-spin")}
                 aria-hidden
               />
-              {downloading ? "Preparing\u2026" : "Download"}
+              Refresh
             </button>
-            <ReportSummaryPanel
-              reportKey="sales_by_category"
-              input={() =>
-                dateRange
-                  ? {
-                      from: dateRange.from,
-                      to: dateRange.to,
-                      categoryId: categoryId || undefined,
-                      branchId: branchId || undefined,
-                      itemTypeId: headerItemTypeId?.trim() || undefined,
-                    }
-                  : null
-              }
-            />
           </div>
-        ) : null}
-        <button
-          type="button"
-          onClick={() => {
-            setRefreshing(true);
-            void load();
-          }}
-          disabled={refreshing}
-          aria-label="Refresh"
-          className={cn(
-            salesToolBtnClass(),
-            "size-8 justify-center px-0 disabled:opacity-40",
-          )}
+        </div>
+      </header>
+
+      {blockingError ? (
+        <section
+          aria-label="Analytics unavailable"
+          className="rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-4 py-5 sm:px-5"
         >
-          <RefreshCw
-            className={cn("size-3.5", refreshing && "animate-spin")}
-            aria-hidden
-          />
-        </button>
-      </DashboardPageHero>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 className="font-serif text-[1.5rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
+                Trends couldn’t be loaded.
+              </h2>
+              <p className="mt-2 max-w-[56ch] text-[13px] leading-relaxed text-[var(--op-muted)]">
+                {error}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void load()}
+              className={salesToolBtnClass()}
+            >
+              <RefreshCw className="size-3.5" aria-hidden />
+              Try again
+            </button>
+          </div>
+        </section>
+      ) : (
+        <>
+      {error ? <DashboardFeedback kind="error" text={error} /> : null}
 
       {/* Period + scope strip — one control surface, not a side rail */}
-      <div className={cn(salesSurface, "px-2.5 py-2 sm:px-3")}>
+      <section className={cn(salesSurface, "px-3 py-3 sm:px-4")}>
         <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-0 flex-1 sm:hidden">
+            <select
+              aria-label="Period"
+              value={preset}
+              onChange={(e) => {
+                const next = e.target.value as DatePreset;
+                setPreset(next);
+                if (next === "custom") setMobileFiltersOpen(true);
+              }}
+              className="h-11 w-full cursor-pointer appearance-none rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 pr-8 text-[13px] font-medium text-[var(--op-ink)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]"
+            >
+              {ANALYTICS_PRESET_LABELS.map(({ key, label }) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <ChevronDown
+              className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-[var(--op-muted)]"
+              aria-hidden
+            />
+          </div>
+
           <div
-            className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="hidden min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex"
             role="group"
             aria-label="Period"
           >
@@ -924,9 +1141,7 @@ export function AnalyticsWorkspace({
               );
             })}
             <SalesPeriodChip
-              active={
-                preset === "custom" || !primaryPeriods.includes(preset)
-              }
+              active={preset === "custom" || !primaryPeriods.includes(preset)}
               onClick={() => {
                 setPreset("custom");
                 setMobileFiltersOpen(true);
@@ -935,6 +1150,7 @@ export function AnalyticsWorkspace({
               More
             </SalesPeriodChip>
           </div>
+
           <div className="hidden items-center gap-2 sm:flex">
             <FilterSelect
               label="Category"
@@ -950,35 +1166,39 @@ export function AnalyticsWorkspace({
               disabled={branchLocked}
             />
           </div>
+
           <button
             type="button"
             onClick={() => setMobileFiltersOpen((v) => !v)}
             className={cn(
-              "relative inline-flex h-9 items-center gap-1 rounded-xl border bg-white px-2.5 text-[12px] font-semibold sm:hidden",
-              salesHair,
+              "relative inline-flex h-11 shrink-0 items-center gap-1 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[12px] font-medium sm:hidden",
               filtersActive || mobileFiltersOpen
-                ? "text-[var(--pos-primary,#0f766e)]"
-                : salesMute,
+                ? "text-[var(--op-accent)]"
+                : "text-[var(--op-muted)]",
+              "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]",
             )}
             aria-expanded={mobileFiltersOpen}
           >
             <Filter className="size-3.5" aria-hidden />
             Filters
             {filtersActive ? (
-              <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-[var(--pos-primary,#0f766e)] ring-2 ring-white" />
+              <span
+                className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-[var(--op-accent)] ring-2 ring-white"
+                aria-hidden
+              />
             ) : null}
           </button>
         </div>
 
         {mobileFiltersOpen || preset === "custom" || !primaryPeriods.includes(preset) ? (
-          <div className={cn("mt-2 space-y-2 border-t pt-2 sm:mt-2.5", salesHair)}>
+          <div className="mt-3 space-y-3 border-t border-[var(--op-rule)] pt-3">
             <div className="flex flex-wrap gap-1.5 sm:hidden">
               {ANALYTICS_PRESET_LABELS.map(({ key, label }) => (
                 <SalesPeriodChip
                   key={key}
                   active={preset === key}
                   onClick={() => setPreset(key)}
-                  className="h-8 px-2.5 text-[11px]"
+                  className="px-2.5 text-[11px]"
                 >
                   {label}
                 </SalesPeriodChip>
@@ -1008,10 +1228,9 @@ export function AnalyticsWorkspace({
                     value={customFrom}
                     onChange={(e) => setCustomFrom(e.target.value)}
                     className={cn(
-                      "h-10 rounded-xl border bg-white px-2.5 text-[13px] font-medium outline-none",
-                      salesHair,
+                      "h-11 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[13px] font-medium outline-none",
                       salesInk,
-                      "focus-visible:border-[var(--pos-primary,#0f766e)]",
+                      "focus-visible:border-[var(--op-accent)] focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]",
                     )}
                   />
                 </label>
@@ -1022,10 +1241,9 @@ export function AnalyticsWorkspace({
                     value={customTo}
                     onChange={(e) => setCustomTo(e.target.value)}
                     className={cn(
-                      "h-10 rounded-xl border bg-white px-2.5 text-[13px] font-medium outline-none",
-                      salesHair,
+                      "h-11 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[13px] font-medium outline-none",
                       salesInk,
-                      "focus-visible:border-[var(--pos-primary,#0f766e)]",
+                      "focus-visible:border-[var(--op-accent)] focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]",
                     )}
                   />
                 </label>
@@ -1040,7 +1258,7 @@ export function AnalyticsWorkspace({
             </p>
           </div>
         ) : null}
-      </div>
+      </section>
 
       {/* What we made — one composition, not five equal cards */}
       <section className={cn(salesSurface, "overflow-hidden")}>
@@ -1052,9 +1270,9 @@ export function AnalyticsWorkspace({
             )}
           >
             <SalesHeroMetric
-              label="Net profit"
+              label="Gross profit"
               value={money(totalProfit)}
-              hint={`After cost of goods${categoryFiltered ? " in this category" : ""} for the period.`}
+              hint={`Revenue less cost of goods${categoryFiltered ? " in this category" : ""}; before operating expenses.`}
             />
           </div>
           <div className="grid grid-cols-2">
@@ -1062,27 +1280,37 @@ export function AnalyticsWorkspace({
               {
                 label: "Revenue",
                 value: money(totalRevenue),
+                hint: categoryFiltered
+                  ? "Net revenue in this category"
+                  : "Revenue for the period",
               },
               {
                 label: "Cost of goods",
                 value: money(totalCogs),
+                hint: "Cost of stock sold",
               },
               {
                 label: "Customers",
                 value: (customerTrend?.totalDistinct ?? 0).toLocaleString(
                   "en-KE",
                 ),
+                hint: "Distinct shoppers in the period",
               },
               {
-                label: "Unallocated",
+                label: "Needs attention",
                 value: money(attention),
                 warn: attention > 0,
+                hint:
+                  attention > 0
+                    ? "Unallocated tenders + open tabs"
+                    : "Tenders and tabs are settled",
               },
             ].map((kpi, i) => (
               <SalesMetricTile
                 key={kpi.label}
                 label={kpi.label}
                 value={kpi.value}
+                hint={kpi.hint}
                 warn={"warn" in kpi && kpi.warn}
                 className={cn(
                   i % 2 === 1 && "border-l",
@@ -1164,12 +1392,9 @@ export function AnalyticsWorkspace({
       ) : null}
 
       <div className="pt-1">
-        <div className="mb-2 flex items-baseline justify-between gap-3 px-0.5">
+        <div className="mb-3 flex flex-col gap-1 px-0.5 sm:flex-row sm:items-baseline sm:justify-between">
           <h2
-            className={cn(
-              "font-heading text-[15px] font-semibold tracking-[-0.02em]",
-              salesInk,
-            )}
+            className="whitespace-nowrap font-serif text-[1.7rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]"
           >
             Money desk
           </h2>
@@ -1195,7 +1420,7 @@ export function AnalyticsWorkspace({
 
       {showCategoryTable ? (
         <Panel className="overflow-hidden">
-          <div className="flex flex-col gap-2 border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-2 border-b border-[var(--op-rule)] px-3 py-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-1" role="group" aria-label="Report breakdown">
               {(
                 [
@@ -1211,8 +1436,8 @@ export function AnalyticsWorkspace({
                   className={cn(
                     "h-8 border px-2.5 text-[12px] font-semibold tracking-[-0.01em]",
                     reportView === id
-                      ? "border-[var(--pos-primary,#0f766e)] bg-[var(--pos-primary,#0f766e)] text-white"
-                      : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-muted-foreground hover:text-foreground",
+                      ? "border-[var(--op-accent)] bg-[var(--op-accent)] text-white"
+                      : "border-[var(--op-rule)] text-[var(--op-muted)] hover:text-[var(--op-ink)]",
                   )}
                 >
                   {label}
@@ -1226,7 +1451,7 @@ export function AnalyticsWorkspace({
                   onChange={(e) => setProductQuery(e.target.value)}
                   placeholder="Find a product"
                   aria-label="Find a product"
-                  className="h-8 min-w-0 flex-1 border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-transparent px-2.5 text-[13px] outline-none focus-visible:border-[var(--pos-primary,#0f766e)] focus-visible:ring-1 focus-visible:ring-[var(--pos-primary,#0f766e)]/30"
+                  className="h-8 min-w-0 flex-1 border border-[var(--op-rule)] bg-transparent px-2.5 text-[13px] outline-none focus-visible:border-[var(--op-accent)] focus-visible:ring-1 focus-visible:ring-[var(--op-accent)]/30"
                 />
                 <div className="flex shrink-0" role="group" aria-label="Sort products">
                   {PRODUCT_SORTS.map((option) => (
@@ -1239,8 +1464,8 @@ export function AnalyticsWorkspace({
                         "h-8 border px-2 text-[11px] font-semibold",
                         option.key !== "quantitySold" && "-ml-px",
                         productSort === option.key
-                          ? "z-[1] border-[var(--pos-primary,#0f766e)] text-[var(--pos-primary,#0f766e)]"
-                          : "border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-muted-foreground hover:text-foreground",
+                          ? "z-[1] border-[var(--op-accent)] text-[var(--op-accent)]"
+                          : "border-[var(--op-rule)] text-[var(--op-muted)] hover:text-[var(--op-ink)]",
                       )}
                     >
                       {option.label}
@@ -1249,7 +1474,7 @@ export function AnalyticsWorkspace({
                 </div>
               </div>
             ) : (
-              <p className="text-[12px] text-muted-foreground">
+              <p className="text-[12px] text-[var(--op-muted)]">
                 {categoryRevenue.length.toLocaleString("en-KE")} categories
               </p>
             )}
@@ -1257,17 +1482,17 @@ export function AnalyticsWorkspace({
 
           {reportView === "products" ? (
             <>
-              <p className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-3 py-2 text-[12px] text-muted-foreground">
-                <span className="font-semibold tabular-nums text-foreground">
+              <p className="border-b border-[var(--op-rule)] px-3 py-2 text-[12px] text-[var(--op-muted)]">
+                <span className="font-semibold tabular-nums text-[var(--op-ink)]">
                   {productRows.length.toLocaleString("en-KE")}
                 </span>
                 {" products sold"}
                 {itemsByProfit.length >= 500 ? " · first 500 by profit" : ""}
                 {". Qty is what left the shelf in this period."}
               </p>
-              <div className="divide-y divide-border sm:hidden">
+              <div className="divide-y divide-[var(--op-rule-soft)] sm:hidden">
                 {productRows.length === 0 ? (
-                  <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+                  <p className="px-3 py-6 text-center text-xs text-[var(--op-muted)]">
                     {productQuery.trim()
                       ? "No product matches that search."
                       : "No products sold in this period."}
@@ -1283,11 +1508,11 @@ export function AnalyticsWorkspace({
                           {row.itemName}
                         </p>
                         {row.sku ? (
-                          <p className="mt-0.5 font-mono text-[10px] text-muted-foreground/70">
+                          <p className="mt-0.5 font-mono text-[10px] text-[var(--op-muted)]/70">
                             {row.sku}
                           </p>
                         ) : null}
-                        <p className="mt-1 text-[11px] tabular-nums text-muted-foreground">
+                        <p className="mt-1 text-[11px] tabular-nums text-[var(--op-muted)]">
                           {money(row.netRevenue)}
                           <span className="mx-1 opacity-40">·</span>
                           Profit {money(row.netProfit)}
@@ -1297,7 +1522,7 @@ export function AnalyticsWorkspace({
                         <span className="block text-[1.15rem] font-semibold tabular-nums leading-none">
                           {formatQty(row.quantitySold)}
                         </span>
-                        <span className="mt-1 block text-[10px] font-medium text-muted-foreground">
+                        <span className="mt-1 block text-[10px] font-medium text-[var(--op-muted)]">
                           qty
                         </span>
                       </p>
@@ -1307,7 +1532,7 @@ export function AnalyticsWorkspace({
               </div>
               <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[36rem] text-left text-sm">
-                  <thead className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-[11px] text-muted-foreground">
+                  <thead className="border-b border-[var(--op-rule)] text-[11px] text-[var(--op-muted)]">
                     <tr>
                       <th className="px-3 py-2 font-medium">Product</th>
                       <th className="px-3 py-2 text-right font-medium">Qty sold</th>
@@ -1320,7 +1545,7 @@ export function AnalyticsWorkspace({
                       <tr>
                         <td
                           colSpan={4}
-                          className="px-3 py-6 text-center text-muted-foreground"
+                          className="px-3 py-6 text-center text-[var(--op-muted)]"
                         >
                           {productQuery.trim()
                             ? "No product matches that search."
@@ -1331,12 +1556,12 @@ export function AnalyticsWorkspace({
                       productRows.map((row) => (
                         <tr
                           key={row.itemId}
-                          className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] last:border-0"
+                          className="border-b border-[var(--op-rule)] last:border-0"
                         >
                           <td className="px-3 py-2">
                             <p className="font-medium">{row.itemName}</p>
                             {row.sku ? (
-                              <p className="font-mono text-[10px] text-muted-foreground/70">
+                              <p className="font-mono text-[10px] text-[var(--op-muted)]/70">
                                 {row.sku}
                               </p>
                             ) : null}
@@ -1359,9 +1584,9 @@ export function AnalyticsWorkspace({
             </>
           ) : (
             <>
-              <div className="divide-y divide-border sm:hidden">
+              <div className="divide-y divide-[var(--op-rule-soft)] sm:hidden">
                 {categoryRevenue.length === 0 ? (
-                  <p className="px-3 py-6 text-center text-xs text-muted-foreground">
+                  <p className="px-3 py-6 text-center text-xs text-[var(--op-muted)]">
                     No category rows for this window.
                   </p>
                 ) : (
@@ -1377,7 +1602,7 @@ export function AnalyticsWorkspace({
                         <p className="text-[14px] font-semibold tabular-nums">
                           {money(row.netRevenue)}
                         </p>
-                        <p className="text-[11px] text-muted-foreground tabular-nums">
+                        <p className="text-[11px] text-[var(--op-muted)] tabular-nums">
                           Profit {money(row.netProfit)}
                         </p>
                       </div>
@@ -1387,7 +1612,7 @@ export function AnalyticsWorkspace({
               </div>
               <div className="hidden overflow-x-auto sm:block">
                 <table className="w-full min-w-[28rem] text-left text-sm">
-                  <thead className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] text-[11px] text-muted-foreground">
+                  <thead className="border-b border-[var(--op-rule)] text-[11px] text-[var(--op-muted)]">
                     <tr>
                       <th className="px-3 py-2 font-medium">Category</th>
                       <th className="px-3 py-2 text-right font-medium">
@@ -1401,7 +1626,7 @@ export function AnalyticsWorkspace({
                       <tr>
                         <td
                           colSpan={3}
-                          className="px-3 py-6 text-center text-muted-foreground"
+                          className="px-3 py-6 text-center text-[var(--op-muted)]"
                         >
                           No category rows for this window.
                         </td>
@@ -1410,7 +1635,7 @@ export function AnalyticsWorkspace({
                       categoryRevenue.map((row) => (
                         <tr
                           key={row.categoryId}
-                          className="border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] last:border-0"
+                          className="border-b border-[var(--op-rule)] last:border-0"
                         >
                           <td className="px-3 py-2">{row.categoryName}</td>
                           <td className="px-3 py-2 text-right tabular-nums">
@@ -1429,6 +1654,8 @@ export function AnalyticsWorkspace({
           )}
         </Panel>
       ) : null}
+        </>
+      )}
     </div>
   );
 }
