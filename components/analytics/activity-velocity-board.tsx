@@ -375,7 +375,7 @@ function EditDrawer({
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent
         side="bottom"
-        className="!gap-0 !p-0 md:!inset-y-0 md:!bottom-auto md:!left-auto md:!right-0 md:!h-[100dvh] md:!max-h-[100dvh] md:!w-[min(100%,22rem)] md:!max-w-full md:!rounded-none md:!rounded-l-2xl md:!border-l md:!border-t-0 md:!pb-[env(safe-area-inset-bottom)] md:!shadow-[-24px_0_80px_-20px_rgba(0,0,0,0.12)] md:data-[state=open]:slide-in-from-right md:data-[state=closed]:slide-out-to-right"
+        className="!gap-0 !p-0 md:!inset-y-0 md:!bottom-auto md:!left-auto md:!right-0 md:!h-[100dvh] md:!max-h-[100dvh] md:!w-[min(100%,22rem)] md:!max-w-full md:!rounded-none md:!rounded-l-[2px] md:!border-l md:!border-t-0 md:!pb-[env(safe-area-inset-bottom)] md:!shadow-[-24px_0_80px_-20px_rgba(0,0,0,0.12)] md:data-[state=open]:slide-in-from-right md:data-[state=closed]:slide-out-to-right"
         overlayClassName="bg-black/25 backdrop-blur-[2px]"
         showCloseButton={false}
       >
@@ -752,7 +752,7 @@ export function ActivityVelocityBoard({
               onClick={() => setFocus(option.id)}
               aria-pressed={focus === option.id}
               className={cn(
-                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[11px] font-bold transition-colors",
+                "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[2px] border px-2.5 text-[11px] font-bold transition-colors",
                 focus === option.id
                   ? "border-[var(--op-accent)] bg-[var(--op-accent)] text-[#F4F2EC]"
                   : "border-[var(--op-rule)] bg-[var(--op-surface)] text-[var(--op-muted)] hover:text-[var(--op-ink)]",
@@ -912,7 +912,7 @@ export function ActivityVelocityBoard({
                             return (
                               <div
                                 key={col.key}
-                                className="flex min-w-0 flex-1 flex-col items-center justify-end gap-0.5"
+                                className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-0.5"
                               >
                                 <span
                                   className={cn(
@@ -980,7 +980,7 @@ export function ActivityVelocityBoard({
                       <button
                         type="button"
                         onClick={() => setEditingRow(row)}
-                        className="flex size-11 shrink-0 items-center justify-center self-center rounded-lg border border-[var(--op-rule)] bg-[var(--op-bg)] text-[var(--op-ink)]"
+                        className="flex size-11 shrink-0 items-center justify-center self-center rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-bg)] text-[var(--op-ink)]"
                         aria-label={`Edit ${row.itemName}`}
                       >
                         <Pencil className="size-4" />
@@ -1134,7 +1134,7 @@ export function ActivityVelocityBoard({
                           e.stopPropagation();
                           setEditingRow(row);
                         }}
-                        className="flex size-7 items-center justify-center rounded-lg text-[var(--op-muted)] transition-colors hover:bg-[var(--op-accent-soft,#EEF2EC)] hover:text-[var(--op-ink)]"
+                        className="flex size-7 items-center justify-center rounded-[2px] text-[var(--op-muted)] transition-colors hover:bg-[var(--op-accent-soft,#EEF2EC)] hover:text-[var(--op-ink)]"
                         title="Edit stock, prices, photo"
                       >
                         <Pencil className="size-3.5" />

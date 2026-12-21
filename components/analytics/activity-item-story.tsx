@@ -32,7 +32,8 @@ import { canEditStockLevels } from "@/lib/inventory-access";
 import { hasPermission, Permission } from "@/lib/permissions";
 import { setCatalogOnHandStock } from "@/lib/set-on-hand-stock";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { salesHair, salesHairDivide } from "@/components/sales/sales-surface";
+const salesHair = "border-[var(--op-rule)]";
+const salesHairDivide = "divide-[var(--op-rule-soft)]";
 
 function activityImageSrc(
   imageKey: string | null | undefined,
@@ -255,7 +256,7 @@ function EditDrawer({
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
       <DialogContent
         side="bottom"
-        className="!gap-0 !p-0 md:!inset-y-0 md:!bottom-auto md:!left-auto md:!right-0 md:!h-[100dvh] md:!max-h-[100dvh] md:!w-[min(100%,22rem)] md:!max-w-full md:!rounded-none md:!rounded-l-2xl md:!border-l md:!border-t-0 md:!pb-[env(safe-area-inset-bottom)] md:!shadow-[-24px_0_80px_-20px_rgba(0,0,0,0.12)] md:data-[state=open]:slide-in-from-right md:data-[state=closed]:slide-out-to-right"
+        className="!gap-0 !p-0 md:!inset-y-0 md:!bottom-auto md:!left-auto md:!right-0 md:!h-[100dvh] md:!max-h-[100dvh] md:!w-[min(100%,22rem)] md:!max-w-full md:!rounded-none md:!rounded-l-[2px] md:!border-l md:!border-t-0 md:!pb-[env(safe-area-inset-bottom)] md:!shadow-[-24px_0_80px_-20px_rgba(0,0,0,0.12)] md:data-[state=open]:slide-in-from-right md:data-[state=closed]:slide-out-to-right"
         overlayClassName="bg-black/25 backdrop-blur-[2px]"
         showCloseButton={false}
       >
@@ -464,7 +465,7 @@ export function ActivityItemStory({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search a product — e.g. Eggs…"
-          className="h-12 w-full rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] pl-9 pr-3 text-[16px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)] sm:h-10 sm:text-sm"
+          className="h-12 w-full rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] pl-9 pr-3 text-[16px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)] sm:h-10 sm:text-sm"
         />
         {query.trim().length >= 2 ? (
           <div
@@ -637,7 +638,7 @@ export function ActivityItemStory({
                 const h = Math.max(2, (qty / chartMax) * 100);
                 const day = new Date(`${point.day}T12:00:00`);
                 return (
-                  <div key={point.day} className="group relative flex min-w-0 flex-1 flex-col items-center justify-end" title={`${point.day}: ${formatQty(qty)}`}>
+                  <div key={point.day} className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${point.day}: ${formatQty(qty)}`}>
                     <span
                       className={cn(
                         "w-full max-w-[10px] rounded-t-sm transition-colors",

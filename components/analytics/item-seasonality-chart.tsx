@@ -36,7 +36,7 @@ export function ItemSeasonalityChart({
   return (
     <div className="space-y-1.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <p className="text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground">
+        <p className="text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">
           Units by month
         </p>
         <div className="flex gap-0.5" role="group" aria-label="Season window">
@@ -48,8 +48,8 @@ export function ItemSeasonalityChart({
               className={cn(
                 "h-5 rounded-none px-1.5 text-[9px] font-semibold",
                 view === item.key
-                  ? "bg-foreground text-background"
-                  : "text-muted-foreground hover:bg-muted",
+                  ? "bg-[var(--op-accent)] text-[#F4F2EC]"
+                  : "text-[var(--op-muted)] hover:bg-[var(--op-bg)]",
               )}
             >
               {item.label}
@@ -71,7 +71,7 @@ export function ItemSeasonalityChart({
           return (
             <div
               key={`${bucket.year}-${bucket.month}`}
-              className="group relative flex min-w-0 flex-1 flex-col items-center justify-end"
+              className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end"
               title={`${bucket.label} ${bucket.year}: ${qty}`}
             >
               <span
@@ -79,13 +79,13 @@ export function ItemSeasonalityChart({
                   "w-full max-w-[14px] rounded-none transition-colors",
                   qty > 0
                     ? bucket.peak
-                      ? "bg-foreground/80 group-hover:bg-foreground"
-                      : "bg-foreground/40 group-hover:bg-foreground/70"
-                    : "bg-muted",
+                      ? "bg-[var(--op-accent)] group-hover:bg-[var(--op-accent)]"
+                      : "bg-[var(--op-accent)]/40 group-hover:bg-[var(--op-accent)]/70"
+                    : "bg-[var(--op-rule)]",
                 )}
                 style={{ height: `${h}%` }}
               />
-              <span className="mt-1 text-[8px] text-muted-foreground">
+              <span className="mt-1 text-[8px] text-[var(--op-muted)]">
                 {bucket.label.split(" · ")[0]?.slice(0, 3)}
               </span>
             </div>
@@ -93,16 +93,16 @@ export function ItemSeasonalityChart({
         })}
       </div>
       {data.peakLabel ? (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-[var(--op-muted)]">
           Peak {data.peakLabel}
         </p>
       ) : (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[11px] text-[var(--op-muted)]">
           Not enough months yet to call a peak.
         </p>
       )}
       {data.companions.length > 0 ? (
-        <p className="text-[11px] leading-snug text-muted-foreground">
+        <p className="text-[11px] leading-snug text-[var(--op-muted)]">
           Also in the basket:{" "}
           {data.companions
             .slice(0, 4)

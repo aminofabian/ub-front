@@ -685,7 +685,7 @@ export default function AnalyticsActivityPage() {
                   <div className="flex items-center gap-2.5">
                     <span
                       className={cn(
-                        "grid size-9 shrink-0 place-items-center rounded-lg border text-[13px] font-black",
+                        "grid size-9 shrink-0 place-items-center rounded-[2px] border text-[13px] font-black",
                         medal,
                       )}
                     >
@@ -728,7 +728,7 @@ export default function AnalyticsActivityPage() {
                   onChange={(e) => setVelocitySearch(e.target.value)}
                   placeholder="Find a product or SKU"
                   aria-label="Search products"
-                  className="h-10 w-full rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] pl-9 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)]"
+                  className="h-10 w-full rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] pl-9 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)]"
                 />
               </div>
             ) : (
@@ -751,7 +751,7 @@ export default function AnalyticsActivityPage() {
                     onClick={() => setView(tab.id)}
                     aria-pressed={active}
                     className={cn(
-                      "h-8 rounded-md border px-2.5 text-[11px] font-bold transition-colors",
+                      "h-8 rounded-[2px] border px-2.5 text-[11px] font-bold transition-colors",
                       active
                         ? "border-[var(--op-accent)] bg-[var(--op-accent)] text-[#F4F2EC]"
                         : "border-[var(--op-rule)] bg-[var(--op-surface)] text-[var(--op-muted)] hover:border-[var(--op-muted)] hover:text-[var(--op-ink)]",
@@ -774,7 +774,7 @@ export default function AnalyticsActivityPage() {
                   onClick={() => setPreset(key)}
                   aria-pressed={preset === key}
                   className={cn(
-                    "h-8 shrink-0 rounded-md px-2 text-[10px] font-bold uppercase tracking-[0.08em] transition-colors",
+                    "h-8 shrink-0 rounded-[2px] px-2 text-[10px] font-bold uppercase tracking-[0.08em] transition-colors",
                     preset === key
                       ? "bg-[var(--op-bg)] text-[var(--op-accent)]"
                       : "text-[var(--op-muted)] hover:text-[var(--op-ink)]",
@@ -795,14 +795,14 @@ export default function AnalyticsActivityPage() {
                 type="date"
                 value={customFrom}
                 onChange={(e) => setCustomFrom(e.target.value)}
-                className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[13px] text-[var(--op-ink)] outline-none sm:flex-none"
+                className="h-9 min-w-0 flex-1 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[13px] text-[var(--op-ink)] outline-none sm:flex-none"
               />
               <span className="text-[11px] text-[var(--op-muted)]">to</span>
               <input
                 type="date"
                 value={customTo}
                 onChange={(e) => setCustomTo(e.target.value)}
-                className="h-9 min-w-0 flex-1 rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[13px] text-[var(--op-ink)] outline-none sm:flex-none"
+                className="h-9 min-w-0 flex-1 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[13px] text-[var(--op-ink)] outline-none sm:flex-none"
               />
             </div>
           ) : null}
@@ -853,7 +853,7 @@ export default function AnalyticsActivityPage() {
                       setSelectedItemId(null);
                       syncItemInUrl(null);
                     }}
-                    className="h-9 rounded-md border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[11px] font-bold text-[var(--op-muted)] sm:h-7 sm:px-2 sm:text-[10px]"
+                    className="h-9 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-2.5 text-[11px] font-bold text-[var(--op-muted)] sm:h-7 sm:px-2 sm:text-[10px]"
                   >
                     Clear item filter
                   </button>
@@ -865,7 +865,7 @@ export default function AnalyticsActivityPage() {
                       setStockTakeBranchId(branchId || (branches[0]?.id ?? ""));
                       setShowStockTakeDialog(true);
                     }}
-                    className="flex h-9 items-center gap-1.5 rounded-md border border-[var(--op-accent)] bg-[var(--op-accent)] px-2.5 text-[12px] font-bold text-[#F4F2EC] sm:h-7 sm:text-[11px]"
+                    className="flex h-9 items-center gap-1.5 rounded-[2px] border border-[var(--op-accent)] bg-[var(--op-accent)] px-2.5 text-[12px] font-bold text-[#F4F2EC] sm:h-7 sm:text-[11px]"
                   >
                     <ClipboardList className="size-3.5" />
                     Stock Take ({selectedItemIds.size})
@@ -882,7 +882,7 @@ export default function AnalyticsActivityPage() {
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                       setSaleSearch(e.target.value)
                     }
-                    className="h-10 w-full rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] pl-8 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)] sm:h-8 sm:w-auto sm:text-[12px]"
+                    className="h-10 w-full rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] pl-8 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)] sm:h-8 sm:w-auto sm:text-[12px]"
                   />
                 </div>
               </div>
@@ -898,7 +898,7 @@ export default function AnalyticsActivityPage() {
                     return (
                       <li
                         key={`${s.saleId}-${s.itemId}-${idx}`}
-                        className="rounded-lg border border-[var(--op-rule)] bg-[var(--op-surface)] p-3"
+                        className="rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] p-3"
                       >
                         <div className="flex items-start gap-2.5">
                           <label className="flex size-10 shrink-0 items-center justify-center">
@@ -1198,7 +1198,7 @@ export default function AnalyticsActivityPage() {
 
         {showStockTakeDialog ? (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4">
-            <div className="w-full max-w-sm rounded-t-2xl bg-background shadow-2xl sm:rounded-none">
+            <div className="w-full max-w-sm rounded-t-[2px] bg-background shadow-2xl sm:rounded-none">
               <div className="flex justify-center pt-2.5 sm:hidden" aria-hidden>
                 <span className="h-1 w-10 rounded-none bg-[var(--op-rule)]" />
               </div>
