@@ -11348,6 +11348,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/credits/tab-charges/{chargeTxnId}/mark-paid": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markChargePaid"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/credits/tab-charges/{chargeTxnId}/mark-pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["markChargePending"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/credits/tab-clearances": {
         parameters: {
             query?: never;
@@ -31515,6 +31547,16 @@ export interface components {
             claimId?: string;
             balanceOwed?: string;
         };
+        MarkChargePaidRequest: {
+            channel: string;
+            reference?: string;
+        };
+        ChargeSettlementResponse: {
+            chargeTxnId?: string;
+            paymentTxnId?: string;
+            balanceOwed?: string;
+            paid?: boolean;
+        };
         ReverseTabPaymentRequest: {
             customerId: string;
         };
@@ -38402,12 +38444,15 @@ export interface components {
             lines?: components["schemas"]["StatementLineDto"][];
         };
         StatementLineDto: {
+            id?: string;
             /** Format: date-time */
             at?: string;
             kind?: string;
             debit?: number;
             credit?: number;
             memo?: string;
+            settled?: boolean;
+            reversed?: boolean;
         };
         OutstandingTabRowResponse: {
             customerId?: string;
@@ -59624,6 +59669,54 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RecordTabPaymentResponse"];
+                };
+            };
+        };
+    };
+    markChargePaid: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chargeTxnId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkChargePaidRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ChargeSettlementResponse"];
+                };
+            };
+        };
+    };
+    markChargePending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chargeTxnId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ChargeSettlementResponse"];
                 };
             };
         };

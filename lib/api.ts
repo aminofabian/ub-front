@@ -15605,11 +15605,17 @@ export async function fetchCustomerById(
 }
 
 export type CreditStatementLineRecord = {
+  /** Ledger row id; a charge sends this to mark it paid or pending. */
+  id?: string;
   at: string;
   kind: string;
   debit: number | string;
   credit: number | string;
   memo: string;
+  /** Charged credits only: an unreversed payment is tied to this charge. */
+  settled?: boolean | null;
+  /** Payments only: a payment_reversal points at this payment. */
+  reversed?: boolean | null;
 };
 
 export type CreditStatementRecord = {
@@ -15630,6 +15636,46 @@ export async function fetchCustomerCreditStatement(
 ): Promise<CreditStatementRecord> {
   return request<CreditStatementRecord>(
     `/api/v1/customers/${encodeURIComponent(customerId)}/credit-statement`,
+  );
+}
+
+export type CreditChargeSettlementRecord = {
+  chargeTxnId: string;
+  paymentTxnId?: string | null;
+  balanceOwed: number | string;
+  paid: boolean;
+};
+
+/**
+ * Mark one charged credit paid: records a cash/M-Pesa payment for the charge and
+ * links it to that charge. Repeating it while paid does not record more money.
+ */
+export async function markCreditChargePaid(
+  chargeTxnId: string,
+  body: { channel: "cash" | "mpesa"; reference?: string | null },
+): Promise<CreditChargeSettlementRecord> {
+  return request<CreditChargeSettlementRecord>(
+    `/api/v1/credits/tab-charges/${encodeURIComponent(chargeTxnId)}/mark-paid`,
+    {
+      method: "POST",
+      body: {
+        channel: body.channel,
+        reference: body.reference?.trim() || null,
+      },
+    },
+  );
+}
+
+/**
+ * Put one charged credit back to pending: reverses the payment written by
+ * {@link markCreditChargePaid}. Repeating it while pending does nothing more.
+ */
+export async function markCreditChargePending(
+  chargeTxnId: string,
+): Promise<CreditChargeSettlementRecord> {
+  return request<CreditChargeSettlementRecord>(
+    `/api/v1/credits/tab-charges/${encodeURIComponent(chargeTxnId)}/mark-pending`,
+    { method: "POST", body: {} },
   );
 }
 

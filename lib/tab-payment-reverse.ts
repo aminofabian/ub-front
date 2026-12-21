@@ -2,6 +2,8 @@ export type TabPaymentStatementLine = {
   at: string;
   kind: string;
   credit: number | string;
+  /** Set by the statement: a payment_reversal points at this payment. */
+  reversed?: boolean | null;
 };
 
 export type LatestReversibleTabPayment = {
@@ -21,19 +23,24 @@ function toAmount(value: number | string): number {
 export function latestReversibleTabPayment(
   lines: TabPaymentStatementLine[],
 ): LatestReversibleTabPayment | null {
-  let latestIndex = -1;
-  for (let i = 0; i < lines.length; i++) {
-    if (lines[i]?.kind === "credit_payment") latestIndex = i;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (line?.kind !== "credit_payment") continue;
+    if (line.reversed === true) continue;
+    // Older payloads did not carry the flag: treat any later reversal as unknown.
+    if (
+      line.reversed !== false &&
+      lines
+        .slice(i + 1)
+        .some((later) => later.kind === "credit_payment_reversal")
+    ) {
+      continue;
+    }
+    const amount = toAmount(line.credit);
+    if (amount <= 0) return null;
+    return { at: line.at, amount };
   }
-  if (latestIndex < 0) return null;
-  const reversed = lines
-    .slice(latestIndex + 1)
-    .some((line) => line.kind === "credit_payment_reversal");
-  if (reversed) return null;
-  const line = lines[latestIndex]!;
-  const amount = toAmount(line.credit);
-  if (amount <= 0) return null;
-  return { at: line.at, amount };
+  return null;
 }
 
 export function paymentSlipMatchesLatest(

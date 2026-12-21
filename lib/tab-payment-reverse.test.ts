@@ -42,6 +42,24 @@ describe("latestReversibleTabPayment", () => {
       ]),
     ).toEqual({ at: "2026-12-21T12:00:00Z", amount: 3000 });
   });
+
+  it("still finds the latest payment when an older payment was reversed", () => {
+    expect(
+      latestReversibleTabPayment([
+        { at: "2026-12-21T11:00:00Z", kind: "credit_payment", credit: 150, reversed: true },
+        { at: "2026-12-21T12:00:00Z", kind: "credit_payment", credit: 200, reversed: false },
+        { at: "2026-12-21T12:05:00Z", kind: "credit_payment_reversal", credit: 150 },
+      ]),
+    ).toEqual({ at: "2026-12-21T12:00:00Z", amount: 200 });
+  });
+
+  it("uses the statement's reversed flag when there is no later reversal line", () => {
+    expect(
+      latestReversibleTabPayment([
+        { at: "2026-12-21T11:00:00Z", kind: "credit_payment", credit: 150, reversed: true },
+      ]),
+    ).toBeNull();
+  });
 });
 
 describe("paymentSlipMatchesLatest", () => {

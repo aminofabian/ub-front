@@ -24,6 +24,7 @@ import {
   CustomerPhoneFlag,
   customerPrimaryPhone,
 } from "@/components/credits/customer-phone-flag";
+import { ChargePaidDialog } from "@/components/credits/charge-paid-dialog";
 import { MarkPaidDialog } from "@/components/credits/mark-paid-dialog";
 import { RemindPaymentButtons } from "@/components/credits/remind-payment-buttons";
 import { TabPaymentActions } from "@/components/credits/tab-payment-actions";
@@ -48,6 +49,7 @@ import {
   fetchOutstandingTabs,
   fetchPaymentLedger,
   fetchSale,
+  markCreditChargePending,
   patchCustomer,
   type CreditsActivitySummaryRecord,
   type CreditStatementLineRecord,
@@ -1462,6 +1464,10 @@ function SelectedTabWorkspace({
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [purchases, setPurchases] = useState<TabPurchaseRowRecord[]>([]);
   const [suspendBusy, setSuspendBusy] = useState(false);
+  const [payCharge, setPayCharge] = useState<CreditStatementLineRecord | null>(
+    null,
+  );
+  const [pendingChargeId, setPendingChargeId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -1535,6 +1541,39 @@ function SelectedTabWorkspace({
     } finally {
       setSuspendBusy(false);
     }
+  };
+
+  const markChargePending = (line: CreditStatementLineRecord) => {
+    if (!line.id || pendingChargeId) return;
+    showConfirmModal({
+      id: `charge-pending-${line.id}`,
+      title: "Mark this charge pending?",
+      description: `This reverses the ${fmtKes(
+        toNum(line.debit),
+      )} payment recorded when you marked it paid. ${tab.name}'s tab goes back up by that amount.`,
+      confirmLabel: "Mark pending",
+      confirmVariant: "destructive",
+      onConfirm: () => {
+        setPendingChargeId(line.id!);
+        void markCreditChargePending(line.id!)
+          .then((result) => {
+            onPaymentFeedback(
+              "success",
+              `Charge marked pending. ${fmtKes(toNum(result.balanceOwed))} owed.`,
+            );
+            onPaymentChanged(tab.customerId);
+          })
+          .catch((e) => {
+            onPaymentFeedback(
+              "error",
+              e instanceof Error
+                ? e.message
+                : "Could not mark this charge pending.",
+            );
+          })
+          .finally(() => setPendingChargeId(null));
+      },
+    });
   };
 
   return (
@@ -1687,7 +1726,7 @@ function SelectedTabWorkspace({
               ? `This period: ${selectedCharges.length} sale${
                   selectedCharges.length === 1 ? "" : "s"
                 }, ${fmtKes(chargeTotal)}. Tap a row for the slip.`
-              : "Tap a payment to reverse or correct it."}
+              : "Tap a row for the slip. Mark a charge paid when its money lands."}
           </p>
         </div>
         <div className={styles.ledgerHead}>
@@ -1711,6 +1750,12 @@ function SelectedTabWorkspace({
                 line={line}
                 purchase={purchaseByLine.get(index) ?? null}
                 fmtKes={fmtKes}
+                canSettle={canReviewPaymentClaims}
+                settling={pendingChargeId === line.id}
+                onMarkPaid={() => {
+                  if (line.id) setPayCharge(line);
+                }}
+                onMarkPending={() => markChargePending(line)}
                 onOpen={() => {
                   const purchase = purchaseByLine.get(index);
                   if (purchase) {
@@ -1773,6 +1818,22 @@ function SelectedTabWorkspace({
           </ul>
         )}
       </div>
+      <ChargePaidDialog
+        open={payCharge != null}
+        onOpenChange={(open) => {
+          if (!open) setPayCharge(null);
+        }}
+        charge={payCharge}
+        customerName={tab.name}
+        onPaid={(result) => {
+          setPayCharge(null);
+          onPaymentChanged(tab.customerId);
+          onPaymentFeedback(
+            "success",
+            `Charge marked paid. ${fmtKes(toNum(result.balanceOwed))} still owed.`,
+          );
+        }}
+      />
     </div>
   );
 }
@@ -1782,16 +1843,27 @@ function CreditHistoryRow({
   purchase,
   fmtKes,
   onOpen,
+  canSettle,
+  settling,
+  onMarkPaid,
+  onMarkPending,
 }: {
   line: CreditStatementLineRecord;
   purchase: TabPurchaseRowRecord | null;
   fmtKes: (n: number) => string;
   onOpen: () => void;
+  canSettle: boolean;
+  settling: boolean;
+  onMarkPaid: () => void;
+  onMarkPending: () => void;
 }) {
   const debit = toNum(line.debit);
   const credit = toNum(line.credit);
   const paid = isPaymentLine(line.kind);
   const amount = paid || credit > 0 ? credit : debit;
+  const isCharge = line.kind === "credit_debt";
+  const settled = isCharge && line.settled === true;
+  const canToggle = isCharge && Boolean(line.id) && canSettle;
   const itemHint =
     purchase && purchase.lines.length > 0
       ? purchase.lines
@@ -1800,7 +1872,7 @@ function CreditHistoryRow({
           .join(", ") + (purchase.lines.length > 2 ? "…" : "")
       : null;
   return (
-    <li>
+    <li className={styles.ledgerItem}>
       <button type="button" className={styles.ledgerRow} onClick={onOpen}>
         <span className={styles.ledgerWhen}>
           {fmtDayTime(line.at, false)}
@@ -1820,6 +1892,38 @@ function CreditHistoryRow({
           {fmtKes(amount)}
         </span>
       </button>
+      {isCharge ? (
+        <div className={styles.chargeSide}>
+          <span
+            className={cn(
+              styles.chargePill,
+              settled ? styles.chargePillPaid : styles.chargePillPending,
+            )}
+          >
+            {settled ? "Paid" : "Pending"}
+          </span>
+          {canToggle ? (
+            <button
+              type="button"
+              className={styles.chargeAction}
+              disabled={settling}
+              title={
+                settled
+                  ? "Reverses the payment recorded for this charge and adds it back to the tab."
+                  : "Records a cash or M-Pesa payment for this charge."
+              }
+              aria-label={
+                settled
+                  ? `Mark the ${fmtKes(amount)} charge pending`
+                  : `Mark the ${fmtKes(amount)} charge paid`
+              }
+              onClick={settled ? onMarkPending : onMarkPaid}
+            >
+              {settling ? "…" : settled ? "Mark pending" : "Mark paid"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </li>
   );
 }
