@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { FileDown, List, RefreshCw } from "lucide-react";
+import { FileDown, RefreshCw } from "lucide-react";
 
 import { ActiveScopeSubtitle } from "@/components/active-scope-subtitle";
 import { AdjustSalePaymentDialog } from "@/components/sales/adjust-sale-payment-dialog";
@@ -13,14 +13,8 @@ import {
 } from "@/components/sales/sales-feed-filters";
 import {
   DASHBOARD_MAX_WIDE,
-  DashboardPageHero,
+  DashboardAccessDenied,
 } from "@/components/dashboard-page-ui";
-import {
-  salesMute,
-  salesPaper,
-  SalesStage,
-  salesToolBtnClass,
-} from "@/components/sales/sales-surface";
 import { useDashboard } from "@/components/dashboard-provider";
 import { useSyncBranchFilter } from "@/hooks/use-session-scope";
 import { cn } from "@/lib/utils";
@@ -59,6 +53,42 @@ import {
 import { TransactionsTheatre } from "@/app/(dashboard)/sales/transactions/_components/transactions-theatre";
 
 export type { SaleTransaction };
+
+const TX_SURFACE =
+  "min-w-0 overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)]";
+const TX_VIEW_LINK =
+  "inline-flex h-11 items-center whitespace-nowrap text-[12.5px] font-medium text-[var(--op-muted)] underline-offset-4 transition-colors hover:text-[var(--op-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-auto";
+const TX_TOOL_BTN =
+  "inline-flex h-11 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12.5px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10";
+const salesPaper = "gap-4 pb-10 lg:gap-5";
+
+function SalesStage({
+  title,
+  hint,
+  children,
+  bodyClassName,
+}: {
+  title: string;
+  hint?: string;
+  children: React.ReactNode;
+  bodyClassName?: string;
+}) {
+  return (
+    <section className={TX_SURFACE}>
+      <div className="border-b border-[var(--op-rule)] px-4 py-4 sm:px-5">
+        <h2 className="font-serif text-[1.7rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
+          {title}
+        </h2>
+        {hint ? (
+          <p className="mt-2 text-[12px] leading-snug text-[var(--op-muted)]">
+            {hint}
+          </p>
+        ) : null}
+      </div>
+      <div className={cn("min-h-0", bodyClassName)}>{children}</div>
+    </section>
+  );
+}
 
 function toNum(n: number | string | null | undefined): number {
   if (n == null) return 0;
@@ -394,73 +424,82 @@ export function TransactionsPage() {
 
   if (!allowed) {
     return (
-      <div className="mx-auto max-w-lg py-16 text-center">
-        <h1 className="text-lg font-semibold text-foreground">Transactions</h1>
-        <p className={cn("mt-2 text-sm", salesMute)}>
-          You do not have permission to view transactions.
-        </p>
-        <Link
-          href={APP_ROUTES.business}
-          className="mt-6 inline-block text-sm font-medium text-[#0f766e] hover:underline"
-        >
-          Back to business
-        </Link>
-      </div>
+      <DashboardAccessDenied
+        title="Transactions"
+        description="You need permission to view sales transactions."
+        backHref={APP_ROUTES.business}
+        backLabel="Business"
+      />
     );
   }
 
-  const statusLine = [
-    periodLabel || (datePreset === "custom" ? "Choose dates below" : null),
-    lastUpdated
-      ? `Updated ${lastUpdated.toLocaleTimeString("en-KE", {
-          hour: "2-digit",
-          minute: "2-digit",
-        })}`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
-
   return (
     <div className={cn(DASHBOARD_MAX_WIDE, salesPaper)}>
-      <DashboardPageHero
-        icon={List}
-        eyebrow="Sales"
-        title="Transactions"
-        description={
-          <>
-            {statusLine || "Receipts for the selected period."}{" "}
-            <ActiveScopeSubtitle
-              className={cn("inline text-[11px]", salesMute)}
-            />
-          </>
-        }
-      >
-        <Link href={APP_ROUTES.sales} className={salesToolBtnClass()}>
-          Activity
-        </Link>
-        <button
-          type="button"
-          className={salesToolBtnClass()}
-          onClick={() => void load({ silent: true })}
-          disabled={loading}
-        >
-          <RefreshCw
-            className={cn("size-3.5", refreshing && "animate-spin")}
-            aria-hidden
-          />
-          Refresh
-        </button>
-        <button
-          type="button"
-          className={salesToolBtnClass()}
-          onClick={downloadPdf}
-          disabled={loading || !dateRange || pdfLoading}
-        >
-          <FileDown className="size-3.5" aria-hidden />
-          {pdfLoading ? "PDF…" : "PDF"}
-        </button>
-      </DashboardPageHero>
+      <header className="flex flex-col gap-4 border-b border-[var(--op-rule)] pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-serif text-[2.25rem] font-semibold leading-[0.95] tracking-[-0.02em] text-[var(--op-ink)] sm:text-[2.5rem]">
+            Transactions
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] leading-relaxed text-[var(--op-muted)]">
+            <ActiveScopeSubtitle className="text-[13px]" />
+            {periodLabel || datePreset === "custom" ? (
+              <span className="tabular-nums">
+                {periodLabel || "Choose a start and end date."}
+              </span>
+            ) : null}
+            {lastUpdated ? (
+              <span className="tabular-nums">
+                Updated{" "}
+                {lastUpdated.toLocaleTimeString("en-KE", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })}
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto sm:justify-end">
+          <nav
+            aria-label="Other sales views"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1"
+          >
+            <Link href={APP_ROUTES.sales} className={TX_VIEW_LINK}>
+              Sales
+            </Link>
+            <Link href={APP_ROUTES.salesBestSellers} className={TX_VIEW_LINK}>
+              Best sellers
+            </Link>
+            <Link href={APP_ROUTES.salesByHour} className={TX_VIEW_LINK}>
+              By the hour
+            </Link>
+          </nav>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={TX_TOOL_BTN}
+              onClick={() => void load({ silent: true })}
+              disabled={loading}
+              aria-label="Refresh"
+            >
+              <RefreshCw
+                className={cn("size-3.5", refreshing && "animate-spin")}
+                aria-hidden
+              />
+              Refresh
+            </button>
+            <button
+              type="button"
+              className={TX_TOOL_BTN}
+              onClick={downloadPdf}
+              disabled={loading || !dateRange || pdfLoading}
+            >
+              <FileDown className="size-3.5" aria-hidden />
+              {pdfLoading ? "PDF…" : "PDF"}
+            </button>
+          </div>
+        </div>
+      </header>
 
       <SalesStage
         title="Receipt register"

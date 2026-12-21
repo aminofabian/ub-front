@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useMemo, useState, type ReactNode } from "react";
 import {
-  BadgeCheck,
   Ban,
   ChevronRight,
   FileDown,
@@ -24,14 +23,6 @@ import {
   type SalesDatePreset,
   type StatusFilter,
 } from "@/components/sales/sales-feed-filters";
-import {
-  salesHair,
-  salesHairDivide,
-  salesInk,
-  salesMute,
-  salesSurface,
-  salesToolBtnClass,
-} from "@/components/sales/sales-surface";
 import { Button } from "@/components/ui/button";
 import { useMediaLg } from "@/hooks/use-media-lg";
 import { APP_ROUTES } from "@/lib/config";
@@ -50,16 +41,17 @@ import {
 import type { SaleRecord } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
-const RUST = "text-[#9a2e16]";
-
-function LiveDot() {
-  return (
-    <span
-      className="inline-block size-1.5 shrink-0 bg-[var(--pos-primary,#0f766e)]"
-      aria-hidden
-    />
-  );
+const salesHair = "border-[var(--op-rule)]";
+const salesHairDivide = "divide-[var(--op-rule-soft)]";
+const salesInk = "text-[var(--op-ink)]";
+const salesMute = "text-[var(--op-muted)]";
+const salesSurface =
+  "min-w-0 overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)]";
+function salesToolBtnClass() {
+  return "inline-flex h-11 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12.5px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10";
 }
+
+const RUST = "text-[var(--op-highlight)]";
 
 function toNum(n: number | string | null | undefined): number {
   if (n == null) return 0;
@@ -168,8 +160,8 @@ function statusForTx(tx: SaleTransaction): {
     : voided
       ? cn(salesHair, "border bg-transparent", salesMute)
       : refunded
-        ? "border-[#9a2e16]/35 bg-transparent text-[#9a2e16]"
-        : "border-[color-mix(in_srgb,var(--pos-primary,#0f766e)_40%,transparent)] bg-transparent text-[var(--pos-primary,#0f766e)]";
+        ? "border-[var(--op-highlight)]/35 bg-transparent text-[var(--op-highlight)]"
+        : "border-[color-mix(in_srgb,var(--op-accent)_40%,transparent)] bg-transparent text-[var(--op-accent)]";
   return { label, className };
 }
 
@@ -266,259 +258,72 @@ function TransactionsContextBanner({
           minute: "2-digit",
         })
       : null;
+  const hasData = dateRange != null;
+  const valueClass =
+    "mt-2 break-words text-[clamp(1.25rem,5.6vw,1.9rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums text-[var(--op-ink)]";
+  const hintClass = "mt-1.5 text-[12px] leading-snug text-[var(--op-muted)]";
+  const labelClass =
+    "text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[var(--op-muted)]";
 
   return (
     <div
-      className={cn(
-        "flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b px-2.5 py-1.5 sm:px-3",
-        salesHair,
-      )}
+      aria-label={`Period summary${periodLabel ? ` for ${periodLabel}` : ""}${updated ? `, updated ${updated}` : ""}`}
+      className="grid grid-cols-2 gap-px bg-[var(--op-rule)] lg:grid-cols-4"
     >
-      <p
-        className={cn(
-          "flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]",
-          salesInk,
-        )}
-      >
-        <span className="inline-flex items-center gap-1.5 font-semibold">
-          <LiveDot />
-          {dateRange ? fmtKes(summary.revenue) : "Pick dates"}
-        </span>
-        {dateRange ? (
-          <>
-            <span className={salesMute}>
-              {summary.count.toLocaleString("en-KE")} receipts
-            </span>
-            <span className={salesMute}>
-              · {summary.units.toLocaleString("en-KE", { maximumFractionDigits: 1 })}{" "}
-              units
-            </span>
-            {summary.refundCount > 0 ? (
-              <span className={cn(salesMute, RUST)}>
-                · {summary.refundCount} refunds ({fmtKes(summary.refundTotal)})
-              </span>
-            ) : null}
-          </>
-        ) : null}
-        {periodLabel ? (
-          <span className={cn(salesMute, "hidden sm:inline")}>
-            · {periodLabel}
-          </span>
-        ) : null}
-        {updated ? (
-          <span className={cn(salesMute, "hidden md:inline")}>
-            · updated {updated}
-          </span>
-        ) : null}
-        {feedFiltered && filteredCount !== totalCount ? (
-          <span className={salesMute}>
-            · showing {filteredCount} of {totalCount}
-          </span>
-        ) : null}
-      </p>
-      {summary.completed > 0 ? (
-        <span className={cn(salesMute, "hidden lg:inline")}>
-          Avg ticket {fmtKes(summary.avgTicket)}
-        </span>
-      ) : null}
-    </div>
-  );
-}
-
-function TransactionsPulse({
-  summary,
-  periodLabel,
-  className,
-}: {
-  summary: Summary;
-  periodLabel: string;
-  className?: string;
-}) {
-  const card = cn(
-    "absolute z-[1] w-[min(17.5rem,calc(100%-1.5rem))] border bg-white p-3.5 shadow-[0_12px_32px_color-mix(in_srgb,var(--order-ink,#15231f)_9%,transparent)]",
-    salesHair,
-  );
-
-  return (
-    <div className={cn("relative h-full min-h-0 overflow-hidden", className)}>
-      <svg
-        className="pointer-events-none absolute inset-0 h-full w-full text-[color-mix(in_srgb,var(--order-ink,#15231f)_16%,transparent)]"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        <path
-          d="M18 38 C 36 24, 58 20, 76 30"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.35"
-          strokeDasharray="1.4 1.6"
-          vectorEffect="non-scaling-stroke"
-        />
-        <path
-          d="M22 52 C 44 62, 64 56, 78 68"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.35"
-          strokeDasharray="1.4 1.6"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-
-      <article className={cn(card, "left-[8%] top-[18%]")}>
-        <p className={cn("text-[10px] font-semibold uppercase tracking-[0.12em]", salesMute)}>
-          Revenue
+      <div className="min-w-0 bg-[var(--op-surface)] px-4 py-4 sm:px-5">
+        <p className={labelClass}>Taken</p>
+        <p className={valueClass}>{hasData ? fmtKes(summary.revenue) : "—"}</p>
+        <p className={hintClass}>
+          {hasData ? "Completed sales" : "Choose a date range"}
         </p>
-        <p
-          className={cn(
-            "mt-2 text-[2.05rem] font-semibold leading-none tracking-[-0.04em] tabular-nums",
-            salesInk,
-          )}
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {fmtKes(summary.revenue)}
-        </p>
-        <p className={cn(salesMute, "mt-2 text-[12px]")}>
-          {summary.completed > 0
-            ? `${fmtKes(summary.avgTicket)} average ticket`
-            : "Completed sales in period"}
-        </p>
-      </article>
-
-      <article className={cn(card, "right-[6%] top-[32%]")}>
-        <p className={cn("text-[10px] font-semibold uppercase tracking-[0.12em]", salesMute)}>
-          Receipts
-        </p>
-        <p
-          className="mt-2 text-[2.05rem] font-semibold leading-none tracking-[-0.04em] tabular-nums text-[var(--pos-primary,#0f766e)]"
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {summary.count.toLocaleString("en-KE")}
-        </p>
-        <p className={cn(salesMute, "mt-2 text-[12px]")}>
-          {summary.units.toLocaleString("en-KE", { maximumFractionDigits: 1 })}{" "}
-          units sold
-        </p>
-      </article>
-
-      <article className={cn(card, "left-[10%] bottom-[14%]")}>
-        <p className={cn("text-[10px] font-semibold uppercase tracking-[0.12em]", salesMute)}>
-          {summary.refundCount > 0 ? "Refunds" : "Period"}
-        </p>
-        <p
-          className={cn(
-            "mt-2 text-[1.65rem] font-semibold leading-none tracking-[-0.04em] tabular-nums",
-            summary.refundCount > 0 ? RUST : salesInk,
-          )}
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {summary.refundCount > 0
-            ? fmtKes(summary.refundTotal)
-            : periodLabel.split("–")[0]?.trim() || "—"}
-        </p>
-        <p className={cn(salesMute, "mt-2 text-[12px]")}>
-          {summary.refundCount > 0
-            ? `${summary.refundCount} refunded`
-            : "Select a receipt on the left"}
-        </p>
-      </article>
-    </div>
-  );
-}
-
-function TransactionsFocus({
-  tx,
-  nowMs,
-  showRelativeTime,
-  className,
-}: {
-  tx: SaleTransaction;
-  nowMs: number;
-  showRelativeTime: boolean;
-  className?: string;
-}) {
-  const refunded = isRefunded(tx.status);
-  const { label, className: statusClass } = statusForTx(tx);
-  const payment = formatSalePaymentDisplay(tx.paymentMethod, tx.paymentMethods);
-  const meta = saleMetaParts(tx);
-
-  return (
-    <div
-      className={cn(
-        "relative flex h-full min-h-0 flex-col items-center justify-center overflow-hidden px-6",
-        className,
-      )}
-    >
-      <svg
-        className="pointer-events-none absolute inset-0 h-full w-full text-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)]"
-        viewBox="0 0 100 100"
-        preserveAspectRatio="none"
-        aria-hidden
-      >
-        <circle
-          cx="50"
-          cy="46"
-          r="26"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="0.3"
-          strokeDasharray="1.2 1.8"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
-      <div className="relative z-[1] flex max-w-md flex-col items-center text-center">
-        <span
-          className={cn(
-            "grid size-14 place-items-center rounded-2xl border bg-white font-mono text-sm font-bold tracking-wide shadow-[0_10px_28px_color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]",
-            salesHair,
-            salesInk,
-          )}
-          aria-hidden
-        >
-          #{txDisplayNo(tx)}
-        </span>
-        <h3
-          className={cn(
-            "mt-4 text-[1.45rem] font-semibold leading-none tracking-[-0.03em]",
-            salesInk,
-          )}
-          style={{ fontFamily: "var(--font-heading)" }}
-        >
-          {fmtKes(Math.abs(tx.total))}
-        </h3>
-        <p className={cn("mt-2 max-w-full truncate text-sm", salesMute)}>
-          {itemPreview(tx)}
-        </p>
-        <p className={cn("mt-1 text-[11px]", salesMute)}>
-          {formatSoldTime(tx.soldAt, nowMs, { relative: showRelativeTime })}
-          {payment ? ` · ${payment}` : ""}
-        </p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-1.5">
-          <span
-            className={cn(
-              "inline-flex items-center gap-1 rounded-none border px-1.5 py-0.5 text-[10px] font-semibold tracking-[-0.02em]",
-              statusClass,
-            )}
-          >
-            {tx.mpesaVerified && !refunded ? (
-              <BadgeCheck className="size-3 shrink-0" aria-hidden />
-            ) : null}
-            {label}
-          </span>
-          {meta.slice(0, 2).map((part) => (
-            <span
-              key={part}
-              className={cn(
-                "inline-flex max-w-[10rem] truncate rounded-lg border bg-white px-1.5 py-0.5 text-[10px] font-semibold tracking-[-0.02em]",
-                salesHair,
-                salesInk,
-              )}
-            >
-              {part}
-            </span>
-          ))}
-        </div>
       </div>
+      <div className="min-w-0 bg-[var(--op-surface)] px-4 py-4 sm:px-5">
+        <p className={labelClass}>Receipts</p>
+        <p className={valueClass}>
+          {hasData ? summary.count.toLocaleString("en-KE") : "—"}
+        </p>
+        <p
+          className={cn(
+            hintClass,
+            hasData && summary.refundCount > 0 && "text-[var(--op-highlight)]",
+          )}
+        >
+          {hasData
+            ? summary.refundCount > 0
+              ? `${summary.refundCount} refund${summary.refundCount === 1 ? "" : "s"} · ${fmtKes(summary.refundTotal)}`
+              : `${summary.completed.toLocaleString("en-KE")} completed`
+            : "—"}
+        </p>
+      </div>
+      <div className="min-w-0 bg-[var(--op-surface)] px-4 py-4 sm:px-5">
+        <p className={labelClass}>Units sold</p>
+        <p className={valueClass}>
+          {hasData
+            ? summary.units.toLocaleString("en-KE", {
+                maximumFractionDigits: 1,
+              })
+            : "—"}
+        </p>
+        <p className={hintClass}>
+          {hasData ? "Across completed sales" : "—"}
+        </p>
+      </div>
+      <div className="min-w-0 bg-[var(--op-surface)] px-4 py-4 sm:px-5">
+        <p className={labelClass}>Average ticket</p>
+        <p className={valueClass}>
+          {hasData && summary.completed > 0
+            ? fmtKes(summary.avgTicket)
+            : "—"}
+        </p>
+        <p className={hintClass}>
+          {hasData ? "Per completed receipt" : "—"}
+        </p>
+      </div>
+      {feedFiltered && filteredCount !== totalCount ? (
+        <p className="col-span-2 bg-[var(--op-surface)] px-4 py-2 text-[12px] text-[var(--op-muted)] lg:col-span-4">
+          Showing {filteredCount} of {totalCount} receipts after filters.
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -550,7 +355,7 @@ function TransactionDetailPanel({
     )?.trim() || "—";
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-white">
+    <div className="flex h-full min-h-0 flex-col overflow-hidden bg-[var(--op-surface)]">
       <div className={cn("shrink-0 border-b px-3 py-2.5 sm:px-4", salesHair)}>
         <p className={cn("text-[10px] font-semibold uppercase tracking-[0.12em]", salesMute)}>
           Line items
@@ -568,7 +373,7 @@ function TransactionDetailPanel({
           <p className="mt-1 text-[11px]">
             <Link
               href={APP_ROUTES.customer(tx.customerId)}
-              className="font-medium text-[var(--pos-primary,#0f766e)] hover:underline"
+              className="font-medium text-[var(--op-accent)] hover:underline"
             >
               {person}
             </Link>
@@ -615,7 +420,7 @@ function TransactionDetailPanel({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 gap-1 rounded-none px-2 text-[11px] text-muted-foreground hover:text-foreground"
+                className="h-7 gap-1 rounded-none px-2 text-[11px] text-[var(--op-muted)] hover:text-[var(--op-ink)]"
                 onClick={onAdjustPayment}
               >
                 <Pencil className="size-3" aria-hidden />
@@ -627,7 +432,7 @@ function TransactionDetailPanel({
                 type="button"
                 variant="ghost"
                 size="sm"
-                className="h-7 gap-1 rounded-none px-2 text-[11px] text-[#9a2e16] hover:bg-[color-mix(in_srgb,#9a2e16_6%,white)] hover:text-[#7a2412]"
+                className="h-7 gap-1 rounded-none px-2 text-[11px] text-[var(--op-highlight)] hover:bg-[color-mix(in_srgb,var(--op-highlight)_6%,white)] hover:text-[var(--op-highlight)]"
                 onClick={onVoid}
               >
                 <Ban className="size-3" aria-hidden />
@@ -636,11 +441,11 @@ function TransactionDetailPanel({
             ) : null}
           </div>
         ) : (
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[11px] text-[var(--op-muted)]">
             Online order — manage in{" "}
             <Link
               href={APP_ROUTES.storefrontWebOrders}
-              className="font-medium text-[var(--pos-primary,#0f766e)] hover:underline"
+              className="font-medium text-[var(--op-accent)] hover:underline"
             >
               Web orders
             </Link>
@@ -662,8 +467,8 @@ function ListSkeletonInner() {
             salesHair,
           )}
         >
-          <div className="h-3 w-24 animate-pulse bg-[color-mix(in_srgb,var(--order-ink,#15231f)_8%,transparent)]" />
-          <div className="h-3 w-40 animate-pulse bg-[color-mix(in_srgb,var(--order-ink,#15231f)_6%,transparent)]" />
+          <div className="h-3 w-24 animate-pulse bg-[color-mix(in_srgb,var(--op-ink)_8%,transparent)]" />
+          <div className="h-3 w-40 animate-pulse bg-[color-mix(in_srgb,var(--op-ink)_6%,transparent)]" />
         </div>
       ))}
     </div>
@@ -738,14 +543,14 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
       <div
         className={cn(
           "flex min-h-0 flex-col",
-          fill ? "h-full bg-transparent" : "bg-white",
+          fill ? "h-full bg-transparent" : "bg-[var(--op-surface)]",
         )}
       >
         <div
           className={cn(
             "shrink-0 space-y-2 border-b px-2.5 py-2 sm:px-3",
             salesHair,
-            fill ? "bg-transparent" : "sticky top-0 z-[1] bg-white",
+            fill ? "bg-transparent" : "sticky top-0 z-[1] bg-[var(--op-surface)]",
           )}
         >
           <label className="relative block min-w-0">
@@ -759,7 +564,7 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
             <input
               className={cn(
                 dashboardInputClass(),
-                "h-9 pl-7 text-[13px] lg:h-8 lg:text-[12px]",
+                "pl-7 text-[13px] sm:h-9 lg:h-8 lg:text-[12px]",
               )}
               value={search}
               onChange={(e) => onSearchChange(e.target.value)}
@@ -772,7 +577,7 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
             onChange={(e) => onBranchChange(e.target.value)}
             className={cn(
               dashboardInputClass(),
-              "h-9 w-full text-[13px] lg:h-8 lg:text-[12px]",
+              "w-full text-[13px] sm:h-9 lg:h-8 lg:text-[12px]",
             )}
             aria-label="Branch"
             disabled={branchLocked}
@@ -786,22 +591,24 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
                 </option>
               ))}
           </select>
-          <SalesFeedFilters
-            datePreset={datePreset}
-            onDatePresetChange={onDatePresetChange}
-            customFrom={customFrom}
-            customTo={customTo}
-            onCustomFromChange={onCustomFromChange}
-            onCustomToChange={onCustomToChange}
-            statusFilter={statusFilter}
-            onStatusFilterChange={onStatusFilterChange}
-            paymentFilter={paymentFilter}
-            onPaymentFilterChange={onPaymentFilterChange}
-            channelFilter={channelFilter}
-            onChannelFilterChange={onChannelFilterChange}
-            showChannelFilter={showChannelFilter}
-            compact
-          />
+          <div className="max-sm:[&_button]:min-h-11">
+            <SalesFeedFilters
+              datePreset={datePreset}
+              onDatePresetChange={onDatePresetChange}
+              customFrom={customFrom}
+              customTo={customTo}
+              onCustomFromChange={onCustomFromChange}
+              onCustomToChange={onCustomToChange}
+              statusFilter={statusFilter}
+              onStatusFilterChange={onStatusFilterChange}
+              paymentFilter={paymentFilter}
+              onPaymentFilterChange={onPaymentFilterChange}
+              channelFilter={channelFilter}
+              onChannelFilterChange={onChannelFilterChange}
+              showChannelFilter={showChannelFilter}
+              compact
+            />
+          </div>
           {feedFiltered && filteredCount !== totalCount ? (
             <p className={cn("text-[11px]", salesMute)}>
               {filteredCount} of {totalCount} match filters
@@ -856,23 +663,23 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
                       className={cn(
                         "flex w-full items-start gap-2 px-2.5 py-2.5 text-left transition-colors sm:px-3",
                         selected
-                          ? "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,white)]"
-                          : "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2.5%,white)]",
+                          ? "bg-[color-mix(in_srgb,var(--op-accent)_8%,white)]"
+                          : "hover:bg-[color-mix(in_srgb,var(--op-ink)_2.5%,white)]",
                         refunded &&
                           !selected &&
-                          "bg-[color-mix(in_srgb,#9a2e16_3%,white)]",
+                          "bg-[color-mix(in_srgb,var(--op-highlight)_3%,white)]",
                       )}
                     >
                       <ChevronRight
                         className={cn(
-                          "mt-0.5 size-3.5 shrink-0 text-muted-foreground transition-transform",
-                          selected && "rotate-90 text-[var(--pos-primary,#0f766e)]",
+                          "mt-0.5 size-3.5 shrink-0 text-[var(--op-muted)] transition-transform",
+                          selected && "rotate-90 text-[var(--op-accent)]",
                         )}
                         aria-hidden
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1">
-                          <span className="font-mono text-[10px] font-semibold tracking-wide text-foreground/75">
+                          <span className="font-mono text-[10px] font-semibold tracking-wide text-[var(--op-ink)]">
                             #{txDisplayNo(tx)}
                           </span>
                           <span
@@ -884,10 +691,10 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
                             {label}
                           </span>
                         </div>
-                        <p className="mt-0.5 truncate font-medium text-foreground/90">
+                        <p className="mt-0.5 truncate font-medium text-[var(--op-ink)]">
                           {itemPreview(tx)}
                         </p>
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-[10px] text-[var(--op-muted)]">
                           {formatSoldTime(tx.soldAt, nowMs, {
                             relative: showRelativeTime,
                           })}
@@ -896,7 +703,7 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
                       <span
                         className={cn(
                           "shrink-0 text-right text-[13px] font-semibold tabular-nums tracking-[-0.03em]",
-                          refunded ? RUST : "text-foreground",
+                          refunded ? RUST : "text-[var(--op-ink)]",
                         )}
                         style={{ fontFamily: "var(--font-heading)" }}
                       >
@@ -914,21 +721,6 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
     );
   };
 
-  const room = selectedTx ? (
-    <TransactionsFocus
-      tx={selectedTx}
-      nowMs={nowMs}
-      showRelativeTime={showRelativeTime}
-      className="h-full min-h-0"
-    />
-  ) : (
-    <TransactionsPulse
-      summary={summary}
-      periodLabel={periodLabel}
-      className="h-full min-h-0"
-    />
-  );
-
   const inspect = selectedTx ? (
     <TransactionDetailPanel
       tx={selectedTx}
@@ -938,10 +730,10 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
       onVoid={() => onVoid(selectedTx)}
     />
   ) : (
-    <div className="flex h-full flex-col justify-between bg-white px-4 py-6">
+    <div className="flex h-full flex-col justify-between bg-[var(--op-surface)] px-4 py-6">
       <div>
         <p className={cn("text-[10px] font-semibold uppercase tracking-[0.14em]", salesMute)}>
-          Dossier
+          Receipt details
         </p>
         <h3
           className={cn(
@@ -953,8 +745,8 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
           Pick a receipt
         </h3>
         <p className={cn(salesMute, "mt-3 max-w-[16rem] text-[12px] leading-snug")}>
-          The map in the middle is this period. The list on the left names each
-          sale — open one for line items, payment, and receipt actions.
+          Pick a receipt from the register to see its line items, payment
+          details, and receipt actions.
         </p>
       </div>
       <div className="space-y-2">
@@ -978,7 +770,7 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
                   <button
                     type="button"
                     onClick={() => onSelect(tx)}
-                    className="text-left text-[12px] font-semibold text-[#9a2e16] underline-offset-2 hover:underline"
+                    className="text-left text-[12px] font-semibold text-[var(--op-highlight)] underline-offset-2 hover:underline"
                   >
                     #{txDisplayNo(tx)} · {fmtKes(Math.abs(tx.total))}
                   </button>
@@ -1012,30 +804,21 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
       <div
         className={cn(
           "hidden h-[min(80dvh,52rem)] overflow-hidden lg:grid",
-          "lg:grid-cols-[minmax(15.5rem,17.5rem)_minmax(0,1fr)_minmax(20rem,23.5rem)]",
+          "lg:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)]",
         )}
       >
         <div
           className={cn(
-            "flex h-full min-h-0 flex-col border-r bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2%,white)]",
+            "flex h-full min-h-0 flex-col border-r bg-[color-mix(in_srgb,var(--op-ink)_2%,white)]",
             salesHair,
           )}
         >
           {roster({ fill: true, denser: true })}
         </div>
-        <div className="relative flex h-full min-h-0 flex-col overflow-hidden">
-          <p
-            className="pointer-events-none absolute bottom-3 left-4 z-[1] text-[10px] font-semibold uppercase tracking-[0.16em] text-[color-mix(in_srgb,var(--order-ink,#15231f)_38%,transparent)]"
-            aria-hidden
-          >
-            Sales activity
-          </p>
-          {room}
-        </div>
         <div
           ref={setDockRoot}
           className={cn(
-            "relative flex h-full min-h-0 flex-col overflow-hidden border-l bg-white",
+            "relative flex h-full min-h-0 flex-col overflow-hidden border-l bg-[var(--op-surface)]",
             salesHair,
           )}
         >
@@ -1078,7 +861,7 @@ export function TransactionsTheatre(props: TransactionsTheatreProps) {
         {selectedTx ? (
           <div
             className={cn(
-              "flex min-h-0 flex-col overflow-hidden bg-white",
+              "flex min-h-0 flex-col overflow-hidden bg-[var(--op-surface)]",
               isLg
                 ? "h-full"
                 : "h-[min(82dvh,42rem)] sm:h-auto sm:min-h-0 sm:flex-1",
