@@ -2,16 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
-  Filter,
   GitMerge,
   Mail,
   MessageCircle,
   MessageSquare,
-  Phone,
   Plus,
   RefreshCw,
-  Users,
 } from "lucide-react";
 
 import {
@@ -19,8 +17,6 @@ import {
   DashboardAccessDenied,
   DashboardFeedback,
   DashboardLoading,
-  DashboardPageHero,
-  DashboardQuickLinks,
 } from "@/components/dashboard-page-ui";
 import { CustomerBulkSmsDrawer } from "@/components/credits/customer-bulk-sms-drawer";
 import { CustomerContactColumn } from "@/components/credits/customer-contact-column";
@@ -35,15 +31,7 @@ import {
   DirectoryBackButton,
   DirectoryMobileTabs,
 } from "@/components/credits/directory-workspace-ui";
-import {
-  salesPaper,
-  salesSurface,
-  salesHairDivide,
-  SalesStage,
-  salesToolBtnClass,
-} from "@/components/sales/sales-surface";
 import { LoyaltyCardPreview } from "@/components/credits/loyalty-card-preview";
-import { Button } from "@/components/ui/button";
 import { useDashboard } from "@/components/dashboard-provider";
 import { fetchCustomers, type CustomerRecord } from "@/lib/api";
 import type { LoyaltyCardCustomerInput } from "@/lib/loyalty-card";
@@ -73,6 +61,93 @@ const DATE_FILTER_OPTIONS: { id: CustomerDatePreset; label: string }[] = [
   { id: "thisMonth", label: "This month" },
   { id: "all", label: "All time" },
 ];
+
+const customerViewLink =
+  "inline-flex h-11 items-center whitespace-nowrap text-[12.5px] font-medium text-[var(--op-muted)] underline-offset-4 transition-colors hover:text-[var(--op-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-auto";
+const customerPrimaryBtn =
+  "inline-flex h-11 items-center justify-center gap-1.5 rounded-[2px] bg-[var(--op-accent)] px-3.5 text-[12.5px] font-semibold text-[#F4F2EC] transition-colors hover:bg-[var(--op-accent-deep)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10";
+const salesPaper = "gap-4 pb-10 lg:gap-5";
+const salesSurface =
+  "min-w-0 overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)]";
+const salesHairDivide = "divide-[var(--op-rule)]";
+
+function salesToolBtnClass() {
+  return "inline-flex h-11 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12.5px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10";
+}
+
+function CustomerStage({
+  title,
+  hint,
+  action,
+  children,
+  className,
+  bodyClassName,
+}: {
+  title: string;
+  hint?: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+  className?: string;
+  bodyClassName?: string;
+}) {
+  return (
+    <section className={cn("flex min-h-0 min-w-0 flex-col", className)}>
+      <div className="flex shrink-0 items-end justify-between gap-3 border-b border-[var(--op-rule)] px-4 py-3.5 sm:py-4">
+        <div className="min-w-0">
+          <h2 className="font-serif text-[1.35rem] font-semibold leading-none tracking-[-0.02em] text-[var(--op-ink)]">
+            {title}
+          </h2>
+          {hint ? (
+            <p className="mt-1.5 truncate text-[11px] leading-snug text-[var(--op-muted)]">
+              {hint}
+            </p>
+          ) : null}
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
+      </div>
+      <div className={bodyClassName}>{children}</div>
+    </section>
+  );
+}
+
+function CustomerStat({
+  label,
+  value,
+  hint,
+  highlight,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  highlight?: boolean;
+}) {
+  return (
+    <div className="min-w-0 bg-[var(--op-surface)] px-4 py-4 sm:px-5">
+      <p className="text-[10px] font-semibold uppercase leading-snug tracking-[0.12em] text-[var(--op-muted)]">
+        {label}
+      </p>
+      <p
+        className={cn(
+          "mt-2 break-words text-[clamp(1.25rem,5.6vw,1.9rem)] font-semibold leading-none tracking-[-0.03em] tabular-nums",
+          highlight ? "text-[var(--op-highlight)]" : "text-[var(--op-ink)]",
+        )}
+      >
+        {value}
+      </p>
+      <p className="mt-1.5 text-[12px] leading-snug text-[var(--op-muted)]">
+        {hint}
+      </p>
+    </div>
+  );
+}
+
+function fmtCustomerCurrency(value: number | string, currency: string) {
+  return new Intl.NumberFormat("en-KE", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 0,
+  }).format(Number(value) || 0);
+}
 
 type Props = {
   initialCustomerId?: string | null;
@@ -169,7 +244,7 @@ export function CustomersWorkspace({ initialCustomerId = null }: Props) {
       setListLoading(false);
       setRefreshing(false);
     }
-  }, [activePhoneQuery, dateRange]);
+  }, [activePhoneQuery, dateRange, setMessage, setSelectedIds]);
 
   useEffect(() => {
     if (loading || !canViewCustomers) return;
@@ -194,6 +269,23 @@ export function CustomersWorkspace({ initialCustomerId = null }: Props) {
       Math.max(...visibleRows.map((r) => Number(r.credit.balanceOwed ?? 0)), 1),
     [visibleRows],
   );
+
+  const directoryTotals = useMemo(() => {
+    let owed = 0;
+    let owing = 0;
+    let wallet = 0;
+    let points = 0;
+    for (const row of visibleRows) {
+      const balance = Number(row.credit.balanceOwed ?? 0);
+      if (balance > 0) {
+        owed += balance;
+        owing += 1;
+      }
+      wallet += Number(row.credit.walletBalance ?? 0);
+      points += Number(row.credit.loyaltyPoints ?? 0);
+    }
+    return { owed, owing, wallet, points };
+  }, [visibleRows]);
 
   useEffect(() => {
     if (initialCustomerId) {
@@ -314,121 +406,152 @@ export function CustomersWorkspace({ initialCustomerId = null }: Props) {
         <DashboardFeedback kind={message.kind} text={message.text} />
       ) : null}
 
-      <DashboardPageHero
-        icon={Users}
-        title="Customers"
-        description={
-          <>
-            {visibleRows.length.toLocaleString("en-KE")} in view
-            {periodLabel ? ` · ${periodLabel}` : ""}
-            {focusedCustomer ? ` · ${focusedCustomer.name}` : ""}
-          </>
-        }
+      <header className="flex flex-col gap-4 border-b border-[var(--op-rule)] pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="min-w-0">
+          <h1 className="font-serif text-[2.25rem] font-semibold leading-[0.95] tracking-[-0.02em] text-[var(--op-ink)] sm:text-[2.5rem]">
+            Customers
+          </h1>
+          <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] leading-relaxed text-[var(--op-muted)]">
+            <span className="tabular-nums">
+              {visibleRows.length.toLocaleString("en-KE")} in view
+            </span>
+            {periodLabel ? <span>{periodLabel}</span> : null}
+            {focusedCustomer ? (
+              <span className="truncate">{focusedCustomer.name}</span>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto sm:justify-end">
+          <nav
+            aria-label="Customer directories"
+            className="flex flex-wrap items-center gap-x-4 gap-y-1"
+          >
+            {canViewAnalytics ? (
+              <Link href={APP_ROUTES.analyticsCustomers} className={customerViewLink}>
+                Shoppers
+              </Link>
+            ) : null}
+            <Link href={APP_ROUTES.customerSegments} className={customerViewLink}>
+              Segments
+            </Link>
+            <Link href={APP_ROUTES.customerPhones} className={customerViewLink}>
+              Phones
+            </Link>
+            {canReviewPaymentClaims ? (
+              <Link
+                href={APP_ROUTES.creditsPaymentClaims}
+                className={customerViewLink}
+              >
+                Claims
+              </Link>
+            ) : null}
+          </nav>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className={salesToolBtnClass()}
+              onClick={() => setRefreshKey((k) => k + 1)}
+              disabled={refreshing}
+              aria-label="Refresh customers"
+            >
+              <RefreshCw
+                className={cn("size-3.5", refreshing && "animate-spin")}
+                aria-hidden
+              />
+              Refresh
+            </button>
+            <button
+              type="button"
+              className={salesToolBtnClass()}
+              onClick={() => setMessagingOpen(true)}
+            >
+              <MessageCircle className="size-3.5" aria-hidden />
+              Messages
+            </button>
+            {canManageCustomers ? (
+              <button
+                type="button"
+                className={customerPrimaryBtn}
+                onClick={() => setCreateOpen(true)}
+              >
+                <Plus className="size-3.5" aria-hidden />
+                New customer
+              </button>
+            ) : null}
+            {canManageCustomers && selectedIds.size > 0 ? (
+              <button
+                type="button"
+                className={salesToolBtnClass()}
+                onClick={() => setSmsOpen(true)}
+                aria-label={`Send SMS to ${selectedIds.size} selected customers`}
+              >
+                <MessageSquare className="size-3.5" aria-hidden />
+                SMS ({selectedIds.size})
+              </button>
+            ) : null}
+            {canManageCustomers && selectedIds.size >= 2 ? (
+              <button
+                type="button"
+                className={salesToolBtnClass()}
+                onClick={() => setMergeOpen(true)}
+              >
+                <GitMerge className="size-3.5" aria-hidden />
+                Fuse
+              </button>
+            ) : null}
+            {canManageCustomers && selectedIds.size > 0 ? (
+              <button
+                type="button"
+                className={salesToolBtnClass()}
+                onClick={() => {
+                  const ids = Array.from(selectedIds).slice(0, 500);
+                  router.push(
+                    `${APP_ROUTES.customerEmailCampaignNew}?customerIds=${ids.map(encodeURIComponent).join(",")}`,
+                  );
+                }}
+              >
+                <Mail className="size-3.5" aria-hidden />
+                Email
+              </button>
+            ) : null}
+          </div>
+        </div>
+      </header>
+
+      {isLg || mobilePane === "list" ? (
+      <section
+        aria-label="Directory summary"
+        className="grid grid-cols-2 gap-px overflow-hidden rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-rule)] lg:grid-cols-4"
       >
-        <DashboardQuickLinks
-          compact
-          links={[
-            ...(canViewAnalytics
-              ? [
-                  {
-                    href: APP_ROUTES.analyticsCustomers,
-                    label: "Shoppers",
-                    desc: "Shoppers",
-                    icon: Users,
-                  },
-                ]
-              : []),
-            {
-              href: APP_ROUTES.customerSegments,
-              label: "Segments",
-              desc: "Segments",
-              icon: Filter,
-            },
-            {
-              href: APP_ROUTES.customerPhones,
-              label: "Phones",
-              desc: "Phones",
-              icon: Phone,
-            },
-            ...(canReviewPaymentClaims
-              ? [
-                  {
-                    href: APP_ROUTES.creditsPaymentClaims,
-                    label: "Claims",
-                    desc: "Claims",
-                    icon: Mail,
-                  },
-                ]
-              : []),
-          ]}
+        <CustomerStat
+          label="Customers"
+          value={visibleRows.length.toLocaleString("en-KE")}
+          hint="In the current view"
         />
-        <button
-          type="button"
-          className={salesToolBtnClass()}
-          onClick={() => setRefreshKey((k) => k + 1)}
-          disabled={refreshing}
-          aria-label="Refresh"
-        >
-          <RefreshCw
-            className={cn("size-3.5", refreshing && "animate-spin")}
-            aria-hidden
-          />
-        </button>
-        {canManageCustomers ? (
-          <Button
-            type="button"
-            size="sm"
-            className="h-8 gap-1 rounded-xl bg-[var(--pos-primary,#0f766e)] text-xs text-white shadow-none hover:bg-[#0d6b63]"
-            onClick={() => setCreateOpen(true)}
-          >
-            <Plus className="size-3.5" />
-            New
-          </Button>
-        ) : null}
-        <button
-          type="button"
-          className={cn(salesToolBtnClass(), "size-8 justify-center px-0")}
-          onClick={() => setMessagingOpen(true)}
-          aria-label="Messaging"
-        >
-          <MessageCircle className="size-3.5" />
-        </button>
-        {canManageCustomers && selectedIds.size > 0 ? (
-          <button
-            type="button"
-            className={salesToolBtnClass()}
-            onClick={() => setSmsOpen(true)}
-          >
-            <MessageSquare className="size-3.5" />
-            {selectedIds.size}
-          </button>
-        ) : null}
-        {canManageCustomers && selectedIds.size >= 2 ? (
-          <button
-            type="button"
-            className={salesToolBtnClass()}
-            onClick={() => setMergeOpen(true)}
-          >
-            <GitMerge className="size-3.5" />
-            Fuse
-          </button>
-        ) : null}
-        {canManageCustomers && selectedIds.size > 0 ? (
-          <button
-            type="button"
-            className={salesToolBtnClass()}
-            onClick={() => {
-              const ids = Array.from(selectedIds).slice(0, 500);
-              router.push(
-                `${APP_ROUTES.customerEmailCampaignNew}?customerIds=${ids.map(encodeURIComponent).join(",")}`,
-              );
-            }}
-          >
-            <Mail className="size-3.5" />
-            Email
-          </button>
-        ) : null}
-      </DashboardPageHero>
+        <CustomerStat
+          label="Tab balance"
+          value={fmtCustomerCurrency(directoryTotals.owed, currency)}
+          hint={
+            directoryTotals.owing > 0
+              ? `${directoryTotals.owing} customer${directoryTotals.owing === 1 ? "" : "s"} with a balance`
+              : "No outstanding tabs"
+          }
+          highlight={directoryTotals.owed > 0}
+        />
+        <CustomerStat
+          label="Wallet credit"
+          value={fmtCustomerCurrency(directoryTotals.wallet, currency)}
+          hint="Available to spend"
+        />
+        <CustomerStat
+          label="Loyalty points"
+          value={directoryTotals.points.toLocaleString("en-KE")}
+          hint="Across this view"
+        />
+      </section>
+      ) : null}
 
       <div
         className={cn(
@@ -446,22 +569,22 @@ export function CustomersWorkspace({ initialCustomerId = null }: Props) {
           {!isLg ? (
             <>
               {mobilePane === "list" ? (
-                <SalesStage
-                  className="min-h-0 rounded-none border-0 bg-[#f4f7f5] shadow-none ring-0 pb-[var(--shell-bottom-inset)]"
+                <CustomerStage
+                  className="min-h-0 rounded-none border-0 bg-[var(--op-bg)] shadow-none ring-0 pb-[var(--shell-bottom-inset)]"
                   bodyClassName="min-h-0 flex-1 overflow-y-auto p-2"
                   title="Directory"
                   hint="Search and pick"
                   action={
-                    <span className="rounded-lg bg-white px-1.5 py-0.5 text-[10px] font-medium tabular-nums ring-1 ring-black/[0.05]">
+                    <span className="rounded-[2px] bg-[var(--op-surface)] px-1.5 py-0.5 text-[10px] font-medium tabular-nums ring-1 ring-black/[0.05]">
                       {visibleRows.length}
                     </span>
                   }
                 >
                   <CustomerListColumn {...listProps} />
-                </SalesStage>
+                </CustomerStage>
               ) : null}
               {mobilePane === "insights" ? (
-                <SalesStage
+                <CustomerStage
                   className="min-h-0 rounded-none border-0 shadow-none ring-0"
                   bodyClassName="min-h-0 flex-1 overflow-y-auto p-2"
                   title="Purchases"
@@ -476,10 +599,10 @@ export function CustomersWorkspace({ initialCustomerId = null }: Props) {
                     currency={currency}
                     canViewAnalytics={canViewAnalytics}
                   />
-                </SalesStage>
+                </CustomerStage>
               ) : null}
               {mobilePane === "contact" ? (
-                <SalesStage
+                <CustomerStage
                   className="min-h-0 rounded-none border-0 shadow-none ring-0"
                   bodyClassName="min-h-0 flex-1 overflow-y-auto p-2"
                   title="Contact"
@@ -490,25 +613,25 @@ export function CustomersWorkspace({ initialCustomerId = null }: Props) {
                     onClick={() => setMobilePane("list")}
                   />
                   <CustomerContactColumn {...contactProps} />
-                </SalesStage>
+                </CustomerStage>
               ) : null}
             </>
           ) : (
             <>
-              <SalesStage
-                className="min-h-0 rounded-none border-0 bg-[#f4f7f5] shadow-none ring-0"
+              <CustomerStage
+                className="min-h-0 rounded-none border-0 bg-[var(--op-bg)] shadow-none ring-0"
                 bodyClassName="min-h-0 flex-1 overflow-y-auto p-2"
                 title="Directory"
                 hint="Who shops with you"
                 action={
-                  <span className="rounded-lg bg-white px-1.5 py-0.5 text-[10px] font-medium tabular-nums ring-1 ring-black/[0.05]">
+                  <span className="rounded-[2px] bg-[var(--op-surface)] px-1.5 py-0.5 text-[10px] font-medium tabular-nums ring-1 ring-black/[0.05]">
                     {visibleRows.length}
                   </span>
                 }
               >
                 <CustomerListColumn {...listProps} />
-              </SalesStage>
-              <SalesStage
+              </CustomerStage>
+              <CustomerStage
                 className="min-h-0 rounded-none border-0 shadow-none ring-0"
                 bodyClassName="min-h-0 flex-1 overflow-y-auto p-2"
                 title="Purchases"
@@ -519,15 +642,15 @@ export function CustomersWorkspace({ initialCustomerId = null }: Props) {
                   currency={currency}
                   canViewAnalytics={canViewAnalytics}
                 />
-              </SalesStage>
-              <SalesStage
+              </CustomerStage>
+              <CustomerStage
                 className="min-h-0 rounded-none border-0 shadow-none ring-0"
                 bodyClassName="min-h-0 flex-1 overflow-y-auto p-2"
                 title="Contact"
                 hint={focusedCustomer ? "Balance & reach" : "—"}
               >
                 <CustomerContactColumn {...contactProps} />
-              </SalesStage>
+              </CustomerStage>
             </>
           )}
         </div>

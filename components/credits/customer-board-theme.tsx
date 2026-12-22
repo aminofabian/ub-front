@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 export const crmPanelClass =
-  "overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white shadow-none";
+  "overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-surface)] shadow-none";
 
 /** @deprecated Use DirectoryPanel from directory-workspace-ui */
 export function WhiteCard({
@@ -26,13 +26,13 @@ export function CrmBar({
   warn?: boolean;
 }) {
   return (
-    <div className={cn("h-1 w-full bg-[color-mix(in_srgb,var(--order-ink,#15231f)_10%,transparent)]", className)}>
+    <div className={cn("h-1 w-full bg-[color-mix(in_srgb,var(--op-ink)_10%,transparent)]", className)}>
       <div
         className={cn(
           "h-full origin-left",
           warn
-            ? "bg-[#9a2e16]"
-            : "bg-[var(--pos-primary,#0f766e)]",
+            ? "bg-[var(--op-highlight)]"
+            : "bg-[var(--op-accent)]",
         )}
         style={{
           width: "100%",
@@ -62,11 +62,11 @@ export function BoardFilterButton({
       onClick={onClick}
       aria-pressed={ariaPressed ?? selected}
       className={cn(
-        "rounded-none font-semibold tracking-[-0.02em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#0f766e)]",
+        "max-sm:min-h-11 rounded-[2px] font-semibold tracking-[-0.02em] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]",
         compact ? "h-7 px-2 text-[11px]" : "h-8 px-2.5 text-xs",
         selected
-          ? "bg-[var(--pos-primary,#0f766e)] text-white"
-          : "text-muted-foreground hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)] hover:text-foreground",
+          ? "bg-[var(--op-accent)] text-white"
+          : "text-[var(--op-muted)] hover:bg-[color-mix(in_srgb,var(--op-ink)_4%,var(--op-surface))] hover:text-[var(--op-ink)]",
       )}
     >
       {children}
@@ -83,10 +83,10 @@ export function NavySidebarSection({
 }) {
   return (
     <section className="space-y-1">
-      <p className="px-0.5 text-[10px] font-semibold tracking-[-0.02em] text-muted-foreground">
+      <p className="px-0.5 text-[10px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">
         {title}
       </p>
-      <div className="flex max-h-40 flex-col gap-0.5 overflow-y-auto rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_2%,#faf8f4)] p-1">
+      <div className="flex max-h-40 flex-col gap-0.5 overflow-y-auto rounded-none border border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[color-mix(in_srgb,var(--op-ink)_2%,#faf8f4)] p-1">
         {children}
       </div>
     </section>
@@ -95,7 +95,6 @@ export function NavySidebarSection({
 
 export function NavyRadioOption({
   name,
-  value,
   checked,
   onChange,
   label,
@@ -118,10 +117,10 @@ export function NavyRadioOption({
       <span
         className={cn(
           "flex h-8 cursor-pointer items-center rounded-none px-2 text-xs font-medium transition-colors",
-          "peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--pos-primary,#0f766e)] peer-focus-visible:ring-offset-1",
+          "peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--op-accent)] peer-focus-visible:ring-offset-1",
           checked
-            ? "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,white)] text-[var(--pos-primary,#0f766e)]"
-            : "text-muted-foreground hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_3%,white)] hover:text-foreground",
+            ? "bg-[color-mix(in_srgb,var(--op-accent)_8%,var(--op-surface))] text-[var(--op-accent)]"
+            : "text-[var(--op-muted)] hover:bg-[color-mix(in_srgb,var(--op-ink)_3%,var(--op-surface))] hover:text-[var(--op-ink)]",
         )}
       >
         {label}

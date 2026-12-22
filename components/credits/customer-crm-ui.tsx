@@ -14,7 +14,7 @@ export const CRM_GRID = cn(
 
 export const CRM_RAIL = cn(
   "flex min-h-0 min-w-0 flex-col",
-  "border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white",
+  "border-b border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-surface)]",
   "lg:border-b-0 lg:border-r lg:overflow-y-auto",
 );
 
@@ -26,19 +26,19 @@ export const CRM_MAIN = cn(
 
 export const CRM_INSPECTOR = cn(
   "flex min-h-0 min-w-0 flex-col",
-  "border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white",
+  "border-t border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-surface)]",
   "lg:border-l lg:border-t-0 lg:overflow-y-auto",
 );
 
 export const CRM_PANEL = cn(
-  "overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white shadow-none",
+  "overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-surface)] shadow-none",
 );
 
 export const CRM_PILL_ACTIVE =
-  "border border-[var(--pos-primary,#0f766e)] bg-[var(--pos-primary,#0f766e)] text-white shadow-none";
+  "border border-[var(--op-accent)] bg-[var(--op-accent)] text-white shadow-none";
 
 export const CRM_PILL_IDLE =
-  "border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white text-[color-mix(in_srgb,var(--order-ink,#15231f)_58%,transparent)] hover:text-[var(--order-ink,#15231f)]";
+  "border border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-surface)] text-[color-mix(in_srgb,var(--op-ink)_58%,transparent)] hover:text-[var(--op-ink)]";
 
 export function customerTableCheckboxClass(className?: string) {
   // A credit checkbox decides what gets actioned in bulk — it must be a real
@@ -46,9 +46,9 @@ export function customerTableCheckboxClass(className?: string) {
   // 44px hit area on coarse pointers via padding + background-clip, so a
   // caller can shrink the visual without shrinking the tap zone.
   return cn(
-    "size-4 shrink-0 cursor-pointer rounded-[2px] border-input accent-[var(--pos-primary,#1D4B3B)]",
+    "size-4 shrink-0 cursor-pointer rounded-[2px] border-[var(--op-rule)] accent-[var(--op-accent)]",
     "[@media(pointer:coarse)]:size-5",
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#1D4B3B)] focus-visible:ring-offset-1",
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] focus-visible:ring-offset-1",
     className,
   );
 }
@@ -62,10 +62,10 @@ export const CRM_TOUCH_HIT =
 
 export function customerTableRowClass(selected?: boolean, focused?: boolean) {
   return cn(
-    "border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] transition-colors last:border-0",
-    selected && "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_8%,white)] text-[var(--pos-primary,#0f766e)]",
-    !selected && focused && "bg-[color-mix(in_srgb,var(--pos-primary,#0f766e)_6%,white)]",
-    !selected && !focused && "hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,transparent)]",
+    "border-b border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] transition-colors last:border-0",
+    selected && "bg-[color-mix(in_srgb,var(--op-accent)_8%,var(--op-surface))] text-[var(--op-accent)]",
+    !selected && focused && "bg-[color-mix(in_srgb,var(--op-accent)_6%,var(--op-surface))]",
+    !selected && !focused && "hover:bg-[color-mix(in_srgb,var(--op-ink)_4%,transparent)]",
   );
 }
 

@@ -71,12 +71,12 @@ function MetricCell({
 }) {
   return (
     <div className="min-w-0 flex-1 px-1.5 py-1 text-center first:pl-0 last:pr-0">
-      <p className="truncate text-[9px] font-medium tracking-[-0.02em] text-muted-foreground">
+      <p className="truncate text-[9px] font-medium tracking-[-0.02em] text-[var(--op-muted)]">
         {label}
       </p>
       <p
         className={cn(
-          "truncate font-semibold tabular-nums tracking-[-0.02em] text-foreground",
+          "truncate font-semibold tabular-nums tracking-[-0.02em] text-[var(--op-ink)]",
           lead ? "text-sm" : "text-xs",
         )}
       >
@@ -96,8 +96,8 @@ function TopItemsStrip({
   if (items.length === 0) return null;
 
   return (
-    <div className="shrink-0 rounded-none border border-border/60 bg-background/60 px-2 py-1.5">
-      <p className="mb-1 text-[9px] font-semibold tracking-[-0.02em] text-muted-foreground">
+    <div className="shrink-0 rounded-none border border-[var(--op-rule)]/60 bg-[var(--op-bg)]/60 px-2 py-1.5">
+      <p className="mb-1 text-[9px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">
         Usually buys
       </p>
       <div className="grid grid-cols-3 gap-1.5">
@@ -106,10 +106,10 @@ function TopItemsStrip({
           return (
             <div key={item.key} className="min-w-0">
               <div className="flex items-baseline justify-between gap-1">
-                <span className="truncate text-[10px] font-medium text-foreground">
+                <span className="truncate text-[10px] font-medium text-[var(--op-ink)]">
                   {item.name}
                 </span>
-                <span className="shrink-0 text-[9px] tabular-nums text-muted-foreground">
+                <span className="shrink-0 text-[9px] tabular-nums text-[var(--op-muted)]">
                   {Math.round(item.quantity)}
                 </span>
               </div>
@@ -142,21 +142,21 @@ function LastBasketCard({
   const extra = row.lines.length - names.length;
 
   return (
-    <div className="shrink-0 rounded-none border border-border/60 bg-background/60 px-2 py-1.5">
+    <div className="shrink-0 rounded-none border border-[var(--op-rule)]/60 bg-[var(--op-bg)]/60 px-2 py-1.5">
       <div className="mb-0.5 flex items-baseline justify-between gap-2">
-        <p className="text-[9px] font-semibold tracking-[-0.02em] text-muted-foreground">
+        <p className="text-[9px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">
           Last basket
         </p>
-        <p className="text-[10px] tabular-nums text-muted-foreground">
+        <p className="text-[10px] tabular-nums text-[var(--op-muted)]">
           {when}
           {row.receiptNo != null ? ` · #${row.receiptNo}` : ""}
         </p>
       </div>
-      <p className="truncate text-[11px] font-medium leading-snug text-foreground">
+      <p className="truncate text-[11px] font-medium leading-snug text-[var(--op-ink)]">
         {names.join(" · ") || "Sale"}
         {extra > 0 ? ` +${extra}` : ""}
       </p>
-      <p className="mt-0.5 text-[11px] font-semibold tabular-nums text-foreground">
+      <p className="mt-0.5 text-[11px] font-semibold tabular-nums text-[var(--op-ink)]">
         {money}
       </p>
     </div>
@@ -169,11 +169,11 @@ function DueToBuyList({ data }: { data: CustomerItemRhythmResponse }) {
   }
   if (data.rows.length === 0) {
     return (
-      <div className="shrink-0 rounded-none border border-border/60 bg-background/60 px-2 py-1.5">
-        <p className="text-[9px] font-semibold tracking-[-0.02em] text-muted-foreground">
+      <div className="shrink-0 rounded-none border border-[var(--op-rule)]/60 bg-[var(--op-bg)]/60 px-2 py-1.5">
+        <p className="text-[9px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">
           Due to buy
         </p>
-        <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+        <p className="mt-0.5 text-[11px] leading-snug text-[var(--op-muted)]">
           Not enough repeats of one product yet.
         </p>
       </div>
@@ -181,22 +181,22 @@ function DueToBuyList({ data }: { data: CustomerItemRhythmResponse }) {
   }
 
   return (
-    <div className="shrink-0 rounded-none border border-border/60 bg-background/60 px-2 py-1.5">
-      <p className="mb-1 text-[9px] font-semibold tracking-[-0.02em] text-muted-foreground">
+    <div className="shrink-0 rounded-none border border-[var(--op-rule)]/60 bg-[var(--op-bg)]/60 px-2 py-1.5">
+      <p className="mb-1 text-[9px] font-semibold tracking-[-0.02em] text-[var(--op-muted)]">
         Due to buy
       </p>
       <ul className="space-y-1">
         {data.rows.slice(0, 6).map((row) => (
           <li key={row.itemId} className="min-w-0">
-            <p className="truncate text-[11px] font-medium text-foreground">
+            <p className="truncate text-[11px] font-medium text-[var(--op-ink)]">
               {row.itemName}
               {row.dueish ? (
-                <span className="ml-1 text-[9px] font-semibold uppercase tracking-wide text-amber-800 dark:text-amber-200">
+                <span className="ml-1 text-[9px] font-semibold uppercase tracking-wide text-[var(--op-highlight)]">
                   Due
                 </span>
               ) : null}
             </p>
-            <p className="text-[10px] leading-snug text-muted-foreground">
+            <p className="text-[10px] leading-snug text-[var(--op-muted)]">
               {row.summary}
             </p>
           </li>
@@ -294,7 +294,7 @@ export function CustomerInsightsColumn({
 
   if (!customer) {
     return (
-      <p className="px-1 py-4 text-xs leading-relaxed text-muted-foreground">
+      <p className="px-1 py-4 text-xs leading-relaxed text-[var(--op-muted)]">
         Select a customer to see visits, favourites, and purchase history.
       </p>
     );
@@ -308,34 +308,34 @@ export function CustomerInsightsColumn({
     <div className="flex min-h-0 flex-col gap-1.5">
       {display ? (
         <div className="shrink-0 space-y-1.5">
-          <div className="rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-2 py-1.5">
+          <div className="rounded-none border border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-surface)] px-2 py-1.5">
             <div className="mb-1 flex flex-wrap items-center gap-1">
               {spendRow?.cohort ? (
-                <span className="border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.06em] text-muted-foreground">
+                <span className="border border-[color-mix(in_srgb,var(--op-ink)_14%,transparent)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-[0.06em] text-[var(--op-muted)]">
                   {cohortLabel(String(spendRow.cohort))}
                 </span>
               ) : null}
               {spendRow?.cadence ? (
-                <span className="border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground">
+                <span className="border border-[color-mix(in_srgb,var(--op-ink)_14%,transparent)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--op-muted)]">
                   {spendRow.cadence}
                 </span>
               ) : null}
               {spendRow?.favoriteWeekday ? (
-                <span className="border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] px-1.5 py-0.5 text-[9px] font-medium text-muted-foreground">
+                <span className="border border-[color-mix(in_srgb,var(--op-ink)_14%,transparent)] px-1.5 py-0.5 text-[9px] font-medium text-[var(--op-muted)]">
                   {spendRow.favoriteWeekday}s
                 </span>
               ) : null}
               {seen ? (
-                <span className="border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] px-1.5 py-0.5 text-[9px] font-medium tabular-nums text-muted-foreground">
+                <span className="border border-[color-mix(in_srgb,var(--op-ink)_14%,transparent)] px-1.5 py-0.5 text-[9px] font-medium tabular-nums text-[var(--op-muted)]">
                   {seen}
                 </span>
               ) : null}
               {spendRow?.weekStreak && spendRow.weekStreak > 0 ? (
-                <span className="ml-auto text-[9px] tabular-nums text-muted-foreground">
+                <span className="ml-auto text-[9px] tabular-nums text-[var(--op-muted)]">
                   {spendRow.weekStreak}w streak
                 </span>
               ) : (
-                <span className="ml-auto text-[9px] text-muted-foreground">
+                <span className="ml-auto text-[9px] text-[var(--op-muted)]">
                   {insightWindow === "all" ? "All visits" : "Window"}
                 </span>
               )}
@@ -353,15 +353,15 @@ export function CustomerInsightsColumn({
                   className={cn(
                     "h-5 min-w-[2.25rem] rounded-none px-1.5 text-[9px] font-semibold",
                     insightWindow === item.key
-                      ? "bg-[var(--pos-primary,#0f766e)] text-white"
-                      : "text-muted-foreground hover:bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4%,white)]",
+                      ? "bg-[var(--op-accent)] text-white"
+                      : "text-[var(--op-muted)] hover:bg-[color-mix(in_srgb,var(--op-ink)_4%,var(--op-surface))]",
                   )}
                 >
                   {item.label}
                 </button>
               ))}
             </div>
-            <div className="flex divide-x divide-border/50">
+            <div className="flex divide-x divide-[var(--op-rule)]/50">
               <MetricCell label="Visits" value={String(display.visitCount)} />
               <MetricCell
                 label="Items"

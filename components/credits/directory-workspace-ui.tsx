@@ -6,10 +6,10 @@ import { cn } from "@/lib/utils";
 
 /** Shared panel surface for directory / ranking workspaces */
 export const directoryPanelClass =
-  "overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white shadow-none";
+  "overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-surface)] shadow-none";
 
 export const directoryFrameClass =
-  "flex min-h-0 flex-col overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_14%,transparent)] bg-[color-mix(in_srgb,var(--order-ink,#15231f)_4.5%,#f3eee6)] shadow-none lg:h-[min(80dvh,52rem)] lg:max-h-[calc(100dvh-10.5rem)]";
+  "flex min-h-0 flex-col overflow-hidden rounded-none border border-[color-mix(in_srgb,var(--op-ink)_14%,transparent)] bg-[color-mix(in_srgb,var(--op-ink)_4.5%,#f3eee6)] shadow-none lg:h-[min(80dvh,52rem)] lg:max-h-[calc(100dvh-10.5rem)]";
 
 export function DirectoryPanel({
   children,
@@ -35,25 +35,25 @@ export function DirectoryColumnHeader({
   return (
     <div
       className={cn(
-        "flex shrink-0 items-center justify-between gap-2 border-b border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] px-3 py-2",
+        "flex shrink-0 items-center justify-between gap-2 border-b border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] px-3 py-2",
         className,
       )}
     >
       <div className="min-w-0">
         <p
-          className="text-[13px] font-semibold tracking-[-0.02em] text-foreground"
+          className="text-[13px] font-semibold tracking-[-0.02em] text-[var(--op-ink)]"
           style={{ fontFamily: "var(--font-heading)" }}
         >
           {title}
         </p>
         {hint ? (
-          <p className="truncate text-[11px] text-muted-foreground/90">
+          <p className="truncate text-[11px] text-[var(--op-muted)]/90">
             {hint}
           </p>
         ) : null}
       </div>
       {badge ? (
-        <span className="shrink-0 rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-muted-foreground">
+        <span className="shrink-0 rounded-none border border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-surface)] px-1.5 py-0.5 text-[10px] font-medium tabular-nums text-[var(--op-muted)]">
           {badge}
         </span>
       ) : null}
@@ -96,17 +96,17 @@ export function DirectoryStat({
   return (
     <div
       className={cn(
-        "min-w-0 rounded-none border border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white px-2.5 py-2",
+        "min-w-0 rounded-none border border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-surface)] px-2.5 py-2",
         className,
       )}
     >
-      <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+      <p className="truncate text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--op-muted)]">
         {label}
       </p>
       <p
         className={cn(
           "mt-0.5 truncate text-base font-semibold tabular-nums tracking-tight",
-          warn ? "text-[#9a2e16]" : "text-foreground",
+          warn ? "text-[var(--op-highlight)]" : "text-[var(--op-ink)]",
         )}
       >
         {value}
@@ -136,23 +136,23 @@ export function DirectoryToolbar({
     <div className={cn("mb-1.5 flex flex-col gap-1", className)}>
       <header
         className={cn(
-          "flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border bg-white px-2.5 py-1.5 sm:px-3",
-          "border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)]",
+          "flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5 border bg-[var(--op-surface)] px-2.5 py-1.5 sm:px-3",
+          "border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)]",
         )}
       >
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-0.5">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="inline-flex size-7 shrink-0 items-center justify-center border bg-[var(--pos-primary,#0f766e)] text-white">
+            <span className="inline-flex size-7 shrink-0 items-center justify-center border bg-[var(--op-accent)] text-white">
               <Icon className="size-3.5" aria-hidden />
             </span>
             <div className="min-w-0">
               <h1
-                className="truncate text-[15px] font-semibold tracking-[-0.02em] text-foreground"
+                className="truncate text-[15px] font-semibold tracking-[-0.02em] text-[var(--op-ink)]"
                 style={{ fontFamily: "var(--font-heading)" }}
               >
                 {title}
               </h1>
-              <p className="hidden truncate text-[10px] text-muted-foreground sm:block">
+              <p className="hidden truncate text-[10px] text-[var(--op-muted)] sm:block">
                 {eyebrow}
               </p>
             </div>
@@ -161,14 +161,14 @@ export function DirectoryToolbar({
             <>
               <span
                 aria-hidden
-                className="hidden h-3.5 w-px bg-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] sm:block"
+                className="hidden h-3.5 w-px bg-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] sm:block"
               />
               <nav className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
                 {links.map((link) => (
                   <Link
                     key={link.href}
                     href={link.href}
-                    className="truncate text-muted-foreground hover:text-[var(--pos-primary,#0f766e)]"
+                    className="truncate text-[var(--op-muted)] hover:text-[var(--op-accent)]"
                   >
                     {link.label}
                   </Link>
@@ -182,7 +182,7 @@ export function DirectoryToolbar({
         ) : null}
       </header>
       {meta ? (
-        <p className="line-clamp-2 px-0.5 text-[11px] leading-snug text-muted-foreground">
+        <p className="line-clamp-2 px-0.5 text-[11px] leading-snug text-[var(--op-muted)]">
           {meta}
         </p>
       ) : null}
@@ -200,7 +200,7 @@ export function DirectoryBackButton({
   return (
     <button
       type="button"
-      className="mb-2 flex items-center gap-1.5 rounded-none px-1 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+      className="mb-2 flex items-center gap-1.5 rounded-none px-1 py-1 text-xs font-medium text-[var(--op-muted)] transition-colors hover:text-[var(--op-ink)]"
       onClick={onClick}
     >
       <span aria-hidden>←</span>
@@ -219,7 +219,7 @@ export function DirectoryMobileTabs({
   return (
     <div
       className={cn(
-        "fixed inset-x-0 bottom-[var(--shell-bottom-inset)] z-30 flex border-t border-[color-mix(in_srgb,var(--order-ink,#15231f)_12%,transparent)] bg-white",
+        "fixed inset-x-0 bottom-[var(--shell-bottom-inset)] z-30 flex border-t border-[color-mix(in_srgb,var(--op-ink)_12%,transparent)] bg-[var(--op-surface)]",
         className,
       )}
     >
@@ -227,7 +227,7 @@ export function DirectoryMobileTabs({
         <button
           key={tab.id}
           type="button"
-          className="flex-1 py-2.5 text-center text-xs font-medium text-foreground transition-colors hover:bg-muted/50"
+          className="flex-1 py-2.5 text-center text-xs font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)]/50"
           onClick={tab.onClick}
         >
           {tab.label}
@@ -248,8 +248,8 @@ export function DirectoryEmpty({
 }) {
   return (
     <DirectoryPanel className="flex flex-col items-center px-4 py-10 text-center">
-      <p className="text-sm font-medium text-foreground">{title}</p>
-      <p className="mt-1 max-w-xs text-xs leading-relaxed text-muted-foreground">
+      <p className="text-sm font-medium text-[var(--op-ink)]">{title}</p>
+      <p className="mt-1 max-w-xs text-xs leading-relaxed text-[var(--op-muted)]">
         {description}
       </p>
       {action ? <div className="mt-4">{action}</div> : null}
