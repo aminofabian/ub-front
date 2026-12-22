@@ -24,7 +24,6 @@ import {
   CustomerPhoneFlag,
   customerPrimaryPhone,
 } from "@/components/credits/customer-phone-flag";
-import { ChargePaidDialog } from "@/components/credits/charge-paid-dialog";
 import { MarkPaidDialog } from "@/components/credits/mark-paid-dialog";
 import { RemindPaymentButtons } from "@/components/credits/remind-payment-buttons";
 import { TabPaymentActions } from "@/components/credits/tab-payment-actions";
@@ -49,7 +48,6 @@ import {
   fetchOutstandingTabs,
   fetchPaymentLedger,
   fetchSale,
-  markCreditChargePending,
   patchCustomer,
   type CreditsActivitySummaryRecord,
   type CreditStatementLineRecord,
@@ -141,14 +139,19 @@ function isCreditMethod(method: string): boolean {
   return method.trim().toLowerCase() === "customer_credit";
 }
 
+type ChargeSlipExtras = {
+  customerName?: string;
+  cashierName?: string;
+  tabAmount?: number;
+  charge?: CreditStatementLineRecord;
+  customerId?: string;
+  tabBalance?: number;
+};
+
 function saleToSlip(
   sale: SaleRecord,
   when: string,
-  extras?: {
-    customerName?: string;
-    cashierName?: string;
-    tabAmount?: number;
-  },
+  extras?: ChargeSlipExtras,
 ): CreditSlip {
   return {
     kind: "items",
@@ -165,6 +168,9 @@ function saleToSlip(
     grandTotal: toNum(sale.grandTotal),
     tabAmount: extras?.tabAmount,
     saleId: sale.id,
+    charge: extras?.charge,
+    customerId: extras?.customerId,
+    tabBalance: extras?.tabBalance,
   };
 }
 
@@ -423,6 +429,40 @@ export function CreditActivityPage({
     [refreshAll],
   );
 
+  const handleChargeChanged = useCallback(
+    async (
+      chargeTxnId: string,
+      paid: boolean,
+      balanceOwed: number,
+    ) => {
+      // Keep the open charge slip in step without closing it, then reload the
+      // statement and the tab totals behind it.
+      setSlip((prev) => {
+        if (
+          !prev ||
+          prev.kind !== "items" ||
+          prev.charge?.id !== chargeTxnId
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          charge: { ...prev.charge, settled: paid },
+          tabBalance: balanceOwed,
+        };
+      });
+      setHistoryNonce((n) => n + 1);
+      await refreshAll();
+      setFeedback({
+        kind: "success",
+        text: paid
+          ? `Charge marked paid. ${fmtKes(balanceOwed)} still owed.`
+          : `Charge marked pending. ${fmtKes(balanceOwed)} owed.`,
+      });
+    },
+    [refreshAll, fmtKes],
+  );
+
   const choosePeriod = (next: CreditPeriod) => {
     if (next === period) return;
     setPeriod(next);
@@ -587,11 +627,7 @@ export function CreditActivityPage({
     async (
       saleId: string,
       when: string,
-      extras?: {
-        customerName?: string;
-        cashierName?: string;
-        tabAmount?: number;
-      },
+      extras?: ChargeSlipExtras,
     ) => {
       setSlip(null);
       setSlipError(null);
@@ -613,6 +649,9 @@ export function CreditActivityPage({
           grandTotal: extras?.tabAmount ?? 0,
           tabAmount: extras?.tabAmount,
           saleId,
+          charge: extras?.charge,
+          customerId: extras?.customerId,
+          tabBalance: extras?.tabBalance,
         });
       } finally {
         setSlipLoading(false);
@@ -691,8 +730,8 @@ export function CreditActivityPage({
               </span>
               <span aria-hidden> · </span>
               <span>
-                Pick a name, or tap a payment. Collect, reverse a mistake,
-                remind, or freeze credit.
+                Pick a customer to open their ledger. Record a payment, send a
+                reminder, or freeze credit.
               </span>
             </p>
           </div>
@@ -736,17 +775,17 @@ export function CreditActivityPage({
             ) : null}
             <Button
               type="button"
-              size="sm"
               variant="outline"
-              className="h-11 gap-1.5 rounded-[2px] px-3 shadow-none sm:h-10"
+              className="h-11 w-11 justify-center rounded-[2px] px-0 shadow-none sm:h-10 sm:w-10"
               disabled={busy}
               onClick={() => void refreshAll()}
+              aria-label="Refresh credit board"
+              title="Refresh"
             >
               <RefreshCw
                 className={cn("size-3.5", refreshing && "animate-spin")}
                 aria-hidden
               />
-              Refresh
             </Button>
           </div>
         </header>
@@ -767,15 +806,7 @@ export function CreditActivityPage({
         >
           <div className="grid grid-cols-2 gap-px bg-[color-mix(in_srgb,var(--op-ink,#121A16)_12%,transparent)] lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1.15fr)_minmax(0,0.85fr)]">
             <div className="col-span-2 min-w-0 bg-[var(--op-surface,#FCFAF5)] p-4 sm:p-5 lg:col-span-1">
-              <div className="flex items-start justify-between gap-3">
-                <h2 className={DAY_FIELD_LABEL}>Still owed</h2>
-                {!stillOwedLoading && openTabCount > 0 ? (
-                  <span className={cn("text-[11px]", DAY_MUTED)}>
-                    {openTabCount} open tab
-                    {openTabCount === 1 ? "" : "s"}
-                  </span>
-                ) : null}
-              </div>
+              <h2 className={DAY_FIELD_LABEL}>Still owed</h2>
               {stillOwedLoading ? (
                 <span
                   className="mt-2 block h-8 w-40 max-w-full animate-pulse rounded-[2px] bg-[color-mix(in_srgb,var(--op-highlight,#A55237)_18%,transparent)] sm:h-9"
@@ -821,7 +852,7 @@ export function CreditActivityPage({
               </p>
             </div>
             <div className="min-w-0 bg-[var(--op-surface,#FCFAF5)] p-4 sm:p-5">
-              <h2 className={DAY_FIELD_LABEL}>Collected</h2>
+              <h2 className={DAY_FIELD_LABEL}>Collected this period</h2>
               {collectedLoading ? (
                 <span
                   className="mt-2 block h-8 w-40 max-w-full animate-pulse rounded-[2px] bg-[color-mix(in_srgb,var(--op-accent,#1D4B3B)_12%,transparent)] sm:h-9"
@@ -891,7 +922,7 @@ export function CreditActivityPage({
                             ? query
                               ? "No open tabs match that search"
                               : "No outstanding balances"
-                            : `Biggest first · ${fmtKes(totalOwed)}`}
+                            : "Biggest balance first"}
                     </p>
                   </div>
                   {canViewCustomers ? (
@@ -1339,6 +1370,9 @@ export function CreditActivityPage({
         canReviewPaymentClaims={canReviewPaymentClaims}
         onOpenChange={closeSlip}
         onPaymentChanged={(customerId) => void handlePaymentChanged(customerId)}
+        onChargeChanged={(chargeTxnId, paid, balanceOwed) =>
+          void handleChargeChanged(chargeTxnId, paid, balanceOwed)
+        }
         onFeedback={(kind, text) => setFeedback({ kind, text })}
       />
 
@@ -1436,11 +1470,7 @@ function SelectedTabWorkspace({
   onOpenSaleSlip: (
     saleId: string,
     when: string,
-    extras?: {
-      customerName?: string;
-      cashierName?: string;
-      tabAmount?: number;
-    },
+    extras?: ChargeSlipExtras,
   ) => void;
   onRemindResult: (result: { ok: boolean; text: string }) => void;
   onMarkPaid: () => void;
@@ -1453,10 +1483,6 @@ function SelectedTabWorkspace({
 }) {
   const owed = toNum(tab.balanceOwed);
   const phoneOk = isUsableStoredCustomerPhone(tab.primaryPhone);
-  const chargeTotal = selectedCharges.reduce(
-    (sum, row) => sum + toNum(row.amount),
-    0,
-  );
   const [statement, setStatement] = useState<CreditStatementRecord | null>(
     null,
   );
@@ -1464,10 +1490,6 @@ function SelectedTabWorkspace({
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [purchases, setPurchases] = useState<TabPurchaseRowRecord[]>([]);
   const [suspendBusy, setSuspendBusy] = useState(false);
-  const [payCharge, setPayCharge] = useState<CreditStatementLineRecord | null>(
-    null,
-  );
-  const [pendingChargeId, setPendingChargeId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -1508,6 +1530,16 @@ function SelectedTabWorkspace({
     );
     return [...lines].reverse();
   }, [statement]);
+  const chargeSummary = useMemo(() => {
+    let total = 0;
+    let paid = 0;
+    for (const line of tabLines) {
+      if (line.kind !== "credit_debt") continue;
+      total += 1;
+      if (line.settled === true) paid += 1;
+    }
+    return { total, paid, pending: total - paid };
+  }, [tabLines]);
   const purchaseByLine = useMemo(
     () => assignPurchasesToLines(tabLines, purchases),
     [tabLines, purchases],
@@ -1541,39 +1573,6 @@ function SelectedTabWorkspace({
     } finally {
       setSuspendBusy(false);
     }
-  };
-
-  const markChargePending = (line: CreditStatementLineRecord) => {
-    if (!line.id || pendingChargeId) return;
-    showConfirmModal({
-      id: `charge-pending-${line.id}`,
-      title: "Mark this charge pending?",
-      description: `This reverses the ${fmtKes(
-        toNum(line.debit),
-      )} payment recorded when you marked it paid. ${tab.name}'s tab goes back up by that amount.`,
-      confirmLabel: "Mark pending",
-      confirmVariant: "destructive",
-      onConfirm: () => {
-        setPendingChargeId(line.id!);
-        void markCreditChargePending(line.id!)
-          .then((result) => {
-            onPaymentFeedback(
-              "success",
-              `Charge marked pending. ${fmtKes(toNum(result.balanceOwed))} owed.`,
-            );
-            onPaymentChanged(tab.customerId);
-          })
-          .catch((e) => {
-            onPaymentFeedback(
-              "error",
-              e instanceof Error
-                ? e.message
-                : "Could not mark this charge pending.",
-            );
-          })
-          .finally(() => setPendingChargeId(null));
-      },
-    });
   };
 
   return (
@@ -1620,7 +1619,10 @@ function SelectedTabWorkspace({
             </p>
           ) : null}
         </div>
-        <p className={styles.personOwed}>{fmtKes(owed)}</p>
+        <div className="shrink-0 text-right">
+          <p className={cn(DAY_FIELD_LABEL, "mb-1")}>Still owed</p>
+          <p className={styles.personOwed}>{fmtKes(owed)}</p>
+        </div>
       </div>
 
       <dl className={styles.tally}>
@@ -1636,23 +1638,11 @@ function SelectedTabWorkspace({
         </div>
         <div>
           <dt>Still owed</dt>
-          <dd className={styles.nameOwed}>{fmtKes(owed)}</dd>
+          <dd className={styles.owedValue}>{fmtKes(owed)}</dd>
         </div>
       </dl>
 
       <div className={styles.actions}>
-        {canManageCustomers ? (
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="rounded-none shadow-none"
-            onClick={onEditCustomer}
-          >
-            <Pencil className="size-3.5" aria-hidden />
-            Edit
-          </Button>
-        ) : null}
         {canReviewPaymentClaims ? (
         <Button type="button" size="sm" className="rounded-none shadow-none" onClick={onMarkPaid}>
             Mark paid
@@ -1678,6 +1668,18 @@ function SelectedTabWorkspace({
           <IdCard className="size-3.5" aria-hidden />
           Print card
         </Button>
+        {canManageCustomers ? (
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="rounded-none shadow-none"
+            onClick={onEditCustomer}
+          >
+            <Pencil className="size-3.5" aria-hidden />
+            Edit
+          </Button>
+        ) : null}
         {canManageCustomers ? (
           suspended ? (
             <Button
@@ -1722,11 +1724,17 @@ function SelectedTabWorkspace({
         <div className={styles.ledgerTop}>
           <h3 className={styles.ledgerTitle}>History</h3>
           <p className={styles.ledgerHint}>
-            {selectedCharges.length > 0
-              ? `This period: ${selectedCharges.length} sale${
-                  selectedCharges.length === 1 ? "" : "s"
-                }, ${fmtKes(chargeTotal)}. Tap a row for the slip.`
-              : "Tap a row for the slip. Mark a charge paid when its money lands."}
+            {historyLoading
+              ? "Loading charges and payments."
+              : chargeSummary.total === 0
+                ? "No charges on this tab yet."
+                : chargeSummary.pending === 0
+                  ? `All ${chargeSummary.total} charge${
+                      chargeSummary.total === 1 ? "" : "s"
+                    } paid · tap a row for the slip.`
+                  : `${chargeSummary.paid} of ${chargeSummary.total} charge${
+                      chargeSummary.total === 1 ? "" : "s"
+                    } paid · ${chargeSummary.pending} pending · tap a row for the slip.`}
           </p>
         </div>
         <div className={styles.ledgerHead}>
@@ -1750,12 +1758,6 @@ function SelectedTabWorkspace({
                 line={line}
                 purchase={purchaseByLine.get(index) ?? null}
                 fmtKes={fmtKes}
-                canSettle={canReviewPaymentClaims}
-                settling={pendingChargeId === line.id}
-                onMarkPaid={() => {
-                  if (line.id) setPayCharge(line);
-                }}
-                onMarkPending={() => markChargePending(line)}
                 onOpen={() => {
                   const purchase = purchaseByLine.get(index);
                   if (purchase) {
@@ -1764,6 +1766,15 @@ function SelectedTabWorkspace({
                         purchase,
                         (iso) => fmtDayTime(iso, false),
                         tab.name,
+                        undefined,
+                        {
+                          charge:
+                            line.kind === "credit_debt" ? line : undefined,
+                          customerId: tab.customerId,
+                          tabBalance: toNum(
+                            statement?.balanceOwed ?? tab.balanceOwed,
+                          ),
+                        },
                       ),
                     );
                     return;
@@ -1799,6 +1810,12 @@ function SelectedTabWorkspace({
                         customerName: tab.name,
                         cashierName: match.cashierName?.trim() || undefined,
                         tabAmount: toNum(match.amount),
+                        charge:
+                          line.kind === "credit_debt" ? line : undefined,
+                        customerId: tab.customerId,
+                        tabBalance: toNum(
+                          statement?.balanceOwed ?? tab.balanceOwed,
+                        ),
                       },
                     );
                     return;
@@ -1808,9 +1825,15 @@ function SelectedTabWorkspace({
                     heading: creditLineLabel(line.kind, line.memo),
                     when: fmtDayTime(line.at, false),
                     customerName: tab.name,
+                    customerId: tab.customerId,
                     lines: [],
                     grandTotal: toNum(line.debit) || toNum(line.credit),
                     tabAmount: toNum(line.debit) || undefined,
+                    charge:
+                      line.kind === "credit_debt" ? line : undefined,
+                    tabBalance: toNum(
+                      statement?.balanceOwed ?? tab.balanceOwed,
+                    ),
                   });
                 }}
               />
@@ -1818,22 +1841,6 @@ function SelectedTabWorkspace({
           </ul>
         )}
       </div>
-      <ChargePaidDialog
-        open={payCharge != null}
-        onOpenChange={(open) => {
-          if (!open) setPayCharge(null);
-        }}
-        charge={payCharge}
-        customerName={tab.name}
-        onPaid={(result) => {
-          setPayCharge(null);
-          onPaymentChanged(tab.customerId);
-          onPaymentFeedback(
-            "success",
-            `Charge marked paid. ${fmtKes(toNum(result.balanceOwed))} still owed.`,
-          );
-        }}
-      />
     </div>
   );
 }
@@ -1843,19 +1850,11 @@ function CreditHistoryRow({
   purchase,
   fmtKes,
   onOpen,
-  canSettle,
-  settling,
-  onMarkPaid,
-  onMarkPending,
 }: {
   line: CreditStatementLineRecord;
   purchase: TabPurchaseRowRecord | null;
   fmtKes: (n: number) => string;
   onOpen: () => void;
-  canSettle: boolean;
-  settling: boolean;
-  onMarkPaid: () => void;
-  onMarkPending: () => void;
 }) {
   const debit = toNum(line.debit);
   const credit = toNum(line.credit);
@@ -1863,7 +1862,6 @@ function CreditHistoryRow({
   const amount = paid || credit > 0 ? credit : debit;
   const isCharge = line.kind === "credit_debt";
   const settled = isCharge && line.settled === true;
-  const canToggle = isCharge && Boolean(line.id) && canSettle;
   const itemHint =
     purchase && purchase.lines.length > 0
       ? purchase.lines
@@ -1872,7 +1870,7 @@ function CreditHistoryRow({
           .join(", ") + (purchase.lines.length > 2 ? "…" : "")
       : null;
   return (
-    <li className={styles.ledgerItem}>
+    <li>
       <button type="button" className={styles.ledgerRow} onClick={onOpen}>
         <span className={styles.ledgerWhen}>
           {fmtDayTime(line.at, false)}
@@ -1888,42 +1886,22 @@ function CreditHistoryRow({
           {creditLineLabel(line.kind, line.memo)}
         </span>
         <span className={cn(styles.ledgerAmt, paid && styles.paid)}>
-          {paid ? "−" : "+"}
-          {fmtKes(amount)}
+          <span>
+            {paid ? "−" : "+"}
+            {fmtKes(amount)}
+          </span>
+          {isCharge ? (
+            <span
+              className={cn(
+                styles.chargePill,
+                settled ? styles.chargePillPaid : styles.chargePillPending,
+              )}
+            >
+              {settled ? "Paid" : "Pending"}
+            </span>
+          ) : null}
         </span>
       </button>
-      {isCharge ? (
-        <div className={styles.chargeSide}>
-          <span
-            className={cn(
-              styles.chargePill,
-              settled ? styles.chargePillPaid : styles.chargePillPending,
-            )}
-          >
-            {settled ? "Paid" : "Pending"}
-          </span>
-          {canToggle ? (
-            <button
-              type="button"
-              className={styles.chargeAction}
-              disabled={settling}
-              title={
-                settled
-                  ? "Reverses the payment recorded for this charge and adds it back to the tab."
-                  : "Records a cash or M-Pesa payment for this charge."
-              }
-              aria-label={
-                settled
-                  ? `Mark the ${fmtKes(amount)} charge pending`
-                  : `Mark the ${fmtKes(amount)} charge paid`
-              }
-              onClick={settled ? onMarkPending : onMarkPaid}
-            >
-              {settling ? "…" : settled ? "Mark pending" : "Mark paid"}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
     </li>
   );
 }

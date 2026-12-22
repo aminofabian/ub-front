@@ -176,8 +176,258 @@
   padding: 0;
 }
 
+.sectionLabel {
+  margin: 1.15rem 0 0;
+  padding-bottom: 0.45rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.chargeCard {
+  margin-top: 0.85rem;
+  padding: 0.85rem 0.95rem 0.9rem;
+  border: 1px solid var(--rule);
+  background: color-mix(in srgb, var(--ink) 3.5%, transparent);
+}
+
+.chargeHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.chargeEyebrow {
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.chargePill {
+  border: 1px solid transparent;
+  padding: 0.05rem 0.35rem;
+  font-size: 0.5625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.chargePillPending {
+  color: var(--tab);
+  border-color: color-mix(in srgb, var(--tab) 40%, transparent);
+}
+
+.chargePillPaid {
+  color: var(--collect);
+  border-color: color-mix(in srgb, var(--collect) 38%, transparent);
+}
+
+.chargeFigure {
+  margin: 0.45rem 0 0;
+  font-family: var(--font-heading), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.85rem, 4vw, 2.35rem);
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.chargeLine {
+  margin: 0.45rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--soft);
+}
+
+.facts {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.9rem 0 0;
+}
+
+.facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.facts dt {
+  font-size: 0.6875rem;
+  color: var(--soft);
+}
+
+.facts dd {
+  margin: 0;
+  max-width: 70%;
+  text-align: right;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.chargeActions {
+  --ink: var(--order-ink, #15231f);
+  --soft: color-mix(in srgb, var(--order-ink, #15231f) 62%, white);
+  --rule: color-mix(in srgb, var(--order-ink, #15231f) 14%, transparent);
+  --tab: #9a2e16;
+  --collect: var(--pos-primary, #0f766e);
+  display: grid;
+  gap: 0.65rem;
+  color: var(--ink);
+}
+
+.actionCopy {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.actionTitle {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.actionError {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: #9a2f2f;
+}
+
+.chargeForm {
+  --ink: var(--order-ink, #15231f);
+  --soft: color-mix(in srgb, var(--order-ink, #15231f) 62%, white);
+  --rule: color-mix(in srgb, var(--order-ink, #15231f) 14%, transparent);
+  --tab: #9a2e16;
+  --collect: var(--pos-primary, #0f766e);
+  display: grid;
+  gap: 0.65rem;
+  color: var(--ink);
+}
+
+.chargeFormGrid {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.channelGroup {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  padding: 1px;
+  border: 1px solid var(--rule);
+  background: var(--rule);
+}
+
+.channelButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-height: 2.25rem;
+  padding: 0 0.5rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--soft);
+  font-size: 0.75rem;
+  font-weight: 600;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.channelButton:hover {
+  color: var(--ink);
+}
+
+.channelButton[aria-pressed="true"] {
+  background: var(--collect);
+  color: #fff;
+}
+
+.channelButton:focus-visible {
+  outline: 2px solid var(--collect);
+  outline-offset: -2px;
+}
+
+.referenceField {
+  display: block;
+  min-width: 0;
+}
+
+.fieldLabel {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+
+.fieldOptional {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.referenceInput {
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  font-family: inherit;
+  color: var(--ink);
+  font-size: 0.8125rem;
+}
+
+.referenceInput::placeholder {
+  color: var(--soft);
+  opacity: 1;
+}
+
+.referenceInput:focus-visible {
+  outline: 2px solid var(--collect);
+  outline-offset: -1px;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .chargeActions {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .chargeFormGrid {
+    grid-template-columns: 15rem minmax(0, 1fr);
+    align-items: end;
+  }
+}
+
 :global(.dark) .wrap,
-:global(.dark) .actions {
+:global(.dark) .actions,
+:global(.dark) .chargeActions,
+:global(.dark) .chargeForm {
   --ink: #f4f4f4;
   --soft: #d0d0d0;
   --rule: #3f3f3f;
