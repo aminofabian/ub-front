@@ -35,8 +35,8 @@
 
 .cell {
   display: flex;
-  min-width: 7.25rem;
-  flex: 1 1 7.25rem;
+  min-width: 6.5rem;
+  flex: 1 1 6.5rem;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;

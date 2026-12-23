@@ -20,12 +20,17 @@ export function ProductsPageLayout({
   headerActions,
   headerExtra,
   className,
+  hideHubNav = false,
+  hideSrHeading = false,
 }: {
   children: ReactNode;
   headerActions?: ReactNode;
   /** e.g. attention filter chips below the toolbar */
   headerExtra?: ReactNode;
   className?: string;
+  /** The page brings its own heading and product-family links. */
+  hideHubNav?: boolean;
+  hideSrHeading?: boolean;
 }) {
   const showToolbar = Boolean(headerActions || headerExtra);
 
@@ -43,13 +48,15 @@ export function ProductsPageLayout({
       />
 
       <div className="relative flex min-h-0 flex-1 flex-col gap-0 sm:gap-2">
-        <div className={cn("shrink-0 p-0.5 max-lg:border-b max-lg:border-border max-lg:px-1 max-lg:py-1", CATALOG_SURFACE)}>
-          <ProductsHubNav />
-        </div>
+        {hideHubNav ? null : (
+          <div className={cn("shrink-0 p-0.5 max-lg:border-b max-lg:border-border max-lg:px-1 max-lg:py-1", CATALOG_SURFACE)}>
+            <ProductsHubNav />
+          </div>
+        )}
 
         {showToolbar ? (
           <header className="shrink-0 space-y-1.5">
-            <h1 className="sr-only">Products</h1>
+            {hideSrHeading ? null : <h1 className="sr-only">Products</h1>}
             {headerActions ? (
               <div className="flex min-w-0 items-center gap-2">
                 {headerActions}
@@ -58,7 +65,7 @@ export function ProductsPageLayout({
             {headerExtra}
           </header>
         ) : (
-          <h1 className="sr-only">Products</h1>
+          hideSrHeading ? null : <h1 className="sr-only">Products</h1>
         )}
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>

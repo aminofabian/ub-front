@@ -86,7 +86,11 @@ function hasActiveFilters(catalog: Props["catalog"]): boolean {
   );
 }
 
-export function ProductFilterSidebar({ catalog }: Props) {
+export function ProductFilterSidebar({
+  catalog,
+  className,
+  hideToolbar = false,
+}: Props & { className?: string; hideToolbar?: boolean }) {
   const filtersActive = useMemo(() => hasActiveFilters(catalog), [catalog]);
   const searchPending =
     catalog.search.trim() !== catalog.debouncedSearch.trim();
@@ -164,19 +168,21 @@ export function ProductFilterSidebar({ catalog }: Props) {
   );
 
   return (
-    <aside className={catalogFilterColumnClass}>
-      <div className={catalogFilterToolbarClass}>
-        <span className={catalogFilterToolbarTitleClass}>Find</span>
-        {filtersActive ? (
-          <button
-            type="button"
-            onClick={catalog.resetFilters}
-            className="text-[10px] font-medium tracking-tight text-foreground/45 hover:text-foreground"
-          >
-            Clear
-          </button>
-        ) : null}
-      </div>
+    <aside className={cn(catalogFilterColumnClass, className)}>
+      {hideToolbar ? null : (
+        <div className={catalogFilterToolbarClass}>
+          <span className={catalogFilterToolbarTitleClass}>Find</span>
+          {filtersActive ? (
+            <button
+              type="button"
+              onClick={catalog.resetFilters}
+              className="text-[10px] font-medium tracking-tight text-foreground/45 hover:text-foreground"
+            >
+              Clear
+            </button>
+          ) : null}
+        </div>
+      )}
 
       <form
         className={catalogFilterBodyClass}

@@ -24,7 +24,7 @@
   display: grid;
   grid-template-columns:
     var(--cat-col-check)
-    var(--cat-col-product)
+    minmax(var(--cat-col-product), 1fr)
     var(--cat-col-stock)
     var(--cat-col-buy)
     var(--cat-col-sell)

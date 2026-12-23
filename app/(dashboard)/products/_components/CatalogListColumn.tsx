@@ -151,6 +151,12 @@ export function CatalogListColumn({
     catalog.listRows.length < catalog.listTotalElements
       ? `${catalog.listRows.length} loaded`
       : null;
+  const visibleRowTypeLegend = ROW_TYPE_LEGEND.filter(
+    ({ id }) => catalog.rowTypeCounts[id] > 0,
+  );
+  const showRowTypeLegend = visibleRowTypeLegend.some(
+    ({ id }) => id !== "standalone",
+  );
 
   const catalogEmpty =
     catalog.listTotalElements === 0 &&
@@ -432,7 +438,10 @@ export function CatalogListColumn({
               <span className="tabular-nums font-medium text-foreground">
                 {catalog.listHeadline.count.toLocaleString()}
               </span>{" "}
-              {catalog.listHeadline.noun}
+              {catalog.listHeadline.noun === "products" &&
+              catalog.listHeadline.count === 1
+                ? "product"
+                : catalog.listHeadline.noun}
               {loadedHint ? (
                 <span className="text-muted-foreground"> · {loadedHint}</span>
               ) : null}
@@ -440,11 +449,12 @@ export function CatalogListColumn({
                 <span className="text-muted-foreground"> · filtered</span>
               ) : null}
             </p>
-            <p
-              className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 border-l border-border/40 pl-2 text-[10px] text-muted-foreground"
-              aria-label="Row type counts"
-            >
-              {ROW_TYPE_LEGEND.map(({ id, label }, index) => {
+            {showRowTypeLegend ? (
+              <p
+                className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 border-l border-border/40 pl-2 text-[10px] text-muted-foreground"
+                aria-label="Row type counts"
+              >
+              {visibleRowTypeLegend.map(({ id, label }, index) => {
                 const count = catalog.rowTypeCounts[id];
                 return (
                   <span key={id} className="inline-flex items-center gap-0.5">
@@ -460,7 +470,8 @@ export function CatalogListColumn({
                   </span>
                 );
               })}
-            </p>
+              </p>
+            ) : null}
           </div>
         </div>
       )}
@@ -473,7 +484,7 @@ export function CatalogListColumn({
           variantIdsByParentId={catalog.variantIdsByParent}
           selectedId={selectedId}
           selectedIds={catalog.rowSelection}
-          density="dense"
+          density="comfortable"
           onRowClick={onRowClick}
           onToggleRowSelect={catalog.onToggleRowSelect}
           onToggleSelectAllLoaded={onToggleSelectAllLoaded}

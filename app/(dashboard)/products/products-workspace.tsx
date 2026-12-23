@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Loader2 } from "lucide-react";
+import { ListFilter, Search } from "lucide-react";
 
+import { ActiveScopeSubtitle } from "@/components/active-scope-subtitle";
 import { DashboardNotice } from "@/components/dashboard-page-ui";
 import {
+  FormDrawer,
   FormDrawerMessageBanner,
   catalogMessageBannerTone,
 } from "@/components/form-drawer";
@@ -71,6 +74,11 @@ import {
 import { usePosEvents } from "@/hooks/use-pos-events";
 import { fetchUnassignedAisleCount } from "@/lib/api";
 
+const PRODUCT_VIEW_LINK =
+  "inline-flex h-11 items-center whitespace-nowrap text-[12.5px] font-medium text-[var(--op-muted)] underline-offset-4 transition-colors hover:text-[var(--op-ink)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-auto";
+const PRODUCT_TOOL_BTN =
+  "inline-flex h-11 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] px-3 text-[12.5px] font-medium text-[var(--op-ink)] transition-colors hover:bg-[var(--op-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10";
+
 export function ProductsWorkspace() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -122,6 +130,21 @@ export function ProductsWorkspace() {
     dashboardItemTypeId,
     dashboardAisleId,
   );
+  const activeCatalogFilterCount = [
+    catalog.debouncedSearch.trim(),
+    catalog.barcodeExact.trim(),
+    catalog.filterCategoryId.trim(),
+    catalog.filterSupplierId.trim(),
+    catalog.catalogScope !== "ALL",
+    catalog.attentionFiltersActive,
+    catalog.priceStatus !== "ALL",
+    catalog.rowTypeFilterActive,
+  ].filter(Boolean).length;
+  const catalogHeadlineNoun =
+    catalog.listHeadline.noun === "products" &&
+    catalog.listHeadline.count === 1
+      ? "product"
+      : catalog.listHeadline.noun;
   const detail = useProductDetail(branchId);
   const featured = useStorefrontFeatured(catalog.setMessage);
   const quick = useQuickEdit({
@@ -141,6 +164,7 @@ export function ProductsWorkspace() {
   const [activeDrawer, setActiveDrawer] = useState<ProductDrawerId | null>(
     null,
   );
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [packageModalOpen, setPackageModalOpen] = useState(false);
   const [packStockOpen, setPackStockOpen] = useState(false);
   const [changeItemTypeOpen, setChangeItemTypeOpen] = useState(false);
@@ -739,33 +763,99 @@ export function ProductsWorkspace() {
     <>
       <ProductsPageLayout
         headerActions={
-          <div className="flex w-full min-w-0 items-center gap-2">
+          <div className="flex w-full min-w-0 flex-col gap-3">
+            <header className="flex flex-col gap-4 border-b border-[var(--op-rule)] pb-5 lg:flex-row lg:items-end lg:justify-between">
+              <div className="min-w-0">
+                <h1 className="font-serif text-[2.25rem] font-semibold leading-[0.95] tracking-[-0.02em] text-[var(--op-ink)] sm:text-[2.5rem]">
+                  Products
+                </h1>
+                <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] leading-relaxed text-[var(--op-muted)]">
+                  <ActiveScopeSubtitle className="text-[13px]" />
+                  <span className="tabular-nums">
+                    {catalog.listHeadline.count.toLocaleString("en-KE")}{" "}
+                    {catalogHeadlineNoun}
+                  </span>
+                </div>
+                <label className="relative mt-3 hidden max-w-md lg:block">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-[var(--op-muted)]"
+                    aria-hidden
+                  />
+                  <input
+                    type="search"
+                    data-catalog-omni
+                    value={catalog.search}
+                    onChange={(e) => catalog.setSearch(e.target.value)}
+                    placeholder="Search products"
+                    aria-label="Search products"
+                    className="h-10 w-full rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] pl-9 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)] focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]/20"
+                  />
+                </label>
+              </div>
+
+              <div className="flex w-full flex-col gap-3 lg:w-auto lg:items-end">
+                <nav
+                  aria-label="Product directories"
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1"
+                >
+                  <Link href={APP_ROUTES.priceTags} className={PRODUCT_VIEW_LINK}>
+                    Price tags
+                  </Link>
+                  <Link href={APP_ROUTES.barcodes} className={PRODUCT_VIEW_LINK}>
+                    Barcodes
+                  </Link>
+                  <Link href={APP_ROUTES.itemTypes} className={PRODUCT_VIEW_LINK}>
+                    Departments
+                  </Link>
+                  <Link href={APP_ROUTES.categories} className={PRODUCT_VIEW_LINK}>
+                    Categories
+                  </Link>
+                  <Link
+                    href={APP_ROUTES.productsCatalog}
+                    className={PRODUCT_VIEW_LINK}
+                  >
+                    Global catalog
+                  </Link>
+                </nav>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setFiltersOpen(true)}
+                    className={cn(PRODUCT_TOOL_BTN, "hidden lg:inline-flex")}
+                  >
+                    <ListFilter className="size-3.5" aria-hidden />
+                    Filters
+                    {activeCatalogFilterCount > 0 ? (
+                      <span className="inline-flex min-w-[1.25rem] items-center justify-center rounded-[2px] bg-[var(--op-accent)] px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-[#F4F2EC]">
+                        {activeCatalogFilterCount}
+                      </span>
+                    ) : null}
+                  </button>
+                  <div className="hidden flex-wrap items-center gap-2 lg:flex [&_a]:h-10 [&_button]:h-10">
+                    <ProductHeaderActions
+                      canCreate={catalog.itemTypes.length > 0}
+                      onCreateNew={() => setActiveDrawer("create-parent")}
+                      onBrowseCatalog={
+                        canGlobalCatalog
+                          ? () => router.push(APP_ROUTES.productsCatalog)
+                          : undefined
+                      }
+                      onScanToAdd={scanToAdd}
+                    />
+                  </div>
+                </div>
+              </div>
+            </header>
+
             {showShelfZoneBanner && !catalogEmpty ? (
               <UnassignedShelfZoneBanner
                 count={unassignedAisleCount ?? 0}
                 businessId={business?.id}
                 onDismiss={() => setShelfZoneBannerDismissed(true)}
-                className="min-w-0 flex-1"
+                className="min-w-0"
               />
             ) : null}
-            <div
-              className={cn(
-                "flex shrink-0 items-center justify-end gap-1.5",
-                catalogEmpty || !showShelfZoneBanner ? "ml-auto" : null,
-                !catalogEmpty && "hidden lg:flex",
-              )}
-            >
-              <ProductHeaderActions
-                canCreate={catalog.itemTypes.length > 0}
-                onCreateNew={() => setActiveDrawer("create-parent")}
-                onBrowseCatalog={
-                  canGlobalCatalog
-                    ? () => router.push(APP_ROUTES.productsCatalog)
-                    : undefined
-                }
-                onScanToAdd={scanToAdd}
-              />
-            </div>
           </div>
         }
         headerExtra={
@@ -778,6 +868,8 @@ export function ProductsWorkspace() {
             </div>
           )
         }
+        hideHubNav
+        hideSrHeading
       >
         <div className="relative flex min-h-0 min-w-0 max-w-full flex-1 flex-col gap-0 overflow-x-hidden lg:min-h-[min(72dvh,40rem)]">
           <CatalogCreateDraftBanner
@@ -827,9 +919,6 @@ export function ProductsWorkspace() {
                 )}
               >
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:flex-row lg:items-stretch">
-                  {catalogEmpty ? null : (
-                    <ProductFilterSidebar catalog={catalog} />
-                  )}
                   <CatalogListColumn
                     catalog={catalog}
                     selectedId={detail.selectedId}
@@ -997,6 +1086,41 @@ export function ProductsWorkspace() {
           </div>
         </div>
       </ProductsPageLayout>
+
+      <FormDrawer
+        open={filtersOpen}
+        onOpenChange={setFiltersOpen}
+        title="Filter products"
+        description="Search the catalog and narrow by scope, category, supplier, or shelf status."
+        appearance="sharp"
+        bodyLayout="fill"
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              className={PRODUCT_TOOL_BTN}
+              onClick={() => catalog.resetFilters()}
+              disabled={activeCatalogFilterCount === 0}
+            >
+              Clear filters
+            </button>
+            <button
+              type="button"
+              className="inline-flex h-11 items-center justify-center rounded-[2px] bg-[var(--op-accent)] px-3.5 text-[12.5px] font-semibold text-[#F4F2EC] transition-colors hover:bg-[var(--op-accent-deep)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--op-accent)] sm:h-10"
+              onClick={() => setFiltersOpen(false)}
+            >
+              Show {catalog.listHeadline.count.toLocaleString("en-KE")}{" "}
+              {catalogHeadlineNoun}
+            </button>
+          </div>
+        }
+      >
+        <ProductFilterSidebar
+          catalog={catalog}
+          hideToolbar
+          className="flex h-full min-h-0 w-full flex-1 shrink-0 border-r-0"
+        />
+      </FormDrawer>
 
       <VariantParentPickDrawer
         open={activeDrawer === "pick-variant-parent"}
