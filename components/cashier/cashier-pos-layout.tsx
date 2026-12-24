@@ -515,6 +515,8 @@ export type CashierPosLayoutProps = {
     | "setSplitMpesaRef"
     | "walletSplitStr"
     | "setWalletSplitStr"
+    | "tabSplitStr"
+    | "setTabSplitStr"
     | "cashTenderStr"
     | "setCashTenderStr"
     | "creditChangeToWallet"

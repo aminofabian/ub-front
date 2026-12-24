@@ -50,6 +50,8 @@ export type CartSession = {
   splitMpesaRef: string;
   /** Wallet portion when split includes store credit. */
   walletSplitStr: string;
+  /** Tab portion when split puts part of the bill on account. */
+  tabSplitStr: string;
   /** Amount customer handed over (cash checkout). */
   cashTenderStr: string;
   /** When true, cash overpay is credited to the customer's wallet instead of change. */
@@ -213,6 +215,7 @@ export function createEmptyCartSession(): CartSession {
     mpesaSplitStr: "",
     splitMpesaRef: "",
     walletSplitStr: "",
+    tabSplitStr: "",
     cashTenderStr: "",
     creditChangeToWallet: false,
     stkPushStatus: "idle",

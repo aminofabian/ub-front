@@ -1170,6 +1170,7 @@ export function QuickSaleWorkspace({
   const mpesaSplitStr = activeCart.mpesaSplitStr;
   const splitMpesaRef = activeCart.splitMpesaRef;
   const walletSplitStr = activeCart.walletSplitStr ?? "";
+  const tabSplitStr = activeCart.tabSplitStr ?? "";
   const cashTenderStr = activeCart.cashTenderStr;
   const creditChangeToWallet = activeCart.creditChangeToWallet ?? false;
   const stkPushStatus = activeCart.stkPushStatus;
@@ -1471,6 +1472,10 @@ export function QuickSaleWorkspace({
   );
   const setWalletSplitStr = useCallback(
     (s: string) => updateActiveCart({ walletSplitStr: s }),
+    [updateActiveCart],
+  );
+  const setTabSplitStr = useCallback(
+    (s: string) => updateActiveCart({ tabSplitStr: s }),
     [updateActiveCart],
   );
   const setCashTenderStr = useCallback(
@@ -2983,8 +2988,10 @@ export function QuickSaleWorkspace({
       const w = parseMoney(walletSplitStr) ?? 0;
       const c = parseMoney(cashSplitStr) ?? 0;
       const m = parseMoney(mpesaSplitStr) ?? 0;
-      if (w <= 0 && c <= 0 && m <= 0) return false;
+      const t = parseMoney(tabSplitStr) ?? 0;
+      if (w <= 0 && c <= 0 && m <= 0 && t <= 0) return false;
       if (w > 0 && !selectedCustomer) return false;
+      if (t > 0 && !selectedCustomer) return false;
       if (selectedCustomer && w > 0) {
         const bal = Number(selectedCustomer.credit.walletBalance);
         if (Number.isFinite(bal) && w > bal + 0.001) return false;
@@ -2994,15 +3001,16 @@ export function QuickSaleWorkspace({
         wallet: w,
         cash: c,
         mpesa: m,
+        tab: t,
       });
       if (settled.overBy > 0.001) return false;
       const collected = roundMoney2(
         settled.wallet + settled.cashApplied + settled.mpesa,
       );
-      // A short split can finish on the customer's tab.
-      if (selectedCustomer && settled.tab > 0.001 && collected > 0) {
+      // A short split, or a typed tab share, can finish on the customer's tab.
+      if (selectedCustomer && settled.tab > 0.001) {
         if (customerTabSuspended(selectedCustomer)) return false;
-        return true;
+        return collected > 0 || settled.tab + 0.001 >= grandTotal;
       }
       const positiveParts = [settled.wallet, settled.cashApplied, settled.mpesa].filter(
         (n) => n > 0,
@@ -3051,6 +3059,7 @@ export function QuickSaleWorkspace({
     cashSplitStr,
     mpesaSplitStr,
     walletSplitStr,
+    tabSplitStr,
     payMethod,
     cashTenderStr,
     creditChangeToWallet,
@@ -4303,11 +4312,21 @@ export function QuickSaleWorkspace({
     }
 
     const offlineEarly = !isApiReachable();
+    const splitTabDue = splitPay
+      ? settleSplitTender({
+          total: grandTotal,
+          wallet: parseMoney(walletSplitStr) ?? 0,
+          cash: parseMoney(cashSplitStr) ?? 0,
+          mpesa: parseMoney(mpesaSplitStr) ?? 0,
+          tab: parseMoney(tabSplitStr) ?? 0,
+        }).tab
+      : 0;
     if (
       offlineEarly &&
       (payMethodNeedsCustomer(payMethod) ||
         creditChangeToWallet ||
-        (splitPay && (parseMoney(walletSplitStr) ?? 0) > 0))
+        (splitPay &&
+          ((parseMoney(walletSplitStr) ?? 0) > 0 || splitTabDue > 0.001)))
     ) {
       setError(
         "Store wallet, loyalty redemption, and customer tab require an online connection.",
@@ -4319,14 +4338,16 @@ export function QuickSaleWorkspace({
     if (
       (!splitPay && payMethodNeedsCustomer(payMethod)) ||
       creditChangeToWallet ||
-      (splitPay && (parseMoney(walletSplitStr) ?? 0) > 0)
+      (splitPay &&
+        ((parseMoney(walletSplitStr) ?? 0) > 0 || splitTabDue > 0.001))
     ) {
       // Prefer an already-selected customer; otherwise find-or-create from the phone field.
       if (
         !linkedCustomer &&
         (payMethod === "customer_credit" ||
           creditChangeToWallet ||
-          (splitPay && (parseMoney(walletSplitStr) ?? 0) > 0))
+          (splitPay &&
+            ((parseMoney(walletSplitStr) ?? 0) > 0 || splitTabDue > 0.001)))
       ) {
         const msisdn = toKenyanMsisdn254(customerPhoneQuery);
         if (msisdn && online) {
@@ -4435,6 +4456,7 @@ export function QuickSaleWorkspace({
           wallet: parseMoney(walletSplitStr) ?? 0,
           cash: parseMoney(cashSplitStr) ?? 0,
           mpesa: parseMoney(mpesaSplitStr) ?? 0,
+          tab: parseMoney(tabSplitStr) ?? 0,
         })
       : null;
     if (splitPay && splitSettlement) {
@@ -4444,7 +4466,12 @@ export function QuickSaleWorkspace({
           splitSettlement.cashApplied +
           splitSettlement.mpesa,
       );
-      if (w <= 0 && splitSettlement.cashTendered <= 0 && splitSettlement.mpesa <= 0) {
+      if (
+        w <= 0 &&
+        splitSettlement.cashTendered <= 0 &&
+        splitSettlement.mpesa <= 0 &&
+        splitSettlement.tab <= 0
+      ) {
         setError("Enter at least one split amount.");
         setNotice("");
         return;
@@ -4464,10 +4491,13 @@ export function QuickSaleWorkspace({
           return;
         }
       }
-      const nonCash = roundMoney2(splitSettlement.wallet + splitSettlement.mpesa);
+      const typedTab = parseMoney(tabSplitStr) ?? 0;
+      const nonCash = roundMoney2(
+        splitSettlement.wallet + splitSettlement.mpesa + typedTab,
+      );
       if (nonCash > grandTotal + 0.001) {
         setError(
-          `M-Pesa and wallet (${nonCash.toFixed(2)}) are more than the total (${grandTotal.toFixed(2)}).`,
+          `M-Pesa, wallet, and tab (${nonCash.toFixed(2)}) are more than the total (${grandTotal.toFixed(2)}).`,
         );
         setNotice("");
         return;
@@ -4862,12 +4892,33 @@ export function QuickSaleWorkspace({
             wallet: 0,
             cash: parseMoney(cashSplitStr) ?? 0,
             mpesa: parseMoney(mpesaSplitStr) ?? 0,
+            tab: parseMoney(tabSplitStr) ?? 0,
           });
-          const collected = roundMoney2(settled.cashApplied + settled.mpesa);
-          if (settled.overBy > 0.001 || settled.tab > 0.001) {
+          const collected = roundMoney2(
+            settled.cashApplied + settled.mpesa + settled.tab,
+          );
+          if (settled.overBy > 0.001) {
             setLoading(false);
             setError(
               `Split amounts (${collected.toFixed(2)}) must equal invoice total (${groceryCoverTotal.toFixed(2)}).`,
+            );
+            return;
+          }
+          if (settled.tab > 0.001 && !linkedCustomer) {
+            setLoading(false);
+            setError(
+              `Split amounts must equal invoice total (${groceryCoverTotal.toFixed(2)}). Select a customer to charge the rest to their tab.`,
+            );
+            return;
+          }
+          if (
+            settled.tab > 0.001 &&
+            linkedCustomer &&
+            customerTabSuspended(linkedCustomer)
+          ) {
+            setLoading(false);
+            setError(
+              "This customer's tab is suspended. Cover the full amount without putting the rest on tab.",
             );
             return;
           }
@@ -4879,6 +4930,12 @@ export function QuickSaleWorkspace({
               method: "mpesa_manual",
               amount: settled.mpesa,
               reference: mpesaCodeForPayment(splitMpesaRef) ?? undefined,
+            });
+          }
+          if (settled.tab > 0.001 && linkedCustomer) {
+            groceryPayments.push({
+              method: "customer_credit",
+              amount: settled.tab,
             });
           }
           if (settled.change > 0.001) {
@@ -5291,6 +5348,7 @@ export function QuickSaleWorkspace({
     mpesaSplitStr,
     splitMpesaRef,
     walletSplitStr,
+    tabSplitStr,
     cashTenderStr,
     creditChangeToWallet,
     selectedCustomer,
@@ -6418,6 +6476,8 @@ export function QuickSaleWorkspace({
           setSplitMpesaRef,
           walletSplitStr,
           setWalletSplitStr,
+          tabSplitStr,
+          setTabSplitStr,
           cashTenderStr,
           setCashTenderStr,
           payableTotal,

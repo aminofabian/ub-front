@@ -165,6 +165,8 @@ export type CashierCartDrawerProps = {
   setSplitMpesaRef: (s: string) => void;
   walletSplitStr: string;
   setWalletSplitStr: (s: string) => void;
+  tabSplitStr: string;
+  setTabSplitStr: (s: string) => void;
   cashTenderStr: string;
   setCashTenderStr: (s: string) => void;
   creditChangeToWallet: boolean;
@@ -379,11 +381,16 @@ function splitCheckoutLine(
       tone: "over",
     };
   }
-  const collected = settled.wallet + settled.cashApplied + settled.mpesa;
-  if (settled.tab > 0.001 && customerName && collected > 0) {
+  if (settled.tab > 0.001 && customerName) {
     return {
       text: `${settled.tab.toFixed(2)} ${currency} to ${customerName}'s tab`,
       tone: "ok",
+    };
+  }
+  if (settled.tab > 0.001 && !customerName) {
+    return {
+      text: `Find a customer to put ${settled.tab.toFixed(2)} ${currency} on tab`,
+      tone: "short",
     };
   }
   if (settled.tab <= 0.001 && settled.wallet > 0) {
@@ -461,6 +468,8 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
     setSplitMpesaRef,
     walletSplitStr,
     setWalletSplitStr,
+    tabSplitStr = "",
+    setTabSplitStr = () => {},
     cashTenderStr,
     setCashTenderStr,
     creditChangeToWallet,
@@ -579,12 +588,28 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
     walletSplitApplied > 0 &&
     (!selectedCustomer || walletSplitApplied > walletAvail + 0.001);
   const splitUsesWallet = splitPay && walletSplitApplied > 0;
+  const tabSplitNum = Number(tabSplitStr.trim());
+  const tabSplitApplied =
+    Number.isFinite(tabSplitNum) && tabSplitNum > 0 ? tabSplitNum : 0;
+  const splitWalletForSettle =
+    splitPay && selectedCustomer && walletAvail > 0
+      ? Math.min(walletSplitApplied, walletAvail)
+      : 0;
+  const splitSettlement = settleSplitTender({
+    total: grandTotal,
+    wallet: splitWalletForSettle,
+    cash: Number(cashSplitStr.trim()) || 0,
+    mpesa: Number(mpesaSplitStr.trim()) || 0,
+    tab: tabSplitApplied,
+  });
+  const splitUsesTab = splitPay && splitSettlement.tab > 0.001;
   const customerNeeded =
     (!splitPay && payMethodNeedsCustomer(payMethod)) ||
     creditChangeToWallet ||
-    splitUsesWallet;
+    splitUsesWallet ||
+    splitUsesTab;
   const creditRegisterContext =
-    payMethod === "customer_credit" || creditChangeToWallet;
+    payMethod === "customer_credit" || creditChangeToWallet || splitUsesTab;
   /** Optional customer capture on cash / M-Pesa (tenant and/or receipt setting). */
   const captureCustomerSimple =
     (captureCustomerForCashAndMpesa || customerNameOnReceipt) &&
@@ -626,16 +651,6 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
     Number.isFinite(tenderNum) && tenderNum >= grandTotal
       ? (tenderNum - grandTotal).toFixed(2)
       : null;
-  const splitWalletForSettle =
-    splitPay && selectedCustomer && walletAvail > 0
-      ? Math.min(walletSplitApplied, walletAvail)
-      : 0;
-  const splitSettlement = settleSplitTender({
-    total: grandTotal,
-    wallet: splitWalletForSettle,
-    cash: Number(cashSplitStr.trim()) || 0,
-    mpesa: Number(mpesaSplitStr.trim()) || 0,
-  });
   const splitChange = splitPay ? splitSettlement.change : 0;
   const cashReady =
     !splitPay &&
@@ -697,15 +712,17 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
       }
       const c = Number(cashSplitStr.trim()) || 0;
       const m = Number(mpesaSplitStr.trim()) || 0;
-      if (c <= 0 && m <= 0) {
+      const t = Number(tabSplitStr.trim()) || 0;
+      if (c <= 0 && m <= 0 && t <= 0) {
         setCashSplitStr(grandTotal.toFixed(2));
       }
       return;
     }
     const maxApply = Math.min(avail, grandTotal);
+    const tabPart = Number(tabSplitStr.trim()) || 0;
     if (!Number.isFinite(current) || current <= 0) {
       setWalletSplitStr(maxApply.toFixed(2));
-      const rem = Math.round((grandTotal - maxApply) * 100) / 100;
+      const rem = Math.round((grandTotal - maxApply - tabPart) * 100) / 100;
       const m = Number(mpesaSplitStr.trim());
       if (!Number.isFinite(m) || m <= 0) {
         setCashSplitStr(rem > 0 ? rem.toFixed(2) : "0");
@@ -714,7 +731,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
     }
     if (current > maxApply + 0.001) {
       setWalletSplitStr(maxApply.toFixed(2));
-      const rem = Math.round((grandTotal - maxApply) * 100) / 100;
+      const rem = Math.round((grandTotal - maxApply - tabPart) * 100) / 100;
       const m = Number(mpesaSplitStr.trim());
       if (!Number.isFinite(m) || m <= 0) {
         setCashSplitStr(rem > 0 ? rem.toFixed(2) : "0");
@@ -729,6 +746,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
     walletSplitStr,
     cashSplitStr,
     mpesaSplitStr,
+    tabSplitStr,
     setWalletSplitStr,
     setCashSplitStr,
   ]);
@@ -751,10 +769,22 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
       if (splitUsesWallet && !selectedCustomer) {
         return "Find a customer to apply wallet.";
       }
+      if (splitUsesTab && !selectedCustomer) {
+        return "Find a customer to put part of this sale on tab.";
+      }
+      if (
+        splitUsesTab &&
+        selectedCustomer?.credit.creditSuspended
+      ) {
+        return "This customer's tab is suspended. Cover the full amount without tab.";
+      }
       const nonCash =
-        Math.round((splitSettlement.wallet + splitSettlement.mpesa) * 100) / 100;
+        Math.round(
+          (splitSettlement.wallet + splitSettlement.mpesa + tabSplitApplied) *
+            100,
+        ) / 100;
       if (nonCash > grandTotal + 0.001) {
-        return "M-Pesa and wallet are more than the total.";
+        return "M-Pesa, wallet, and tab are more than the total.";
       }
       if (splitSettlement.overBy > 0.001) {
         return "The other amounts already cover the total.";
@@ -763,9 +793,10 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
         splitSettlement.change > 0.001 &&
         splitSettlement.mpesa <= 0 &&
         splitSettlement.wallet <= 0 &&
+        tabSplitApplied <= 0 &&
         !selectedCustomer
       ) {
-        return "Add M-Pesa or a customer, or take this payment as cash.";
+        return "Add M-Pesa, tab, or a customer, or take this payment as cash.";
       }
       return "Split amounts must add up to the total.";
     }
@@ -1003,7 +1034,6 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                         className="size-3 rounded border-border/60 accent-[var(--pos-primary)]"
                         checked={splitPay}
                         disabled={
-                          payMethod === "customer_credit" ||
                           payMethod === "loyalty_redeem" ||
                           payMethod === "remote_bill" ||
                           creditChangeToWallet
@@ -1012,14 +1042,20 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                           const next = e.target.checked;
                           if (
                             next &&
-                            (payMethod === "customer_credit" ||
-                              payMethod === "loyalty_redeem" ||
+                            (payMethod === "loyalty_redeem" ||
                               payMethod === "remote_bill")
                           ) {
                             return;
                           }
                           if (next && payMethod === "customer_wallet") {
                             // Keep wallet as part of the split mix.
+                          } else if (
+                            next &&
+                            payMethod === "customer_credit"
+                          ) {
+                            if (!tabSplitStr.trim() && grandTotal > 0) {
+                              setTabSplitStr(grandTotal.toFixed(2));
+                            }
                           } else if (next && payMethodNeedsCustomer(payMethod)) {
                             setPayMethod("cash");
                           }
@@ -1311,7 +1347,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                           : payMethod === "remote_bill"
                             ? "Send bill to"
                             : splitPay
-                              ? "Wallet customer"
+                              ? "Customer"
                               : captureCustomerSimple
                                 ? "Customer (optional)"
                                 : "Customer"}
@@ -1906,7 +1942,7 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                             </p>
                           ) : walletAvail <= 0 ? (
                             <p className="rounded-none bg-muted/50 px-2.5 py-1.5 text-[11px] text-muted-foreground">
-                              No wallet balance — collect cash or M-Pesa.
+                              No wallet balance — collect cash, M-Pesa, or put the rest on tab.
                             </p>
                           ) : (
                             <label className="space-y-1">
@@ -1944,8 +1980,10 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                                     capped < w ? capped.toFixed(2) : raw,
                                   );
                                   const rem =
-                                    Math.round((grandTotal - capped) * 100) /
-                                    100;
+                                    Math.round(
+                                      (grandTotal - capped - tabSplitApplied) *
+                                        100,
+                                    ) / 100;
                                   const m = Number(mpesaSplitStr.trim());
                                   if (!Number.isFinite(m) || m <= 0) {
                                     setCashSplitStr(
@@ -2005,6 +2043,27 @@ export function CashierCartDrawer(props: CashierCartDrawerProps) {
                           />
                         </label>
                       </div>
+                      {canLookupCustomers ? (
+                        <label className="space-y-1">
+                          <span className="text-[11px] font-medium text-muted-foreground">
+                            Tab ({currency})
+                          </span>
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            aria-label={`Tab amount in ${currency}`}
+                            className={fieldClass(
+                              "h-11 w-full text-right font-semibold tabular-nums",
+                            )}
+                            value={tabSplitStr}
+                            disabled={Boolean(
+                              selectedCustomer?.credit.creditSuspended,
+                            )}
+                            onChange={(e) => setTabSplitStr(e.target.value)}
+                            placeholder="0.00"
+                          />
+                        </label>
+                      ) : null}
                       <div className="flex gap-1 overflow-x-auto pb-0.5">
                         {CASH_QUICK_AMOUNTS.map((n) => (
                           <button
