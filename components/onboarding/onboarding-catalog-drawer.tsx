@@ -10,14 +10,17 @@ import {
 } from "react";
 import { toast } from "sonner";
 
+import type { OnboardingShelfLoad } from "@/components/onboarding/onboarding-catalog-loader";
 import {
   OnboardingCatalogShelf,
   type CatalogParentFilter,
 } from "@/components/onboarding/onboarding-catalog-shelf";
 import {
+  ApiRequestError,
   fetchCategories,
   fetchGlobalCatalogMeta,
   fetchGlobalCatalogPack,
+  fetchGlobalCatalogPackSlice,
   fetchAllGlobalCatalogProducts,
   globalCatalogAdopt,
   previewGlobalCatalogAdopt,
@@ -109,19 +112,19 @@ export function OnboardingCatalogDrawer({
     [],
   );
   const [browseTotal, setBrowseTotal] = useState(0);
-  const [browseLoadLabel, setBrowseLoadLabel] = useState<string | null>(null);
   const [selected, setSelected] = useState<Map<string, GlobalProductRecord>>(
     () => new Map(),
   );
   const [storefrontVisible, setStorefrontVisible] = useState(true);
   const [loadingMeta, setLoadingMeta] = useState(false);
   const [loadingShelf, setLoadingShelf] = useState(false);
+  const [shelfLoad, setShelfLoad] = useState<OnboardingShelfLoad | null>(null);
+  const [loadAnnouncement, setLoadAnnouncement] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] =
     useState<GlobalCatalogAdoptProgress | null>(null);
   const [importNotice, setImportNotice] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const seededPackIdRef = useRef<string | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const importLockRef = useRef(false);
   /** Set when the person clears the shelf, so later pages do not tick themselves again. */
@@ -141,7 +144,6 @@ export function OnboardingCatalogDrawer({
       return;
     }
     let cancelled = false;
-    seededPackIdRef.current = null;
     importLockRef.current = false;
     autoSelectPausedRef.current = false;
     optedOutIdsRef.current = new Set();
@@ -152,6 +154,10 @@ export function OnboardingCatalogDrawer({
     setImportProgress(null);
     setImportNotice(null);
     onManifestOpenChange(false);
+    setLoadingShelf(false);
+    setPackProducts([]);
+    setShelfLoad({ loaded: 0, total: 0, startedAt: Date.now() });
+    setLoadAnnouncement(null);
     setLoadingMeta(true);
 
     void (async () => {
@@ -179,21 +185,116 @@ export function OnboardingCatalogDrawer({
           packName: preferred.name,
         });
 
-        try {
-          const detail = await fetchGlobalCatalogPack(preferred.id, {
-            onlyNotImported: true,
-          });
+        let offset = 0;
+        let firstSlice = true;
+        let failures = 0;
+        let importableLoaded = 0;
+        let completed = false;
+
+        for (;;) {
+          let slice: Awaited<
+            ReturnType<typeof fetchGlobalCatalogPackSlice>
+          >;
+          try {
+            slice = await fetchGlobalCatalogPackSlice(preferred.id, {
+              offset,
+              limit: firstSlice ? 100 : 500,
+              onlyNotImported: true,
+            });
+          } catch (sliceError) {
+            const missingSliceEndpoint =
+              sliceError instanceof ApiRequestError &&
+              [404, 405, 501].includes(sliceError.status);
+            if (firstSlice && missingSliceEndpoint) {
+              // A server without the slice endpoint still loads, just in one piece.
+              try {
+                const detail = await fetchGlobalCatalogPack(preferred.id, {
+                  onlyNotImported: true,
+                });
+                if (cancelled) return;
+                const importable = detail.products.filter(
+                  (product) => !product.alreadyImported,
+                );
+                setPackProducts(importable);
+                setSelected(new Map(importable.map((p) => [p.id, p])));
+                importableLoaded = importable.length;
+                completed = true;
+                break;
+              } catch {
+                if (!cancelled) {
+                  setPackProducts([]);
+                  setErrorMessage(
+                    "Could not load the starter shelf. Close this and try again.",
+                  );
+                }
+                return;
+              }
+            }
+            failures += 1;
+            if (failures >= 3) {
+              if (!cancelled) {
+                setErrorMessage(
+                  "Some of the starter shelf did not load. Close this and try again.",
+                );
+              }
+              break;
+            }
+            await new Promise((resolve) =>
+              window.setTimeout(resolve, 1500 * failures),
+            );
+            if (cancelled) return;
+            continue;
+          }
+
           if (cancelled) return;
-          const importable = detail.products.filter((p) => !p.alreadyImported);
-          setPackProducts(importable);
-          if (seededPackIdRef.current !== preferred.id) {
-            seededPackIdRef.current = preferred.id;
-            setSelected(new Map(importable.map((p) => [p.id, p])));
+          failures = 0;
+          firstSlice = false;
+          if (!slice.done && slice.nextOffset <= offset) {
+            if (!cancelled) {
+              setErrorMessage(
+                "The starter shelf stopped loading. Close this and try again.",
+              );
+            }
+            break;
           }
-        } catch {
-          if (!cancelled) {
-            setPackProducts([]);
+          offset = slice.nextOffset;
+
+          const incoming = slice.products.filter(
+            (product) => !product.alreadyImported,
+          );
+          importableLoaded += incoming.length;
+          if (incoming.length > 0) {
+            setPackProducts((prev) => [...prev, ...incoming]);
+            if (!autoSelectPausedRef.current) {
+              setSelected((prev) => {
+                const next = selectIncomingShelfProducts(
+                  prev,
+                  incoming,
+                  optedOutIdsRef.current,
+                );
+                return next ?? prev;
+              });
+            }
           }
+
+          setShelfLoad((prev) => ({
+            loaded: slice.nextOffset,
+            total: slice.total,
+            startedAt: prev?.startedAt ?? Date.now(),
+          }));
+          if (slice.done) {
+            completed = true;
+            break;
+          }
+        }
+
+        if (completed) {
+          const noun = storeTypes.includes("pharmacy") ? "medicines" : "products";
+          setLoadAnnouncement(
+            importableLoaded > 0
+              ? `Your starter shelf is ready. ${importableLoaded.toLocaleString("en-KE")} ${noun} loaded. Choose the products you want to import.`
+              : "Your starter shelf is ready.",
+          );
         }
       } catch {
         if (!cancelled) {
@@ -203,6 +304,7 @@ export function OnboardingCatalogDrawer({
       } finally {
         if (!cancelled) {
           setLoadingMeta(false);
+          setShelfLoad(null);
         }
       }
     })();
@@ -243,7 +345,12 @@ export function OnboardingCatalogDrawer({
     if (usePackShelf) {
       setBrowseProducts([]);
       setBrowseTotal(0);
-      setBrowseLoadLabel(null);
+      // The starter pack is still streaming in via loadingMeta. Do not clear the
+      // progress it is feeding: this effect also runs when meta arrives, before
+      // the first slice has had a chance to report back.
+      if (!loadingMeta) {
+        setShelfLoad(null);
+      }
       setLoadingShelf(false);
       return;
     }
@@ -253,7 +360,7 @@ export function OnboardingCatalogDrawer({
     autoSelectPausedRef.current = false;
     optedOutIdsRef.current = new Set();
     setLoadingShelf(true);
-    setBrowseLoadLabel("Loading products…");
+    setShelfLoad({ loaded: 0, total: 0, startedAt: Date.now() });
     setBrowseProducts([]);
     void (async () => {
       try {
@@ -273,11 +380,11 @@ export function OnboardingCatalogDrawer({
               if (cancelled) return;
               setBrowseProducts((prev) => prev.concat(page));
               setBrowseTotal(total);
-              setBrowseLoadLabel(
-                total > 0
-                  ? `Loading ${loaded} of ${total}…`
-                  : `Loading ${loaded}…`,
-              );
+              setShelfLoad((prev) => ({
+                loaded,
+                total,
+                startedAt: prev?.startedAt ?? Date.now(),
+              }));
               if (autoSelectPausedRef.current) return;
               setSelected((prev) => {
                 const next = selectIncomingShelfProducts(
@@ -293,7 +400,6 @@ export function OnboardingCatalogDrawer({
         if (cancelled) return;
         setBrowseProducts(products);
         setBrowseTotal(products.length);
-        setBrowseLoadLabel(null);
         if (autoSelectPausedRef.current) return;
         setSelected((prev) => {
           const next = selectIncomingShelfProducts(
@@ -307,11 +413,11 @@ export function OnboardingCatalogDrawer({
         if (!cancelled) {
           setBrowseProducts([]);
           setBrowseTotal(0);
-          setBrowseLoadLabel(null);
         }
       } finally {
         if (!cancelled) {
           setLoadingShelf(false);
+          setShelfLoad(null);
         }
       }
     })();
@@ -320,7 +426,7 @@ export function OnboardingCatalogDrawer({
       cancelled = true;
       signal.cancelled = true;
     };
-  }, [open, meta, parentFilter, debouncedSearch]);
+  }, [open, meta, parentFilter, debouncedSearch, loadingMeta]);
 
   const shelfProducts = useMemo(() => {
     if (parentFilter.kind === "pack" && !debouncedSearch.trim()) {
@@ -665,7 +771,10 @@ export function OnboardingCatalogDrawer({
         storefrontVisible={storefrontVisible}
         onStorefrontVisibleChange={setStorefrontVisible}
         loading={loadingMeta || loadingShelf}
-        loadingLabel={browseLoadLabel}
+        preparingStarter={loadingMeta}
+        loadState={shelfLoad}
+        loadAnnouncement={loadAnnouncement}
+        isPharmacy={isPharmacy}
         shelfCountLabel={shelfCountLabel}
         canAdopt={canAdopt}
         importing={importing}

@@ -33,6 +33,30 @@ export function shelfSecondsLeft(s: ShelfLoadState): number | null {
   return Math.max(0, Math.round((s.total - s.loaded) / perMs / 1000));
 }
 
+/** The opening estimate before there is enough of the pack to measure a pace. */
+export const SHELF_COUNTDOWN_GUIDE_SECONDS = 30;
+
+/**
+ * The opening guide for the onboarding countdown. A measured pace replaces it once there
+ * is enough of a sample. It stops a few seconds short so it never sits on a false "1 second".
+ */
+export function shelfCountdownGuideSeconds(elapsedMs: number): number | null {
+  const guide =
+    SHELF_COUNTDOWN_GUIDE_SECONDS - Math.floor(Math.max(0, elapsedMs) / 1000);
+  return guide > 5 ? guide : null;
+}
+
+/** One measured sample, ticking down until its deadline. Null means it was too optimistic. */
+export function shelfCountdownAfterSample(
+  seconds: number,
+  elapsedSinceSampleMs: number,
+): number | null {
+  const left = Math.ceil(
+    seconds - Math.max(0, elapsedSinceSampleMs) / 1000,
+  );
+  return left > 0 ? left : null;
+}
+
 /** "About 2 minutes left", "Less than a minute left", "Last crate coming in". */
 export function shelfTimeLeftPhrase(seconds: number | null): string {
   if (seconds == null) return "";
@@ -82,11 +106,17 @@ export function shelfBaysFilled(loaded: number, total: number, bays: number): nu
  * What to read out to a screen reader. Only at quarter marks and at the end, so the count
  * ticking up several times a second is not announced each time.
  */
-export function shelfAnnouncement(s: ShelfLoadState, noun: string): string {
+export function shelfAnnouncement(
+  s: ShelfLoadState,
+  noun: string,
+  canChoose = true,
+): string {
   if (s.done) return `All ${nf(s.total)} ${noun} have loaded.`;
   if (s.total <= 0 || s.loaded <= 0) return "";
   const quarter = Math.floor((s.loaded / s.total) * 4);
-  if (quarter <= 0) return `The first ${nf(s.loaded)} ${noun} have loaded. You can start choosing.`;
+  if (quarter <= 0) {
+    return `The first ${nf(s.loaded)} ${noun} have loaded.${canChoose ? " You can start choosing." : ""}`;
+  }
   return `${quarter * 25} percent of the ${noun} have loaded.`;
 }
 

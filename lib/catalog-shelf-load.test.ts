@@ -5,6 +5,8 @@ import {
   shelfAisles,
   shelfAnnouncement,
   shelfBaysFilled,
+  shelfCountdownAfterSample,
+  shelfCountdownGuideSeconds,
   shelfLoadCopy,
   shelfSecondsLeft,
   shelfTimeLeftPhrase,
@@ -32,6 +34,25 @@ describe("time left", () => {
     expect(shelfTimeLeftPhrase(30)).toBe("Less than a minute left.");
     expect(shelfTimeLeftPhrase(70)).toBe("About a minute left.");
     expect(shelfTimeLeftPhrase(200)).toBe("About 3 minutes left.");
+  });
+});
+
+describe("the onboarding countdown", () => {
+  test("counts down from 30 while the pace is still unknown", () => {
+    expect(shelfCountdownGuideSeconds(0)).toBe(30);
+    expect(shelfCountdownGuideSeconds(1000)).toBe(29);
+    expect(shelfCountdownGuideSeconds(24_000)).toBe(6);
+    expect(shelfCountdownGuideSeconds(25_000)).toBeNull();
+  });
+
+  test("a real pace can replace the opening guide after a real sample", () => {
+    expect(
+      shelfSecondsLeft({ loaded: 1000, total: 5000, done: false, elapsedMs: 10_000 }),
+    ).toBe(40);
+    expect(shelfCountdownAfterSample(40, 0)).toBe(40);
+    expect(shelfCountdownAfterSample(40, 1500)).toBe(39);
+    expect(shelfCountdownAfterSample(40, 39_000)).toBe(1);
+    expect(shelfCountdownAfterSample(40, 40_000)).toBeNull();
   });
 });
 
@@ -80,6 +101,12 @@ test("a screen reader hears quarter marks, not every tick", () => {
   expect(at(1000)).toBe("25 percent of the medicines have loaded.");
   expect(at(1400)).toBe(at(1000));
   expect(at(2100)).toBe("50 percent of the medicines have loaded.");
+});
+
+test("onboarding does not tell a screen reader it can choose while the shelf is hidden", () => {
+  expect(
+    shelfAnnouncement({ loaded: 100, total: 4000, done: false, elapsedMs: 1 }, "medicines", false),
+  ).toBe("The first 100 medicines have loaded.");
 });
 
 describe("aisles", () => {

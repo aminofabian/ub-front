@@ -1,7 +1,6 @@
 "use client";
 
 import { Check } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 
 import {
   shelfAnnouncement,
@@ -12,56 +11,9 @@ import {
 import { cn } from "@/lib/utils";
 
 import styles from "./catalog-shelf-loader.module.css";
+import { useElapsed, useRolledNumber } from "./use-shelf-load-clock";
 
 const BAYS = 20;
-
-/**
- * Counts up to `target` instead of jumping, so a slice of 500 arriving reads as progress.
- * Dynamic and interruptible, so it is driven from script; with reduced motion it simply shows
- * the number.
- */
-function useRolledNumber(target: number): number {
-  const [shown, setShown] = useState(target);
-  const fromRef = useRef(target);
-  useEffect(() => {
-    const reduce =
-      typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || typeof requestAnimationFrame === "undefined") {
-      fromRef.current = target;
-      setShown(target);
-      return;
-    }
-    const from = fromRef.current;
-    if (from === target) return;
-    const start = performance.now();
-    const duration = 450;
-    let frame = 0;
-    const step = (now: number) => {
-      const t = Math.min(1, (now - start) / duration);
-      // Ease-out: fast at first, settling on the number.
-      const eased = 1 - Math.pow(1 - t, 4);
-      const value = Math.round(from + (target - from) * eased);
-      fromRef.current = value;
-      setShown(value);
-      if (t < 1) frame = requestAnimationFrame(step);
-    };
-    frame = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(frame);
-  }, [target]);
-  return shown;
-}
-
-/** Re-renders once a second while a load runs, so "about a minute left" keeps up. */
-function useElapsed(startedAt: number, running: boolean): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!running) return;
-    setNow(Date.now());
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [running, startedAt]);
-  return Math.max(0, now - startedAt);
-}
 
 export type CatalogShelfLoaderProps = {
   loaded: number;

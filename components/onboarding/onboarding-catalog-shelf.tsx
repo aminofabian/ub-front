@@ -4,6 +4,10 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { Check, ChevronLeft, Loader2, Package, Search, X } from "lucide-react";
 import { useRef, type ReactNode } from "react";
 
+import {
+  OnboardingCatalogLoader,
+  type OnboardingShelfLoad,
+} from "@/components/onboarding/onboarding-catalog-loader";
 import { Switch } from "@/components/ui/switch";
 import type {
   GlobalCatalogAdoptProgress,
@@ -157,7 +161,11 @@ export type OnboardingCatalogShelfProps = {
   storefrontVisible: boolean;
   onStorefrontVisibleChange: (value: boolean) => void;
   loading?: boolean;
-  loadingLabel?: string | null;
+  /** The first load of the starter shelf, not a later search or aisle change. */
+  preparingStarter?: boolean;
+  loadState?: OnboardingShelfLoad | null;
+  loadAnnouncement?: string | null;
+  isPharmacy?: boolean;
   shelfCountLabel: string;
   canAdopt: boolean;
   importing?: boolean;
@@ -192,7 +200,10 @@ export function OnboardingCatalogShelf({
   storefrontVisible,
   onStorefrontVisibleChange,
   loading = false,
-  loadingLabel = null,
+  preparingStarter = false,
+  loadState = null,
+  loadAnnouncement = null,
+  isPharmacy = false,
   shelfCountLabel,
   canAdopt,
   importing = false,
@@ -207,6 +218,7 @@ export function OnboardingCatalogShelf({
 }: OnboardingCatalogShelfProps) {
   const selectedList = [...selected.values()];
   const selectedCount = selectedList.length;
+  const fallbackLoadStartedAt = useRef(Date.now());
   const manifestScrollRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual list
   const manifestVirtualizer = useVirtualizer({
@@ -439,7 +451,11 @@ export function OnboardingCatalogShelf({
                 ? `Importing ${importProgress.processed.toLocaleString()} of ${importProgress.total.toLocaleString()}`
                 : "Stock your shelves"}
             </h2>
-            {importing ? null : (
+            {importing ? null : loading ? (
+              <p className="truncate text-[13px] text-[#556159]">
+                Getting the shelf ready
+              </p>
+            ) : (
               <p className="truncate text-[13px] text-[#556159]">
                 Tap products to add them to your shop
               </p>
@@ -486,217 +502,236 @@ export function OnboardingCatalogShelf({
         ) : null}
       </header>
 
-      <div className="mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-1 flex-col lg:flex-row">
-        <aside className="hidden w-[11rem] shrink-0 flex-col border-r border-[rgba(18,26,22,0.1)] bg-[#EFEBE2] xl:w-[12.5rem] lg:flex">
-          {parentRail}
-        </aside>
+      <span className="sr-only" aria-live="polite" aria-atomic="true">
+        {loadAnnouncement}
+      </span>
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <div className="-mx-0 flex gap-1.5 overflow-x-auto overscroll-x-contain border-b border-[rgba(18,26,22,0.1)] bg-[#EFEBE2] px-2 py-2.5 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
-            {packFilter ? (
-              <button
-                type="button"
-                onClick={() =>
-                  onParentFilterChange({
-                    kind: "pack",
-                    packId: packFilter.packId,
-                    packName: packFilter.packName,
-                  })
-                }
-                className={chipClass(parentFilter.kind === "pack")}
-              >
-                Suggested
-              </button>
-            ) : null}
-            <button
-              type="button"
-              onClick={() => onParentFilterChange({ kind: "all" })}
-              className={chipClass(parentFilter.kind === "all")}
-            >
-              All
-            </button>
-            {categories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() =>
-                  onParentFilterChange({
-                    kind: "category",
-                    categoryId: cat.id,
-                  })
-                }
-                className={chipClass(
-                  parentFilter.kind === "category" &&
-                    parentFilter.categoryId === cat.id,
-                )}
-              >
-                {cat.name}
-              </button>
-            ))}
-          </div>
+      {loading && preparingStarter ? (
+        <OnboardingCatalogLoader
+          loaded={loadState?.loaded ?? 0}
+          total={loadState?.total ?? 0}
+          startedAt={loadState?.startedAt ?? fallbackLoadStartedAt.current}
+          isPharmacy={isPharmacy}
+        />
+      ) : (
+        <>
+          <div className="mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-1 flex-col lg:flex-row">
+            <aside className="hidden w-[11rem] shrink-0 flex-col border-r border-[rgba(18,26,22,0.1)] bg-[#EFEBE2] xl:w-[12.5rem] lg:flex">
+              {parentRail}
+            </aside>
 
-          <div className="space-y-2.5 border-b border-[rgba(18,26,22,0.1)] bg-[#F4F1EA] px-3 py-3 sm:px-4">
-            <label className="relative block">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#626D66]"
-                aria-hidden
-              />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search products or type a barcode…"
-                className="h-12 w-full rounded-[14px] border border-[rgba(18,26,22,0.18)] bg-[#FCFAF5] pl-10 pr-3 text-base text-[#121A16] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#626D66] focus:border-[#1D4B3B] focus:ring-2 focus:ring-[#1D4B3B]/15 sm:h-11 sm:text-sm"
-                enterKeyHint="search"
-                autoCapitalize="off"
-                autoCorrect="off"
-              />
-            </label>
-            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[13px] text-[#556159]">
-              <h3 className="font-semibold text-[#121A16]">{shelfCountLabel}</h3>
-              <div className="flex items-center gap-3">
-                {loading || loadingLabel ? (
-                  <span>{loadingLabel ?? "Loading…"}</span>
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+              <div className="-mx-0 flex gap-1.5 overflow-x-auto overscroll-x-contain border-b border-[rgba(18,26,22,0.1)] bg-[#EFEBE2] px-2 py-2.5 [scrollbar-width:none] lg:hidden [&::-webkit-scrollbar]:hidden">
+                {packFilter ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onParentFilterChange({
+                        kind: "pack",
+                        packId: packFilter.packId,
+                        packName: packFilter.packName,
+                      })
+                    }
+                    className={chipClass(parentFilter.kind === "pack")}
+                  >
+                    Suggested
+                  </button>
                 ) : null}
-                {shelfSelectableCount > 0 && !importing ? (
-                  <>
-                    <button
-                      type="button"
-                      onClick={
-                        allShelfSelected
-                          ? onClearShelfSelection
-                          : onSelectAllOnShelf
-                      }
-                      className="min-h-9 font-semibold text-[#1D4B3B] underline-offset-4 hover:underline active:opacity-70"
-                    >
-                      {allShelfSelected
-                        ? "Deselect all"
-                        : `Select all (${shelfSelectableCount})`}
-                    </button>
-                    {selectedCount > 0 ? (
-                      <>
-                        <span className="text-[#C9C3B5]" aria-hidden>
-                          ·
-                        </span>
-                        <button
-                          type="button"
-                          onClick={onClearSelected}
-                          className="min-h-9 text-[#556159] underline-offset-4 hover:text-[#121A16] hover:underline active:opacity-70"
-                        >
-                          Clear selection
-                        </button>
-                      </>
-                    ) : null}
-                  </>
-                ) : null}
-              </div>
-            </div>
-          </div>
-
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-2 pb-24 sm:p-3 lg:pb-3">
-            {products.length === 0 && !loading ? (
-              <div className="flex h-48 items-center justify-center text-[15px] text-[#556159]">
-                No products in this view.
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 sm:gap-0 sm:[&>*]:-mb-px sm:[&>*]:-mr-px">
-                {products.map((product, index) => (
-                  <ProductTile
-                    key={product.id}
-                    product={product}
-                    selected={selected.has(product.id)}
-                    currency={currency}
-                    index={index}
-                    onToggle={() => onToggleProduct(product)}
-                  />
+                <button
+                  type="button"
+                  onClick={() => onParentFilterChange({ kind: "all" })}
+                  className={chipClass(parentFilter.kind === "all")}
+                >
+                  All
+                </button>
+                {categories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() =>
+                      onParentFilterChange({
+                        kind: "category",
+                        categoryId: cat.id,
+                      })
+                    }
+                    className={chipClass(
+                      parentFilter.kind === "category" &&
+                        parentFilter.categoryId === cat.id,
+                    )}
+                  >
+                    {cat.name}
+                  </button>
                 ))}
               </div>
-            )}
-          </div>
-        </div>
 
-        <aside className="hidden w-[min(100%,20rem)] shrink-0 flex-col border-l border-[rgba(18,26,22,0.1)] bg-[#FCFAF5] xl:w-[22rem] lg:flex">
-          {manifestBody}
-        </aside>
-      </div>
+              <div className="space-y-2.5 border-b border-[rgba(18,26,22,0.1)] bg-[#F4F1EA] px-3 py-3 sm:px-4">
+                <label className="relative block">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#626D66]"
+                    aria-hidden
+                  />
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => onSearchChange(e.target.value)}
+                    placeholder="Search products or type a barcode…"
+                    className="h-12 w-full rounded-[14px] border border-[rgba(18,26,22,0.18)] bg-[#FCFAF5] pl-10 pr-3 text-base text-[#121A16] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#626D66] focus:border-[#1D4B3B] focus:ring-2 focus:ring-[#1D4B3B]/15 sm:h-11 sm:text-sm"
+                    enterKeyHint="search"
+                    autoCapitalize="off"
+                    autoCorrect="off"
+                  />
+                </label>
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[13px] text-[#556159]">
+              <h3 className="font-semibold text-[#121A16]">{shelfCountLabel}</h3>
+              <div className="flex items-center gap-3">
+                {loading ? (
+                  <span role="status">
+                    {loadState && loadState.total > 0
+                      ? `Loading ${loadState.loaded.toLocaleString("en-KE")} of ${loadState.total.toLocaleString("en-KE")}…`
+                      : "Loading…"}
+                  </span>
+                ) : null}
+                {shelfSelectableCount > 0 && !importing ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={
+                            allShelfSelected
+                              ? onClearShelfSelection
+                              : onSelectAllOnShelf
+                          }
+                          className="min-h-9 font-semibold text-[#1D4B3B] underline-offset-4 hover:underline active:opacity-70"
+                        >
+                          {allShelfSelected
+                            ? "Deselect all"
+                            : `Select all (${shelfSelectableCount})`}
+                        </button>
+                        {selectedCount > 0 ? (
+                          <>
+                            <span className="text-[#C9C3B5]" aria-hidden>
+                              ·
+                            </span>
+                            <button
+                              type="button"
+                              onClick={onClearSelected}
+                              className="min-h-9 text-[#556159] underline-offset-4 hover:text-[#121A16] hover:underline active:opacity-70"
+                            >
+                              Clear selection
+                            </button>
+                          </>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-[rgba(18,26,22,0.1)] bg-[#FCFAF5] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-        <button
-          type="button"
-          aria-disabled={importing || selectedCount === 0}
-          aria-busy={importing}
-          onClick={() => {
-            if (selectedCount === 0 || importing || mobileManifestOpen) {
-              return;
-            }
-            hapticTap(8);
-            onMobileManifestOpenChange(true);
-          }}
-          className={cn(
-            "relative flex h-12 w-full items-center justify-between overflow-hidden rounded-[14px] px-4 text-[15px] font-semibold",
-            "transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] touch-manipulation",
-            "motion-safe:active:scale-[0.97]",
-            importing
-              ? "pointer-events-none cursor-progress bg-[#1D4B3B] text-[#F4F1EA]"
-              : selectedCount > 0
-                ? "bg-[#1D4B3B] text-[#F4F1EA]"
-                : "border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] text-[#556159]",
-          )}
-        >
-          {importing ? (
-            <span
-              className="catalog-btn-sheen pointer-events-none absolute inset-y-0 left-0 w-2/5 bg-white/25"
-              aria-hidden
-            />
-          ) : null}
-          <span className="relative inline-flex items-center gap-2">
-            {importing ? (
-              <Loader2 className="size-4 animate-spin" aria-hidden />
-            ) : null}
-            {importing
-              ? "Importing…"
-              : selectedCount > 0
-                ? "Review selection"
-                : "Tap products to add them"}
-          </span>
-          {selectedCount > 0 && !importing ? (
-            <span className="relative font-mono text-[13px] tabular-nums">
-              {selectedCount.toLocaleString("en-KE")} selected
-            </span>
-          ) : null}
-        </button>
-      </div>
-
-      {mobileManifestOpen ? (
-        <div className="fixed inset-0 z-20 lg:hidden">
-          <button
-            type="button"
-            className="absolute inset-0 bg-[#0D1713]/45"
-            aria-label="Close selection"
-            onClick={() => onMobileManifestOpenChange(false)}
-          />
-          <div className="absolute inset-x-0 bottom-0 flex max-h-[min(92dvh,40rem)] flex-col rounded-t-[2px] bg-[#FCFAF5] shadow-[0_-18px_44px_-22px_rgba(13,23,19,0.35)] motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-250">
-            <div className="flex shrink-0 flex-col items-center pt-2">
-              <span className="h-1 w-10 rounded-full bg-[#C9C3B5]" aria-hidden />
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-2 pb-24 sm:p-3 lg:pb-3">
+                {products.length === 0 && !loading ? (
+                  <div className="flex h-48 items-center justify-center text-[15px] text-[#556159]">
+                    No products in this view.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 sm:gap-0 sm:[&>*]:-mb-px sm:[&>*]:-mr-px">
+                    {products.map((product, index) => (
+                      <ProductTile
+                        key={product.id}
+                        product={product}
+                        selected={selected.has(product.id)}
+                        currency={currency}
+                        index={index}
+                        onToggle={() => onToggleProduct(product)}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-            <div className="flex items-center justify-between px-4 pb-2 pt-1">
+
+            <aside className="hidden w-[min(100%,20rem)] shrink-0 flex-col border-l border-[rgba(18,26,22,0.1)] bg-[#FCFAF5] xl:w-[22rem] lg:flex">
+              {manifestBody}
+            </aside>
+          </div>
+
+          <div className="fixed inset-x-0 bottom-0 z-10 border-t border-[rgba(18,26,22,0.1)] bg-[#FCFAF5] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
+            <button
+              type="button"
+              aria-disabled={importing || selectedCount === 0}
+              aria-busy={importing}
+              onClick={() => {
+                if (selectedCount === 0 || importing || mobileManifestOpen) {
+                  return;
+                }
+                hapticTap(8);
+                onMobileManifestOpenChange(true);
+              }}
+              className={cn(
+                "relative flex h-12 w-full items-center justify-between overflow-hidden rounded-[14px] px-4 text-[15px] font-semibold",
+                "transition-[transform,background-color] duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] touch-manipulation",
+                "motion-safe:active:scale-[0.97]",
+                importing
+                  ? "pointer-events-none cursor-progress bg-[#1D4B3B] text-[#F4F1EA]"
+                  : selectedCount > 0
+                    ? "bg-[#1D4B3B] text-[#F4F1EA]"
+                    : "border border-[rgba(18,26,22,0.14)] bg-[#FCFAF5] text-[#556159]",
+              )}
+            >
+              {importing ? (
+                <span
+                  className="catalog-btn-sheen pointer-events-none absolute inset-y-0 left-0 w-2/5 bg-white/25"
+                  aria-hidden
+                />
+              ) : null}
+              <span className="relative inline-flex items-center gap-2">
+                {importing ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : null}
+                {importing
+                  ? "Importing…"
+                  : selectedCount > 0
+                    ? "Review selection"
+                    : "Tap products to add them"}
+              </span>
+              {selectedCount > 0 && !importing ? (
+                <span className="relative font-mono text-[13px] tabular-nums">
+                  {selectedCount.toLocaleString("en-KE")} selected
+                </span>
+              ) : null}
+            </button>
+          </div>
+
+          {mobileManifestOpen ? (
+            <div className="fixed inset-0 z-20 lg:hidden">
               <button
                 type="button"
+                className="absolute inset-0 bg-[#0D1713]/45"
+                aria-label="Close selection"
                 onClick={() => onMobileManifestOpenChange(false)}
-                className="inline-flex size-11 items-center justify-center rounded-[14px] border border-[rgba(18,26,22,0.14)] text-[#121A16] motion-safe:active:scale-95"
-                aria-label="Back to shelf"
-              >
-                <ChevronLeft className="size-5" aria-hidden />
-              </button>
-              <p className="text-[15px] font-semibold text-[#121A16]">Your selection</p>
-              <span className="size-11" aria-hidden />
+              />
+              <div className="absolute inset-x-0 bottom-0 flex max-h-[min(92dvh,40rem)] flex-col rounded-t-[2px] bg-[#FCFAF5] shadow-[0_-18px_44px_-22px_rgba(13,23,19,0.35)] motion-safe:animate-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-250">
+                <div className="flex shrink-0 flex-col items-center pt-2">
+                  <span className="h-1 w-10 rounded-full bg-[#C9C3B5]" aria-hidden />
+                </div>
+                <div className="flex items-center justify-between px-4 pb-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => onMobileManifestOpenChange(false)}
+                    className="inline-flex size-11 items-center justify-center rounded-[14px] border border-[rgba(18,26,22,0.14)] text-[#121A16] motion-safe:active:scale-95"
+                    aria-label="Back to shelf"
+                  >
+                    <ChevronLeft className="size-5" aria-hidden />
+                  </button>
+                  <p className="text-[15px] font-semibold text-[#121A16]">Your selection</p>
+                  <span className="size-11" aria-hidden />
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]">
+                  {manifestBody}
+                </div>
+              </div>
             </div>
-            <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]">
-              {manifestBody}
-            </div>
-          </div>
-        </div>
-      ) : null}
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

@@ -1,0 +1,342 @@
+/*
+ * The first-time onboarding loader: an apothecary label in the quiet Kiosk world.
+ * Motion is one authored entrance, a ticking countdown, and pockets filling as products land.
+ * Everything moving is transform or opacity; the top-level loader only runs once.
+ */
+.root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ink: #121a16;
+  --muted: #556159;
+  --forest: #1d4b3b;
+  --paper: #fcfaf5;
+  --rule: rgba(18, 26, 22, 0.12);
+
+  position: relative;
+  display: flex;
+  flex: 1 1 0%;
+  min-height: 0;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  padding: clamp(1.25rem, 4vh, 2.75rem) 1rem clamp(2rem, 6vh, 3.5rem);
+  color: var(--ink);
+  background: radial-gradient(
+    60% 55% at 50% 44%,
+    rgba(255, 253, 248, 0.96) 0%,
+    rgba(255, 253, 248, 0) 72%
+  );
+}
+
+.inner {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  max-width: 48rem;
+  margin-block: auto;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: intro-in 600ms var(--ease-out) both;
+}
+
+.iconWell {
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--forest);
+}
+
+.title {
+  max-width: 15ch;
+  margin: 1.1rem 0 0;
+  font-family: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  font-size: clamp(2.4rem, min(5.4vw, 8.5vh), 4.6rem);
+  font-weight: 500;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.title em {
+  color: var(--forest);
+  font-style: italic;
+}
+
+.lede {
+  max-width: 36rem;
+  margin: 0.9rem 0 0;
+  color: var(--muted);
+  font-size: clamp(0.92rem, 1.15vw, 1rem);
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+.clock {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 0.7rem;
+  margin-top: clamp(1.15rem, 3.4vh, 2.2rem);
+  color: var(--forest);
+}
+
+.seconds {
+  font-family: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  font-size: clamp(4.75rem, min(10vw, 15vh), 8.75rem);
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-feature-settings: "lnum", "tnum";
+  line-height: 0.72;
+  letter-spacing: -0.04em;
+  animation: tick-in 260ms var(--ease-out) both;
+}
+
+.clockUnit {
+  max-width: 4.75rem;
+  color: var(--ink);
+  font-size: clamp(0.88rem, 1.15vw, 1rem);
+  font-weight: 500;
+  line-height: 1.25;
+  text-align: left;
+}
+
+.waiting {
+  color: var(--forest);
+  font-family: var(--font-cormorant), Georgia, "Times New Roman", serif;
+  font-size: clamp(2.5rem, min(5vw, 8vh), 4.5rem);
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  animation: line-in 220ms var(--ease-out) both;
+}
+
+.blister {
+  position: relative;
+  display: grid;
+  width: min(100%, 40rem);
+  grid-template-columns: repeat(24, minmax(0, 1fr));
+  gap: clamp(2px, 0.55vw, 6px);
+  margin-top: clamp(1.2rem, 3.2vh, 2rem);
+  padding: clamp(0.35rem, 0.75vw, 0.55rem);
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: rgba(252, 250, 245, 0.55);
+}
+
+.pocket {
+  position: relative;
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid rgba(18, 26, 22, 0.14);
+  border-radius: 3px;
+  background: rgba(252, 250, 245, 0.7);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease;
+}
+
+.pocketFull {
+  border-color: rgba(29, 75, 59, 0.32);
+  background: #eef2ec;
+}
+
+.pocketWait::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border: 1px solid rgba(29, 75, 59, 0.42);
+  border-radius: 2px;
+  opacity: 0.35;
+  animation: pocket-wait 900ms linear infinite alternate;
+}
+
+.capsule {
+  position: relative;
+  display: block;
+  width: 62%;
+  height: 35%;
+  border-radius: 999px;
+  background: var(--forest);
+  opacity: 0;
+  transform: scale(0.55);
+  transition:
+    opacity 150ms ease,
+    transform 220ms var(--ease-out);
+}
+
+.capsule::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 50%;
+  width: 1px;
+  background: rgba(252, 250, 245, 0.55);
+}
+
+.pocketFull .capsule {
+  opacity: 1;
+  transform: none;
+}
+
+/* Until the first slice tells us how big the pack is, a quiet scan passes over the foil. */
+.scan {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.scan::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 20%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0),
+    rgba(255, 255, 255, 0.62),
+    rgba(255, 255, 255, 0)
+  );
+  opacity: 0.5;
+  transform: translateX(-150%);
+  animation: scan 1800ms linear infinite;
+}
+
+.meta {
+  display: flex;
+  width: min(100%, 40rem);
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+}
+
+.tally {
+  margin: 0;
+}
+
+.tally strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.percent {
+  flex-shrink: 0;
+  color: var(--forest);
+  font-weight: 600;
+}
+
+.detail {
+  min-height: 1.5em;
+  margin: 0.55rem 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
+.detailText {
+  display: block;
+  animation: line-in 220ms var(--ease-out) both;
+}
+
+@keyframes intro-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes tick-in {
+  from {
+    opacity: 0.25;
+    transform: translateY(0.12em);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes line-in {
+  from {
+    opacity: 0;
+    transform: translateY(30%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes pocket-wait {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 0.75;
+  }
+}
+
+@keyframes scan {
+  from {
+    transform: translateX(-150%);
+  }
+  to {
+    transform: translateX(650%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .inner,
+  .seconds,
+  .detailText {
+    animation: fade-only 160ms ease both;
+  }
+  .waiting {
+    animation: fade-only 160ms ease both;
+  }
+  .pocketWait::after {
+    animation: none;
+    opacity: 0.4;
+  }
+  .scan::after {
+    animation: none;
+    opacity: 0;
+  }
+  .capsule {
+    transform: none;
+    transition: opacity 160ms ease;
+  }
+  .pocketFull .capsule {
+    transform: none;
+  }
+}
+
+@keyframes fade-only {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
