@@ -123,7 +123,9 @@ import type { CareTheme } from "@/lib/care-theme";
 import {
   DispensaryCabinet,
   DispensaryDocket,
+  pharmacyTherapeuticIcon,
 } from "@/components/pharmacy/dispensary-docket";
+import { ProductPlaceholderArt } from "@/components/products/product-placeholder-art";
 import cartTabMotion from "@/components/cashier/cart-tab-motion.module.css";
 import { fullRowsCount } from "@/lib/full-rows";
 import { cn } from "@/lib/utils";
@@ -1500,13 +1502,13 @@ function KioskTileMedia({
           )}
           aria-hidden
         >
-          {showPill ? (
-            <Pill
+          {pharmacy ? (
+            <ProductPlaceholderArt
+              isPharmacy={showPill}
               className={cn(
-                "text-[#1D4B3B]/60 dark:text-emerald-300/70",
-                compact ? "size-5" : "size-7 sm:size-8",
+                "transition-transform duration-300 group-hover:scale-[1.04]",
+                compact ? "size-6" : "size-9 sm:size-10",
               )}
-              strokeWidth={1.75}
             />
           ) : (
             <Package
@@ -1950,6 +1952,63 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
     () => (pharmacy ? pharmacyTillQuickPicks(pharmacyQuickPickRoots) : []),
     [pharmacy, pharmacyQuickPickRoots],
   );
+
+  // Quick drawers are also 1–8 for keyboard-led counters; Esc puts the open drawer back.
+  // Typing in any field, or opening a menu or dialog, always keeps the keys for that surface.
+  useEffect(() => {
+    if (!pharmacy || !online) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey
+      ) {
+        return;
+      }
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(
+          'input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]',
+        )
+      ) {
+        return;
+      }
+      if (event.key === "Escape") {
+        if (categoryFilterId) {
+          event.preventDefault();
+          clearCategoryFilter();
+        }
+        return;
+      }
+      if (search.trim() || typeFilterId?.trim() || !/^[1-9]$/.test(event.key)) {
+        return;
+      }
+      const node = pharmacyQuickPicks[Number(event.key) - 1];
+      if (!node) return;
+      event.preventDefault();
+      if (categoryFilterId === node.id) {
+        clearCategoryFilter();
+        return;
+      }
+      setCategoryBrowseStack([]);
+      applySubtreeFilter(node.id, node.name);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [
+    pharmacy,
+    online,
+    categoryFilterId,
+    clearCategoryFilter,
+    applySubtreeFilter,
+    setCategoryBrowseStack,
+    search,
+    typeFilterId,
+    pharmacyQuickPicks,
+  ]);
 
   const [pickedItem, setPickedItem] = useState<ItemSummaryRecord | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -3657,7 +3716,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
               placeholder={
                 pharmacy
                   ? categoryFilterId
-                    ? "Search this aisle…"
+                    ? "Search this drawer…"
                     : "Search a medicine, generic, strength or scan…"
                   : categoryFilterId
                     ? "Search this aisle…"
@@ -3714,7 +3773,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           {categoryFilterId && mobilePhone ? (
             <div className="mt-1.5 flex items-center gap-2 px-0.5">
               <span className="min-w-0 truncate rounded-none bg-[color-mix(in_srgb,var(--pos-ink,#1c1915)_6%,transparent)] px-2 py-1 text-[11px] font-semibold text-foreground">
-                {categoryFilterLabel ?? "Aisle"}
+                {categoryFilterLabel ?? (pharmacy ? "Drawer" : "Aisle")}
               </span>
               <button
                 type="button"
@@ -3728,14 +3787,14 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           {categoryFilterId && !mobilePhone ? (
             <div className="mt-2 flex flex-wrap items-center gap-2 px-0.5 text-xs">
               <span className="bg-[color-mix(in_srgb,var(--pos-ink,#1c1915)_5%,transparent)] px-2.5 py-0.5 font-medium text-foreground">
-                Aisle: {categoryFilterLabel ?? categoryFilterId}
+                {pharmacy ? "Drawer" : "Aisle"}: {categoryFilterLabel ?? categoryFilterId}
               </span>
               <button
                 type="button"
                 onClick={clearCategoryFilter}
                 className="text-muted-foreground underline-offset-2 hover:underline"
               >
-                Clear aisle
+                {pharmacy ? "Clear drawer" : "Clear aisle"}
               </button>
               {onKeepAisleFilterChange ? (
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-muted-foreground">
@@ -3745,7 +3804,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     checked={keepAisleFilter}
                     onChange={(e) => onKeepAisleFilterChange(e.target.checked)}
                   />
-                  Keep aisle after add
+                  {pharmacy ? "Keep drawer after add" : "Keep aisle after add"}
                 </label>
               ) : null}
             </div>
@@ -3768,11 +3827,21 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           ) : null}
         </section>
 
-        {pharmacy && !hasSearch && !categoryFilterId && pharmacyQuickPicks.length > 0 ? (
+        {pharmacy && !search.trim() && !typeFilterId?.trim() && pharmacyQuickPicks.length > 0 ? (
           <DispensaryCabinet
             nodes={pharmacyQuickPicks}
             online={online}
-            onPick={applySubtreeFilter}
+            activeId={categoryFilterId}
+            activeLabel={categoryFilterLabel}
+            onClear={categoryFilterId ? clearCategoryFilter : undefined}
+            onPick={(id, label) => {
+              if (categoryFilterId === id) {
+                clearCategoryFilter();
+                return;
+              }
+              setCategoryBrowseStack([]);
+              applySubtreeFilter(id, label);
+            }}
           />
         ) : null}
 
@@ -3783,7 +3852,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                 type="button"
                 className="flex size-8 shrink-0 items-center justify-center border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] text-foreground disabled:opacity-40"
                 disabled={!online}
-                aria-label="Back to previous aisle"
+                aria-label={pharmacy ? "Back to previous drawer" : "Back to previous aisle"}
                 onClick={() => setCategoryBrowseStack((s) => s.slice(0, -1))}
               >
                 <ChevronLeft className="size-4" />
@@ -3793,11 +3862,13 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
               <div className="flex w-max gap-1">
                 {categoryTreeBusy ? (
                   <span className="px-1 py-1.5 text-[11px] text-muted-foreground">
-                    Loading aisles…
+                    {pharmacy ? "Loading drawers…" : "Loading aisles…"}
                   </span>
                 ) : visibleCategoryTiles.length === 0 ? (
                   <span className="px-1 py-1.5 text-[11px] text-muted-foreground">
-                    {online ? "No aisles" : "Go online for aisles"}
+                    {online
+                      ? pharmacy ? "No drawers" : "No aisles"
+                      : pharmacy ? "Go online for drawers" : "Go online for aisles"}
                   </span>
                 ) : (
                   visibleCategoryTiles.map((node) => {
@@ -3879,23 +3950,21 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                   compactShelf ? "text-[0.95rem]" : "text-lg sm:text-xl",
                 )}
               >
-                {sharedCategoryLabel
-                  ? `${sharedCategoryLabel} — ${hits.length} result${hits.length === 1 ? "" : "s"}`
-                  : search.trim()
-                    ? pharmacy
-                      ? "Medicine matches"
-                      : "Search results"
-                    : categoryFilterId
+                {categoryFilterId && !search.trim()
+                  ? `${categoryFilterLabel ?? (pharmacy ? "Drawer" : "Aisle")} — ${hits.length} result${hits.length === 1 ? "" : "s"}`
+                  : sharedCategoryLabel
+                    ? `${sharedCategoryLabel} — ${hits.length} result${hits.length === 1 ? "" : "s"}`
+                    : search.trim()
                       ? pharmacy
-                        ? "Category items"
-                        : "Aisle items"
+                        ? "Medicine matches"
+                        : "Search results"
                       : typeFilterId
                         ? "Type items"
                         : pharmacy
                           ? "Medicines and front shop"
                           : "Items"}
               </h3>
-              {!sharedCategoryLabel && hits.length > 0 ? (
+              {!categoryFilterId && !sharedCategoryLabel && hits.length > 0 ? (
                 <span className={cn(POS_MICRO_LABEL, "shrink-0 tabular-nums")}>
                   {hits.length} match{hits.length === 1 ? "" : "es"}
                 </span>
@@ -3910,7 +3979,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     : "No items match your search."
                   : categoryFilterId
                     ? pharmacy
-                      ? "Nothing in this category."
+                      ? "Nothing in this drawer."
                       : "No items in this aisle."
                     : typeFilterId
                       ? "No items for this type."
@@ -4093,7 +4162,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           </p>
           <p className="mx-auto max-w-[16rem] text-[13px] leading-snug text-muted-foreground">
             {pharmacy
-              ? "Search a medicine, scan a pack, or tap a category above to fill the shelf."
+              ? "Search a medicine, scan a pack, or open a drawer above to fill the shelf."
               : "Search a product, scan a barcode, or tap an aisle above to fill the shelf."}
           </p>
           <button
@@ -4118,12 +4187,12 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             <div className="min-w-0">
               {compactShelf ? (
                 <h3 className="pos-market-section-label text-[0.95rem] leading-none text-[var(--pos-ink,#1c1915)] dark:text-foreground">
-                  {pharmacy ? "Counter categories" : "Browse aisles"}
+                  {pharmacy ? "All drawers" : "Browse aisles"}
                 </h3>
               ) : (
                 <>
                   <h3 className="pos-market-section-label mt-0.5 text-lg leading-none text-[var(--pos-ink,#1c1915)] dark:text-foreground sm:text-xl">
-                    {pharmacy ? "Counter categories" : "Browse aisles"}
+                    {pharmacy ? "All drawers" : "Browse aisles"}
                   </h3>
                   <p className="mt-1 text-[11px] leading-tight text-muted-foreground">
                     {pharmacy ? "By what it treats" : "A–Z"}
@@ -4158,20 +4227,22 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     applySubtreeFilter(cur.id, cur.name);
                   }}
                 >
-                  Items here + subs
+                  {pharmacy ? "All in this drawer" : "Items here + subs"}
                 </Button>
               ) : null}
             </div>
           </div>
           {!online ? (
             <p className="text-xs text-muted-foreground">
-              Go online to load the aisle tree.
+              {pharmacy ? "Go online to load the drawers." : "Go online to load the aisle tree."}
             </p>
           ) : categoryTreeBusy ? (
-            <p className="text-xs text-muted-foreground">Loading aisles…</p>
+            <p className="text-xs text-muted-foreground">
+              {pharmacy ? "Loading drawers…" : "Loading aisles…"}
+            </p>
           ) : visibleCategoryTiles.length === 0 ? (
             <p className="border border-dashed border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-[color-mix(in_srgb,var(--card)_50%,transparent)] py-8 text-center text-xs text-muted-foreground">
-              No active aisles.
+              {pharmacy ? "No active drawers." : "No active aisles."}
             </p>
           ) : (
             <div className="pos-snap-row -mx-1 overflow-x-auto px-1 pb-1 sm:-mx-1.5 sm:px-1.5">
@@ -4192,6 +4263,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                       .charAt(0)
                       .toUpperCase() || "";
                   const showLetter = letter !== prevLetter;
+                  const CategoryGlyph = pharmacyTherapeuticIcon(node.name);
                   return (
                     <div key={node.id} className="flex shrink-0 items-stretch gap-1.5">
                       {showLetter ? (
@@ -4244,10 +4316,10 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                             unoptimized
                           />
                         ) : pharmacy ? (
-                          <Pill
+                          <CategoryGlyph
                             className={cn(
                               "text-[#1D4B3B]/60 dark:text-emerald-300/70",
-                              compactShelf ? "size-4" : "size-5",
+                              compactShelf ? "size-5" : "size-6",
                             )}
                             strokeWidth={1.75}
                             aria-hidden
@@ -4413,7 +4485,9 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                   </span>
                 ) : (
                   <span className="mt-1.5 text-[12px] opacity-75">
-                    Search or pick an aisle, then tap here to pay
+                    {pharmacy
+                      ? "Search or open a drawer, then tap here to pay"
+                      : "Search or pick an aisle, then tap here to pay"}
                   </span>
                 )}
               </span>

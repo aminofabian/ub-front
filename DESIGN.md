@@ -566,15 +566,28 @@ the running app.
 - **Quick picks are a medicine cabinet.** They are the shop's own therapeutic
   categories, matched by name (Pain & fever, Antibiotics, Antimalarials, …),
   and sit above the shelf as paper-labeled drawers with a small therapeutic
-  icon and drawer number, never a second navigation. The aisle shelf is
-  renamed "Counter categories · By what it treats", its empty placeholders are
-  a pale paper tile with a pill instead of a parcel, and a gated medicine
-  carries a small forest **Rx** corner. "Fast movers" replaces "best sellers".
+  icon and drawer number, never a second navigation. Once a drawer is selected
+  the cabinet stays above the results: the open drawer is pulled forward in
+  forest, its number becomes a tick, the header names it ("Antibiotics ·
+  drawer 02 / 08 · pick another drawer to switch"), and "All drawers" clears
+  the filter. Tapping it again closes the drawer; tapping another switches.
+  Drawer numbers double as keys: 1–8 open a drawer and Esc closes the open
+  one, unless a field, menu or dialog has the keys. Typing a search hides the
+  cabinet. The remaining shelf is "All drawers · By what it treats", and
+  pharmacy copy says drawer rather than aisle throughout.
+  Its empty placeholders are a pale paper tile with a pill instead of a
+  parcel, and a gated medicine carries a small forest **Rx** corner. "Fast
+  movers" replaces "best sellers".
 - **The counter ticket.** At desk width the hairline status strip becomes a
   dark forest "Counter ticket": an Rx stamp, the date, what is on the ticket
   (Rx and OTC counts), the patient and any allergy, what payment will ask for,
   and the Counter book, with a perforated lower edge. On compact and phone
   widths the light hairline strip stays so height is not spent.
+- **Empty tile art.** A medicine with no photo uses the starter shelf's
+  authored bottle; front-shop stock uses its carton, not a generic parcel.
+  Counter category tiles carry the same glyph language as the medicine
+  cabinet (thermometer, shield-plus, bug, wind, flower, bowl, sun, bandage).
+  Other formats keep their existing placeholders.
 - In the cart the heading is "Dispensary sale", the patient strip is the
   same one described above, and the pay button says **Dispense** when a
   prescription line is in the cart ("Dispense & pay" on the phone sheet).

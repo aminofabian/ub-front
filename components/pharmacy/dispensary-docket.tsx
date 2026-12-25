@@ -6,6 +6,7 @@ import {
   Bandage,
   BookUser,
   Bug,
+  Check,
   Flower2,
   Pill,
   ShieldCheck,
@@ -15,6 +16,7 @@ import {
   Thermometer,
   UserRound,
   Wind,
+  RotateCcw,
   type LucideIcon,
 } from "lucide-react";
 
@@ -247,7 +249,8 @@ export function DispensaryDocket({
 
 type CabinetNode = { id: string; name: string };
 
-function drawerIcon(name: string): LucideIcon {
+/** The shelf's therapeutic categories share one icon language with the medicine cabinet. */
+export function pharmacyTherapeuticIcon(name: string): LucideIcon {
   const key = name.toLowerCase();
   if (key.includes("pain") || key.includes("fever")) return Thermometer;
   if (key.includes("antibiotic")) return ShieldPlus;
@@ -268,11 +271,19 @@ export function DispensaryCabinet({
   nodes,
   online,
   onPick,
+  activeId = null,
+  activeLabel = null,
+  onClear,
 }: {
   nodes: readonly CabinetNode[];
   online: boolean;
   onPick: (id: string, label: string) => void;
+  activeId?: string | null;
+  activeLabel?: string | null;
+  onClear?: () => void;
 }) {
+  const activeIndex = nodes.findIndex((node) => node.id === activeId);
+  const activeInCabinet = activeIndex >= 0;
   return (
     <section
       aria-label="Medicine cabinet"
@@ -283,41 +294,75 @@ export function DispensaryCabinet({
           <span className="text-[9px] font-semibold uppercase tracking-[0.17em] text-[#1D4B3B] dark:text-emerald-300">
             The medicine cabinet
           </span>
-          <span className="text-[11px] italic leading-none text-muted-foreground">
-            Pick a drawer · by what it treats
-          </span>
+          {activeLabel ? (
+            <span
+              aria-live="polite"
+              className="flex flex-wrap items-baseline gap-x-1.5 text-[11px] leading-none text-muted-foreground"
+            >
+              <span className="font-semibold text-foreground">{activeLabel}</span>
+              {activeInCabinet ? (
+                <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-muted-foreground/70">
+                  drawer {String(activeIndex + 1).padStart(2, "0")} /{" "}
+                  {String(nodes.length).padStart(2, "0")}
+                </span>
+              ) : null}
+              <span className="italic">· pick another drawer to switch</span>
+            </span>
+          ) : (
+            <span className="text-[11px] italic leading-none text-muted-foreground">
+              Pick a drawer · by what it treats
+            </span>
+          )}
         </div>
-        <span className="font-mono text-[9px] uppercase tracking-[0.13em] text-muted-foreground/70">
-          {nodes.length} {nodes.length === 1 ? "drawer" : "drawers"}
-        </span>
+        {activeLabel && onClear ? (
+          <button
+            type="button"
+            onClick={onClear}
+            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4B3B] underline decoration-[#1D4B3B]/35 underline-offset-4 hover:decoration-[#1D4B3B] dark:text-emerald-300"
+          >
+            <RotateCcw className="size-3" strokeWidth={1.8} aria-hidden />
+            All drawers
+          </button>
+        ) : (
+          <span className="font-mono text-[9px] uppercase tracking-[0.13em] text-muted-foreground/70">
+            {nodes.length} {nodes.length === 1 ? "drawer" : "drawers"}
+          </span>
+        )}
       </div>
 
       <div className="pos-snap-row flex gap-1.5 overflow-x-auto px-1 pb-0.5">
         {nodes.map((node, index) => {
-          const DrawerIcon = drawerIcon(node.name);
+          const DrawerIcon = pharmacyTherapeuticIcon(node.name);
+          const active = activeId === node.id;
           return (
             <button
               key={node.id}
               type="button"
               disabled={!online}
+              aria-pressed={active}
+              data-active={active ? "true" : undefined}
               onClick={() => onPick(node.id, node.name)}
-              title={`Open the ${node.name} drawer`}
+              title={
+                active
+                  ? `Close the ${node.name} drawer`
+                  : `Open the ${node.name} drawer`
+              }
               className="dispensary-drawer group flex h-[3.4rem] min-w-[7.15rem] max-w-[11rem] shrink-0 flex-col justify-between border px-2.5 pb-1 pt-1.5 text-left disabled:opacity-40"
             >
               <span className="flex items-center justify-between gap-2">
                 <DrawerIcon
-                  className="size-3.5 text-[#1D4B3B]/75 dark:text-emerald-300/80"
+                  className="dispensary-drawer-icon size-3.5 text-[#1D4B3B]/75 dark:text-emerald-300/80"
                   strokeWidth={1.7}
                   aria-hidden
                 />
                 <span
-                  className="font-mono text-[8px] tracking-[0.13em] text-muted-foreground/60"
+                  className="dispensary-drawer-index font-mono text-[8px] tracking-[0.13em] text-muted-foreground/60"
                   aria-hidden
                 >
-                  {String(index + 1).padStart(2, "0")}
+                  {active ? <Check className="size-3" strokeWidth={2.2} /> : String(index + 1).padStart(2, "0")}
                 </span>
               </span>
-              <span className="dispensary-serif truncate text-[1rem] font-medium leading-none text-foreground">
+              <span className="dispensary-drawer-name dispensary-serif truncate text-[1rem] font-medium leading-none text-foreground">
                 {node.name}
               </span>
               <span className="dispensary-drawer-pull" aria-hidden />
@@ -325,6 +370,26 @@ export function DispensaryCabinet({
           );
         })}
       </div>
+      {activeLabel && !activeInCabinet ? (
+        <p className="px-1 pt-1.5 text-[10px] italic text-muted-foreground">
+          This drawer is not one of the quick drawers. Pick one above to switch.
+        </p>
+      ) : null}
+      <p className="hidden items-center gap-1.5 px-1 pt-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 sm:flex">
+        <kbd className="border border-border px-1 py-px text-[8px] tracking-normal">
+          1–8
+        </kbd>
+        pick a drawer
+        {activeLabel ? (
+          <>
+            <span aria-hidden>·</span>
+            <kbd className="border border-border px-1 py-px text-[8px] tracking-normal">
+              Esc
+            </kbd>
+            close
+          </>
+        ) : null}
+      </p>
     </section>
   );
 }

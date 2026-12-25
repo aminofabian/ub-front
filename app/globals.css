@@ -8718,6 +8718,41 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
+.dispensary-drawer[data-active="true"] {
+    border-color: var(--pos-primary, #1d4b3b);
+    background-color: var(--pos-primary, #1d4b3b);
+    box-shadow:
+        inset 0 2px 4px rgba(18, 26, 22, 0.28),
+        inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+    transform: translateY(1px);
+}
+
+.dispensary-drawer[data-active="true"] .dispensary-drawer-name,
+.dispensary-drawer[data-active="true"] .dispensary-drawer-icon,
+.dispensary-drawer[data-active="true"] .dispensary-drawer-index {
+    color: #f4f1ea;
+}
+
+.dispensary-drawer[data-active="true"] .dispensary-drawer-icon,
+.dispensary-drawer[data-active="true"] .dispensary-drawer-index {
+    opacity: 0.72;
+}
+
+.dispensary-drawer[data-active="true"] .dispensary-drawer-pull {
+    border-color: rgba(244, 241, 234, 0.4);
+    background: linear-gradient(180deg, #efe7d5 0%, #b8b09f 100%);
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .dispensary-drawer[data-active="true"]:hover {
+        border-color: var(--pos-primary, #1d4b3b);
+        box-shadow:
+            inset 0 2px 4px rgba(18, 26, 22, 0.28),
+            inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+        transform: translateY(1px);
+    }
+}
+
 .dark .dispensary-drawer-pull {
     background: linear-gradient(180deg, #596f61 0%, #2e4438 100%);
 }
