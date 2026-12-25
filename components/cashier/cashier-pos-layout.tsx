@@ -3369,6 +3369,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           mayDispense={pharmacySummary.mayDispense}
           online={online}
           onOpenDesk={onOpenPharmacyDesk}
+          compact={compactShelf || tillFit}
         />
       ) : pharmacy ? (
         <PharmacyCounterStrip
@@ -3831,6 +3832,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           <DispensaryCabinet
             nodes={pharmacyQuickPicks}
             online={online}
+            compact={compactShelf || tillFit}
             activeId={categoryFilterId}
             activeLabel={categoryFilterLabel}
             onClear={categoryFilterId ? clearCategoryFilter : undefined}

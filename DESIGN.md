@@ -588,6 +588,10 @@ the running app.
   Counter category tiles carry the same glyph language as the medicine
   cabinet (thermometer, shield-plus, bug, wind, flower, bowl, sun, bandage).
   Other formats keep their existing placeholders.
+- **Compact on the till.** The fullscreen till and a short viewport use the
+  compact ticket and cabinet: a smaller Rx stamp, title, count, and 48px
+  drawers, with the shortcut hint folded into the cabinet header. The same
+  state, controls, counts, and wording remain; the shelf simply starts higher.
 - In the cart the heading is "Dispensary sale", the patient strip is the
   same one described above, and the pay button says **Dispense** when a
   prescription line is in the cart ("Dispense & pay" on the phone sheet).
