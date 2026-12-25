@@ -2,7 +2,7 @@
 
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ChevronLeft, Loader2, Search, X } from "lucide-react";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   OnboardingCatalogLoader,
@@ -27,6 +27,18 @@ export type CatalogParentFilter =
   | { kind: "all" }
   | { kind: "pack"; packId: string; packName: string }
   | { kind: "category"; categoryId: string };
+
+/** The first product whose bottom is still inside the shelf's scroll window. */
+function firstVisibleProductId(container: HTMLElement): string | null {
+  const top = container.getBoundingClientRect().top;
+  const products = container.querySelectorAll<HTMLElement>("[data-product-id]");
+  for (const product of products) {
+    if (product.getBoundingClientRect().bottom > top) {
+      return product.dataset.productId ?? null;
+    }
+  }
+  return null;
+}
 
 function ParentButton({
   active,
@@ -139,6 +151,7 @@ export function OnboardingCatalogShelf({
   const [catalogView, setCatalogView] = useState<CatalogProductsView>("shelf");
   const fallbackLoadStartedAt = useRef(Date.now());
   const productScrollRef = useRef<HTMLDivElement>(null);
+  const pendingViewAnchor = useRef<string | null>(null);
   const manifestScrollRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual list
   const manifestVirtualizer = useVirtualizer({
@@ -147,6 +160,27 @@ export function OnboardingCatalogShelf({
     estimateSize: () => 52,
     overscan: 8,
   });
+
+  useEffect(() => {
+    const anchorId = pendingViewAnchor.current;
+    if (!anchorId) return;
+    pendingViewAnchor.current = null;
+    const container = productScrollRef.current;
+    if (!container) return;
+    const match = [
+      ...container.querySelectorAll<HTMLElement>("[data-product-id]"),
+    ].find((node) => node.dataset.productId === anchorId);
+    if (!match) return;
+    const containerTop = container.getBoundingClientRect().top;
+    const stickyHeader =
+      catalogView === "ledger"
+        ? container.querySelector<HTMLElement>("[data-ledger-head]")
+        : null;
+    const safeTop =
+      containerTop + (stickyHeader?.getBoundingClientRect().height ?? 0) + 2;
+    container.scrollTop += match.getBoundingClientRect().top - safeTop;
+  }, [catalogView]);
+
   const importPercent = importProgress
     ? Math.min(100, Math.max(0, importProgress.percent))
     : 0;
@@ -335,9 +369,10 @@ export function OnboardingCatalogShelf({
           <button
             type="button"
             onClick={onClearSelected}
-            className="min-h-9 w-full text-center text-[13px] text-[#556159] underline-offset-4 hover:text-[#121A16] hover:underline"
+            title="Clears every selected product, including other aisles"
+            className="min-h-11 w-full text-center text-[13px] text-[#556159] underline-offset-4 hover:text-[#121A16] hover:underline"
           >
-            Clear selection
+            Clear all selected
           </button>
         ) : null}
       </div>
@@ -506,8 +541,10 @@ export function OnboardingCatalogShelf({
                     value={catalogView}
                     onChange={(next) => {
                       if (next === catalogView) return;
+                      pendingViewAnchor.current = productScrollRef.current
+                        ? firstVisibleProductId(productScrollRef.current)
+                        : null;
                       setCatalogView(next);
-                      productScrollRef.current?.scrollTo({ top: 0 });
                     }}
                   />
                 </div>
@@ -532,7 +569,7 @@ export function OnboardingCatalogShelf({
                               ? onClearShelfSelection
                               : onSelectAllOnShelf
                           }
-                          className="min-h-9 font-semibold text-[#1D4B3B] underline-offset-4 hover:underline active:opacity-70"
+                          className="min-h-11 font-semibold text-[#1D4B3B] underline-offset-4 hover:underline active:opacity-70"
                         >
                           {allShelfSelected
                             ? "Deselect all"
@@ -546,9 +583,10 @@ export function OnboardingCatalogShelf({
                             <button
                               type="button"
                               onClick={onClearSelected}
-                              className="min-h-9 text-[#556159] underline-offset-4 hover:text-[#121A16] hover:underline active:opacity-70"
+                              title="Clears every selected product, including other aisles"
+                              className="min-h-11 text-[#556159] underline-offset-4 hover:text-[#121A16] hover:underline active:opacity-70"
                             >
-                              Clear selection
+                              Clear all selected
                             </button>
                           </>
                         ) : null}

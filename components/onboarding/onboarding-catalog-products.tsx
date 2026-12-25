@@ -1,6 +1,7 @@
 "use client";
 
 import { BookOpenText, Check, LayoutGrid, Package } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import type { GlobalProductRecord } from "@/lib/api";
 import { hapticTap } from "@/lib/haptics";
@@ -10,6 +11,10 @@ import { cn } from "@/lib/utils";
 import styles from "./onboarding-catalog-products.module.css";
 
 export type CatalogProductsView = "shelf" | "ledger";
+
+/** Draw a window at a time: a 5,400-line starter pack should not mount 5,400 buttons at once. */
+const INITIAL_PRODUCT_WINDOW = 120;
+const PRODUCT_WINDOW_STEP = 200;
 
 function imageSrc(url?: string | null): string | null {
   const trimmed = url?.trim();
@@ -115,6 +120,7 @@ function ProductCard({
       type="button"
       aria-pressed={selected}
       aria-label={buttonLabel}
+      data-product-id={product.id}
       disabled={product.alreadyImported}
       title={product.name}
       onClick={() => chooseProduct(product, onToggle)}
@@ -173,6 +179,7 @@ function ProductLedgerRow({
         type="button"
         aria-pressed={selected}
         aria-label={buttonLabel}
+        data-product-id={product.id}
         disabled={product.alreadyImported}
         title={product.name}
         onClick={() => chooseProduct(product, onToggle)}
@@ -232,48 +239,85 @@ export function OnboardingCatalogProducts({
   currency: string;
   onToggle: (product: GlobalProductRecord) => void;
 }) {
+  const [windowSize, setWindowSize] = useState(INITIAL_PRODUCT_WINDOW);
+
+  useEffect(() => {
+    setWindowSize(INITIAL_PRODUCT_WINDOW);
+  }, [products]);
+
+  const visibleProducts = products.slice(0, windowSize);
+  const remaining = products.length - visibleProducts.length;
+  const showMore =
+    remaining > 0 ? (
+      <div className={styles.more}>
+        <span className={styles.moreMeta} role="status">
+          {visibleProducts.length.toLocaleString("en-KE")} of{" "}
+          {products.length.toLocaleString("en-KE")} shown
+        </span>
+        <button
+          type="button"
+          className={styles.moreButton}
+          onClick={() =>
+            setWindowSize((size) =>
+              Math.min(products.length, size + PRODUCT_WINDOW_STEP),
+            )
+          }
+        >
+          Show {Math.min(PRODUCT_WINDOW_STEP, remaining).toLocaleString("en-KE")}{" "}
+          more
+        </button>
+      </div>
+    ) : null;
+
   if (view === "ledger") {
     return (
-      <div className={styles.ledger}>
-        <div
-          className={cn(styles.ledgerColumns, styles.ledgerHead)}
-          aria-hidden
-        >
-          <span>Tick</span>
-          <span>Product</span>
-          <span className={styles.priceCell}>Price</span>
-          <span className={styles.codeCell}>Barcode</span>
+      <>
+        <div className={styles.ledger}>
+          <div
+            className={cn(styles.ledgerColumns, styles.ledgerHead)}
+            aria-hidden
+            data-ledger-head
+          >
+            <span>Tick</span>
+            <span>Product</span>
+            <span className={styles.priceCell}>Price</span>
+            <span className={styles.codeCell}>Barcode</span>
+          </div>
+          <ul className={styles.ledgerList} aria-label="Starter catalogue ledger">
+            {visibleProducts.map((product) => (
+              <ProductLedgerRow
+                key={product.id}
+                product={product}
+                selected={selected.has(product.id)}
+                currency={currency}
+                onToggle={onToggle}
+              />
+            ))}
+          </ul>
         </div>
-        <ul className={styles.ledgerList} aria-label="Starter catalogue ledger">
-          {products.map((product) => (
-            <ProductLedgerRow
-              key={product.id}
-              product={product}
-              selected={selected.has(product.id)}
-              currency={currency}
-              onToggle={onToggle}
-            />
-          ))}
-        </ul>
-      </div>
+        {showMore}
+      </>
     );
   }
 
   return (
-    <div
-      className={styles.grid}
-      role="group"
-      aria-label="Starter catalogue products"
-    >
-      {products.map((product) => (
-        <ProductCard
-          key={product.id}
-          product={product}
-          selected={selected.has(product.id)}
-          currency={currency}
-          onToggle={onToggle}
-        />
-      ))}
-    </div>
+    <>
+      <div
+        className={styles.grid}
+        role="group"
+        aria-label="Starter catalogue products"
+      >
+        {visibleProducts.map((product) => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            selected={selected.has(product.id)}
+            currency={currency}
+            onToggle={onToggle}
+          />
+        ))}
+      </div>
+      {showMore}
+    </>
   );
 }
