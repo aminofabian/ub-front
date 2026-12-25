@@ -779,7 +779,7 @@ export const VirtualizedCatalogBody = forwardRef<
                             </span>
                             {medicineDetails ? (
                               <span
-                                className="truncate text-foreground/45"
+                                className="truncate text-foreground/65"
                                 title={medicineDetails}
                               >
                                 · {medicineDetails}

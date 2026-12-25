@@ -41,7 +41,7 @@ type DispensaryDocketProps = {
 };
 
 const FIELD_LABEL =
-  "font-mono text-[8.5px] font-semibold uppercase tracking-[0.19em] text-[#F4F1EA]/75";
+  "whitespace-nowrap font-mono text-[9px] font-semibold uppercase tracking-[0.17em] text-[#F4F1EA]/75";
 
 /** A hand-cut Rx monogram, boxed like the mark a chemist stamps on a counter ticket. */
 function RxStamp({ compact = false }: { compact?: boolean }) {
@@ -52,7 +52,7 @@ function RxStamp({ compact = false }: { compact?: boolean }) {
       aria-hidden="true"
       className={cn(
         "dispensary-rx-stamp shrink-0 text-[#F4F1EA]",
-        compact ? "size-8" : "size-10",
+        compact ? "size-7" : "size-10",
       )}
     >
       <rect x="1" y="1" width="38" height="38" stroke="currentColor" strokeOpacity=".42" />
@@ -116,8 +116,8 @@ export function DispensaryDocket({
         : `${blocked} medicines cannot be sold`
       : needs > 0
         ? mayDispense
-          ? "Record the dispensing at payment"
-          : "Pharmacist approval at payment"
+          ? "Record dispensing"
+          : "Pharmacist approval"
         : total > 0
           ? rx > 0
             ? "Prescription sale"
@@ -133,8 +133,8 @@ export function DispensaryDocket({
       <div className="relative flex flex-wrap items-stretch">
         <div
           className={cn(
-            "flex shrink-0 items-center gap-2.5 px-3 sm:pr-4",
-            compact ? "py-1.5" : "py-2.5",
+            "flex shrink-0 items-center gap-2 px-3 sm:pr-4",
+            compact ? "py-1.5 pr-3" : "py-2.5",
           )}
         >
           <RxStamp compact={compact} />
@@ -142,14 +142,14 @@ export function DispensaryDocket({
             <p
               className={cn(
                 "dispensary-serif leading-[0.92] tracking-[-0.01em] text-[#F4F1EA]",
-                compact ? "text-[1.3rem]" : "text-[1.62rem]",
+                compact ? "text-[1.2rem]" : "text-[1.62rem]",
               )}
             >
               Counter ticket
             </p>
             <p
               className={cn(
-                "flex flex-wrap items-center gap-x-1.5 font-mono text-[8.5px] uppercase tracking-[0.16em] text-[#F4F1EA]/75",
+                "flex flex-wrap items-center gap-x-1.5 font-mono text-[9px] uppercase tracking-[0.14em] text-[#F4F1EA]/75",
                 compact ? "mt-0.5" : "mt-1",
               )}
             >
@@ -162,22 +162,22 @@ export function DispensaryDocket({
           </div>
         </div>
 
-        <div className="grid min-w-[21rem] flex-1 grid-cols-1 border-t border-[#F4F1EA]/15 sm:grid-cols-[0.8fr_1.35fr_1.05fr] sm:divide-x sm:divide-[#F4F1EA]/15">
+        <div className={cn("grid flex-1 grid-cols-1 border-t border-[#F4F1EA]/15 sm:grid-cols-[0.8fr_1.35fr_1.05fr] sm:divide-x sm:divide-[#F4F1EA]/15", compact ? "min-w-0" : "min-w-[21rem]")}>
           <div className={cn("min-w-0 px-3", compact ? "py-1" : "py-2")}>
-            <p className={FIELD_LABEL}>On this ticket</p>
+            <p className={FIELD_LABEL}>{compact ? "On ticket" : "On this ticket"}</p>
             {total > 0 ? (
-              <p className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[#F4F1EA]/80">
+              <p className={cn("flex flex-wrap items-baseline gap-y-0.5 text-[#F4F1EA]/80", compact ? "mt-1 gap-x-1 xl:gap-x-2.5" : "mt-1 gap-x-3")}>
                 {rx > 0 ? (
                   <span className="inline-flex items-baseline gap-1">
                     <span
                       className={cn(
-                        "dispensary-serif leading-none text-[#F4F1EA]",
-                        compact ? "text-[1.2rem]" : "text-[1.45rem]",
+                        "dispensary-serif tabular-nums leading-none text-[#F4F1EA]",
+                        compact ? "text-[1.05rem] xl:text-[1.3rem]" : "text-[1.45rem]",
                       )}
                     >
                       {rx}
                     </span>
-                    <span className="font-mono text-[9px] uppercase tracking-[0.12em]">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.1em]">
                       Rx
                     </span>
                   </span>
@@ -186,13 +186,13 @@ export function DispensaryDocket({
                   <span className="inline-flex items-baseline gap-1">
                     <span
                       className={cn(
-                        "dispensary-serif leading-none text-[#F4F1EA]",
-                        compact ? "text-[1.2rem]" : "text-[1.45rem]",
+                        "dispensary-serif tabular-nums leading-none text-[#F4F1EA]",
+                        compact ? "text-[1.05rem] xl:text-[1.3rem]" : "text-[1.45rem]",
                       )}
                     >
                       {otc}
                     </span>
-                    <span className="font-mono text-[9px] uppercase tracking-[0.12em]">
+                    <span className="font-mono text-[9.5px] uppercase tracking-[0.1em]">
                       OTC
                     </span>
                   </span>
@@ -209,12 +209,12 @@ export function DispensaryDocket({
               <>
                 <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[12px] font-semibold text-[#F4F1EA]">
                   <UserRound className="size-3.5 shrink-0 text-[#F4F1EA]/75" strokeWidth={1.7} aria-hidden />
-                  <span className="truncate" title={patient.name}>
+                  <span className="truncate" title={[patient.name, patient.phone].filter(Boolean).join(" · ")}>
                     {patient.name}
                   </span>
                   {compact && patient.phone ? (
                     <span
-                      className="truncate font-normal text-[#F4F1EA]/75"
+                      className="max-xl:hidden truncate font-normal text-[#F4F1EA]/75"
                       title={patient.phone}
                     >
                       · {patient.phone}
@@ -268,22 +268,23 @@ export function DispensaryDocket({
         {onOpenDesk ? (
           <div
             className={cn(
-              "flex shrink-0 items-center border-t border-[#F4F1EA]/15 px-3 sm:border-l",
-              compact ? "py-1.5" : "py-2",
+              "flex shrink-0 items-center border-t border-[#F4F1EA]/15 sm:border-l",
+              compact ? "px-2 py-1.5" : "px-3 py-2",
             )}
           >
             <button
               type="button"
               onClick={onOpenDesk}
               disabled={!online}
+              aria-label="Counter book"
               title={online ? "Open the counter book" : "Go online to open the counter book"}
               className={cn(
                 "inline-flex shrink-0 items-center gap-1.5 border border-[#F4F1EA]/35 px-2.5 font-semibold text-[#F4F1EA] transition-colors hover:border-[#F4F1EA]/70 hover:bg-[#F4F1EA]/10 disabled:opacity-40 disabled:hover:border-[#F4F1EA]/35 disabled:hover:bg-transparent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F4F1EA]/50",
-                compact ? "h-7 text-[10.5px]" : "h-9 text-[11px]",
+                compact ? "h-7 gap-1 px-2 text-[10.5px]" : "h-9 text-[11px]",
               )}
             >
               <BookUser className="size-3.5 shrink-0" strokeWidth={1.7} aria-hidden />
-              Counter book
+              <span className="hidden xl:inline">Counter book</span>
             </button>
           </div>
         ) : null}
@@ -348,11 +349,11 @@ export function DispensaryCabinet({
           {activeLabel ? (
             <span
               aria-live="polite"
-              className="flex flex-wrap items-baseline gap-x-1.5 text-[11px] leading-none text-muted-foreground"
+              className="flex flex-wrap items-baseline gap-x-1.5 text-[12px] leading-none text-muted-foreground"
             >
               <span className="font-semibold text-foreground">{activeLabel}</span>
               {activeInCabinet ? (
-                <span className="font-mono text-[8.5px] uppercase tracking-[0.12em] text-muted-foreground/70">
+                <span className="font-mono text-[9.5px] uppercase tracking-[0.1em] text-muted-foreground">
                   drawer {String(activeIndex + 1).padStart(2, "0")} /{" "}
                   {String(nodes.length).padStart(2, "0")}
                 </span>
@@ -371,13 +372,13 @@ export function DispensaryCabinet({
           <button
             type="button"
             onClick={onClear}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1D4B3B] underline decoration-[#1D4B3B]/35 underline-offset-4 hover:decoration-[#1D4B3B] dark:text-emerald-300"
+            className="-mx-1 -my-1 inline-flex items-center gap-1 px-1 py-1 text-[11.5px] font-semibold text-[#1D4B3B] underline decoration-[#1D4B3B]/35 underline-offset-4 hover:decoration-[#1D4B3B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B] dark:text-emerald-300 dark:focus-visible:ring-emerald-300"
           >
             <RotateCcw className="size-3" strokeWidth={1.8} aria-hidden />
             All drawers
           </button>
         ) : (
-          <span className="font-mono text-[9px] uppercase tracking-[0.13em] text-muted-foreground/70">
+          <span className="font-mono text-[9.5px] uppercase tracking-[0.11em] text-muted-foreground">
             {nodes.length} {nodes.length === 1 ? "drawer" : "drawers"}
             {compact ? " · 1–8" : ""}
           </span>
@@ -402,7 +403,7 @@ export function DispensaryCabinet({
                   : `Open the ${node.name} drawer`
               }
               className={cn(
-                "dispensary-drawer group flex max-w-[11rem] shrink-0 flex-col justify-between border text-left disabled:opacity-40",
+                "dispensary-drawer group flex max-w-[11rem] shrink-0 flex-col justify-between border text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--pos-primary,#1d4b3b)] disabled:opacity-40 dark:focus-visible:ring-emerald-300",
                 compact
                   ? "h-[2.95rem] min-w-[6.9rem] px-2 pb-0.5 pt-1"
                   : "h-[3.4rem] min-w-[7.15rem] px-2.5 pb-1 pt-1.5",
@@ -415,7 +416,7 @@ export function DispensaryCabinet({
                   aria-hidden
                 />
                 <span
-                  className="dispensary-drawer-index font-mono text-[8px] tracking-[0.13em] text-muted-foreground/60"
+                  className="dispensary-drawer-index font-mono text-[8.5px] tracking-[0.11em] text-muted-foreground"
                   aria-hidden
                 >
                   {active ? <Check className="size-3" strokeWidth={2.2} /> : String(index + 1).padStart(2, "0")}
@@ -440,7 +441,7 @@ export function DispensaryCabinet({
         </p>
       ) : null}
       {compact ? null : (
-        <p className="hidden items-center gap-1.5 px-1 pt-1.5 font-mono text-[9px] uppercase tracking-[0.1em] text-muted-foreground/60 sm:flex">
+        <p className="hidden items-center gap-1.5 px-1 pt-1.5 font-mono text-[9.5px] uppercase tracking-[0.09em] text-muted-foreground sm:flex">
           <kbd className="border border-border px-1 py-px text-[8px] tracking-normal">
             1–8
           </kbd>

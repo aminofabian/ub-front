@@ -62,12 +62,12 @@ export function CareCatalogBand({ theme }: { theme: CareTheme }) {
         {clinic ? "Clinic" : "Dispensary"}
       </span>
 
-      <p className="min-w-[12rem] flex-1 text-[11.5px] leading-relaxed text-[var(--op-muted)]">
+      <p className="min-w-[12rem] flex-1 text-[12px] leading-relaxed text-[var(--op-muted)]">
         {clinic
           ? "Medicines and supplies used across the clinic."
           : "The medicines shelf, alongside the front shop."}
         {counts && counts.total > 0 ? (
-          <span className="text-foreground/55">
+          <span aria-live="polite" className="text-foreground/75">
             {" "}
             {counts.total.toLocaleString("en-KE")}{" "}
             {counts.total === 1 ? "medicine" : "medicines"}
@@ -83,7 +83,7 @@ export function CareCatalogBand({ theme }: { theme: CareTheme }) {
 
       <Link
         href={href}
-        className="inline-flex min-h-9 shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[var(--catalog-primary,#1d4b3b)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--catalog-primary,#1d4b3b)]"
+        className="inline-flex min-h-9 shrink-0 items-center gap-1 text-[12px] font-semibold text-[var(--catalog-primary,#1d4b3b)] underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--catalog-primary,#1d4b3b)]"
       >
         {clinic ? "Open the clinic" : "Open the dispensary"}
         <ArrowUpRight className="size-3.5" strokeWidth={1.8} aria-hidden />
