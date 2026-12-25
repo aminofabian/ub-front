@@ -594,6 +594,16 @@ the running app.
   compact ticket and cabinet: a smaller Rx stamp, title, count, and 48px
   drawers, with the shortcut hint folded into the cabinet header. The same
   state, controls, counts, and wording remain; the shelf simply starts higher.
+- **Sort a drawer finer.** An open drawer carries a quiet "Sort further" rail
+  with What it treats, Form, and Class. What it treats reads the recorded
+  active ingredient to split the shelf into therapeutic families (Antibiotics
+  → Penicillins, Cephalosporins, Macrolides…; Gastro → PPIs, Antiemetics…),
+  using the pharmacy tree's own sub-level names. Form groups tablets,
+  capsules, liquids and so on from the dosage form; Class uses the dispensing
+  class. Only lenses that really split the loaded shelf appear, each option
+  carries its count, the active one is forest, and All clears. The heading
+  shows "1 of 7 results"; the open drawer and cabinet above stay put. A
+  generic that is not recorded stays "Not grouped" rather than guessed.
 - In the cart the heading is "Dispensary sale", the patient strip is the
   same one described above, and the pay button says **Dispense** when a
   prescription line is in the cart ("Dispense & pay" on the phone sheet).

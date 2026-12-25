@@ -9,6 +9,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type CSSProperties,
   type ReactNode,
 } from "react";
@@ -119,12 +120,18 @@ import {
   useTillPatient,
 } from "@/components/pharmacy/pharmacy-till";
 import { pharmacyTillQuickPicks } from "@/lib/pharmacy-till";
+import {
+  buildPharmacySortLenses,
+  pharmacySortGroup,
+  type PharmacySortLens,
+} from "@/lib/pharmacy-sort";
 import type { CareTheme } from "@/lib/care-theme";
 import {
   DispensaryCabinet,
   DispensaryDocket,
   pharmacyTherapeuticIcon,
 } from "@/components/pharmacy/dispensary-docket";
+import { PharmacySortBar } from "@/components/pharmacy/pharmacy-sort-bar";
 import { ProductPlaceholderArt } from "@/components/products/product-placeholder-art";
 import cartTabMotion from "@/components/cashier/cart-tab-motion.module.css";
 import { fullRowsCount } from "@/lib/full-rows";
@@ -1942,7 +1949,8 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
   } = props;
 
   // Pharmacy is switched on by the provider the till already wraps around every shelf and row.
-  const pharmacy = usePharmacyTill().enabled;
+  const pharmacyStore = usePharmacyTill();
+  const pharmacy = pharmacyStore.enabled;
   const clinicTheme = careTheme === "clinic";
   const pharmacyPatient = useTillPatient();
   const pharmacySummary = usePharmacyCartSummary(cart.lines.map((line) => line.itemId));
@@ -2353,6 +2361,77 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
       ? first
       : null;
   }, [hits]);
+
+  const [sortLens, setSortLens] = useState<PharmacySortLens>("treats");
+  const [sortValue, setSortValue] = useState<string | null>(null);
+
+  // An open drawer's hits carry no ingredient or form. The till store already learns each
+  // visible medicine for its line, so subscribe to that knowledge instead of asking again.
+  useSyncExternalStore(
+    pharmacyStore.subscribe,
+    () =>
+      hits
+        .map((hit) => {
+          const medicine = pharmacyStore.get(hit.id);
+          return medicine
+            ? `${medicine.genericName ?? ""}|${medicine.dosageForm ?? ""}|${medicine.dispensingClass}`
+            : "";
+        })
+        .join(";"),
+    () => "",
+  );
+  useEffect(() => {
+    if (!pharmacy || !categoryFilterId) return;
+    for (const hit of hits) pharmacyStore.request(hit.id);
+  }, [pharmacy, categoryFilterId, hits, pharmacyStore]);
+
+  const pharmacySortRecords = hits.map((hit) => {
+    const medicine = pharmacyStore.get(hit.id);
+    return {
+      id: hit.id,
+      name: hit.name,
+      genericName: medicine?.genericName ?? null,
+      dosageForm: medicine?.dosageForm ?? null,
+      dispensingClass: medicine?.dispensingClass ?? null,
+    };
+  });
+  const pharmacySortLenses = useMemo(
+    () =>
+      pharmacy && categoryFilterId && !search.trim()
+        ? buildPharmacySortLenses(pharmacySortRecords, categoryFilterLabel)
+        : [],
+    [pharmacy, categoryFilterId, search, pharmacySortRecords, categoryFilterLabel],
+  );
+  const activePharmacySortLens =
+    pharmacySortLenses.find((choice) => choice.lens === sortLens) ??
+    pharmacySortLenses[0] ??
+    null;
+  const activePharmacySortValue =
+    activePharmacySortLens &&
+    sortValue &&
+    activePharmacySortLens.options.some((option) => option.key === sortValue)
+      ? sortValue
+      : null;
+  const pharmacySortKeyByItemId = useMemo(() => {
+    const byId = new Map<string, string>();
+    if (!activePharmacySortLens) return byId;
+    for (const record of pharmacySortRecords) {
+      byId.set(
+        record.id,
+        pharmacySortGroup(activePharmacySortLens.lens, record, categoryFilterLabel),
+      );
+    }
+    return byId;
+  }, [pharmacySortRecords, activePharmacySortLens, categoryFilterLabel]);
+  const visibleHits = activePharmacySortValue
+    ? hits.filter(
+        (hit) => pharmacySortKeyByItemId.get(hit.id) === activePharmacySortValue,
+      )
+    : hits;
+
+  useEffect(() => {
+    setSortValue(null);
+  }, [categoryFilterId]);
 
   const hasSearch =
     search.trim().length > 0 ||
@@ -3953,9 +4032,13 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                 )}
               >
                 {categoryFilterId && !search.trim()
-                  ? `${categoryFilterLabel ?? (pharmacy ? "Drawer" : "Aisle")} — ${hits.length} result${hits.length === 1 ? "" : "s"}`
+                  ? `${categoryFilterLabel ?? (pharmacy ? "Drawer" : "Aisle")} — ${
+                      visibleHits.length === hits.length
+                        ? `${hits.length} result${hits.length === 1 ? "" : "s"}`
+                        : `${visibleHits.length} of ${hits.length} results`
+                    }`
                   : sharedCategoryLabel
-                    ? `${sharedCategoryLabel} — ${hits.length} result${hits.length === 1 ? "" : "s"}`
+                    ? `${sharedCategoryLabel} — ${visibleHits.length} result${visibleHits.length === 1 ? "" : "s"}`
                     : search.trim()
                       ? pharmacy
                         ? "Medicine matches"
@@ -3972,10 +4055,25 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                 </span>
               ) : null}
             </div>
-          {hits.length === 0 ? (
+            {activePharmacySortLens ? (
+              <PharmacySortBar
+                lenses={pharmacySortLenses}
+                lens={activePharmacySortLens.lens}
+                value={activePharmacySortValue}
+                total={hits.length}
+                onLensChange={(lens) => {
+                  setSortLens(lens);
+                  setSortValue(null);
+                }}
+                onValueChange={setSortValue}
+              />
+            ) : null}
+          {visibleHits.length === 0 ? (
             <div className="space-y-2">
               <p className="border border-dashed border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_14%,transparent)] bg-[color-mix(in_srgb,var(--card)_50%,transparent)] py-5 text-center text-xs text-muted-foreground sm:py-8">
-                {search.trim()
+                {activePharmacySortValue
+                  ? "No medicines match this sort. Choose All to see the whole drawer."
+                  : search.trim()
                   ? pharmacy
                     ? "No medicine matches that search. Try the generic name, or scan the pack."
                     : "No items match your search."
@@ -4006,9 +4104,9 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             </div>
           ) : catalogHybrid ? (
             <PosSearchHitList
-              hits={hits}
+              hits={visibleHits}
               shelfPrices={Object.fromEntries(
-                hits.map((item) => [
+                visibleHits.map((item) => [
                   item.id,
                   tileShelfLine(online, tileShelfPrices, item.id, uiCopy),
                 ]),
@@ -4030,7 +4128,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     : "grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6",
               )}
             >
-              {hits.map((item) => {
+              {visibleHits.map((item) => {
                 const shelfLine = tileShelfLine(
                   online,
                   tileShelfPrices,
