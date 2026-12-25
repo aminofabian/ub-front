@@ -1,13 +1,18 @@
 "use client";
 
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { Check, ChevronLeft, Loader2, Package, Search, X } from "lucide-react";
-import { useRef, type ReactNode } from "react";
+import { ChevronLeft, Loader2, Search, X } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 
 import {
   OnboardingCatalogLoader,
   type OnboardingShelfLoad,
 } from "@/components/onboarding/onboarding-catalog-loader";
+import {
+  CatalogViewSwitch,
+  OnboardingCatalogProducts,
+  type CatalogProductsView,
+} from "@/components/onboarding/onboarding-catalog-products";
 import { Switch } from "@/components/ui/switch";
 import type {
   GlobalCatalogAdoptProgress,
@@ -22,14 +27,6 @@ export type CatalogParentFilter =
   | { kind: "all" }
   | { kind: "pack"; packId: string; packName: string }
   | { kind: "category"; categoryId: string };
-
-function imageSrc(url?: string | null): string | null {
-  const trimmed = url?.trim();
-  if (!trimmed || trimmed.startsWith("/api/media/")) {
-    return null;
-  }
-  return trimmed;
-}
 
 function ParentButton({
   active,
@@ -58,85 +55,6 @@ function ParentButton({
       title={hint ?? label}
     >
       <span className="line-clamp-2">{label}</span>
-    </button>
-  );
-}
-
-function ProductTile({
-  product,
-  selected,
-  currency,
-  index,
-  onToggle,
-}: {
-  product: GlobalProductRecord;
-  selected: boolean;
-  currency: string;
-  index: number;
-  onToggle: () => void;
-}) {
-  const src = imageSrc(product.imageUrl);
-  const price =
-    product.recommendedSellingPrice != null
-      ? formatMoney(product.recommendedSellingPrice, currency)
-      : null;
-
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        if (!product.alreadyImported) {
-          hapticTap(8);
-        }
-        onToggle();
-      }}
-      style={{ animationDelay: `${Math.min(index, 24) * 18}ms` }}
-      className={cn(
-        "group relative flex h-full flex-col overflow-hidden rounded-[14px] border text-left sm:rounded-none",
-        "transition-[border-color,background-color,box-shadow,transform] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
-        "motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1",
-        "focus-visible:z-[2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1D4B3B]",
-        "motion-safe:active:scale-[0.97] touch-manipulation",
-        selected
-          ? "z-[1] border-[#1D4B3B] bg-[#E3EBE5] shadow-[inset_0_0_0_1px_#1D4B3B]"
-          : "border-[rgba(18,26,22,0.12)] bg-[#FCFAF5] hover:z-[1] hover:border-[rgba(18,26,22,0.4)]",
-        product.alreadyImported && "opacity-50",
-      )}
-    >
-      {selected ? (
-        <span className="absolute right-1.5 top-1.5 z-[2] flex size-5 items-center justify-center rounded-[14px] bg-[#1D4B3B] text-[#F4F1EA]">
-          <Check className="size-3" strokeWidth={3} aria-hidden />
-        </span>
-      ) : null}
-      <div className="relative aspect-square w-full bg-[#EFEBE2]">
-        {src ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={src}
-            alt=""
-            className="size-full object-contain p-2"
-            loading="lazy"
-          />
-        ) : (
-          <div className="flex size-full items-center justify-center text-[#C4C0B6]">
-            <Package className="size-7" aria-hidden />
-          </div>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col gap-0.5 p-2">
-        <p className="line-clamp-2 text-[12px] font-semibold leading-snug text-[#121A16]">
-          {product.name}
-        </p>
-        <p className="font-mono text-[11px] tabular-nums text-[#2A332E]">
-          {price ?? "—"}
-          {product.alreadyImported ? " · In shop" : ""}
-        </p>
-        {product.barcode ? (
-          <p className="truncate font-mono text-[10px] text-[#626D66]">
-            {product.barcode}
-          </p>
-        ) : null}
-      </div>
     </button>
   );
 }
@@ -218,7 +136,9 @@ export function OnboardingCatalogShelf({
 }: OnboardingCatalogShelfProps) {
   const selectedList = [...selected.values()];
   const selectedCount = selectedList.length;
+  const [catalogView, setCatalogView] = useState<CatalogProductsView>("shelf");
   const fallbackLoadStartedAt = useRef(Date.now());
+  const productScrollRef = useRef<HTMLDivElement>(null);
   const manifestScrollRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack Virtual list
   const manifestVirtualizer = useVirtualizer({
@@ -565,33 +485,45 @@ export function OnboardingCatalogShelf({
               </div>
 
               <div className="space-y-2.5 border-b border-[rgba(18,26,22,0.1)] bg-[#F4F1EA] px-3 py-3 sm:px-4">
-                <label className="relative block">
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#626D66]"
-                    aria-hidden
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <label className="relative block w-full min-w-0 sm:flex-1">
+                    <Search
+                      className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[#626D66]"
+                      aria-hidden
+                    />
+                    <input
+                      type="search"
+                      value={search}
+                      onChange={(e) => onSearchChange(e.target.value)}
+                      placeholder="Search products or type a barcode…"
+                      className="h-12 w-full rounded-[14px] border border-[rgba(18,26,22,0.18)] bg-[#FCFAF5] pl-10 pr-3 text-base text-[#121A16] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#626D66] focus:border-[#1D4B3B] focus:ring-2 focus:ring-[#1D4B3B]/15 sm:h-11 sm:text-sm"
+                      enterKeyHint="search"
+                      autoCapitalize="off"
+                      autoCorrect="off"
+                    />
+                  </label>
+                  <CatalogViewSwitch
+                    value={catalogView}
+                    onChange={(next) => {
+                      if (next === catalogView) return;
+                      setCatalogView(next);
+                      productScrollRef.current?.scrollTo({ top: 0 });
+                    }}
                   />
-                  <input
-                    type="search"
-                    value={search}
-                    onChange={(e) => onSearchChange(e.target.value)}
-                    placeholder="Search products or type a barcode…"
-                    className="h-12 w-full rounded-[14px] border border-[rgba(18,26,22,0.18)] bg-[#FCFAF5] pl-10 pr-3 text-base text-[#121A16] outline-none transition-[border-color,box-shadow] duration-200 placeholder:text-[#626D66] focus:border-[#1D4B3B] focus:ring-2 focus:ring-[#1D4B3B]/15 sm:h-11 sm:text-sm"
-                    enterKeyHint="search"
-                    autoCapitalize="off"
-                    autoCorrect="off"
-                  />
-                </label>
+                </div>
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 text-[13px] text-[#556159]">
-              <h3 className="font-semibold text-[#121A16]">{shelfCountLabel}</h3>
-              <div className="flex items-center gap-3">
-                {loading ? (
-                  <span role="status">
-                    {loadState && loadState.total > 0
-                      ? `Loading ${loadState.loaded.toLocaleString("en-KE")} of ${loadState.total.toLocaleString("en-KE")}…`
-                      : "Loading…"}
-                  </span>
-                ) : null}
-                {shelfSelectableCount > 0 && !importing ? (
+                  <h3 className="font-semibold text-[#121A16]">
+                    {shelfCountLabel}
+                  </h3>
+                  <div className="flex items-center gap-3">
+                    {loading ? (
+                      <span role="status">
+                        {loadState && loadState.total > 0
+                          ? `Loading ${loadState.loaded.toLocaleString("en-KE")} of ${loadState.total.toLocaleString("en-KE")}…`
+                          : "Loading…"}
+                      </span>
+                    ) : null}
+                    {shelfSelectableCount > 0 && !importing ? (
                       <>
                         <button
                           type="button"
@@ -626,24 +558,22 @@ export function OnboardingCatalogShelf({
                 </div>
               </div>
 
-              <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-2 pb-24 sm:p-3 lg:pb-3">
+              <div
+                ref={productScrollRef}
+                className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-2 pb-24 sm:p-3 lg:pb-3"
+              >
                 {products.length === 0 && !loading ? (
                   <div className="flex h-48 items-center justify-center text-[15px] text-[#556159]">
                     No products in this view.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2 min-[400px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 sm:gap-0 sm:[&>*]:-mb-px sm:[&>*]:-mr-px">
-                    {products.map((product, index) => (
-                      <ProductTile
-                        key={product.id}
-                        product={product}
-                        selected={selected.has(product.id)}
-                        currency={currency}
-                        index={index}
-                        onToggle={() => onToggleProduct(product)}
-                      />
-                    ))}
-                  </div>
+                  <OnboardingCatalogProducts
+                    view={catalogView}
+                    products={products}
+                    selected={selected}
+                    currency={currency}
+                    onToggle={onToggleProduct}
+                  />
                 )}
               </div>
             </div>
