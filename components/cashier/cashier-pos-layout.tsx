@@ -3828,25 +3828,6 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           ) : null}
         </section>
 
-        {pharmacy && !search.trim() && !typeFilterId?.trim() && pharmacyQuickPicks.length > 0 ? (
-          <DispensaryCabinet
-            nodes={pharmacyQuickPicks}
-            online={online}
-            compact={compactShelf || tillFit}
-            activeId={categoryFilterId}
-            activeLabel={categoryFilterLabel}
-            onClear={categoryFilterId ? clearCategoryFilter : undefined}
-            onPick={(id, label) => {
-              if (categoryFilterId === id) {
-                clearCategoryFilter();
-                return;
-              }
-              setCategoryBrowseStack([]);
-              applySubtreeFilter(id, label);
-            }}
-          />
-        ) : null}
-
         {mobilePhone && canBrowseCategories ? (
           <div className="flex items-center gap-1 border-b border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_10%,transparent)] bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_92%,transparent)] py-1 dark:border-border/40 dark:bg-background/90">
             {categoryBrowseStack.length > 0 ? (
@@ -3933,6 +3914,25 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
           </div>
         ) : null}
       </div>
+
+      {pharmacy && !search.trim() && !typeFilterId?.trim() && pharmacyQuickPicks.length > 0 ? (
+        <DispensaryCabinet
+          nodes={pharmacyQuickPicks}
+          online={online}
+          compact={compactShelf || tillFit}
+          activeId={categoryFilterId}
+          activeLabel={categoryFilterLabel}
+          onClear={categoryFilterId ? clearCategoryFilter : undefined}
+          onPick={(id, label) => {
+            if (categoryFilterId === id) {
+              clearCategoryFilter();
+              return;
+            }
+            setCategoryBrowseStack([]);
+            applySubtreeFilter(id, label);
+          }}
+        />
+      ) : null}
 
       {hasSearch ? (
           <section

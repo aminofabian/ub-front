@@ -566,7 +566,9 @@ the running app.
 - **Quick picks are a medicine cabinet.** They are the shop's own therapeutic
   categories, matched by name (Pain & fever, Antibiotics, Antimalarials, …),
   and sit above the shelf as paper-labeled drawers with a small therapeutic
-  icon and drawer number, never a second navigation. Once a drawer is selected
+  icon and drawer number, never a second navigation. The cabinet is its own
+  band below the search row, not a sibling sharing that flex row; the search
+  row is what sticks. Once a drawer is selected
   the cabinet stays above the results: the open drawer is pulled forward in
   forest, its number becomes a tick, the header names it ("Antibiotics ·
   drawer 02 / 08 · pick another drawer to switch"), and "All drawers" clears
