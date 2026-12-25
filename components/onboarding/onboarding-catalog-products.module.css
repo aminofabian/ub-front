@@ -85,9 +85,18 @@
 }
 
 .placeholder {
-  width: 1.85rem;
-  height: 1.85rem;
-  color: #bdb7a9;
+  display: grid;
+  width: clamp(2.75rem, 42%, 3.75rem);
+  aspect-ratio: 1;
+  place-items: center;
+}
+
+.placeholderArt {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-1.5deg);
+  transition: transform 240ms var(--ease-out);
 }
 
 .tick {
@@ -469,6 +478,10 @@
     background: #e2ebe5;
   }
 
+  .card:not(:disabled):hover .placeholderArt {
+    transform: rotate(-1.5deg) translateY(-2px) scale(1.035);
+  }
+
   .ledgerRow:not(:disabled):hover {
     background: #f4f0e7;
   }
@@ -511,8 +524,7 @@
   }
 
   .placeholder {
-    width: 1.5rem;
-    height: 1.5rem;
+    width: 3rem;
   }
 
   .name,
@@ -531,6 +543,12 @@
   .card:not(:disabled):hover,
   .card:not(:disabled):active {
     transform: none;
+  }
+
+  .placeholderArt,
+  .card:not(:disabled):hover .placeholderArt {
+    transform: rotate(-1.5deg);
+    transition: none;
   }
 
   .tick {

@@ -9,6 +9,10 @@ import {
   type OnboardingShelfLoad,
 } from "@/components/onboarding/onboarding-catalog-loader";
 import {
+  OnboardingOpeningQuest,
+  type OpeningDayStep,
+} from "@/components/onboarding/onboarding-opening-quest";
+import {
   CatalogViewSwitch,
   OnboardingCatalogProducts,
   type CatalogProductsView,
@@ -149,6 +153,13 @@ export function OnboardingCatalogShelf({
   const selectedList = [...selected.values()];
   const selectedCount = selectedList.length;
   const [catalogView, setCatalogView] = useState<CatalogProductsView>("shelf");
+  const openingDayStep: OpeningDayStep = importing
+    ? 3
+    : preparingStarter
+      ? 1
+      : 2;
+  const openingDayComplete =
+    importing && importProgress?.phase === "finishing";
   const fallbackLoadStartedAt = useRef(Date.now());
   const productScrollRef = useRef<HTMLDivElement>(null);
   const pendingViewAnchor = useRef<string | null>(null);
@@ -457,6 +468,11 @@ export function OnboardingCatalogShelf({
         ) : null}
       </header>
 
+      <OnboardingOpeningQuest
+        step={openingDayStep}
+        complete={openingDayComplete}
+      />
+
       <span className="sr-only" aria-live="polite" aria-atomic="true">
         {loadAnnouncement}
       </span>
@@ -610,6 +626,7 @@ export function OnboardingCatalogShelf({
                     products={products}
                     selected={selected}
                     currency={currency}
+                    isPharmacy={isPharmacy}
                     onToggle={onToggleProduct}
                   />
                 )}
