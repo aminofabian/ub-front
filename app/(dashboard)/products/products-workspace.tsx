@@ -29,10 +29,16 @@ import { useProductDetail } from "./_hooks/useProductDetail";
 import { useQuickEdit } from "./_hooks/useQuickEdit";
 import { useProductMutations } from "./_hooks/useProductMutations";
 import { useStorefrontFeatured } from "./_hooks/useStorefrontFeatured";
+import { careThemeFor } from "@/lib/care-theme";
+import {
+  fetchMedicinesAmong,
+  type MedicineAmongRecord,
+} from "@/lib/pharmacy-api";
 import { CatalogListColumn } from "./_components/CatalogListColumn";
 import { ProductDetailPanel } from "./_components/ProductDetailPanel";
 import { ProductAttentionBar } from "./_components/ProductHeroHeader";
 import { ProductHeaderActions } from "./_components/ProductHeaderActions";
+import { CareCatalogBand } from "./_components/CareCatalogBand";
 import { ProductsPageLayout } from "./_components/products-page-layout";
 import { ProductMobileChrome } from "./_components/ProductMobileChrome";
 import { CatalogCreateDraftBanner } from "./_components/CatalogCreateDraftBanner";
@@ -130,6 +136,65 @@ export function ProductsWorkspace() {
     dashboardItemTypeId,
     dashboardAisleId,
   );
+  const careTheme = careThemeFor(business);
+  const careCopy =
+    careTheme === "pharmacy"
+      ? {
+          title: "Medicines",
+          single: "medicine",
+          plural: "medicines",
+          search: "Search medicines or barcode",
+          addLabel: "Add medicine",
+        }
+      : careTheme === "clinic"
+        ? {
+            title: "Clinic stock",
+            single: "item",
+            plural: "items",
+            search: "Search clinic stock or barcode",
+            addLabel: "Add stock item",
+          }
+        : null;
+  const [medicineByItemId, setMedicineByItemId] = useState<
+    Map<string, MedicineAmongRecord>
+  >(new Map());
+  const medicineCheckedIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (!careTheme) {
+      medicineCheckedIdsRef.current = new Set();
+      setMedicineByItemId(new Map());
+      return;
+    }
+    const missing = catalog.listRows
+      .map((row) => row.id)
+      .filter((id) => !medicineCheckedIdsRef.current.has(id));
+    if (missing.length === 0) return;
+
+    let cancelled = false;
+    const batches: string[][] = [];
+    for (let index = 0; index < missing.length; index += 300) {
+      batches.push(missing.slice(index, index + 300));
+    }
+    void Promise.all(batches.map((ids) => fetchMedicinesAmong(ids)))
+      .then((groups) => {
+        if (cancelled) return;
+        for (const id of missing) medicineCheckedIdsRef.current.add(id);
+        const found = groups.flat();
+        if (found.length === 0) return;
+        setMedicineByItemId((prev) => {
+          const next = new Map(prev);
+          for (const medicine of found) next.set(medicine.itemId, medicine);
+          return next;
+        });
+      })
+      .catch(() => {
+        // Keep the ordinary product list if the medicine summary is unavailable.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [careTheme, catalog.listRows]);
   const activeCatalogFilterCount = [
     catalog.debouncedSearch.trim(),
     catalog.barcodeExact.trim(),
@@ -141,10 +206,14 @@ export function ProductsWorkspace() {
     catalog.rowTypeFilterActive,
   ].filter(Boolean).length;
   const catalogHeadlineNoun =
-    catalog.listHeadline.noun === "products" &&
-    catalog.listHeadline.count === 1
-      ? "product"
-      : catalog.listHeadline.noun;
+    catalog.listHeadline.noun === "products" && careCopy
+      ? catalog.listHeadline.count === 1
+        ? careCopy.single
+        : careCopy.plural
+      : catalog.listHeadline.noun === "products" &&
+          catalog.listHeadline.count === 1
+        ? "product"
+        : catalog.listHeadline.noun;
   const detail = useProductDetail(branchId);
   const featured = useStorefrontFeatured(catalog.setMessage);
   const quick = useQuickEdit({
@@ -762,12 +831,13 @@ export function ProductsWorkspace() {
   return (
     <>
       <ProductsPageLayout
+        careTheme={careTheme}
         headerActions={
           <div className="flex w-full min-w-0 flex-col gap-3">
             <header className="flex flex-col gap-4 border-b border-[var(--op-rule)] pb-5 lg:flex-row lg:items-end lg:justify-between">
               <div className="min-w-0">
                 <h1 className="font-serif text-[2.25rem] font-semibold leading-[0.95] tracking-[-0.02em] text-[var(--op-ink)] sm:text-[2.5rem]">
-                  Products
+                  {careCopy?.title ?? "Products"}
                 </h1>
                 <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] leading-relaxed text-[var(--op-muted)]">
                   <ActiveScopeSubtitle className="text-[13px]" />
@@ -786,8 +856,8 @@ export function ProductsWorkspace() {
                     data-catalog-omni
                     value={catalog.search}
                     onChange={(e) => catalog.setSearch(e.target.value)}
-                    placeholder="Search products"
-                    aria-label="Search products"
+                    placeholder={careCopy?.search ?? "Search products"}
+                    aria-label={careCopy?.search ?? "Search products"}
                     className="h-10 w-full rounded-[2px] border border-[var(--op-rule)] bg-[var(--op-surface)] pl-9 pr-3 text-[13px] text-[var(--op-ink)] outline-none placeholder:text-[var(--op-muted)] focus:border-[var(--op-accent)] focus-visible:ring-2 focus-visible:ring-[var(--op-accent)]/20"
                   />
                 </label>
@@ -842,11 +912,14 @@ export function ProductsWorkspace() {
                           : undefined
                       }
                       onScanToAdd={scanToAdd}
+                      addLabel={careCopy?.addLabel}
                     />
                   </div>
                 </div>
               </div>
             </header>
+
+            {careTheme ? <CareCatalogBand theme={careTheme} /> : null}
 
             {showShelfZoneBanner && !catalogEmpty ? (
               <UnassignedShelfZoneBanner
@@ -897,6 +970,8 @@ export function ProductsWorkspace() {
                 }
                 canAddFromCatalog={canGlobalCatalog}
                 onScanToAdd={scanToAdd}
+                searchPlaceholder={careCopy?.search ?? "Search products"}
+                addLabel={careCopy?.addLabel ?? "Add product"}
               />
             )}
             <section
@@ -921,6 +996,7 @@ export function ProductsWorkspace() {
                 <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:flex-row lg:items-stretch">
                   <CatalogListColumn
                     catalog={catalog}
+                    medicineByItemId={medicineByItemId}
                     selectedId={detail.selectedId}
                     onRowClick={(id) => {
                       detail.selectProduct(id);

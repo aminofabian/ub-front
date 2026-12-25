@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { ProductsHubNav } from "@/components/products/products-hub-nav";
+import type { CareTheme } from "@/lib/care-theme";
 import { cn } from "@/lib/utils";
 import { CATALOG_SURFACE } from "./catalog-chrome";
 
@@ -15,6 +16,12 @@ export const PRODUCTS_CATALOG_VARS = {
   ["--font-heading" as string]: "var(--font-manrope), system-ui, sans-serif",
 } as const;
 
+export const CARE_PRODUCTS_CATALOG_VARS = {
+  ...PRODUCTS_CATALOG_VARS,
+  ["--catalog-shelf" as string]: "#F3F8F4",
+  ["--catalog-slip" as string]: "#F9FCF9",
+} as const;
+
 export function ProductsPageLayout({
   children,
   headerActions,
@@ -22,6 +29,7 @@ export function ProductsPageLayout({
   className,
   hideHubNav = false,
   hideSrHeading = false,
+  careTheme = null,
 }: {
   children: ReactNode;
   headerActions?: ReactNode;
@@ -31,6 +39,7 @@ export function ProductsPageLayout({
   /** The page brings its own heading and product-family links. */
   hideHubNav?: boolean;
   hideSrHeading?: boolean;
+  careTheme?: CareTheme | null;
 }) {
   const showToolbar = Boolean(headerActions || headerExtra);
 
@@ -38,9 +47,11 @@ export function ProductsPageLayout({
     <div
       className={cn(
         "catalog-paper relative mx-auto flex h-full min-h-0 w-full max-w-[1400px] flex-col px-0 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-0 sm:px-4 sm:pb-4 sm:pt-2.5",
+        careTheme && "bg-[#F6FAF7] dark:bg-[#0e1813]",
         className,
       )}
-      style={PRODUCTS_CATALOG_VARS}
+      style={careTheme ? CARE_PRODUCTS_CATALOG_VARS : PRODUCTS_CATALOG_VARS}
+      data-care-theme={careTheme ?? undefined}
     >
       <div
         aria-hidden

@@ -525,8 +525,18 @@ export function fetchPharmacyDashboard(branchId?: string | null): Promise<Pharma
 
 // ── Receiving ─────────────────────────────────────────────────────────
 
+/** A medicine among catalogue rows: the facts the products list and the receiving prompt both read. */
+export type MedicineAmongRecord = {
+  itemId: string;
+  name: string;
+  dispensingClass: DispensingClass;
+  genericName: string | null;
+  strength: string | null;
+  dosageForm: string | null;
+};
+
 /** Which of these products are medicines; receiving one needs a lot number and an expiry date. */
-export function fetchMedicinesAmong(itemIds: string[]): Promise<Array<{ itemId: string; name: string }>> {
+export function fetchMedicinesAmong(itemIds: string[]): Promise<MedicineAmongRecord[]> {
   return apiRequest("/api/v1/pharmacy/medicines/among", {
     method: "POST",
     body: { itemIds },

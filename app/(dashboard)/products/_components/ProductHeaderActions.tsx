@@ -23,6 +23,7 @@ export function ProductHeaderActions({
   onCreateNew,
   onBrowseCatalog,
   onScanToAdd,
+  addLabel = "Add product",
 }: {
   canCreate: boolean;
   onCreateNew: () => void;
@@ -30,6 +31,7 @@ export function ProductHeaderActions({
   onBrowseCatalog?: () => void;
   /** Opens the shared catalog with the camera on; omitted without the import permission. */
   onScanToAdd?: () => void;
+  addLabel?: string;
 }) {
   return (
     <>
@@ -96,7 +98,7 @@ export function ProductHeaderActions({
         className={CATALOG_BTN_PRIMARY}
       >
         <PackagePlus className="size-3.5" aria-hidden />
-        Add product
+        {addLabel}
       </Button>
     </>
   );

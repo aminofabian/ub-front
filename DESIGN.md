@@ -563,12 +563,18 @@ the running app.
   prescriptions at …", and one hairline strip under it with the prescription
   and over-the-counter counts, the patient (or "No patient yet") and whether
   payment will need the pharmacist. The strip is a status line, not a card.
-- **Quick picks** are the shop's own therapeutic categories, matched by name
-  (Pain & fever, Antibiotics, Antimalarials, …). They sit above the shelf as
-  quiet text chips, never a second navigation. The aisle shelf is renamed
-  "Counter categories · By what it treats", its empty placeholders are a pale
-  paper tile with a pill instead of a parcel, and a gated medicine carries a
-  small forest **Rx** corner. "Fast movers" replaces "best sellers".
+- **Quick picks are a medicine cabinet.** They are the shop's own therapeutic
+  categories, matched by name (Pain & fever, Antibiotics, Antimalarials, …),
+  and sit above the shelf as paper-labeled drawers with a small therapeutic
+  icon and drawer number, never a second navigation. The aisle shelf is
+  renamed "Counter categories · By what it treats", its empty placeholders are
+  a pale paper tile with a pill instead of a parcel, and a gated medicine
+  carries a small forest **Rx** corner. "Fast movers" replaces "best sellers".
+- **The counter ticket.** At desk width the hairline status strip becomes a
+  dark forest "Counter ticket": an Rx stamp, the date, what is on the ticket
+  (Rx and OTC counts), the patient and any allergy, what payment will ask for,
+  and the Counter book, with a perforated lower edge. On compact and phone
+  widths the light hairline strip stays so height is not spent.
 - In the cart the heading is "Dispensary sale", the patient strip is the
   same one described above, and the pay button says **Dispense** when a
   prescription line is in the cart ("Dispense & pay" on the phone sheet).
@@ -597,6 +603,17 @@ the running app.
   form's own field style, and one muted sentence says stock is received, not
   typed in. A product page shows a Medicine block as a label, one line of
   state (terracotta only when it cannot be sold) and one outlined action.
+
+- **The health catalogue and till.** A pharmacy's Products page reads as the
+  dispensary's own list: it is headed "Medicines", carries a slim Dispensary
+  band with the real class counts and a link to Pharmacy, and gives each
+  medicine one quiet line under its name
+  ("Prescription only · Amoxicillin · 500 mg · Capsule"). A clinic-only
+  business gets the same care theme as "Clinic stock" with a link to Clinic.
+  Other formats keep the ordinary Products page unchanged. In the till the
+  care paper is a cooler sage; a clinic-only till says "Clinic desk" with a
+  stethoscope sign in place of the chemists' pill stamp. Dispensary-only
+  behaviour still follows the pharmacy format.
 
 ## Catalogue: unpacking a big starter pack
 

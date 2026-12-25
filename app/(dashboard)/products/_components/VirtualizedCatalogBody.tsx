@@ -16,6 +16,7 @@ import {
   type CategoryRecord,
   type ItemSummaryRecord,
 } from "@/lib/api";
+import type { MedicineAmongRecord } from "@/lib/pharmacy-api";
 import { useMediaLg } from "@/hooks/use-media-lg";
 import { cn } from "@/lib/utils";
 
@@ -100,6 +101,8 @@ export type VirtualizedCatalogBodyProps = {
   /** Inline Buy / Sell / Margin edits on sellable rows. */
   canEditBuyingPrice?: boolean;
   canEditSellingPrice?: boolean;
+  /** Medicines among the loaded rows, straight from the pharmacy summary. */
+  medicineByItemId?: ReadonlyMap<string, MedicineAmongRecord>;
   onCommitBuyingPrice?: (itemId: string, price: number) => void | Promise<void>;
   onCommitSellingPrice?: (itemId: string, price: number) => void | Promise<void>;
   onCommitMarginPct?: (
@@ -163,6 +166,7 @@ export const VirtualizedCatalogBody = forwardRef<
     canCreateNew = false,
     canEditBuyingPrice = false,
     canEditSellingPrice = false,
+    medicineByItemId,
     onCommitBuyingPrice,
     onCommitSellingPrice,
     onCommitMarginPct,
@@ -510,6 +514,27 @@ export const VirtualizedCatalogBody = forwardRef<
               const pricesOnParent = isParentSelector;
               const canEditRowPrices = !pricesOnParent && !isGroup;
               const primaryName = nameResolution.label;
+              const medicine = medicineByItemId?.get(row.id) ?? null;
+              const medicineClass =
+                medicine == null
+                  ? null
+                  : medicine.dispensingClass === "UNCLASSIFIED"
+                    ? "No class"
+                    : medicine.dispensingClass === "PRESCRIPTION_ONLY"
+                      ? "Prescription only"
+                      : medicine.dispensingClass === "CONTROLLED"
+                        ? "Controlled"
+                        : "OTC";
+              const medicineDetails =
+                medicine == null
+                  ? null
+                  : [medicine.genericName, medicine.strength, medicine.dosageForm]
+                      .filter(Boolean)
+                      .join(" · ");
+              const medicineAria =
+                medicine == null
+                  ? null
+                  : [medicineClass, medicineDetails].filter(Boolean).join(", ");
               const secondaryLine = resolveCatalogListSubtitle(row, {
                 isVariant,
                 isGroup,
@@ -558,13 +583,15 @@ export const VirtualizedCatalogBody = forwardRef<
                     role="button"
                     tabIndex={0}
                     aria-label={
-                      isVariant
-                        ? `Variant ${variantTitle?.combined ?? primaryName}`
-                        : isGroup
-                          ? `Parent group: ${primaryName}`
-                          : effectiveVariantCount > 0
-                            ? `Parent product: ${primaryName}, ${effectiveVariantCount} variants`
-                            : `Product: ${primaryName}`
+                      `${
+                        isVariant
+                          ? `Variant ${variantTitle?.combined ?? primaryName}`
+                          : isGroup
+                            ? `Parent group: ${primaryName}`
+                            : effectiveVariantCount > 0
+                              ? `Parent product: ${primaryName}, ${effectiveVariantCount} variants`
+                              : `Product: ${primaryName}`
+                      }${medicineAria ? `, ${medicineAria}` : ""}`
                     }
                     className={cn(
                       sheetStyles.grid,
@@ -737,6 +764,29 @@ export const VirtualizedCatalogBody = forwardRef<
                             </span>
                           ) : null}
                         </div>
+
+                        {density !== "dense" && medicine ? (
+                          <div className="mt-0.5 flex min-w-0 items-center gap-1 text-[10px] leading-4">
+                            <span
+                              className={cn(
+                                "shrink-0 font-semibold",
+                                medicine.dispensingClass === "UNCLASSIFIED"
+                                  ? "text-amber-700 dark:text-amber-300"
+                                  : "text-[var(--catalog-primary,#1d4b3b)]",
+                              )}
+                            >
+                              {medicineClass}
+                            </span>
+                            {medicineDetails ? (
+                              <span
+                                className="truncate text-foreground/45"
+                                title={medicineDetails}
+                              >
+                                · {medicineDetails}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : null}
 
                         {density !== "dense" &&
                         isParentSelector &&

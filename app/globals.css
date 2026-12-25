@@ -8570,6 +8570,158 @@ html:has([data-store-theme-id="butcher-board"]) ::selection {
     border-color: var(--op-rule);
 }
 
+/* Pharmacy and clinic tills: the same quiet counter, with the dispensary's cooler paper. */
+.cashier-care-theme {
+    --pos-paper: #edf3ee !important;
+    --pos-paper-deep: #dfe9e1 !important;
+    --op-bg: #edf3ee;
+    --op-surface: #fbfdfb;
+}
+
+.dark .cashier-care-theme {
+    --pos-paper: #101c17 !important;
+    --pos-paper-deep: #0a130f !important;
+    --op-bg: #0f1b16;
+    --op-surface: #15241d;
+}
+
+.cashier-care-theme.pos-market-paper,
+.cashier-care-theme .pos-market-paper {
+    background-color: var(--pos-paper);
+    background-image:
+        radial-gradient(
+            ellipse 110% 70% at 12% -10%,
+            rgba(29, 75, 59, 0.12),
+            transparent 58%
+        ),
+        radial-gradient(
+            ellipse 90% 50% at 88% 0%,
+            rgba(255, 255, 255, 0.68),
+            transparent 50%
+        ),
+        linear-gradient(
+            165deg,
+            #f8fcf9 0%,
+            var(--pos-paper) 42%,
+            var(--pos-paper-deep) 100%
+        );
+}
+
+.dark .cashier-care-theme.pos-market-paper,
+.dark .cashier-care-theme .pos-market-paper {
+    background-image:
+        radial-gradient(
+            ellipse 110% 70% at 12% -10%,
+            rgba(134, 201, 168, 0.12),
+            transparent 58%
+        ),
+        linear-gradient(
+            165deg,
+            #12221b 0%,
+            var(--pos-paper) 50%,
+            var(--pos-paper-deep) 100%
+    );
+}
+
+/* The chemist's counter ticket: a dark paper slip above the shelf. */
+.dispensary-serif {
+    font-family: var(--font-cormorant), Georgia, "Times New Roman", serif;
+}
+
+.dispensary-docket {
+    color: #f4f1ea;
+    background-color: #1d4b3b;
+    background-image:
+        radial-gradient(
+            ellipse 60% 120% at 86% -10%,
+            rgba(244, 241, 234, 0.11),
+            transparent 58%
+        ),
+        repeating-linear-gradient(
+            90deg,
+            rgba(244, 241, 234, 0.035) 0 1px,
+            transparent 1px 34px
+        ),
+        linear-gradient(115deg, #1c4a3a 0%, #173d30 100%);
+}
+
+.dispensary-docket-tear {
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 4px;
+    pointer-events: none;
+    background-image: radial-gradient(
+        circle at 4px 4px,
+        var(--pos-paper, #f4f1ea) 3.5px,
+        transparent 4px
+    );
+    background-size: 12px 4px;
+    background-repeat: repeat-x;
+}
+
+@keyframes dispensary-stamp-in {
+    from {
+        opacity: 0.4;
+        transform: rotate(-4deg) scale(1.08);
+    }
+    to {
+        opacity: 1;
+        transform: none;
+    }
+}
+
+.dispensary-rx-stamp {
+    animation: dispensary-stamp-in 420ms cubic-bezier(0.23, 1, 0.32, 1) 1 both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dispensary-rx-stamp {
+        animation: none;
+    }
+}
+
+.dispensary-drawer {
+    border-color: color-mix(in srgb, var(--pos-ink, #1c1915) 19%, transparent);
+    background-color: color-mix(in srgb, var(--card, #fcfaf5) 95%, var(--pos-primary, #1d4b3b));
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.75),
+        inset 0 -2px 0 rgba(18, 26, 22, 0.05);
+    transition:
+        border-color 150ms ease,
+        box-shadow 150ms ease,
+        transform 150ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .dispensary-drawer:hover {
+        border-color: color-mix(in srgb, var(--pos-primary, #1d4b3b) 48%, transparent);
+        box-shadow:
+            inset 0 1px 0 rgba(255, 255, 255, 0.85),
+            inset 0 -2px 0 rgba(29, 75, 59, 0.1);
+        transform: translateY(-1px);
+    }
+}
+
+.dispensary-drawer:active {
+    transform: translateY(1px);
+    box-shadow: inset 0 2px 3px rgba(18, 26, 22, 0.13);
+}
+
+.dispensary-drawer-pull {
+    display: block;
+    width: 1.55rem;
+    height: 0.34rem;
+    margin-inline: auto;
+    border: 1px solid color-mix(in srgb, var(--pos-ink, #1c1915) 24%, transparent);
+    border-radius: 999px;
+    background: linear-gradient(180deg, #fbf5e7 0%, #d8ccb8 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.dark .dispensary-drawer-pull {
+    background: linear-gradient(180deg, #596f61 0%, #2e4438 100%);
+}
+
 .premium-portal {
     --pos-primary: #1d4b3b !important;
     --pos-primary-ink: #fcfaf5 !important;

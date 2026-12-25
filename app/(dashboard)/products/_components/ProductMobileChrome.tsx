@@ -61,6 +61,8 @@ type Props = {
   canAddFromCatalog?: boolean;
   /** Opens the shared catalog with the camera on; omitted without the import permission. */
   onScanToAdd?: () => void;
+  searchPlaceholder?: string;
+  addLabel?: string;
 };
 
 const SCOPE = [
@@ -104,6 +106,8 @@ export function ProductMobileChrome({
   onAddFromCatalog,
   canAddFromCatalog = false,
   onScanToAdd,
+  searchPlaceholder = "Search products",
+  addLabel = "Add product",
 }: Props) {
   const [panelOpen, setPanelOpen] = useState(false);
   const categoryOptions = useMemo(
@@ -184,8 +188,8 @@ export function ProductMobileChrome({
               )}
               value={catalog.search}
               onChange={(e) => catalog.setSearch(e.target.value)}
-              placeholder="Search products…"
-              aria-label="Search catalog"
+              placeholder={`${searchPlaceholder}…`}
+              aria-label={searchPlaceholder}
               enterKeyHint="search"
               autoCapitalize="off"
               autoCorrect="off"
@@ -245,7 +249,7 @@ export function ProductMobileChrome({
               "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-white/50",
               "disabled:pointer-events-none disabled:bg-foreground/25 disabled:text-background/80",
             )}
-            aria-label="Add product"
+            aria-label={addLabel}
           >
             <PackagePlus className="size-4 shrink-0" aria-hidden />
             Add

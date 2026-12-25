@@ -56,6 +56,7 @@ import {
   type CashierTemplateId,
 } from "@/lib/cashier-templates";
 import { isPharmacyBusiness, isServiceBusiness } from "@/lib/business-store-type";
+import { careThemeFor } from "@/lib/care-theme";
 import { APP_ROUTES } from "@/lib/config";
 import { IS_DESKTOP } from "@/lib/runtime";
 import { useOnlineStatus } from "@/hooks/use-online-status";
@@ -102,6 +103,7 @@ export function CashierShell({ children }: CashierShellProps) {
     refreshSession,
     refreshBranches,
   } = useDashboard();
+  const careTheme = careThemeFor(business);
   const { lock: lockTill, locked: tillLocked } = usePosTillLock();
   const {
     isLedger: tillWantsLedger,
@@ -455,7 +457,11 @@ export function CashierShell({ children }: CashierShellProps) {
       shellMore={<ShellMoreCloseOnNavigate>{shellMore}</ShellMoreCloseOnNavigate>}
     >
       <div
-        className="premium-cashier relative flex h-dvh max-h-dvh min-h-0 flex-col overflow-hidden pos-market-paper"
+        className={cn(
+          "premium-cashier relative flex h-dvh max-h-dvh min-h-0 flex-col overflow-hidden pos-market-paper",
+          careTheme && "cashier-care-theme",
+        )}
+        data-care-theme={careTheme ?? undefined}
         style={shellTheme}
       >
         <header

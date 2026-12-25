@@ -37,6 +37,7 @@ import {
   ShieldCheck,
   ShoppingCart,
   SlidersHorizontal,
+  Stethoscope,
   Table2,
   Trash2,
   Truck,
@@ -118,6 +119,11 @@ import {
   useTillPatient,
 } from "@/components/pharmacy/pharmacy-till";
 import { pharmacyTillQuickPicks } from "@/lib/pharmacy-till";
+import type { CareTheme } from "@/lib/care-theme";
+import {
+  DispensaryCabinet,
+  DispensaryDocket,
+} from "@/components/pharmacy/dispensary-docket";
 import cartTabMotion from "@/components/cashier/cart-tab-motion.module.css";
 import { fullRowsCount } from "@/lib/full-rows";
 import { cn } from "@/lib/utils";
@@ -335,6 +341,8 @@ export type CashierPosShiftLinksProps = {
 export type CashierPosLayoutProps = {
   /** Page heading (default: Point of sale). */
   pageTitle?: string;
+  /** Health format, when this till should wear the care theme. */
+  careTheme?: CareTheme | null;
   /** Changes after a successful auto-print; closes checkout for the next sale. */
   checkoutCompletedKey?: number;
   /** Controlled pay / checkout drawer (till listen + layout share one source of truth). */
@@ -1842,6 +1850,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
   useEffect(() => preloadWhenIdle(LAZY_DIALOGS_CASHIERPOSLAYOUT), []);
   const {
     pageTitle = "Point of sale",
+    careTheme,
     checkoutCompletedKey = 0,
     checkoutDrawerOpen,
     onCheckoutDrawerOpenChange,
@@ -1932,6 +1941,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
 
   // Pharmacy is switched on by the provider the till already wraps around every shelf and row.
   const pharmacy = usePharmacyTill().enabled;
+  const clinicTheme = careTheme === "clinic";
   const pharmacyPatient = useTillPatient();
   const pharmacySummary = usePharmacyCartSummary(cart.lines.map((line) => line.itemId));
   const pharmacyQuickPickRoots =
@@ -3031,6 +3041,12 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     strokeWidth={1.75}
                     aria-hidden
                   />
+                ) : clinicTheme ? (
+                  <Stethoscope
+                    className="size-4 shrink-0 text-[#1D4B3B] dark:text-emerald-300"
+                    strokeWidth={1.75}
+                    aria-hidden
+                  />
                 ) : null}
                 <h2
                   className={cn(
@@ -3068,16 +3084,20 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                     salesInk,
                   )}
                 >
-                  {pharmacy ? (
+                  {pharmacy || clinicTheme ? (
                     <span
                       className="inline-flex size-6 shrink-0 items-center justify-center border border-[#1D4B3B]/20 bg-[#F2F7F4] text-[#1D4B3B] dark:border-emerald-300/30 dark:bg-emerald-950/30 dark:text-emerald-300"
                       aria-hidden
                     >
-                      <Pill className="size-3.5" strokeWidth={1.75} />
+                      {pharmacy ? (
+                        <Pill className="size-3.5" strokeWidth={1.75} />
+                      ) : (
+                        <Stethoscope className="size-3.5" strokeWidth={1.75} />
+                      )}
                     </span>
                   ) : null}
                   <span>{pageTitle}</span>
-                  {pharmacy ? null : (
+                  {pharmacy || clinicTheme ? null : (
                     <span
                       className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--pos-primary,#0f766e)] opacity-80"
                       aria-hidden
@@ -3095,8 +3115,16 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                   ) : activeBranchName ? (
                     pharmacy ? (
                       <>
-                        <span className="font-medium text-foreground">Pharmacy cashier theme</span>
-                        {" · "}Front shop and prescriptions at{" "}
+                        <span className="font-medium text-foreground">Front shop and prescriptions</span>
+                        {" "}at{" "}
+                        <span className="font-semibold text-foreground">
+                          {activeBranchName}
+                        </span>
+                      </>
+                    ) : clinicTheme ? (
+                      <>
+                        <span className="font-medium text-foreground">Visits and payments</span>
+                        {" "}at{" "}
                         <span className="font-semibold text-foreground">
                           {activeBranchName}
                         </span>
@@ -3272,7 +3300,18 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
         ) : null}
       </section>
 
-      {pharmacy ? (
+      {pharmacy && !mobilePhone ? (
+        <DispensaryDocket
+          patient={pharmacyPatient}
+          rx={pharmacySummary.rx}
+          otc={pharmacySummary.otc}
+          needs={pharmacySummary.needs}
+          blocked={pharmacySummary.blocked}
+          mayDispense={pharmacySummary.mayDispense}
+          online={online}
+          onOpenDesk={onOpenPharmacyDesk}
+        />
+      ) : pharmacy ? (
         <PharmacyCounterStrip
           patient={pharmacyPatient}
           rx={pharmacySummary.rx}
@@ -3730,32 +3769,11 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
         </section>
 
         {pharmacy && !hasSearch && !categoryFilterId && pharmacyQuickPicks.length > 0 ? (
-          <section
-            aria-label="Quick picks"
-            className={cn(
-              "flex items-center gap-1.5 overflow-x-auto border-b px-0.5 py-2",
-              salesHair,
-              "bg-[color-mix(in_srgb,var(--pos-paper,#f1ece3)_38%,transparent)] dark:bg-background/50",
-            )}
-          >
-            <span className={cn(POS_MICRO_LABEL, "shrink-0 pr-1")}>Quick picks</span>
-            {pharmacyQuickPicks.map((node) => (
-              <button
-                key={node.id}
-                type="button"
-                disabled={!online}
-                onClick={() => applySubtreeFilter(node.id, node.name)}
-                className={cn(
-                  "h-9 shrink-0 border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_12%,transparent)] bg-transparent px-2.5 text-[11px] font-semibold text-foreground transition-colors sm:h-8",
-                  "hover:border-[#1D4B3B]/40 hover:text-[#1D4B3B] dark:hover:border-emerald-300/40 dark:hover:text-emerald-300",
-                  "focus-visible:outline-none focus-visible:border-[#1D4B3B]",
-                  "disabled:opacity-40",
-                )}
-              >
-                {node.name}
-              </button>
-            ))}
-          </section>
+          <DispensaryCabinet
+            nodes={pharmacyQuickPicks}
+            online={online}
+            onPick={applySubtreeFilter}
+          />
         ) : null}
 
         {mobilePhone && canBrowseCategories ? (

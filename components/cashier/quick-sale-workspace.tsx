@@ -154,6 +154,7 @@ import {
 } from "@/components/ui/dialog";
 import { PharmacyTillProvider, usePharmacyTillStore } from "@/components/pharmacy/pharmacy-till";
 import { isClinicBusiness, isPharmacyBusiness, hasTableServiceBusiness } from "@/lib/business-store-type";
+import { careThemeFor } from "@/lib/care-theme";
 import { fetchGenericHits, tillBlockedReason, tillMedicineBlocked, offlineDispensingCheck } from "@/lib/pharmacy-till";
 import {
   OFFLINE_DISPENSING_MESSAGE,
@@ -2805,6 +2806,7 @@ export function QuickSaleWorkspace({
   }, [lastSale?.customerId, online, canLookupCustomers]);
 
   const genericSearchOn = isPharmacyBusiness(business);
+  const careTheme = careThemeFor(business);
   const pharmacyDeskAllowed =
     genericSearchOn &&
     (hasPermission(me?.permissions, Permission.PharmacyRecordsRead) ||
@@ -5708,7 +5710,13 @@ export function QuickSaleWorkspace({
   }, [lastSale, lastReceipt]);
 
   // A chemist's till is a dispensary: the heading, the shelf wording and the cart all say so.
-  const heading = genericSearchOn ? "Dispensary" : useTillChrome ? "Sell" : "Quick sale";
+  const heading = genericSearchOn
+    ? "Dispensary"
+    : careTheme === "clinic"
+      ? "Clinic desk"
+      : useTillChrome
+        ? "Sell"
+        : "Quick sale";
   const activeBranchName = useMemo(
     () => branches.find((b) => b.id === branchId)?.name ?? "",
     [branches, branchId],
@@ -6278,6 +6286,7 @@ export function QuickSaleWorkspace({
         checkoutDrawerOpen={checkoutDrawerOpen}
         onCheckoutDrawerOpenChange={setCheckoutDrawerOpen}
         pageTitle={heading}
+        careTheme={careTheme}
         embeddedInDashboard={!useTillChrome}
         inDrawer={false}
         checkoutCompletedKey={checkoutCompletedKey}

@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 
 import type { CatalogListApi } from "../_hooks/useCatalogList";
 import type { ItemSummaryRecord } from "@/lib/api";
+import type { MedicineAmongRecord } from "@/lib/pharmacy-api";
 import {
   catalogListToolbarClass,
   catalogListToolbarMetaClass,
@@ -64,6 +65,7 @@ type Props = {
   canCreateNew?: boolean;
   canEditBuyingPrice?: boolean;
   canEditSellingPrice?: boolean;
+  medicineByItemId?: ReadonlyMap<string, MedicineAmongRecord>;
 };
 
 const ROW_TYPE_LEGEND: {
@@ -105,6 +107,7 @@ export function CatalogListColumn({
   canCreateNew = false,
   canEditBuyingPrice = false,
   canEditSellingPrice = false,
+  medicineByItemId,
 }: Props) {
   const searchParams = useSearchParams();
   const deepLinkedProductId = searchParams.get("product")?.trim() || null;
@@ -485,6 +488,7 @@ export function CatalogListColumn({
           selectedId={selectedId}
           selectedIds={catalog.rowSelection}
           density="comfortable"
+          medicineByItemId={medicineByItemId}
           onRowClick={onRowClick}
           onToggleRowSelect={catalog.onToggleRowSelect}
           onToggleSelectAllLoaded={onToggleSelectAllLoaded}
