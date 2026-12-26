@@ -875,6 +875,11 @@ export function CashierCounterStage(props: CashierCounterStageProps) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={(e) => {
+              if (e.key === "Escape" && search) {
+                e.preventDefault();
+                setSearch("");
+                return;
+              }
               if (e.key !== "Enter") return;
               const q = e.currentTarget.value.trim();
               if (scanToCartEnabled && looksLikeScannedCode(q)) {
@@ -899,11 +904,19 @@ export function CashierCounterStage(props: CashierCounterStageProps) {
           {search ? (
             <button
               type="button"
-              className={cn("flex size-8 items-center justify-center rounded-[2px]", MUTE, FOCUS)}
+              className={cn(
+                "inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-[2px] border border-[var(--op-rule,rgba(18,26,22,0.1))] bg-[var(--op-surface,#fcfaf5)] px-2.5 text-[12px] font-semibold text-[var(--op-ink,#121a16)]",
+                FOCUS,
+              )}
               aria-label="Clear search"
-              onClick={() => setSearch("")}
+              title="Clear search (Esc)"
+              onClick={() => {
+                setSearch("");
+                window.requestAnimationFrame(() => searchInputRef.current?.focus());
+              }}
             >
-              <X className="size-4" />
+              <X className="size-4 shrink-0" aria-hidden />
+              <span>Clear search</span>
             </button>
           ) : null}
         </div>

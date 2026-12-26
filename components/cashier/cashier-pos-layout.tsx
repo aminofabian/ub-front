@@ -3780,6 +3780,11 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               onKeyDown={(e) => {
+                if (e.key === "Escape" && search) {
+                  e.preventDefault();
+                  setSearch("");
+                  return;
+                }
                 if (e.key !== "Enter") return;
                 // HID scanners type into the focused search box and finish with
                 // Enter. The wedge skips this input, so Enter must drive
@@ -3809,7 +3814,7 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
                           : "Search name, SKU, or scan barcode…"
               }
               className={cn(
-                "flex-1 bg-transparent outline-none placeholder:text-muted-foreground/55",
+                "min-w-0 flex-1 bg-transparent outline-none placeholder:text-muted-foreground/55",
                 mobilePhone
                   ? "h-11 text-[16px]"
                   : compactShelf
@@ -3823,13 +3828,18 @@ export function CashierPosLayout(props: CashierPosLayoutProps) {
             {search ? (
               <Button
                 type="button"
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => setSearch("")}
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSearch("");
+                  window.requestAnimationFrame(() => focusSearch());
+                }}
                 aria-label="Clear search"
-                className="text-muted-foreground"
+                title="Clear search (Esc)"
+                className="h-11 shrink-0 gap-1.5 px-2.5 text-xs font-semibold shadow-none sm:h-9"
               >
-                <X className="size-4" />
+                <X className="size-4 shrink-0" aria-hidden />
+                <span>Clear search</span>
               </Button>
             ) : null}
             <button

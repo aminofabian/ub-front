@@ -3210,11 +3210,16 @@ export function QuickSaleWorkspace({
       if (targetCartId !== activeCartId) {
         setActiveCartId(targetCartId);
       }
-      setSearch("");
-      if (!keepAisleFilter && categoryFilterId) {
-        clearCategoryFilter();
-      } else if (!categoryFilterId) {
-        setHits([]);
+      // Keep a typed search (and its aisle/type scope) and the results it is
+      // showing, so several matches can be rung from the same list. Clearing
+      // the search is the cashier's explicit choice. Browsing without a query
+      // keeps its after-add clear and the keep-aisle preference.
+      if (!search.trim()) {
+        if (!keepAisleFilter && categoryFilterId) {
+          clearCategoryFilter();
+        } else if (!categoryFilterId) {
+          setHits([]);
+        }
       }
       schedulePosDraftSync(targetCartId, 0);
       return true;
@@ -3225,6 +3230,7 @@ export function QuickSaleWorkspace({
       dismissCompletedSaleUi,
       schedulePosDraftSync,
       activeCartId,
+      search,
       keepAisleFilter,
       categoryFilterId,
       clearCategoryFilter,

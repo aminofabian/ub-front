@@ -468,9 +468,10 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
   }, []);
 
   const markAdded = useCallback(() => {
-    setSearch("");
+    // Leave the query in place so the next size or product can be picked
+    // from the same results. Only the explicit Clear search button empties it.
     focusSearch();
-  }, [focusSearch, setSearch]);
+  }, [focusSearch]);
 
   const pickItem = useCallback(
     (item: ItemSummaryRecord, presetShelf?: string) => {
@@ -1140,6 +1141,11 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
                   setKeyTarget("sheet");
                 }}
                 onKeyDown={(e) => {
+                  if (e.key === "Escape" && search) {
+                    e.preventDefault();
+                    setSearch("");
+                    return;
+                  }
                   if (e.key === "Enter") {
                     e.preventDefault();
                     if (hits.length > 0) return;
@@ -1154,13 +1160,20 @@ export function CashierLedgerLayout(props: CashierPosLayoutProps) {
                 <button
                   type="button"
                   aria-label="Clear search"
+                  title="Clear search (Esc)"
                   onClick={() => {
                     setSearch("");
                     focusSearch();
                   }}
-                  className="flex size-6 items-center justify-center rounded-none text-muted-foreground/70 hover:bg-[color-mix(in_srgb,var(--pos-ink,#1c1915)_7%,transparent)] hover:text-[color-mix(in_srgb,var(--pos-ink,#1c1915)_80%,transparent)]"
+                  className={cn(
+                    "flex h-11 w-11 shrink-0 items-center justify-center gap-1.5 rounded-none border border-[color-mix(in_srgb,var(--pos-ink,#1c1915)_16%,transparent)] text-[12px] font-semibold text-[var(--pos-ink,#1c1915)] transition-colors",
+                    "hover:bg-[color-mix(in_srgb,var(--pos-ink,#1c1915)_7%,transparent)]",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--pos-primary,#0f766e)]",
+                    "sm:h-9 sm:w-auto sm:px-2.5",
+                  )}
                 >
-                  <X className="size-3.5" aria-hidden />
+                  <X className="size-4 shrink-0" aria-hidden />
+                  <span className="hidden sm:inline">Clear search</span>
                 </button>
               ) : null}
               <button
